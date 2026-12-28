@@ -102,7 +102,7 @@ type DataCategory =
   | "luminosity"
   | "contact_door"
   | "contact_window"
-  | "light_state"
+  | "on_off_state" // on or off, a boolean, on any equipment, lamps included (spec 264)
   | "light_brightness"
   | "light_color_temp"
   | "light_color"
@@ -139,6 +139,7 @@ type DataCategory =
   | "media_volume"
   | "media_mute"
   | "media_input"
+  | "media_channel" // text ready to show (spec 256)
   | "appliance_state"
   | "cycle_phase"
   | "cycle_progress"
@@ -151,19 +152,18 @@ type DataCategory =
   | "generic";
 
 type OrderCategory =
-  | "light_toggle"
   | "set_brightness"
   | "set_color_temp"
   | "set_color"
   | "shutter_move"
   | "set_shutter_position"
-  | "toggle_power"
+  | "toggle_power" // on or off, on any equipment, lamps included (spec 264)
   | "set_setpoint"
   | "gate_trigger"
-  | "valve_toggle"
   | "toggle_mute"
   | "set_input"
-  | "pool_pump_toggle"
+  | "set_volume" // spec 256
+  | "media_key" // one press of a remote key (spec 256)
   | "pool_cover_move"
   | "pool_cover_position"
   | "set_pool_temperature_setpoint";

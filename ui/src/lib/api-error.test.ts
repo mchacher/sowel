@@ -24,6 +24,17 @@ describe("apiErrorMessage", () => {
     );
   });
 
+  it("words the refusal of a second home battery (spec 258)", async () => {
+    await i18n.changeLanguage("fr");
+    const text = apiErrorMessage(
+      new ApiError(409, "A home battery already exists: Batterie garage"),
+      t,
+    );
+    expect(text.message).toBe(
+      "Cette maison a déjà une batterie\u202f: Batterie garage. Sowel n'en gère qu'une.",
+    );
+  });
+
   it("calls a 429 a busy server and offers to retry", async () => {
     await i18n.changeLanguage("fr");
     const text = apiErrorMessage(new ApiError(429, "Too Many Requests"), t);

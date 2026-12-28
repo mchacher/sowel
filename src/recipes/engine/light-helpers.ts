@@ -3,15 +3,17 @@
 // ============================================================
 
 import { findDataByCategory, findOrderByCategory } from "../../equipments/binding-resolver.js";
+import { withCurrentNames } from "../../shared/legacy-on-off.js";
 import type { RecipeContext } from "./recipe.js";
 
 /**
  * Check if any light in the list is currently ON.
  */
 export function isAnyLightOn(lightIds: string[], ctx: RecipeContext): boolean {
+  const equipments = withCurrentNames(ctx.equipmentManager);
   for (const lightId of lightIds) {
-    const bindings = ctx.equipmentManager.getDataBindingsWithValues(lightId);
-    const stateBinding = findDataByCategory(bindings, ["light_state"], ["state"]);
+    const bindings = equipments.getDataBindingsWithValues(lightId);
+    const stateBinding = findDataByCategory(bindings, ["on_off_state"], ["state"]);
     if (
       stateBinding &&
       (stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON")
@@ -24,14 +26,14 @@ export function isAnyLightOn(lightIds: string[], ctx: RecipeContext): boolean {
 
 /**
  * Resolve the toggle order binding for a light. Category-first
- * (`light_toggle`/`toggle_power`) so manually-rebound lights (alias = device
+ * (`toggle_power`) so manually-rebound lights (alias = device
  * key) keep working. Returns `undefined` when the equipment has no compatible
  * binding so callers can skip the dispatch silently.
  */
 function resolveToggleOrder(lightId: string, ctx: RecipeContext) {
-  const equipment = ctx.equipmentManager.getByIdWithDetails(lightId);
+  const equipment = withCurrentNames(ctx.equipmentManager).getByIdWithDetails(lightId);
   if (!equipment) return undefined;
-  return findOrderByCategory(equipment.orderBindings, ["light_toggle", "toggle_power"], ["state"]);
+  return findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
 }
 
 /**

@@ -42,6 +42,8 @@ export const NON_SUBMETER_TYPES: ReadonlySet<EquipmentType> = new Set<EquipmentT
   "solar_panel",
   // Spec 183 — a car never counts: the charger measures its energy.
   "electric_vehicle",
+  // Spec 258 — storage, neither consumption nor production.
+  "home_battery",
 ]);
 
 interface BindingLike {

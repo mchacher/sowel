@@ -8,6 +8,7 @@ import type { EquipmentStatus, EquipmentWithDetails } from "../../types";
 import { pickSubmeterColor } from "./submeterPalette";
 import { countsLocalProduction, isSubmeterEquipment } from "../../lib/metering";
 import { displayedWatts } from "../../lib/format";
+import { findHomeBattery } from "../../lib/home-battery";
 import {
   BUDGET_LEARNING_MS,
   classifyPowerReading,
@@ -156,6 +157,7 @@ export function buildSubmeterRows(
   labels?: Map<string, string>,
   now: number = Date.now(),
 ): SubmeterRow[] {
+  const hasBattery = findHomeBattery(equipments) !== null;
   const enrolled = [...equipments]
     .filter((eq) => isSubmeterEquipment(eq))
     .sort((a, b) => a.id.localeCompare(b.id));
@@ -178,7 +180,7 @@ export function buildSubmeterRows(
         status: eq.status,
         offlineSince: eq.statusReason?.offlineSince ?? null,
         staleSince: reading.unknown === "stale" ? reading.lastUpdated : null,
-        color: pickSubmeterColor(idx),
+        color: pickSubmeterColor(idx, hasBattery),
         ...(eq.separateSupply ? { separateSupply: true } : {}),
       };
     })

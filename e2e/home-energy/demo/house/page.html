@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Démo batterie</title>
+<style>
+  :root { --ink:#1f2933; --soft:#5b6875; --line:#d9e0e6; --page:#f4f6f8; --card:#fff; --blue:#1a4f6e; --tint:#eef5f8; --battery:#8e78bf; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#e8edf1; --soft:#9fb0bd; --line:#33414c; --page:#141b21; --card:#1d262d; --blue:#8fc3df; --tint:#22323d; --battery:#b7a6de; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.5 Inter,system-ui,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:17px; margin:0 0 10px; }
+  p { margin:0 0 10px; } .soft { color:var(--soft); }
+  section { background:var(--card); border-radius:10px; padding:18px; margin-top:16px; box-shadow:0 1px 3px rgb(0 0 0/.08); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  button, a.open { font:inherit; min-height:40px; padding:8px 14px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; text-decoration:none; }
+  button:hover, a.open:hover { background:var(--tint); }
+  button[aria-pressed=true] { background:var(--tint); border-color:var(--blue); color:var(--blue); font-weight:600; }
+  a.open { color:var(--blue); }
+  :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .bar { height:10px; border-radius:5px; background:var(--line); overflow:hidden; margin:4px 0 14px; }
+  .bar i { display:block; height:100%; background:var(--battery); transition:width .6s; }
+  ol { margin:0; padding:0; list-style:none; counter-reset:n; }
+  li { counter-increment:n; display:grid; grid-template-columns:28px 1fr auto; gap:4px 12px; padding:14px 0; border-top:1px solid var(--line); align-items:start; }
+  li:first-child { border-top:0; padding-top:0; }
+  li::before { content:counter(n); font-weight:600; color:var(--blue); }
+  li b { display:block; }
+  @media (max-width:560px) { li { grid-template-columns:28px 1fr; } li .row { grid-column:2; } }
+  code { font-family:"JetBrains Mono",monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Démo batterie</h1>
+  <p class="soft">Deux Sowel, la même maison : l'un avec une batterie, l'autre sans. Trois semaines de passé, puis la maison vit en direct selon la météo choisie ici.</p>
+  <section>
+    <h2>Ouvrir Sowel</h2>
+    <p>Utilisateur <code>demo</code>, mot de passe <code>Demo-battery-1</code></p>
+    <div class="row">
+      <a class="open" target="with" href="{{SOWEL}}/energy/live">Maison avec batterie</a>
+      <a class="open" target="without" href="{{OTHER}}/energy/live">Maison sans batterie</a>
+    </div>
+  </section>
+  <section>
+    <h2>Commander la maison avec batterie</h2>
+    <p id="level">Batterie</p>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="row" id="sky">
+      <button data-send='{"sky":"sun"}' data-on="sun">Plein soleil</button>
+      <button data-send='{"sky":"clouds"}' data-on="clouds">Nuages</button>
+      <button data-send='{"sky":"evening"}' data-on="evening">Soir</button>
+      <button data-send='{"sky":"night"}' data-on="night">Nuit, heures creuses</button>
+    </div>
+    <p></p>
+    <div class="row">
+      <button data-send='{"level":15}'>Batterie à 15 %</button>
+      <button data-send='{"level":60}'>à 60 %</button>
+      <button data-send='{"level":99}'>à 99 %</button>
+      <button data-send='{"batteryMode":"offline"}' data-mode="offline">Batterie hors ligne</button>
+      <button data-send='{"batteryMode":"ok"}' data-mode="ok">Batterie en ligne</button>
+    </div>
+    <p class="soft" style="margin-top:12px">Le niveau bouge dix fois plus vite qu'en vrai, et l'arbitre attend 15 à 20 secondes au lieu de plusieurs minutes.</p>
+  </section>
+  <section>
+    <h2>Visite guidée</h2>
+    <ol>
+      <li><div><b>Le soleil remplit la batterie</b>Plein soleil, 60 %. Dans En direct, le soleil alimente la maison puis la batterie, et aucun trait ne se croise.</div>
+        <div class="row"><button data-send='{"sky":"sun","level":60,"batteryMode":"ok"}'>Lancer</button><a class="open" target="with" href="{{SOWEL}}/energy/live">En direct</a></div></li>
+      <li><div><b>L'ordre des priorités</b>Le chauffe-eau et la pompe passent avant la batterie : ils démarrent avec le soleil qui la remplissait. La voiture passe après : elle attend.</div>
+        <div class="row"><a class="open" target="with" href="{{SOWEL}}/energy/live">En direct</a></div></li>
+      <li><div><b>La batterie est pleine</b>Le soleil qu'elle ne prend plus va à la voiture.</div>
+        <div class="row"><button data-send='{"sky":"sun","level":99}'>Lancer</button></div></li>
+      <li><div><b>Le soir, la batterie nourrit la maison</b>Le soleil disparaît, la batterie prend le relais. L'arbitre coupe les appareils qu'il avait lancés au lieu de les laisser la vider.</div>
+        <div class="row"><button data-send='{"sky":"evening","level":70}'>Lancer</button></div></li>
+      <li><div><b>La nuit, elle se charge sur le réseau</b>L'achat est compté à son prix, et n'est pas une consommation de la maison.</div>
+        <div class="row"><button data-send='{"sky":"night","level":30}'>Lancer</button></div></li>
+      <li><div><b>La batterie ne répond plus</b>Sa mesure n'est plus crue, et l'arbitre n'accorde plus rien de nouveau.</div>
+        <div class="row"><button data-send='{"sky":"sun","batteryMode":"offline"}'>Lancer</button><button data-send='{"batteryMode":"ok"}'>Rétablir</button></div></li>
+      <li><div><b>Le passé</b>Consommation, Production et Bilan sur deux semaines avec la batterie. L'économie de la batterie a sa case.</div>
+        <div class="row"><a class="open" target="with" href="{{SOWEL}}/energy/consumption">Consommation</a><a class="open" target="with" href="{{SOWEL}}/energy/production">Production</a><a class="open" target="with" href="{{SOWEL}}/energy/bilan">Bilan</a></div></li>
+      <li><div><b>Les recharges de voiture</b>Certaines ont lieu le soir : la part venue de la batterie a sa couleur, à côté du soleil et du réseau.</div>
+        <div class="row"><a class="open" target="with" href="{{SOWEL}}/equipments">Équipements, Borne de recharge</a></div></li>
+      <li><div><b>Régler l'ordre</b>Dans les réglages de l'arbitre, la batterie se déplace dans la liste comme un appareil.</div>
+        <div class="row"><a class="open" target="with" href="{{SOWEL}}/solar">Réglages</a></div></li>
+      <li><div><b>La maison sans batterie</b>Mêmes écrans qu'aujourd'hui, sans une case de plus.</div>
+        <div class="row"><a class="open" target="without" href="{{OTHER}}/energy/live">En direct</a><a class="open" target="without" href="{{OTHER}}/energy/bilan">Bilan</a></div></li>
+    </ol>
+  </section>
+</main>
+<script>
+  const show = async () => {
+    try {
+      const s = await (await fetch("/state")).json();
+      document.getElementById("level").textContent = `Batterie à ${s.level} %`;
+      document.getElementById("fill").style.width = `${s.level}%`;
+      for (const b of document.querySelectorAll("[data-on]")) b.setAttribute("aria-pressed", b.dataset.on === s.sky);
+      for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === s.batteryMode);
+    } catch { document.getElementById("level").textContent = "La démo est arrêtée"; }
+  };
+  document.addEventListener("click", async (e) => {
+    const send = e.target.closest("[data-send]")?.dataset.send;
+    if (send) { await fetch("/", { method: "POST", body: send }); show(); }
+  });
+  show(); setInterval(show, 1000);
+</script>
+</body>
+</html>

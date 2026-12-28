@@ -16,6 +16,7 @@ import { ModeManager } from "../modes/mode-manager.js";
 import type { RecipeManager } from "../recipes/engine/recipe-manager.js";
 import { createMigratedTestDb } from "../test-helpers/migrations.js";
 import { ROOT_ZONE_ID } from "../shared/constants.js";
+import { isSubmeterEquipment } from "../equipments/metering.js";
 import { SOLITE_INTEGRATION_ID } from "../shared/annex-ownership.js";
 import type { EngineEvent } from "../shared/types.js";
 import { installValidationErrorHandler, validationAjvOptions } from "../api/error-handler.js";
@@ -206,7 +207,12 @@ describe("the reconcile", () => {
     expect(lamp).toMatchObject({ name: "Lampe établi", type: "light_onoff", annexId });
     expect(lamp.zoneId).toBe(atelier.id);
     expect(lamp.dataBindings.map((b) => b.alias)).toEqual(["state"]);
+    // Spec 264 — the box was recorded on a Sowel that had another name for it.
+    expect(JSON.stringify(box.snapshot)).toContain('"light_state"');
+    expect(lamp.dataBindings.map((b) => b.category)).toEqual(["on_off_state"]);
     expect(lamp.orderBindings.map((b) => b.alias)).toEqual(["state"]);
+    expect(JSON.stringify(box.snapshot)).toContain('"light_toggle"');
+    expect(lamp.orderBindings.map((b) => b.category)).toEqual(["toggle_power"]);
     expect(lamp.dataBindings[0].deviceId).toBe(deviceOf(annexId, RECORDED_IDS.lampDevice)!.id);
 
     expect(mirroredDevices()).toHaveLength(8);
@@ -400,6 +406,39 @@ describe("the reconcile", () => {
     await attach();
     const lamp = equipments.getById(byRemote("equipments", RECORDED_IDS.lamp)!)!;
     expect(lamp.type).toBe("sensor");
+  });
+
+  it("mirrors the box's home battery as a sensor, the house's slot stays free (spec 258)", async () => {
+    const battery = box.snapshot.equipments.find((e) => e.id === RECORDED_IDS.lamp)!;
+    const binding = (battery.dataBindings as Record<string, unknown>[])[0]!;
+    battery.type = "home_battery";
+    battery.invertDirection = true;
+    battery.dataBindings = ["battery_power", "power", "energy"].map((key) => ({
+      ...binding,
+      key,
+      alias: key,
+    }));
+    const device = box.snapshot.devices.find((d) => d.id === binding.deviceId)!;
+    const reading = (device.data as Record<string, unknown>[])[0]!;
+    device.data = ["battery_power", "power", "energy"].map((key) => ({
+      ...reading,
+      key,
+      type: "number",
+      category: key,
+      value: 100,
+    }));
+    await attach();
+    const mirrored = equipments.getById(byRemote("equipments", RECORDED_IDS.lamp)!)!;
+    expect(mirrored.type).toBe("sensor");
+    // Whatever else its device reports, it never joins the house's submeters.
+    const bindings = equipments.getDataBindingsWithValues(mirrored.id);
+    expect(bindings.map((b) => b.category)).toEqual(["battery_power"]);
+    // The device's own figure: only a battery of this house has its sign turned.
+    expect(bindings[0].value).toBe(100);
+    expect(isSubmeterEquipment(mirrored.type, bindings)).toBe(false);
+    expect(() =>
+      equipments.create({ name: "Batterie", type: "home_battery", zoneId: ROOT_ZONE_ID }),
+    ).not.toThrow();
   });
 
   it("mirrors the box's main energy meter as an energy meter, Sowel's or not", async () => {
@@ -928,7 +967,7 @@ describe("the annex itself", () => {
     const localZone = sowelZone("Salon");
     devices.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", {
       friendlyName: "local-plug",
-      data: [{ key: "state", type: "boolean", category: "light_state" }],
+      data: [{ key: "state", type: "boolean", category: "on_off_state" }],
       orders: [],
     });
     const annexId = await attach();
@@ -942,7 +981,14 @@ describe("the annex itself", () => {
     expect(devices.getAll().map((d) => d.name)).toEqual(["local-plug"]);
     const types = new Set(events.map((e) => e.type));
     expect(types).toEqual(
-      new Set(["equipment.removed", "zone.removed", "device.removed", "annex.removed"]),
+      new Set([
+        "equipment.removed",
+        "zone.removed",
+        "device.removed",
+        "annex.removed",
+        // The parent zones' aggregates lose what the annex counted for.
+        "zone.data.changed",
+      ]),
     );
   });
 });

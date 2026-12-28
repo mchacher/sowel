@@ -15,6 +15,7 @@ import {
   Clock,
   Zap,
   DoorClosed,
+  Grid2x2,
 } from "lucide-react";
 import { ShutterClosedIcon } from "../components/icons/ShutterIcons";
 import { getMode, getActiveCalendar, getModeTriggers } from "../api";
@@ -318,6 +319,7 @@ function ImpactActionRow({
 
     let icon: React.ReactNode = <Power size={12} strokeWidth={1.5} />;
     if (eq?.type === "door") icon = <DoorClosed size={12} strokeWidth={1.5} />;
+    else if (eq?.type === "window") icon = <Grid2x2 size={12} strokeWidth={1.5} />;
     else if (eq?.type === "shutter") icon = <ShutterClosedIcon size={12} strokeWidth={1.5} />;
     else if (eq?.type.startsWith("light_")) icon = <Lightbulb size={12} strokeWidth={1.5} />;
 

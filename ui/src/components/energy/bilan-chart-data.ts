@@ -14,6 +14,8 @@ export interface Datum {
   paidHp: number;
   paidHc: number;
   avoided: number;
+  /** Spec 258: € the home battery saved, below zero when it was charged for later. */
+  batteryAvoided: number;
   previousYearBill: number | null;
 }
 
@@ -49,9 +51,22 @@ export function toData(points: BilanPoint[], period: BilanPeriod, locale: string
       paidHp: p.paidHp,
       paidHc: p.paidHc,
       avoided: p.avoided,
+      batteryAvoided: p.batteryAvoided ?? 0,
       previousYearBill: p.previousYearBill ?? null,
     };
   });
+}
+
+/**
+ * Spec 258: does the battery's saving show, and does it go below zero? The
+ * amounts come rounded to a hundredth of a cent: under half a cent they read
+ * « 0,00 € », which is no reason to draw a part or to move the axis.
+ */
+export function batteryRange(data: Datum[]): { shown: boolean; negative: boolean } {
+  return {
+    shown: data.some((d) => Math.abs(d.batteryAvoided) >= 0.005),
+    negative: data.some((d) => d.batteryAvoided <= -0.005),
+  };
 }
 
 export interface ChangeMarker {

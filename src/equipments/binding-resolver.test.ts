@@ -4,10 +4,10 @@ import { findDataByCategory, findOrderByCategory } from "./binding-resolver.js";
 describe("findOrderByCategory", () => {
   it("matches the first binding by category", () => {
     const bindings = [
-      { alias: "state", category: "light_toggle" as const },
+      { alias: "state", category: "toggle_power" as const },
       { alias: "brightness", category: "set_brightness" as const },
     ];
-    expect(findOrderByCategory(bindings, ["light_toggle"])).toEqual(bindings[0]);
+    expect(findOrderByCategory(bindings, ["toggle_power"])).toEqual(bindings[0]);
   });
 
   it("matches any of several categories", () => {
@@ -20,7 +20,7 @@ describe("findOrderByCategory", () => {
       { alias: "state", category: undefined },
       { alias: "brightness", category: undefined },
     ];
-    expect(findOrderByCategory(bindings, ["light_toggle"], ["state"])).toEqual(bindings[0]);
+    expect(findOrderByCategory(bindings, ["toggle_power"], ["state"])).toEqual(bindings[0]);
   });
 
   it("falls back to aliasPatterns when no category nor alias matches", () => {
@@ -40,23 +40,23 @@ describe("findOrderByCategory", () => {
 
   it("returns undefined when nothing matches", () => {
     const bindings = [{ alias: "brightness", category: "set_brightness" as const }];
-    expect(findOrderByCategory(bindings, ["light_toggle"], ["state"])).toBeUndefined();
+    expect(findOrderByCategory(bindings, ["toggle_power"], ["state"])).toBeUndefined();
   });
 
   it("returns undefined for an empty bindings array", () => {
-    expect(findOrderByCategory([], ["light_toggle"], ["state"])).toBeUndefined();
+    expect(findOrderByCategory([], ["toggle_power"], ["state"])).toBeUndefined();
   });
 
   it("when multiple bindings match the category list, the first one wins (Array.find order)", () => {
     const bindings = [
-      { alias: "first", category: "light_toggle" as const },
+      { alias: "first", category: "toggle_power" as const },
       { alias: "second", category: "toggle_power" as const },
-      { alias: "third", category: "light_toggle" as const },
+      { alias: "third", category: "toggle_power" as const },
     ];
-    // Both `first` and `third` carry light_toggle; `second` carries toggle_power.
+    // Both `first` and `third` carry toggle_power; `second` carries toggle_power.
     // The resolver scans bindings in array order regardless of the categories
     // argument order, so `first` wins.
-    expect(findOrderByCategory(bindings, ["toggle_power", "light_toggle"])).toEqual(bindings[0]);
+    expect(findOrderByCategory(bindings, ["toggle_power", "toggle_power"])).toEqual(bindings[0]);
   });
 });
 
@@ -71,26 +71,26 @@ describe("findDataByCategory", () => {
 
   it("falls back to alias when category is missing", () => {
     const bindings = [{ alias: "state", category: undefined }];
-    expect(findDataByCategory(bindings, ["light_state"], ["state"])).toEqual(bindings[0]);
+    expect(findDataByCategory(bindings, ["on_off_state"], ["state"])).toEqual(bindings[0]);
   });
 
   it("prefers category over alias when both match (spec 110 invariant)", () => {
-    // A light_onoff bound through z2m: alias="state" and category="light_state".
+    // A light_onoff bound through z2m: alias="state" and category="on_off_state".
     // Both filters match; we must consistently pick the category-resolved one.
-    const bindings = [{ alias: "state", category: "light_state" as const }];
-    expect(findDataByCategory(bindings, ["light_state"], ["state"])).toEqual(bindings[0]);
+    const bindings = [{ alias: "state", category: "on_off_state" as const }];
+    expect(findDataByCategory(bindings, ["on_off_state"], ["state"])).toEqual(bindings[0]);
   });
 });
 
 describe("solar channel resolution (spec 152)", () => {
   it("resolves the solar command independently of the main on/off", () => {
     const bindings = [
-      { alias: "state", category: "light_toggle" as const },
+      { alias: "state", category: "toggle_power" as const },
       { alias: "solar", category: "solar_toggle" as const },
     ];
     expect(findOrderByCategory(bindings, ["solar_toggle"], ["solar"])).toEqual(bindings[1]);
     // The main resolver never picks the solar binding.
-    expect(findOrderByCategory(bindings, ["light_toggle", "toggle_power"], ["state"])).toEqual(
+    expect(findOrderByCategory(bindings, ["toggle_power", "toggle_power"], ["state"])).toEqual(
       bindings[0],
     );
   });
@@ -100,16 +100,16 @@ describe("solar channel resolution (spec 152)", () => {
     expect(findOrderByCategory(bindings, ["solar_toggle"], ["solar"])).toEqual(bindings[0]);
     // No main channel to resolve.
     expect(
-      findOrderByCategory(bindings, ["light_toggle", "toggle_power"], ["state"]),
+      findOrderByCategory(bindings, ["toggle_power", "toggle_power"], ["state"]),
     ).toBeUndefined();
   });
 
-  it("resolves solar_state data distinctly from the main light_state", () => {
+  it("resolves solar_state data distinctly from the main on_off_state", () => {
     const bindings = [
-      { alias: "state", category: "light_state" as const },
+      { alias: "state", category: "on_off_state" as const },
       { alias: "solar_state", category: "solar_state" as const },
     ];
     expect(findDataByCategory(bindings, ["solar_state"], ["solar_state"])).toEqual(bindings[1]);
-    expect(findDataByCategory(bindings, ["light_state"], ["state"])).toEqual(bindings[0]);
+    expect(findDataByCategory(bindings, ["on_off_state"], ["state"])).toEqual(bindings[0]);
   });
 });

@@ -157,7 +157,7 @@ describe("zone heating with heaters", () => {
       dataBindings: [{ alias, category, value }],
       orderBindings: [],
     }) as unknown as EquipmentWithDetails;
-  const relay = (on: boolean) => heater("state", "light_state", on);
+  const relay = (on: boolean) => heater("state", "on_off_state", on);
   const pilot = (mode: string) => heater("pilot_wire_mode", "pilot_wire_mode", mode);
 
   it.each([
@@ -199,8 +199,8 @@ describe("zone heaters mode", () => {
       orderBindings: orders,
     }) as unknown as EquipmentWithDetails;
   const relay = (id: string, on: boolean) =>
-    heater(id, { alias: "state", category: "light_state", value: on ? "ON" : "OFF" }, [
-      { alias: "state", category: "light_toggle", enumValues: ["ON", "OFF"] },
+    heater(id, { alias: "state", category: "on_off_state", value: on ? "ON" : "OFF" }, [
+      { alias: "state", category: "toggle_power", enumValues: ["ON", "OFF"] },
     ]);
   const pilot = (id: string, mode: string) =>
     heater(id, { alias: "pilot_wire_mode", category: "pilot_wire_mode", value: mode }, [
@@ -242,8 +242,8 @@ describe("zone heaters mode", () => {
 
   // #1331 — one relay Sowel has no reading of: unknown, not « Mixed ».
   it("tile: says « Unknown » for a lone relay with no reading", () => {
-    const unread = heater("u", { alias: "state", category: "light_state", value: null }, [
-      { alias: "state", category: "light_toggle", enumValues: ["ON", "OFF"] },
+    const unread = heater("u", { alias: "state", category: "on_off_state", value: null }, [
+      { alias: "state", category: "toggle_power", enumValues: ["ON", "OFF"] },
     ]);
     render(<ZoneWidget widget={WIDGET} zone={ZONE} equipments={[unread]} />);
     expect(screen.getByText("Unknown")).toBeTruthy();

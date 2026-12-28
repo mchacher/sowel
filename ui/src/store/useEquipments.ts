@@ -29,6 +29,7 @@ interface EquipmentsState {
     zoneId: string;
     icon?: string;
     description?: string;
+    invertDirection?: boolean;
   }) => Promise<Equipment>;
   updateEquipment: (
     id: string,
@@ -39,6 +40,7 @@ interface EquipmentsState {
       icon?: string | null;
       description?: string | null;
       enabled?: boolean;
+      invertDirection?: boolean;
     },
   ) => Promise<void>;
   deleteEquipment: (id: string) => Promise<void>;

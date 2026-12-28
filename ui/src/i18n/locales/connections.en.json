@@ -246,6 +246,7 @@
   "connections.addDevice.idle_other": "{{count}} devices already there, without an equipment",
   "connections.addDevice.sameService": "Give it the address and credentials set for {{name}}.",
   "connections.addDevice.nothingToUse": "This device has not sent anything Sowel can use yet. You can wait here, or come back to it later.",
+  "connections.addDevice.levelOnly": "This device only gives a battery's level. Create the battery from Equipments, with a meter for its power.",
   "connections.addDevice.leftFor": "A device left for later stays in",
   "connections.actionsOf": "Actions of {{name}}",
   "connections.update.ready": "Version {{version}} available",

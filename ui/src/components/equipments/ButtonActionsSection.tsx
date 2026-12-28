@@ -35,6 +35,10 @@ const ZONE_ORDER_OPTIONS: {
   { key: "allShuttersOpen", group: "shutters", parametric: false },
   { key: "allShuttersStop", group: "shutters", parametric: false },
   { key: "allShuttersClose", group: "shutters", parametric: false },
+  // Spec 257 — motorised windows.
+  { key: "allWindowsOpen", group: "windows", parametric: false },
+  { key: "allWindowsStop", group: "windows", parametric: false },
+  { key: "allWindowsClose", group: "windows", parametric: false },
   { key: "allThermostatsPowerOn", group: "heating", parametric: false },
   { key: "allThermostatsPowerOff", group: "heating", parametric: false },
   { key: "allThermostatsSetpoint", group: "heating", parametric: true },
@@ -402,9 +406,11 @@ function AddEffectForm({
     const inScope = equipments.filter((eq) => scopeIds.has(eq.zoneId));
     const shutterStopOk = allSupportStop(inScope.filter((eq) => eq.type === "shutter"));
     const awningStopOk = allSupportStop(inScope.filter((eq) => eq.type === "awning"));
+    const windowStopOk = allSupportStop(inScope.filter((eq) => eq.type === "window"));
     return ZONE_ORDER_OPTIONS.filter((opt) => {
       if (opt.key === "allShuttersStop") return shutterStopOk;
       if (opt.key === "allAwningsStop") return awningStopOk;
+      if (opt.key === "allWindowsStop") return windowStopOk;
       if (opt.heaterMode) return zoneHeaterModeList.length > 0;
       return true;
     });

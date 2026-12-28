@@ -60,7 +60,7 @@ interface ZoneAggregatedData {
   openWindows: number; // COUNT(open), category=contact_window
   waterLeak: boolean; // OR, category=water_leak
   smoke: boolean; // OR, category=smoke
-  lightsOn: number; // COUNT(on), category=light_state
+  lightsOn: number; // COUNT(on), light equipments only, category=on_off_state
   lightsTotal: number; // COUNT(all light equipments)
   shuttersOpen: number; // COUNT(open), category=shutter_position, type=shutter ONLY
   shuttersTotal: number; // COUNT(all shutter equipments), type=shutter ONLY
@@ -72,6 +72,8 @@ interface ZoneAggregatedData {
   // commands on zones that contain only awnings or pool covers.
   doorsOpen: number; // spec 190 — COUNT(type=door not proven closed: open, moving, fault)
   doorsTotal: number; // spec 190 — COUNT(type=door), independent from openDoors (contacts)
+  windowsOpen: number; // spec 257 — COUNT(type=window not proven closed: open, moving, fault)
+  windowsTotal: number; // spec 257 — COUNT(type=window), independent from openWindows (contacts)
   waterValvesOpen: number;
   waterValvesTotal: number;
   waterFlowTotal: number | null; // SUM of current water flow (when supported)
@@ -90,7 +92,7 @@ interface ZoneAggregatedData {
   displaysTotal: number;
   // Spec 116 / #1134 — offline equipments are left out of the values above and
   // listed here instead, once per equipment, keyed by the category they would
-  // have fed. Same rule as the values: an offline pool pump with a light_state
+  // have fed. Same rule as the values: an offline pool pump with an on_off_state
   // binding is not an unavailable light, a pool cover not a shutter.
   unavailableEquipmentsByCategory: Partial<Record<DataCategory, number>>;
   unavailableEquipmentNamesByCategory: Partial<Record<DataCategory, string[]>>; // sorted names
@@ -107,8 +109,8 @@ Zones expose bulk commands that fan out to all Equipments of matching types with
 
 | Order Key                | Target EquipmentTypes                    | OrderCategory dispatched | Value                    |
 | ------------------------ | ---------------------------------------- | ------------------------ | ------------------------ |
-| `allLightsOn`            | light_onoff, light_dimmable, light_color | `light_toggle`           | `"ON"`                   |
-| `allLightsOff`           | light_onoff, light_dimmable, light_color | `light_toggle`           | `"OFF"`                  |
+| `allLightsOn`            | light_onoff, light_dimmable, light_color | `toggle_power`           | `"ON"`                   |
+| `allLightsOff`           | light_onoff, light_dimmable, light_color | `toggle_power`           | `"OFF"`                  |
 | `allLightsBrightness`    | light_dimmable, light_color              | `set_brightness`         | from request body        |
 | `allShuttersOpen`        | shutter                                  | `shutter_move`           | `"OPEN"`                 |
 | `allShuttersStop`        | shutter                                  | `shutter_move`           | `"STOP"`                 |
@@ -116,6 +118,9 @@ Zones expose bulk commands that fan out to all Equipments of matching types with
 | `allAwningsRetract`      | awning                                   | `shutter_move`           | `"OPEN"`                 |
 | `allAwningsStop`         | awning                                   | `shutter_move`           | `"STOP"`                 |
 | `allAwningsExtend`       | awning                                   | `shutter_move`           | `"CLOSE"`                |
+| `allWindowsOpen`         | window                                   | `shutter_move`           | `"OPEN"`                 |
+| `allWindowsStop`         | window                                   | `shutter_move`           | `"STOP"`                 |
+| `allWindowsClose`        | window                                   | `shutter_move`           | `"CLOSE"`                |
 | `allThermostatsPowerOn`  | thermostat                               | `toggle_power`           | `true`                   |
 | `allThermostatsPowerOff` | thermostat                               | `toggle_power`           | `false`                  |
 | `allThermostatsSetpoint` | thermostat                               | `set_setpoint`           | from request body (°C)   |

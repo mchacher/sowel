@@ -18,6 +18,7 @@ import {
 import type { HistoryPoint } from "../../types";
 import { rangeToDurationMs, type TimeRange } from "./history-utils";
 import { formatSeriesTooltip } from "./tooltip-format";
+import { formatWattTick } from "./y-axis";
 import { currentLocale, formatDuration, formatNumber } from "../../lib/format";
 
 interface TimeSeriesChartProps {
@@ -181,14 +182,12 @@ export function TimeSeriesChart({
                   ticks: [0, 1],
                   tickFormatter: (v: number) => (v === 1 ? t("controls.on") : t("controls.off")),
                 }
-              : isPower
-                ? {
-                    tickFormatter: (v: number) =>
-                      v >= 1000
-                        ? `${formatNumber(v / 1000, { maxDecimals: 1 })}k`
-                        : formatNumber(v, { maxDecimals: 0 }),
-                  }
-                : { tickFormatter: (v: number) => formatNumber(v, { maxDecimals: 1 }) })}
+              : {
+                  tickFormatter:
+                    isPower || category === "battery_power"
+                      ? formatWattTick
+                      : (v: number) => formatNumber(v, { maxDecimals: 1 }),
+                })}
           />
           <Tooltip
             itemStyle={CHART_TOOLTIP_ITEM_STYLE}

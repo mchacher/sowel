@@ -115,6 +115,8 @@ describe("ZoneAggregator", () => {
         averageShutterPosition: null,
         doorsOpen: 0,
         doorsTotal: 0,
+        windowsOpen: 0,
+        windowsTotal: 0,
         waterValvesOpen: 0,
         waterValvesTotal: 0,
         waterFlowTotal: null,
@@ -199,14 +201,14 @@ describe("ZoneAggregator", () => {
         const eq = equipmentManager.create({ name, type, zoneId: pool.id });
         bindings.forEach(([key], i) => equipmentManager.addDataBinding(eq.id, dev.dataIds[i], key));
       };
-      offline("Spot Piscine", "light_onoff", [["state", "light_state"]]);
+      offline("Spot Piscine", "light_onoff", [["state", "on_off_state"]]);
       // Two channels of one light: one unavailable light, not two.
       offline("Guirlande", "light_onoff", [
-        ["state", "light_state"],
-        ["state_2", "light_state"],
+        ["state", "on_off_state"],
+        ["state_2", "on_off_state"],
       ]);
-      offline("Pompe Piscine", "pool_pump", [["state", "light_state"]]);
-      offline("PAC Piscine", "pool_heat_pump", [["state", "light_state"]]);
+      offline("Pompe Piscine", "pool_pump", [["state", "on_off_state"]]);
+      offline("PAC Piscine", "pool_heat_pump", [["state", "on_off_state"]]);
       offline("Volet Piscine", "pool_cover", [["position", "shutter_position"]]);
 
       aggregator.computeAll();
@@ -214,8 +216,8 @@ describe("ZoneAggregator", () => {
       for (const zoneId of [pool.id, parent.id]) {
         const data = aggregator.getByZoneId(zoneId);
         expect(data?.lightsTotal).toBe(0);
-        expect(data?.unavailableEquipmentsByCategory.light_state).toBe(2);
-        expect(data?.unavailableEquipmentNamesByCategory.light_state).toEqual([
+        expect(data?.unavailableEquipmentsByCategory.on_off_state).toBe(2);
+        expect(data?.unavailableEquipmentNamesByCategory.on_off_state).toEqual([
           "Guirlande",
           "Spot Piscine",
         ]);
@@ -227,7 +229,7 @@ describe("ZoneAggregator", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const dev = seedDevice(db, {
         name: "Lampe",
-        dataKeys: [{ key: "state", category: "light_state", value: "true" }],
+        dataKeys: [{ key: "state", category: "on_off_state", value: "true" }],
       });
       db.prepare("UPDATE devices SET status = 'offline' WHERE id = ?").run(dev.deviceId);
       const eq = equipmentManager.create({ name: "Lampe A", type: "light_onoff", zoneId: zone.id });
@@ -244,9 +246,11 @@ describe("ZoneAggregator", () => {
           e.type === "zone.data.changed" && e.zoneId === zone.id,
       );
       expect(changed).toHaveLength(1);
-      expect(changed[0].aggregatedData.unavailableEquipmentsByCategory).toEqual({ light_state: 1 });
+      expect(changed[0].aggregatedData.unavailableEquipmentsByCategory).toEqual({
+        on_off_state: 1,
+      });
       expect(changed[0].aggregatedData.unavailableEquipmentNamesByCategory).toEqual({
-        light_state: ["Lampe B"],
+        on_off_state: ["Lampe B"],
       });
     });
 
@@ -663,7 +667,7 @@ describe("ZoneAggregator", () => {
       const dev1 = seedDevice(db, {
         name: "Valve1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
           { key: "flow", type: "number", category: "generic", value: "1.5" },
         ],
       });
@@ -671,7 +675,7 @@ describe("ZoneAggregator", () => {
       const dev2 = seedDevice(db, {
         name: "Valve2",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("OFF") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("OFF") },
           { key: "flow", type: "number", category: "generic", value: "0" },
         ],
       });
@@ -707,7 +711,7 @@ describe("ZoneAggregator", () => {
       const dev1 = seedDevice(db, {
         name: "Valve1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("OFF") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("OFF") },
           { key: "flow", type: "number", category: "generic", value: "2.5" },
         ],
       });
@@ -812,20 +816,100 @@ describe("ZoneAggregator", () => {
       });
     });
 
-    it("counts lights on and total from light_state category", () => {
+    // Spec 257 — motorised windows are counted apart from shutters and contact sensors.
+    describe("windows (spec 257)", () => {
+      function seedWindow(
+        zoneId: string,
+        keys: { key: string; type: string; category: string; value: string }[],
+      ) {
+        const dev = seedDevice(db, { name: `Window-${crypto.randomUUID()}`, dataKeys: keys });
+        const eq = equipmentManager.create({ name: "Velux", type: "window", zoneId });
+        keys.forEach((k, i) => equipmentManager.addDataBinding(eq.id, dev.dataIds[i], k.key));
+        return eq;
+      }
+      const position = (v: number) => ({
+        key: "position",
+        type: "number",
+        category: "shutter_position",
+        value: String(v),
+      });
+
+      it("counts a closed window and one left ajar at 5 %", () => {
+        const zone = zoneManager.create({ name: "Combles" });
+        seedWindow(zone.id, [position(0)]);
+        seedWindow(zone.id, [position(5)]);
+        aggregator.computeAll();
+        const data = aggregator.getByZoneId(zone.id);
+        expect(data?.windowsTotal).toBe(2);
+        expect(data?.windowsOpen).toBe(1);
+      });
+
+      it("keeps a window's position out of the shutter counts", () => {
+        const zone = zoneManager.create({ name: "Bureau" });
+        seedWindow(zone.id, [position(100)]);
+        aggregator.computeAll();
+        const data = aggregator.getByZoneId(zone.id);
+        expect(data?.windowsOpen).toBe(1);
+        expect(data?.shuttersTotal).toBe(0);
+        expect(data?.averageShutterPosition).toBeNull();
+        expect(data?.doorsTotal).toBe(0);
+      });
+
+      it("counts a window and an open contact sensor separately", () => {
+        const zone = zoneManager.create({ name: "Chambre" });
+        seedWindow(zone.id, [position(30)]);
+        const dev = seedDevice(db, {
+          name: "Contact1",
+          dataKeys: [
+            { key: "contact", type: "boolean", category: "contact_window", value: "false" },
+          ],
+        });
+        const sensor = equipmentManager.create({
+          name: "Capteur",
+          type: "sensor",
+          zoneId: zone.id,
+        });
+        equipmentManager.addDataBinding(sensor.id, dev.dataIds[0], "contact");
+        aggregator.computeAll();
+        const data = aggregator.getByZoneId(zone.id);
+        expect(data?.openWindows).toBe(1);
+        expect(data?.windowsOpen).toBe(1);
+        expect(data?.windowsTotal).toBe(1);
+      });
+
+      it("counts a child zone's window in the parent", () => {
+        const parent = zoneManager.create({ name: "Etage" });
+        const child = zoneManager.create({ name: "Chambre Amy", parentId: parent.id });
+        seedWindow(child.id, [position(50)]);
+        aggregator.computeAll();
+        expect(aggregator.getByZoneId(parent.id)?.windowsOpen).toBe(1);
+        expect(aggregator.getByZoneId(parent.id)?.windowsTotal).toBe(1);
+      });
+
+      it("counts a window with no state in the total only", () => {
+        const zone = zoneManager.create({ name: "Grenier" });
+        seedWindow(zone.id, [{ key: "rssi", type: "number", category: "rssi", value: "-60" }]);
+        aggregator.computeAll();
+        const data = aggregator.getByZoneId(zone.id);
+        expect(data?.windowsTotal).toBe(1);
+        expect(data?.windowsOpen).toBe(0);
+      });
+    });
+
+    it("counts lights on and total from on_off_state category", () => {
       const zone = zoneManager.create({ name: "Salon" });
 
       const dev1 = seedDevice(db, {
         name: "Light1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
         orderKeys: [{ key: "state", payloadKey: "state" }],
       });
       const dev2 = seedDevice(db, {
         name: "Light2",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("OFF") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("OFF") },
         ],
         orderKeys: [{ key: "state", payloadKey: "state" }],
       });
@@ -853,13 +937,13 @@ describe("ZoneAggregator", () => {
           {
             key: "state_l1",
             type: "boolean",
-            category: "light_state",
+            category: "on_off_state",
             value: JSON.stringify("OFF"),
           },
           {
             key: "state_l2",
             type: "boolean",
-            category: "light_state",
+            category: "on_off_state",
             value: JSON.stringify("ON"),
           },
         ],
@@ -895,13 +979,13 @@ describe("ZoneAggregator", () => {
       const light = seedDevice(db, {
         name: "Light",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
       });
       const solar = seedDevice(db, {
         name: "SolarRelay",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
       });
 
@@ -1055,7 +1139,7 @@ describe("ZoneAggregator", () => {
       const dev1 = seedDevice(db, {
         name: "Light1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
       });
       const eq1 = equipmentManager.create({
@@ -1069,7 +1153,7 @@ describe("ZoneAggregator", () => {
       const dev2 = seedDevice(db, {
         name: "Light2",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("OFF") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("OFF") },
         ],
       });
       const eq2 = equipmentManager.create({
@@ -1381,7 +1465,7 @@ describe("ZoneAggregator", () => {
       const devLight = seedDevice(db, {
         name: "Light1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
       });
 
@@ -1443,6 +1527,16 @@ describe("ZoneAggregator", () => {
       return { dev, eq };
     }
 
+    it("leaves a home battery out, a stray power reading included (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      seedMeter(zone.id, { name: "Feed", watts: "39.4" });
+      seedMeter(zone.id, { name: "Batterie", watts: "2000", type: "home_battery" });
+
+      aggregator.computeAll();
+
+      expect(aggregator.getByZoneId(zone.id)?.powerTotal).toBe(39);
+    });
+
     it("sums one submeter's live power", () => {
       const zone = zoneManager.create({ name: "Gite" });
       seedMeter(zone.id, { name: "Feed", watts: "39.4" });
@@ -1501,7 +1595,7 @@ describe("ZoneAggregator", () => {
       const dev = seedDevice(db, {
         name: "Plug",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: "true" },
+          { key: "state", type: "boolean", category: "on_off_state", value: "true" },
           { key: "power", type: "number", category: "power", value: "62.5" },
         ],
       });
@@ -1702,6 +1796,115 @@ describe("ZoneAggregator", () => {
         ticking.destroy();
         vi.useRealTimers();
       }
+    });
+  });
+
+  // ============================================================
+  // Stale-aggregate fixes, all driven through the event bus
+  // ============================================================
+
+  describe("event-bus driven recomputation", () => {
+    const zoneChanges = (zoneId: string) =>
+      events.filter(
+        (e): e is Extract<EngineEvent, { type: "zone.data.changed" }> =>
+          e.type === "zone.data.changed" && e.zoneId === zoneId,
+      );
+
+    function motionSensor(zoneId: string, name = "PIR") {
+      const dev = seedDevice(db, {
+        name,
+        dataKeys: [{ key: "motion", category: "motion", value: "true" }],
+      });
+      const eq = equipmentManager.create({ name, type: "sensor", zoneId });
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[0], "motion");
+      return { eq, dev };
+    }
+
+    it("drops an offline sensor's value on equipment.status.changed", () => {
+      const zone = zoneManager.create({ name: "Salon" });
+      const dev = seedDevice(db, {
+        name: "Temp",
+        dataKeys: [{ key: "temperature", type: "number", category: "temperature", value: "20" }],
+      });
+      const eq = equipmentManager.create({ name: "Temp", type: "sensor", zoneId: zone.id });
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[0], "temperature");
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBe(20);
+      events.length = 0;
+
+      db.prepare("UPDATE devices SET status = 'offline' WHERE id = ?").run(dev.deviceId);
+      eventBus.emit({
+        type: "equipment.status.changed",
+        equipmentId: eq.id,
+        equipmentName: "Temp",
+        oldStatus: "online",
+        newStatus: "offline",
+      });
+
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBeNull();
+      expect(zoneChanges(zone.id)).toHaveLength(1);
+    });
+
+    it("clears the old zone when an equipment moves (equipment.updated)", () => {
+      const a = zoneManager.create({ name: "A" });
+      const b = zoneManager.create({ name: "B" });
+      const { eq } = motionSensor(a.id);
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(a.id)?.motion).toBe(true);
+      events.length = 0;
+
+      equipmentManager.update(eq.id, { zoneId: b.id });
+
+      expect(aggregator.getByZoneId(a.id)?.motion).toBe(false);
+      expect(aggregator.getByZoneId(a.id)?.motionSensors).toBe(0);
+      expect(aggregator.getByZoneId(b.id)?.motion).toBe(true);
+      expect(zoneChanges(a.id)).toHaveLength(1);
+      expect(zoneChanges(b.id)).toHaveLength(1);
+    });
+
+    it("drops a removed zone from the cache and stays silent for zones that did not change", () => {
+      const parent = zoneManager.create({ name: "Parent" });
+      const child = zoneManager.create({ name: "Child", parentId: parent.id });
+      const { eq } = motionSensor(child.id);
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(parent.id)?.motion).toBe(true);
+      equipmentManager.delete(eq.id);
+      events.length = 0;
+
+      zoneManager.delete(child.id);
+
+      expect(aggregator.getByZoneId(child.id)).toBeNull();
+      expect(Object.keys(aggregator.getAll())).not.toContain(child.id);
+      expect(zoneChanges(parent.id)).toHaveLength(0);
+    });
+
+    it("stays silent at boot even when sunlight.changed reaches the cache first", () => {
+      zoneManager.ensureRootZone();
+      const zone = zoneManager.create({ name: "Salon" });
+      motionSensor(zone.id);
+      aggregator.destroy();
+      const booting = new ZoneAggregator(zoneManager, equipmentManager, eventBus, logger);
+      try {
+        events.length = 0;
+        eventBus.emit({ type: "sunlight.changed" });
+        events.length = 0;
+        eventBus.emit({ type: "system.started" });
+        expect(events.filter((e) => e.type === "zone.data.changed")).toHaveLength(0);
+      } finally {
+        booting.destroy();
+      }
+    });
+
+    it("stays silent on the first computation and on a recompute that changes nothing", () => {
+      const zone = zoneManager.create({ name: "Salon" });
+      motionSensor(zone.id);
+      events.length = 0;
+
+      eventBus.emit({ type: "system.started" });
+      expect(events.filter((e) => e.type === "zone.data.changed")).toHaveLength(0);
+
+      eventBus.emit({ type: "zone.updated", zone: zoneManager.getById(zone.id)! } as EngineEvent);
+      expect(events.filter((e) => e.type === "zone.data.changed")).toHaveLength(0);
     });
   });
 });

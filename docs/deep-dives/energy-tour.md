@@ -12,6 +12,8 @@ The Live page is the instant picture. Three figures and two flows: what the hous
 
 ![The live energy flows: consumption, grid exchange, production](../screenshots/energy-tour-live-en.png)
 
+With a home battery, a fourth figure joins them: the battery, with its power, its level and what it charges from or supplies. What goes into the battery is not counted as consumption, so the house's figure stays the house's.
+
 Below it, the consumption breakdown says where the watts are going, live, per metered load. A pool pump filtering at 525 W is 64 % of the house at that instant; the rest is the fridge, the router, the life of the house, grouped under Other.
 
 ![The live consumption breakdown per load](../screenshots/energy-tour-breakdown-en.png)

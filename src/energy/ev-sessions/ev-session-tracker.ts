@@ -10,6 +10,9 @@
  *   ev_charger `power`/`energy` → WindowAccountant (the car per window)
  *   main meter live `energy`  → HouseGridLedger (the import over time)
  *                             → queued windows priced once covered (FR2)
+ *   home battery `charged` / `discharged`, production meter `energy`, local
+ *   `production` of a submeter
+ *                             → BatteryLedger (spec 258: the battery's share)
  *   electric_vehicle reports  → evidence per candidate → attribute() after the
  *                               grace period (FR3); driving legs (FR5)
  *
@@ -22,6 +25,7 @@ import { randomUUID } from "node:crypto";
 import type { EventBus } from "../../core/event-bus.js";
 import type { Logger } from "../../core/logger.js";
 import type { EquipmentManager } from "../../equipments/equipment-manager.js";
+import { countsLocalProduction } from "../../equipments/metering.js";
 import {
   EV_CHARGER_ALIASES,
   EV_VEHICLE_STATE_CATEGORY,
@@ -29,14 +33,18 @@ import {
   METERED_SESSION_END_MS,
   isEvVehicleState,
 } from "../../shared/ev-charger-contract.js";
+import { HOME_BATTERY_SERIES } from "../../shared/home-battery-contract.js";
 import { ELECTRIC_VEHICLE_ALIASES } from "../../shared/electric-vehicle-contract.js";
 import { localDateStr } from "../../shared/local-date.js";
 import type {
+  EngineEvent,
   EvChargeSession,
   EvSessionAttributionReason,
   EvVehicleMonthSummary,
   TariffPrices,
 } from "../../shared/types.js";
+import { BATTERY_CLOSE_DELAY_S } from "../home-battery-integrator.js";
+import { findHomeBattery } from "../household-inputs.js";
 import type { TariffClassifier } from "../tariff-classifier.js";
 import {
   type AttributionResult,
@@ -54,6 +62,7 @@ import {
 import { onBattery, onCharging, onMileage } from "./driving.js";
 import { type EvSessionStore, type SessionRecord, toSession } from "./ev-session-store.js";
 import { monthSummary, whPerBatteryPoint } from "./summary.js";
+import { BatteryLedger } from "./battery-ledger.js";
 import { HouseGridLedger } from "./house-grid.js";
 import {
   type CarWindow,
@@ -61,6 +70,7 @@ import {
   WINDOW_S,
   WindowAccountant,
   type WindowMeasure,
+  drawnBetween,
   poolImport,
   settleWindow,
 } from "./window-accountant.js";
@@ -92,12 +102,16 @@ const CHARGER_ALIASES: ReadonlySet<string> = new Set(Object.values(EV_CHARGER_AL
 /** Two updates this close together came in the same report. */
 const SAME_REPORT_MS = 5_000;
 
+/** Spec 195: what the integrator publishes for panels wired behind a submeter. */
+const LOCAL_PRODUCTION_ALIAS = "production";
+
 /** Every alias the tracker reads: anything else is dropped before any lookup. */
 const RELEVANT_ALIASES: ReadonlySet<string> = new Set([
   ...CHARGER_ALIASES,
   ...REPORT_ALIASES,
   ELECTRIC_VEHICLE_ALIASES.mileage,
   ELECTRIC_VEHICLE_ALIASES.chargePower,
+  LOCAL_PRODUCTION_ALIAS,
 ]);
 
 /** Spec 194 — a car's charging power under this is no charge (no sample). */
@@ -113,6 +127,8 @@ function parseTimestamp(value: unknown): number | null {
   const ms = Date.parse(value.includes("T") ? value : value.replace(" ", "T"));
   return Number.isNaN(ms) ? null : ms;
 }
+
+type EquipmentDataChanged = Extract<EngineEvent, { type: "equipment.data.changed" }>;
 
 /** A car another session claims (spec 193 FR4): sure or a guess, and why. */
 interface Claim {
@@ -189,6 +205,11 @@ export class EvSessionTracker {
   private readonly pending = new Map<string, SessionRecord>();
   /** The house's import per window, from the main meter's live deltas. */
   private readonly ledger = new HouseGridLedger();
+  /** Spec 258: the same house with its home battery, by minute. */
+  private readonly batteryLedger = new BatteryLedger();
+  /** The last home battery known: once removed, it still gives its last minute. */
+  private batteryId: string | null = null;
+  private hasBattery = false;
   /** Closed car windows waiting for the grid readings that cover them, by start. */
   private readonly queue = new Map<number, Array<{ record: SessionRecord; window: CarWindow }>>();
   /** Metered chargers already warned about a negative power (one warning each). */
@@ -223,13 +244,18 @@ export class EvSessionTracker {
     toSession(record, this.pricesOn(localDateStr(new Date(record.startedAt))));
 
   start(): void {
+    this.refreshBattery(0);
     this.restore();
     this.unsubscribe = this.eventBus.on((event) => {
       try {
         if (event.type === "equipment.data.changed") {
-          this.onData(event.equipmentId, event.alias, event.value, event.sourceTimestamp);
+          if (event.equipmentId === this.batteryId) this.onBatteryEnergy(event);
+          else this.onData(event.equipmentId, event.alias, event.value, event.sourceTimestamp);
         } else if (event.type === "equipment.removed") {
+          this.refreshBattery(this.now());
           this.onRemoved(event.equipmentId);
+        } else if (event.type === "equipment.created" || event.type === "equipment.updated") {
+          this.refreshBattery(this.now());
         }
       } catch (err) {
         this.logger.error({ err }, "EV session handler failed");
@@ -680,8 +706,19 @@ export class EvSessionTracker {
       if (!eq.enabled || alias !== "energy" || sourceTimestamp !== undefined) return;
       if (typeof value !== "number") return;
       this.ledger.tick(now, value);
+      this.batteryLedger.gridTick(now, value);
       for (const s of this.open.values()) this.enqueue(s.record, s.acc.advance(now));
       this.settleDue(now);
+    } else if (eq.type === "energy_production_meter") {
+      if (!eq.enabled || alias !== "energy" || sourceTimestamp !== undefined) return;
+      if (typeof value === "number") this.batteryLedger.solarTick(equipmentId, now, value);
+    } else if (alias === LOCAL_PRODUCTION_ALIAS) {
+      // As the household writer: power-derived only. Stamped with the minute it
+      // is written in, but it measured the time since the previous one.
+      if (!eq.enabled || typeof value !== "number") return;
+      if (countsLocalProduction(eq, this.equipmentManager.getDataBindingsWithValues(equipmentId))) {
+        this.batteryLedger.solarTick(equipmentId, now, value);
+      }
     } else if (eq.type === "electric_vehicle") {
       if (
         REPORT_ALIASES.has(alias) ||
@@ -699,6 +736,29 @@ export class EvSessionTracker {
         });
       }
     }
+  }
+
+  /** Spec 258: what `HomeBatteryIntegrator` measured of one minute. */
+  private onBatteryEnergy(event: EquipmentDataChanged): void {
+    const { alias, value, sourceTimestamp: minuteS, derived, coveredS = 60 } = event;
+    // Never a counter that a plugin happens to call the same.
+    if (!derived || typeof value !== "number" || minuteS === undefined) return;
+    // Both come together: the time they measured counts once.
+    if (alias === HOME_BATTERY_SERIES.charged) {
+      this.batteryLedger.batteryMinute(minuteS * 1000, value, coveredS * 1000);
+    } else if (alias === HOME_BATTERY_SERIES.discharged) {
+      this.batteryLedger.batteryMinute(minuteS * 1000, -value, 0);
+    }
+  }
+
+  /** Spec 258: a battery declared, removed or disabled counts from `atMs`. */
+  private refreshBattery(atMs: number): void {
+    const id = findHomeBattery(this.equipmentManager.getAll())?.id ?? null;
+    if (id !== null) this.batteryId = id;
+    if (this.hasBattery === (id !== null)) return;
+    this.hasBattery = id !== null;
+    if (this.hasBattery) this.batteryLedger.batteryAdded(atMs);
+    else this.batteryLedger.batteryRemoved(atMs);
   }
 
   private onCharger(
@@ -927,13 +987,15 @@ export class EvSessionTracker {
   /**
    * Price the windows whose grid readings are in (audit A1), sharing each
    * window's import between its sessions (audit A2), and save the sessions
-   * that changed.
+   * that changed. With a home battery (spec 258), a window waits for the
+   * battery's last minute, and its import leaves out what charged the battery.
    */
   private settleDue(now: number, force = false): void {
-    this.ledger.prune(
+    const keepFromMs =
       Math.min(...this.queue.keys(), Math.floor(now / 1000 / WINDOW_S) * WINDOW_S - WINDOW_S) *
-        1000,
-    );
+      1000;
+    this.ledger.prune(keepFromMs);
+    this.batteryLedger.prune(keepFromMs);
     if (this.queue.size === 0) return;
     const hasMainMeter = this.hasMainMeter();
     const covered = this.ledger.coveredUntilMs;
@@ -941,7 +1003,8 @@ export class EvSessionTracker {
     for (const startS of [...this.queue.keys()].sort((a, b) => a - b)) {
       const endMs = (startS + WINDOW_S) * 1000;
       const complete = covered !== null && covered >= endMs;
-      const ready = force || !hasMainMeter || complete || now >= endMs + GRID_WAIT_MS;
+      const settled = complete && (!this.hasBattery || now >= endMs + BATTERY_CLOSE_DELAY_S * 1000);
+      const ready = force || !hasMainMeter || settled || now >= endMs + GRID_WAIT_MS;
       if (!ready) break;
       const entries = this.queue.get(startS)!;
       this.queue.delete(startS);
@@ -954,13 +1017,36 @@ export class EvSessionTracker {
         hasMainMeter && complete && own.every((v) => v !== null)
           ? this.ledger.importBetween(from, to)
           : null;
-      const imports = poolImport(
-        entries.map((e) => e.window.carWh),
-        own.map((v) => v ?? 0),
-        windowImport,
-      );
+      const cars = entries.map((e) => e.window.carWh);
+      let imports: (number | null)[];
+      let batteries: (number | null)[] | null = null;
+      if (windowImport !== null && this.batteryLedger.concerns(from, to)) {
+        const windows = entries.map((e) => e.window);
+        const taken = (a: number, b: number) =>
+          this.batteryLedger.takenBetween(a, b, (c, d) => drawnBetween(windows, c, d));
+        const all = taken(from, to);
+        const ownTaken = windows.map((w) => taken(w.fromMs, w.toMs));
+        imports = poolImport(
+          cars,
+          ownTaken.map((t) => t.gridWh),
+          all.gridWh,
+        );
+        // The battery serves what the grid did not, shared the same way.
+        batteries = poolImport(
+          cars.map((c, i) => c - (imports[i] ?? 0)),
+          ownTaken.map((t) => t.batteryWh),
+          all.batteryWh,
+        );
+      } else {
+        imports = poolImport(
+          cars,
+          own.map((v) => v ?? 0),
+          windowImport,
+        );
+      }
       entries.forEach((e, i) => {
-        this.price(e.record, { ...e.window, importWh: imports[i] }, hasMainMeter);
+        const battery = batteries && { batteryWh: batteries[i] ?? 0 };
+        this.price(e.record, { ...e.window, importWh: imports[i], ...battery }, hasMainMeter);
         changed.add(e.record);
       });
     }
@@ -978,6 +1064,7 @@ export class EvSessionTracker {
     r.estCarWh += settled.carWh;
     r.estGridHpWh += settled.gridHpWh;
     r.estGridHcWh += settled.gridHcWh;
+    r.batteryWh = (r.batteryWh ?? 0) + (settled.batteryWh ?? 0);
   }
 
   private hasMainMeter(): boolean {

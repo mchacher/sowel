@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import type { BilanPoint } from "../../types";
-import { changeMarkerLayout, toData } from "./bilan-chart-data";
+import { batteryRange, changeMarkerLayout, toData } from "./bilan-chart-data";
 
 // Spec 205 — the chart's buckets keyed by local day or month, and the markers.
 
@@ -32,6 +32,30 @@ describe("toData keys", () => {
   });
 });
 
+describe("batteryRange (spec 258)", () => {
+  const range = (...values: (number | undefined)[]) =>
+    batteryRange(
+      toData(
+        values.map((batteryAvoided, i) => ({
+          ...point(`2026-07-${10 + i}T10:00:00Z`),
+          ...(batteryAvoided === undefined ? {} : { batteryAvoided }),
+        })),
+        "month",
+        "fr-FR",
+      ),
+    );
+
+  it("shows nothing without a battery, nor for one that did nothing", () => {
+    expect(range(undefined, undefined)).toEqual({ shown: false, negative: false });
+    expect(range(0, 0.0004, -0.0004)).toEqual({ shown: false, negative: false });
+  });
+
+  it("shows a saving, and a day that only charged goes below zero", () => {
+    expect(range(undefined, 0.8)).toEqual({ shown: true, negative: false });
+    expect(range(-1.1)).toEqual({ shown: true, negative: true });
+  });
+});
+
 describe("changeMarkerLayout", () => {
   const months = Array.from({ length: 12 }, (_, i) => ({
     key: `2026-${String(i + 1).padStart(2, "0")}`,
@@ -40,6 +64,7 @@ describe("changeMarkerLayout", () => {
     paidHp: 0,
     paidHc: 0,
     avoided: 0,
+    batteryAvoided: 0,
     previousYearBill: null,
   }));
 

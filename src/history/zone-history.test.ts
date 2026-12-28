@@ -70,8 +70,8 @@ const room = (): EquipmentWithDetails[] => [
     binding("battery", "battery"),
   ]),
   equipment("PIR", "sensor", [binding("occupancy", "motion", "boolean")]),
-  equipment("Radiateur", "heater", [binding("state", "light_state", "boolean")]),
-  equipment("Plafonnier", "light_onoff", [binding("state", "light_state", "boolean")]),
+  equipment("Radiateur", "heater", [binding("state", "on_off_state", "boolean")]),
+  equipment("Plafonnier", "light_onoff", [binding("state", "on_off_state", "boolean")]),
   equipment("Volet", "shutter", [binding("shutter_position", "shutter_position")]),
   equipment("Inter", "button", [binding("action", "action", "enum")]),
 ];
@@ -91,15 +91,15 @@ describe("selectZoneHistoryBindings", () => {
     ]);
   });
 
-  it("leaves out light_state on a switch", () => {
-    const eqs = [equipment("Prise", "switch", [binding("state", "light_state", "boolean")])];
+  it("leaves out on_off_state on a switch", () => {
+    const eqs = [equipment("Prise", "switch", [binding("state", "on_off_state", "boolean")])];
     expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
   });
 
   it("keeps a pilot-wire heater's mode and leaves out its on/off state", () => {
     const eqs = [
       equipment("NodOn", "heater", [
-        binding("state", "light_state", "boolean"),
+        binding("state", "on_off_state", "boolean"),
         binding("pilot_wire_mode", "pilot_wire_mode", "enum"),
       ]),
     ];
@@ -110,7 +110,7 @@ describe("selectZoneHistoryBindings", () => {
 
   it("reads a heater with only a pilot-wire order as pilot-wire and leaves out its state", () => {
     const eqs = [
-      equipment("NodOn", "heater", [binding("state", "light_state", "boolean")], {
+      equipment("NodOn", "heater", [binding("state", "on_off_state", "boolean")], {
         orderBindings: [{ alias: "pilot_wire_mode", category: "set_pilot_wire_mode" }] as never,
       }),
     ];
@@ -358,7 +358,7 @@ describe("queryZoneHistory", () => {
       equipment(
         "Spot",
         "light_onoff",
-        [binding("state", "light_state", "boolean", { historize: 0 })],
+        [binding("state", "on_off_state", "boolean", { historize: 0 })],
         {
           status: "offline",
         },

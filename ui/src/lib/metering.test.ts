@@ -37,7 +37,7 @@ function eq(
 
 const power = [{ alias: "power", category: "power" }];
 const energy = [{ alias: "energy", category: "energy" }];
-const relayState = [{ alias: "state", category: "light_state", type: "boolean" as const }];
+const relayState = [{ alias: "state", category: "on_off_state", type: "boolean" as const }];
 const booleanPower = [{ alias: "power", category: "power", type: "boolean" as const }];
 
 describe("metering (UI) — spec 129 / #523", () => {

@@ -14,7 +14,8 @@ export type DataCategory =
   | "luminosity"
   | "contact_door"
   | "contact_window"
-  | "light_state"
+  // Spec 264 — on or off, a boolean, on any equipment: a lamp, a relay, a TV.
+  | "on_off_state"
   | "light_brightness"
   | "light_color_temp"
   | "light_color"
@@ -54,6 +55,8 @@ export type DataCategory =
   | "media_volume"
   | "media_mute"
   | "media_input"
+  // Spec 256 — the channel as a text ready to show, empty when not on live TV.
+  | "media_channel"
   | "appliance_state"
   // Spec 152 — on/off state feedback for the solar command channel. An actuator
   // state (states family, spec 144, stepped Arrêt/Marche); excluded from zone
@@ -111,6 +114,11 @@ export type DataCategory =
   | "ev_charge_limit"
   // Spec 194 — the power the car says it charges at (W).
   | "ev_charge_power"
+  // Spec 258 — home battery. `battery_power` is signed, positive while charging,
+  // and deliberately not `power` (a submeter); `home_battery_level` (%) is not
+  // `battery` (a cell someone replaces, spec 143).
+  | "battery_power"
+  | "home_battery_level"
   // Spec 217 — a heater's pilot-wire order. Closed enum, values in
   // PILOT_WIRE_MODES (heater-contract.ts).
   | "pilot_wire_mode"
@@ -128,7 +136,6 @@ export type DataCategory =
   | "generic";
 
 export type OrderCategory =
-  | "light_toggle"
   | "set_brightness"
   | "set_color_temp"
   | "set_color"
@@ -143,10 +150,12 @@ export type OrderCategory =
   // Spec 234 — set a motion sensor's sensitivity (values: the device's enum).
   | "set_motion_sensitivity"
   | "gate_trigger"
-  | "valve_toggle"
   | "toggle_mute"
   | "set_input"
-  | "pool_pump_toggle"
+  // Spec 256 — a level within the order's min / max, and one press of a remote
+  // key (values: MEDIA_KEYS, media-player-contract.ts).
+  | "set_volume"
+  | "media_key"
   | "pool_cover_move"
   | "pool_cover_position"
   | "set_pool_temperature_setpoint"
@@ -162,7 +171,7 @@ export type OrderCategory =
   | "set_camera_light_mode"
   | "trigger_camera_siren"
   // Spec 152 — solar force command channel: a second, dedicated on/off distinct
-  // from the equipment's main on/off (`light_toggle`/`toggle_power`). Reserved
+  // from the equipment's main on/off (`toggle_power`). Reserved
   // so the solar channel resolves independently (category-first) and never
   // collides with the main on/off. Driven by the surplus arbiter recipe.
   | "solar_toggle"
@@ -333,6 +342,9 @@ export interface ZoneAggregatedData {
   /** Spec 190 — `door` equipments not proven closed, and their total. */
   doorsOpen: number;
   doorsTotal: number;
+  // Spec 257 — motorised windows, counted apart from contact sensors (openWindows).
+  windowsOpen: number;
+  windowsTotal: number;
   waterValvesOpen: number;
   waterValvesTotal: number;
   waterFlowTotal: number | null;
@@ -378,6 +390,8 @@ export type EquipmentType =
   | "awning"
   // Spec 190 — a motorised door driven by OPEN / CLOSE / STOP (sibling of shutter).
   | "door"
+  // Spec 257 — a motorised window, same orders and end-state rule as a door.
+  | "window"
   | "switch"
   | "sensor"
   | "button"
@@ -408,6 +422,9 @@ export type EquipmentType =
   | "vmc"
   // Spec 156 — uninterruptible power supply, read-only.
   | "ups"
+  // Spec 258 — home battery, read-only; its contract is
+  // src/shared/home-battery-contract.ts.
+  | "home_battery"
   // Spec 182 — EV charger; its contract is src/shared/ev-charger-contract.ts.
   | "ev_charger"
   // Spec 183 — electric vehicle (BEV and PHEV); contract in
@@ -679,7 +696,7 @@ export interface DataBindingWithValue extends DataBinding {
    * derived from the source's own cadence rather than from the equipment's
    * type (spec 175).
    *
-   * Present on power bindings only, and absent when the engine could not
+   * Present on power bindings and on a home battery's power, and absent when the engine could not
    * resolve it (no provider wired). Absent means "not resolved here", never
    * "no budget": a consumer falls back to `BUDGET_LEARNING_MS`.
    */
@@ -1434,6 +1451,8 @@ export interface ArbiterLoadInfo {
    *  figure while waiting, the rating at rest — so a granted load measured
    *  near zero reads a near-zero need, describing the row rather than a
    *  hypothetical restart.
+   *  With a home battery the tolerance does not count (spec 258):
+   *  `needW = watts + margin`.
    *  Can be negative when the tolerance exceeds the draw: such a load starts
    *  with no surplus at all, and the grant pass does not floor it either. */
   needW: number | null;
@@ -1463,11 +1482,34 @@ export interface ArbiterLoadInfo {
   budgetW?: number;
 }
 
+/** Spec 258: the home battery's place among the loads. Sowel never commands it,
+ *  so it holds no claim and is not in `loads`. */
+export interface ArbiterBatteryInfo {
+  equipmentId: string;
+  name: string;
+  /** Its place in the roster, counted from 1: `rank - 1` loads go before it. */
+  rank: number;
+  /** Last reading (W), positive while charging. Null when it never reported. */
+  powerW: number | null;
+  /** State of charge (%), null when the battery does not report it. */
+  level: number | null;
+  /** Whether the reading still stands. When it does not, the arbiter waits
+   *  (`state` is `degraded`), as it does for a silent grid meter. */
+  fresh: boolean;
+  /** Not fresh because the other meters contradict it: a repeated old power, or
+   *  a reversed sign. */
+  contradicted: boolean;
+}
+
 /** Read model of the arbiter for the API route and the UI (FR-10). */
 export interface ArbiterPublicState {
   enabled: boolean;
   state: ArbiterRunState;
+  /** The signed balance: the grid export (< 0 when importing), plus what a home
+   *  battery takes in, minus what it gives (spec 258). */
   availableSurplusW: number | null;
+  /** Spec 258: null in a house without an enabled home battery. */
+  battery: ArbiterBatteryInfo | null;
   productionDetected: boolean;
   /**
    * Spec 165 — every declared flexible load, in configured priority order,
@@ -1571,12 +1613,19 @@ export interface ArbiterDailyLoadMetrics {
 /** Per-local-day energy balance as the arbiter saw it (spec 158). */
 export interface ArbiterDailyHomeMetrics {
   day: string;
+  /**
+   * Energy above and below zero of the surplus series. Spec 258: with a home
+   * battery that series is the balance, so `exportWh` is what the sun gave beyond
+   * the house's use, stored or exported, and `importWh` what the house took from
+   * the grid or the battery.
+   */
   exportWh: number;
   importWh: number;
   /**
    * Export accumulated while a load was CLAIMING the surplus and did not get
    * it. The arbiter's own miss: engage-hold latency, or a grant that never
    * came. Small when healthy (3 % of export on the reference installation).
+   * Spec 258: what a battery ranked above that load was charging is not counted.
    */
   waitingExportWh: number;
   /**
@@ -2089,6 +2138,10 @@ export type EngineEvent =
       sourceTimestamp?: number;
       /** The value stays on the server: masked before it reaches a client (#1528). */
       private?: true;
+      /** Spec 258: energy that the home battery integrator worked out, not a device's own reading. */
+      derived?: true;
+      /** Spec 258: how much of the stamped minute was measured (s). The whole minute when absent. */
+      coveredS?: number;
     }
   // Spec 239 — an order is about to be sent (after validation, before any send): lets a
   // safety lock arm before the dispatch, whatever its outcome.
@@ -2878,6 +2931,8 @@ export type WidgetFamily =
   | "lights"
   | "shutters"
   | "awnings"
+  // Spec 257 — motorised windows.
+  | "windows"
   | "heating"
   | "sensors"
   | "water"
@@ -3006,11 +3061,34 @@ export interface EnergyPoint {
   hp: number; // Wh attributed to Heures Pleines
   hc: number; // Wh attributed to Heures Creuses
   prod: number; // Wh total production
-  autoconso: number; // min(prod, consumption) Wh
-  injection: number; // max(0, prod - consumption) Wh
+  autoconso: number; // Wh of sun the house used directly
+  injection: number; // Wh exported to the grid
+  /** Spec 258: Wh, all absent for a bucket without a home battery's figures.
+   *  What the battery gave the house. */
+  battery_to_house?: number;
+  /** What charged the battery, sun and grid. */
+  battery_charged?: number;
+  /** The part of the charge bought from the grid. */
+  battery_from_grid?: number;
+  /** The measured grid import, per tariff. */
+  grid_hp?: number;
+  grid_hc?: number;
+  /** The two shares above, per tariff: each is the sum of its two. */
+  battery_to_house_hp?: number;
+  battery_to_house_hc?: number;
+  battery_from_grid_hp?: number;
+  battery_from_grid_hc?: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
   cost_total: number; // € = cost_hp + cost_hc (spec 123)
+  /** Spec 258: € of the bucket's real import. The `cost_*` above price what the
+   *  house used, whatever fed it. Present with `grid_hp` and `grid_hc`. */
+  cost_grid_hp?: number;
+  cost_grid_hc?: number;
+  /** Spec 258: € that what the battery gave the house would have cost, and € paid
+   *  to charge it from the grid. */
+  cost_battery_to_house?: number;
+  cost_battery_from_grid?: number;
 }
 
 export interface EnergyTotals {
@@ -3020,6 +3098,12 @@ export interface EnergyTotals {
   total_production: number; // Wh
   total_autoconso: number; // Wh
   total_injection: number; // Wh
+  /** Spec 258: Wh, absent when no point has a home battery's figures. */
+  total_battery_to_house?: number;
+  total_battery_from_grid?: number;
+  /** The line above per tariff: the part of `total_hp` and `total_hc` the house did not use. */
+  total_battery_from_grid_hp?: number;
+  total_battery_from_grid_hc?: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
   cost_total: number; // € = cost_hp + cost_hc (spec 123)
@@ -3100,6 +3184,9 @@ export interface BilanPoint {
   paidHp: number;
   paidHc: number;
   avoided: number;
+  /** Spec 258: € the home battery saved, net of what charged it from the grid:
+   *  negative when it was mostly charged for later. Absent without a battery. */
+  batteryAvoided?: number;
   /** Year view only: the previous year's bill for the same month, null when
    *  that month has no data. */
   previousYearBill?: number | null;
@@ -3138,7 +3225,15 @@ export interface BilanEnergy {
   gridHcWh: number;
   /** Self-consumed solar, each point clamped to its consumption. */
   solarWh: number;
-  /** Grid plus self-consumed solar. */
+  /** Spec 258: Wh the home battery gave the house. Absent without a battery. */
+  batteryWh?: number;
+  /** Spec 258: the part of the grid Wh that charged the battery, not in `consumedWh`. */
+  batteryFromGridWh?: number;
+  /** The same per tariff: `gridHpWh` less its own is what the house took at peak. */
+  batteryFromGridHpWh?: number;
+  batteryFromGridHcWh?: number;
+  /** What the house used: grid plus self-consumed solar; with a battery, plus
+   *  what it gave and less what the grid put in it. */
   consumedWh: number;
 }
 
@@ -3209,6 +3304,9 @@ export interface EnergyBilanResponse {
   /** € that self-consumed solar would have cost at each point's price. */
   avoided: number;
   selfConsumedWh: number;
+  /** Spec 258: € the home battery saved, net of its charge from the grid; can be
+   *  negative. Absent without a battery. */
+  batteryAvoided?: number;
   points: BilanPoint[];
   comparison: BilanComparison | null;
   /** Empty without sub-meters. */
@@ -3399,6 +3497,8 @@ export interface EvChargeSession {
   energyWh: number;
   gridHpWh: number;
   gridHcWh: number;
+  /** Spec 258: from the home battery, priced 0. Absent when it gave nothing. */
+  batteryWh?: number;
   solarWh: number;
   /** € per part; null when no tariff was configured. */
   costHpEur: number | null;
@@ -3440,6 +3540,8 @@ export interface EvVehicleMonthSummary {
   energyWh: number;
   gridHpWh: number;
   gridHcWh: number;
+  /** Spec 258: from the home battery, priced 0. Absent when it gave nothing. */
+  batteryWh?: number;
   solarWh: number;
   costHpEur: number | null;
   costHcEur: number | null;

@@ -31,14 +31,10 @@ function isAbnormalStatus(status: string): boolean {
  * compact control then draws nothing at all).
  */
 export function WaterValveFlow({ equipment }: { equipment: EquipmentWithDetails }) {
-  const stateBinding = findDataByCategory(equipment.dataBindings, ["light_state"], ["state"]);
+  const stateBinding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
   const flowBinding = equipment.dataBindings.find((b) => b.alias === "flow");
   const isOn = stateBinding?.value === true || stateBinding?.value === "ON";
-  const hasStateOrder = !!findOrderByCategory(
-    equipment.orderBindings,
-    ["valve_toggle", "light_toggle"],
-    ["state"],
-  );
+  const hasStateOrder = !!findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
   const flow = flowBinding && typeof flowBinding.value === "number" ? flowBinding.value : null;
   if (!hasStateOrder || flow === null || !isOn) return null;
   return <FlowReading flow={flow} />;
@@ -65,9 +61,8 @@ export function WaterValveControl({
   const [duration, setDuration] = useState(10);
 
   // Category-first resolvers — alias falls back for legacy / manually-bound
-  // valves (spec 110). SONOFF SWV exposes state under `light_state` due to a
-  // z2m mis-classification; we accept it as fallback.
-  const stateBinding = findDataByCategory(equipment.dataBindings, ["light_state"], ["state"]);
+  // valves (spec 110).
+  const stateBinding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
   const flowBinding = equipment.dataBindings.find((b) => b.alias === "flow");
   const batteryBinding = findDataByCategory(equipment.dataBindings, ["battery"], ["battery"]);
   const statusBinding = equipment.dataBindings.find((b) => b.alias === "status");
@@ -91,7 +86,7 @@ export function WaterValveControl({
 
   const stateOrderBinding = findOrderByCategory(
     equipment.orderBindings,
-    ["valve_toggle", "light_toggle"],
+    ["toggle_power"],
     ["state"],
   );
   const hasStateOrder = !!stateOrderBinding;

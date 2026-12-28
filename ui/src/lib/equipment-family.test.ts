@@ -14,7 +14,7 @@ import {
 // Spec 208, FR1 — the grouping rule, as the maintainer approved it.
 const EXPECTED: Record<string, EquipmentType[]> = {
   lighting: ["light_onoff", "light_dimmable", "light_color"],
-  openings: ["shutter", "awning", "door", "gate", "pool_cover"],
+  openings: ["shutter", "awning", "door", "window", "gate", "pool_cover"],
   climate: ["thermostat", "heater", "vmc"],
   water: ["water_valve", "pool_pump", "pool_heat_pump", "water_heater"],
   energy: [
@@ -25,6 +25,7 @@ const EXPECTED: Record<string, EquipmentType[]> = {
     "ups",
     "ev_charger",
     "electric_vehicle",
+    "home_battery",
   ],
   sensors: ["sensor", "weather", "weather_forecast", "camera"],
   media: ["media_player"],

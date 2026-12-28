@@ -113,7 +113,7 @@ export function groupOf(s: Pick<ZoneHistorySeries, "category" | "equipmentType">
       return "presence";
     case "pilot_wire_mode":
       return "heating";
-    case "light_state":
+    case "on_off_state":
       return s.equipmentType === "heater" ? "heating" : "lights";
     case "contact_door":
     case "contact_window":

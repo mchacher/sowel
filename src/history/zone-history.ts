@@ -31,7 +31,7 @@ export const ZONE_HISTORY_CATEGORIES: ReadonlySet<DataCategory> = new Set<DataCa
   "co2",
   "power",
   "motion",
-  "light_state",
+  "on_off_state",
   "pilot_wire_mode",
   "contact_door",
   "contact_window",
@@ -52,7 +52,7 @@ export interface SelectedBinding {
 }
 
 /**
- * `light_state` belongs to the sheet only on lights (Lights) and relay heaters
+ * `on_off_state` belongs to the sheet only on lights (Lights) and relay heaters
  * (Heating). A pilot-wire heater's mode is its `pilot_wire_mode`; its on/off
  * `state`, if any, does not mean comfort or eco (spec 217) and is left out.
  */
@@ -88,7 +88,7 @@ function feedsSheet(equipment: EquipmentWithDetails, binding: DataBindingWithVal
   // aggregation skips it whole, its indoor module included.
   if (equipment.type === "weather") return false;
   if (!ZONE_HISTORY_CATEGORIES.has(binding.category)) return false;
-  if (binding.category === "light_state" && !keepsLightState(equipment)) return false;
+  if (binding.category === "on_off_state" && !keepsLightState(equipment)) return false;
   if (
     binding.category === "power" &&
     !isSubmeterEquipment(equipment.type, equipment.dataBindings)

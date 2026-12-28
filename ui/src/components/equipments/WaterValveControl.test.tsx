@@ -27,7 +27,7 @@ function valve(key: string): EquipmentWithDetails {
         deviceName: "Relay",
         key,
         type: "enum",
-        category: "valve_toggle",
+        category: "toggle_power",
         enumValues: ["ON", "OFF"],
       },
     ] as EquipmentWithDetails["orderBindings"],
@@ -50,7 +50,7 @@ describe("WaterValveControl — offline (#1585)", () => {
       ...valve("state"),
       status,
       dataBindings: [
-        { id: "s", alias: "state", category: "light_state", value },
+        { id: "s", alias: "state", category: "on_off_state", value },
         { id: "f", alias: "flow", category: "generic", value: 1.2 },
       ],
     }) as unknown as EquipmentWithDetails;

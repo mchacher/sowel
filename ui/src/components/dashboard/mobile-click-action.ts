@@ -2,9 +2,8 @@ import type { TFunction } from "i18next";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { isCycleMachine } from "../../lib/cycle-machine-contract";
-import { isMeteringPlug } from "../../lib/metering";
 import { gateNeedsConfirm } from "./gate-confirm";
-import { needsDetailSheet } from "./widget-utils";
+import { needsDetailSheet, tileOpensPanel } from "./widget-utils";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 
 /**
@@ -72,8 +71,7 @@ function clickActionOf(
 
   // Complex widgets → open detail sheet
   if (needsDetailSheet(type)) return sheet(onOpenDetail);
-  // Spec 255: what a metering plug feeds must not be cut by a tap meant to look.
-  if (isMeteringPlug(equipment)) return sheet(onOpenDetail);
+  if (tileOpensPanel(equipment)) return sheet(onOpenDetail);
 
   // Spec 149 — migrated types: the direct-tap toggle comes from the
   // presentation descriptor, the same source the desktop button uses, so the
@@ -125,11 +123,7 @@ function clickActionOf(
     // Spec 196 — the desktop tile already refuses a disabled light; the phone
     // used to toggle it anyway.
     if (!equipment.enabled) return undefined;
-    const mainRaw = findOrderByCategory(
-      equipment.orderBindings,
-      ["light_toggle", "pool_pump_toggle", "valve_toggle", "toggle_power"],
-      ["state"],
-    );
+    const mainRaw = findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
     // Spec 152 — a water heater on permanent mains carries only a "solar"
     // channel; with no main on/off, the single mobile tap toggles solar. When
     // both exist, main wins (solar is managed from the detail sheet).
@@ -141,7 +135,7 @@ function clickActionOf(
         ? chosenRaw
         : undefined;
     if (stateBinding) {
-      const stateCategory = usingSolar ? "solar_state" : "light_state";
+      const stateCategory = usingSolar ? "solar_state" : "on_off_state";
       const dataBinding = equipment.dataBindings.find((db) => db.category === stateCategory);
       const isOn = dataBinding
         ? dataBinding.value === true || dataBinding.value === "ON" || dataBinding.value === 1

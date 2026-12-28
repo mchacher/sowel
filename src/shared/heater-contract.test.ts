@@ -8,7 +8,7 @@ import {
   zoneHeaterModes,
 } from "./heater-contract.js";
 
-const relay = (value: unknown) => ({ alias: "state", category: "light_state", value });
+const relay = (value: unknown) => ({ alias: "state", category: "on_off_state", value });
 const mode = (value: unknown) => ({
   alias: "pilot_wire_mode",
   category: "pilot_wire_mode",
@@ -85,14 +85,14 @@ describe("pilotWireBindingKeys (spec 217)", () => {
     expect(
       pilotWireBindingKeys(
         [
-          { key: "state", category: "light_state" },
+          { key: "state", category: "on_off_state" },
           { key: "temperature", category: "temperature" },
           { key: "power", category: "power" },
           { key: "energy", category: "energy" },
           { key: "pilot_wire_mode", category: "pilot_wire_mode" },
         ],
         [
-          { key: "state", category: "light_toggle" },
+          { key: "state", category: "toggle_power" },
           { key: "power_on_behavior" },
           { key: "pilot_wire_mode", category: "set_pilot_wire_mode" },
         ],
@@ -101,7 +101,7 @@ describe("pilotWireBindingKeys (spec 217)", () => {
   });
 
   it("is null for a relay", () => {
-    expect(pilotWireBindingKeys([{ key: "state", category: "light_state" }], [])).toBeNull();
+    expect(pilotWireBindingKeys([{ key: "state", category: "on_off_state" }], [])).toBeNull();
   });
 });
 
@@ -112,7 +112,7 @@ describe("heaterModeOrder (spec 218)", () => {
   });
   const toggle = (enumValues?: string[]) => ({
     alias: "state",
-    category: "light_toggle",
+    category: "toggle_power",
     enumValues,
   });
 
@@ -167,7 +167,7 @@ describe("heaterModeOrder (spec 218)", () => {
 describe("zoneHeaterModes (spec 218)", () => {
   const relayHeater = (value: unknown) => ({
     data: [relay(value)],
-    orders: [{ alias: "state", category: "light_toggle" }],
+    orders: [{ alias: "state", category: "toggle_power" }],
   });
   const pilotHeater = (value: unknown, enumValues?: string[]) => ({
     data: [mode(value)],

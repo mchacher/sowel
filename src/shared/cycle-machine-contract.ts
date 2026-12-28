@@ -48,9 +48,13 @@ export type CyclePhase = (typeof CYCLE_PHASE_VALUES)[number];
 /** `appliance_door`. Not `contact_door`: a zone would count it as an open door. */
 export const APPLIANCE_DOOR_VALUES = ["open", "closed"] as const;
 
+/** Alias of the machine's own on/off: `state` is what it is doing. */
+export const CYCLE_MACHINE_ON_ALIAS = "on";
+
 /** Category → contract alias, whatever the plugin calls its keys. */
 export const CYCLE_MACHINE_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
   appliance_state: "state",
+  on_off_state: CYCLE_MACHINE_ON_ALIAS,
   cycle_phase: "phase",
   cycle_progress: "progress",
   cycle_remaining_time: "remaining_time",
@@ -74,32 +78,31 @@ export const CYCLE_MACHINE_CATEGORIES = [
 
 /**
  * What gets bound on such a machine, from the UI and from the API alike. Not a
- * plug's relay reading: under the alias `state` it would keep a recipe from
- * publishing the machine's own. And no order at all, whatever the device
+ * plug's relay reading: the machine's on/off is its own (`isCycleMachineDevice`).
+ * And no order at all, whatever the device
  * offers: nobody should cut a machine from its tile or from a mode.
  */
 export const CYCLE_MACHINE_DATA_CATEGORIES: readonly DataCategory[] = [
   ...CYCLE_MACHINE_CATEGORIES,
+  "on_off_state",
   "generic",
   "energy",
   "power",
 ];
 
-/**
- * Alias of the on/off reading some devices file as `power` (a SmartThings
- * washer). `power` is watts, from the machine or from a plug: the boolean must
- * not take that alias, or metering reads `true` for a wattage (the spec 176
- * clash on thermostats).
- */
-export const CYCLE_MACHINE_ON_ALIAS = "on";
-
 /** The contract alias of a point, `undefined` for one the contract does not name. */
-export function cycleMachineAlias(category: string, valueType?: string): string | undefined {
-  if (category === "power" && valueType === "boolean") return CYCLE_MACHINE_ON_ALIAS;
+export function cycleMachineAlias(category: string): string | undefined {
   return CYCLE_MACHINE_CATEGORY_ALIASES[category];
 }
 
 /** The equipment types that follow this contract. */
 export function isCycleMachine(equipmentType: string): boolean {
   return equipmentType === "washing_machine" || equipmentType === "appliance";
+}
+
+/** Whether a device reports something only such a machine does: a plug does not. */
+export function isCycleMachineDevice(data: readonly { category?: string | null }[]): boolean {
+  return data.some((d) =>
+    (CYCLE_MACHINE_CATEGORIES as readonly string[]).includes(d.category ?? ""),
+  );
 }
