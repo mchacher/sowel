@@ -67,7 +67,7 @@ export class RecipeLoader {
    */
   async update(recipeId: string, opts: InstallOptions = {}): Promise<void> {
     // Spec 136: unconfirmed personal update probes before touching files.
-    await this.packageManager.probePersonalUpdate(recipeId, opts);
+    await this.packageManager.checkUpdate(recipeId, opts);
     const newManifest = await this.packageManager.updateFiles(recipeId, opts);
     // A disabled package gets its new files, and runs nothing until enabled.
     if (!this.packageManager.getById(recipeId)?.enabled) return;

@@ -35,6 +35,7 @@ import {
   CommunityPluginConfirmationRequiredError,
   PersonalPluginConfirmationRequiredError,
   RegistryEntryInvalidError,
+  SowelTooOldError,
   SymlinkInTarballError,
   isOfficial,
   isRecipeCategory,
@@ -179,6 +180,12 @@ export class PackageManager {
   isCompatible(sowelVersion?: string): boolean {
     if (!sowelVersion) return true; // No constraint = compatible
     return satisfiesMinVersion(this.getCurrentVersion(), sowelVersion);
+  }
+
+  /** Refuse a package version that asks for a newer Sowel than this one. */
+  private assertCompatible({ id, sowelVersion }: { id: string; sowelVersion?: string }): void {
+    if (!sowelVersion || this.isCompatible(sowelVersion)) return;
+    throw new SowelTooOldError(id, sowelVersion, this.getCurrentVersion());
   }
 
   /** Ensure plugins directory exists */
@@ -541,11 +548,7 @@ export class PackageManager {
           `Package id "${manifest.id}" shadows a plugin registry entry; rename the plugin id`,
         );
       }
-      if (!this.isCompatible(manifest.sowelVersion)) {
-        throw new Error(
-          `Package "${manifest.id}" requires Sowel >= ${manifest.sowelVersion} (current: ${this.getCurrentVersion()})`,
-        );
-      }
+      this.assertCompatible(manifest);
       const existing = this.stmts.getById.get(manifest.id) as PackageRow | undefined;
       if (existing) {
         throw new Error(`Package "${manifest.id}" is already installed`);
@@ -611,6 +614,7 @@ export class PackageManager {
         throw new RegistryEntryInvalidError(entry.id, "sha256");
       }
       this.assertOwnerAccepted(entry, installedRepo);
+      this.assertCompatible(entry);
       expectedSha256 = entry.sha256;
       logId = entry.id;
     } else {
@@ -639,6 +643,7 @@ export class PackageManager {
       }
 
       const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as PluginManifest;
+      this.assertCompatible(manifest);
 
       const pkgDir = this.getPackageDir(manifest.id);
       if (existsSync(pkgDir)) {
@@ -663,7 +668,7 @@ export class PackageManager {
    * Update — download new version, replace files, update DB.
    * Caller must stop/unload before calling and reload after.
    * Personal packages (spec 136) follow the TOFU re-confirmation flow;
-   * callers should run probePersonalUpdate() BEFORE unloading so an
+   * callers should run checkUpdate() BEFORE unloading so an
    * unconfirmed update never leaves the plugin stopped.
    */
   async updateFiles(packageId: string, opts: InstallOptions = {}): Promise<PluginManifest> {
@@ -694,6 +699,7 @@ export class PackageManager {
       throw new RegistryEntryInvalidError(entry.id, "sha256");
     }
     this.assertOwnerAccepted(entry, currentManifest.repo);
+    this.assertCompatible(entry);
 
     const tmpDir = this.makeTmpDir();
     try {
@@ -705,6 +711,8 @@ export class PackageManager {
       }
       const newManifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as PluginManifest;
       this.validateManifest(newManifest);
+      // The catalogue may lag behind the manifest of the release.
+      this.assertCompatible(newManifest);
 
       // Replace files
       const pkgDir = this.getPackageDir(packageId);
@@ -790,11 +798,7 @@ export class PackageManager {
           `Package manifest declares repo "${newManifest.repo}" but was updated from "${repo}"`,
         );
       }
-      if (!this.isCompatible(newManifest.sowelVersion)) {
-        throw new Error(
-          `Package "${newManifest.id}" requires Sowel >= ${newManifest.sowelVersion} (current: ${this.getCurrentVersion()})`,
-        );
-      }
+      this.assertCompatible(newManifest);
 
       const pkgDir = this.getPackageDir(row.id);
       if (existsSync(pkgDir)) {
@@ -825,17 +829,21 @@ export class PackageManager {
   }
 
   /**
-   * Preflight for personal-package updates (spec 136). No-op for
-   * registry packages or when `confirmed` is set. For an unconfirmed
+   * Checks to run BEFORE stopping a plugin to update it, so that a refusal
+   * leaves the running instance untouched. A registry package must not ask
+   * for a newer Sowel (#1654). For an unconfirmed (spec 136)
    * personal update whose latest tarball differs from the pinned hash,
-   * throws PersonalPluginConfirmationRequiredError — callers run this
-   * BEFORE stopping the plugin so the running instance is untouched
-   * while the user decides.
+   * throws PersonalPluginConfirmationRequiredError while the user decides.
    */
-  async probePersonalUpdate(packageId: string, opts: InstallOptions = {}): Promise<void> {
-    if (opts.confirmed) return;
+  async checkUpdate(packageId: string, opts: InstallOptions = {}): Promise<void> {
     const row = this.stmts.getById.get(packageId) as PackageRow | undefined;
-    if (!row || row.source !== "personal") return;
+    if (!row) return;
+    if (row.source !== "personal") {
+      const entry = this.findEntryById(packageId);
+      if (entry) this.assertCompatible(entry);
+      return;
+    }
+    if (opts.confirmed) return;
 
     const manifest = JSON.parse(row.manifest) as PluginManifest;
     const repo = manifest.repo;
@@ -922,6 +930,9 @@ export class PackageManager {
    * downgrade to a version the user already skipped.
    */
   getAvailableUpdateFor(pkg: InstalledPackage): string | undefined {
+    // An update this Sowel cannot run is offered once Sowel itself is updated (#1654).
+    const entry = pkg.source === "personal" ? undefined : this.findEntryById(pkg.manifest.id);
+    if (entry && !this.isCompatible(entry.sowelVersion)) return undefined;
     const latest = this.getLatestVersionFor(pkg);
     return latest && isNewerVersion(latest, pkg.manifest.version) ? latest : undefined;
   }
