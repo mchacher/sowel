@@ -408,18 +408,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   },
   {
     issue: "#1642",
-    today:
-      "An ESPHome relay sends its state without a category: it is bound under the device's own name, so every surface shows it off and can only switch it on.",
-    expected: "The reading beside the order is bound as `state`.",
-    uiPlans: {
-      "ESPHome relay": {
-        data: ["rele_pompa <- esphomeSwitch.rele_pompa (generic)"],
-        orders: ["state <- esphomeSwitch.rele_pompa (toggle_power)"],
-      },
-    },
-  },
-  {
-    issue: "#1642",
     today: "A relay and a metering clamp chosen together: the clamp is dropped without a word.",
     expected: "The clamp's power is bound.",
     uiPlans: {

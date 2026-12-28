@@ -8,29 +8,29 @@ import {
 } from "./binding-plan.js";
 import type { DeviceData, DeviceOrder, EquipmentType } from "./types.js";
 
-/** A made-up device: `key: category` for each reading and order. */
+/**
+ * A made-up device, `key: category of its order`. An on/off order is a yes/no,
+ * the others are numbers; each has its reading, without a category or as given.
+ */
 const device = (
   points: Record<string, string | undefined>,
-  only: { data?: string[]; orders?: string[] } = {},
+  reading: object = {},
 ): PlannableDevice => {
-  const isOnOff = (key: string) => !key.includes("brightness") && !key.includes("setting");
-  const rows = (kind: "data" | "orders") =>
-    Object.keys(points)
-      .filter((key) => only[kind]?.includes(key) ?? true)
-      .map((key) => ({ id: `${kind}/${key}`, key }));
+  const rows = Object.entries(points).map(([key, category]) => ({
+    key,
+    category,
+    type: category === "toggle_power" ? "boolean" : "number",
+  }));
   return {
     id: "module",
     name: "Module",
-    data: rows("data").map((r) => ({
+    data: rows.map((r) => ({
       ...r,
-      type: isOnOff(r.key) ? "boolean" : "number",
-      category: isOnOff(r.key) ? "on_off_state" : "generic",
+      id: `data/${r.key}`,
+      category: "generic",
+      ...reading,
     })) as unknown as DeviceData[],
-    orders: rows("orders").map((r) => ({
-      ...r,
-      type: isOnOff(r.key) ? "boolean" : "number",
-      category: points[r.key],
-    })) as unknown as DeviceOrder[],
+    orders: rows.map((r) => ({ ...r, id: `order/${r.key}` })) as unknown as DeviceOrder[],
   };
 };
 
@@ -148,5 +148,29 @@ describe("a heater or a valve on a relay", () => {
     const relay = { ...wire.orders[0]!, id: "relay", key: "power1", category: "toggle_power" };
     const withRelay = { ...wire, orders: [...wire.orders, relay as DeviceOrder] };
     expect(orders("heater", withRelay)).toEqual(orders("heater", wire));
+  });
+});
+
+describe("the reading beside an on/off order, without a category", () => {
+  const relay = { rele: "toggle_power" };
+  const readings = (type: EquipmentType, d: PlannableDevice): string[] =>
+    computeBindingPlan([d], type)
+      .filter((p) => p.kind === "data")
+      .map((p) => `${p.alias} <- ${p.key}`);
+
+  it.each(["light_onoff", "light_dimmable", "switch", "water_heater", "pool_pump"] as const)(
+    "%s: is its state",
+    (type) => expect(readings(type, device(relay))).toEqual(["state <- rele"]),
+  );
+
+  it("is its state as an ON/OFF enum, not as anything else", () => {
+    const words = (enumValues: string[]) => device(relay, { type: "enum", enumValues });
+    expect(readings("switch", words(["ON", "OFF"]))).toEqual(["state <- rele"]);
+    expect(readings("switch", words(["ON", "OFF", "FAULT"]))).toEqual(["rele <- rele"]);
+    expect(readings("switch", device(relay, { type: "text" }))).toEqual(["rele <- rele"]);
+  });
+
+  it("is never the state of a gate", () => {
+    expect(readings("gate", device(relay))).toEqual([]);
   });
 });

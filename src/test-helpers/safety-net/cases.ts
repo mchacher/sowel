@@ -434,7 +434,7 @@ export const CASES: readonly NetCase[] = [
     type: "switch",
     devices: ["esphomeSwitch"],
     bindings: {
-      data: ["rele_pompa <- esphomeSwitch.rele_pompa (generic)"],
+      data: ["state <- esphomeSwitch.rele_pompa (generic)"],
       orders: ["state <- esphomeSwitch.rele_pompa (toggle_power)"],
     },
   },
@@ -1897,6 +1897,14 @@ export const INSTALLED: readonly NetEquipment[] = [
     name: "water valve on a relay, bound before 1.109",
     type: "water_valve",
     bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+  },
+  {
+    name: "ESPHome relay, bound before 1.109",
+    type: "switch",
+    bindings: {
+      data: ["rele_pompa <- esphomeSwitch.rele_pompa (generic)"],
+      orders: ["state <- esphomeSwitch.rele_pompa (toggle_power)"],
+    },
   },
 ];
 

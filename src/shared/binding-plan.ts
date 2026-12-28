@@ -13,6 +13,7 @@ import {
   CANDIDATE_BASED_TYPES,
   computeBindingCandidates,
   isDoorEndStateData,
+  isUncategorisedOnOff,
   onOffOfBrightness,
 } from "./binding-candidates.js";
 import {
@@ -675,7 +676,7 @@ export function computeBindingPlan(
           device,
           data,
           vmcAlias?.[data.key] ??
-            (doorWord
+            (doorWord || isUncategorisedOnOff(data, equipmentType, chosen.id)
               ? "state"
               : isChannelBrightness(data.key)
                 ? "brightness"

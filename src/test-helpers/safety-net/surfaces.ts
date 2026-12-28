@@ -637,7 +637,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Plug or relay | Controls | Off | Energy | Electrical metering | Power | 0 | W | Voltage | 230 | V | Current | 0 | A >> Off: state="ON"',
     ],
   },
-  "ESPHome relay": { like: "first channel of a Tasmota" },
+  "ESPHome relay": { like: "relay with a metering clamp" },
+  "ESPHome relay, bound before 1.109": { like: "first channel of a Tasmota" },
   "motion sensor": {
     tile: ["120 lx | Detected | 1 s", "40 lx | Clear"],
     phone: ["120 lx – Detected | , open details", "40 lx – Clear | , open details"],

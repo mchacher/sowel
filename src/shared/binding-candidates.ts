@@ -129,10 +129,38 @@ const HOME_BATTERY_DATA: ReadonlySet<string> = new Set([
 const ONOFF_TOKENS = new Set(["ON", "OFF", "TOGGLE"]);
 const OPEN_CLOSE_STOP_TOKENS = new Set(["OPEN", "CLOSE", "CLOSED", "STOP"]);
 
-function isOnOffEnum(order: CandidateOrder): boolean {
-  if (order.type !== "enum") return false;
-  if (!order.enumValues || order.enumValues.length === 0) return false;
-  return order.enumValues.every((v) => typeof v === "string" && ONOFF_TOKENS.has(v.toUpperCase()));
+function isOnOffEnum(point: Pick<CandidateOrder, "enumValues"> & { type?: DataType }): boolean {
+  if (point.type !== "enum") return false;
+  if (!point.enumValues || point.enumValues.length === 0) return false;
+  return point.enumValues.every((v) => typeof v === "string" && ONOFF_TOKENS.has(v.toUpperCase()));
+}
+
+/** Types whose channel is one on/off command, and its id the key of that command. */
+const ON_OFF_CHANNEL_TYPES: ReadonlySet<string> = new Set<EquipmentType>([
+  "light_onoff",
+  "light_dimmable",
+  "light_color",
+  "switch",
+  "water_heater",
+  "pool_pump",
+]);
+
+/**
+ * Spec 267 — the state of a relay whose plugin gives it no category (ESPHome):
+ * a yes/no reading with the very key of the on/off command. A gate is not
+ * concerned, its state is worked out from its contacts.
+ */
+export function isUncategorisedOnOff(
+  data: CandidateData,
+  equipmentType: string,
+  channelId: string,
+): boolean {
+  return (
+    ON_OFF_CHANNEL_TYPES.has(equipmentType) &&
+    data.key === channelId &&
+    data.category === "generic" &&
+    (data.type === "boolean" || isOnOffEnum(data))
+  );
 }
 
 /**

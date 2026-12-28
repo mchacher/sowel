@@ -668,6 +668,20 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 95 W, no energy derived",
   },
   "ESPHome relay": {
+    orders: [
+      'state="OFF" -> esphomeSwitch.rele_pompa="OFF"',
+      'state="ON" -> esphomeSwitch.rele_pompa="ON"',
+    ],
+    intents: [
+      'turn_on -> esphomeSwitch.rele_pompa="ON"',
+      'turn_off -> esphomeSwitch.rele_pompa="OFF"',
+      'toggle -> esphomeSwitch.rele_pompa="OFF" when on, esphomeSwitch.rele_pompa="ON" when off',
+    ],
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "ESPHome relay, bound before 1.109": {
     orders: ['state="ON" -> esphomeSwitch.rele_pompa="ON"'],
     intents: [
       'turn_on -> esphomeSwitch.rele_pompa="ON"',
