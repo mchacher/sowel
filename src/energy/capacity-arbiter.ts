@@ -538,15 +538,11 @@ export class CapacityArbiter {
       this.lastMeterAt = null;
     }
     if (this.meterId) {
-      // Re-derive the alias whenever the current one is not (yet) a real
-      // binding: the meter's `power` binding may appear after boot (device
-      // discovered late), and defaulting to "power" forever would leave the
-      // arbiter silently `degraded` if the true alias differs.
+      // Derived again each time: the meter's `power` binding may appear after
+      // boot (device discovered late, or a half-hour average bound first), and
+      // a stale alias would leave the arbiter silently `degraded`.
       const bindings = this.equipments.getDataBindingsWithValues(this.meterId);
-      const known = this.meterAlias && bindings.some((b) => b.alias === this.meterAlias);
-      if (!known) {
-        this.meterAlias = livePowerBindingOf(bindings)?.alias ?? "power";
-      }
+      this.meterAlias = livePowerBindingOf(bindings)?.alias ?? "power";
     }
   }
 

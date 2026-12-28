@@ -34,10 +34,10 @@ describe("GateControl", () => {
   });
 
   // #1621 — the row's button sent null, resolved to the first value of the list.
-  const multi = (state: string | null) => {
+  const multi = (state: string | null, enumValues = ["OPEN", "CLOSE", "STOP"]) => {
     const g = gate(state);
     g.orderBindings = [
-      { ...g.orderBindings[0], type: "enum", enumValues: ["OPEN", "CLOSE", "STOP"] },
+      { ...g.orderBindings[0], type: "enum", enumValues },
     ] as EquipmentWithDetails["orderBindings"];
     return g;
   };
@@ -58,6 +58,22 @@ describe("GateControl", () => {
     await userEvent.click(screen.getByRole("button"));
     expect(onExecuteOrder).not.toHaveBeenCalled();
   });
+
+  it.each(["open", "closed", null])(
+    "compact, gate on an ON / OFF relay at %s: still sends the impulse",
+    async (state) => {
+      const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+      render(
+        <GateControl
+          equipment={multi(state, ["ON", "OFF"])}
+          onExecuteOrder={onExecuteOrder}
+          compact
+        />,
+      );
+      await userEvent.click(screen.getByRole("button"));
+      expect(onExecuteOrder).toHaveBeenCalledWith("relay", null);
+    },
+  );
 
   it("compact, impulse gate: still sends the impulse, whatever the state", async () => {
     const onExecuteOrder = vi.fn().mockResolvedValue(undefined);

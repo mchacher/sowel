@@ -72,8 +72,11 @@ export function GateControl({
   };
   // One button in a row: with open / close / stop it sends the action it announces,
   // read from the state, and none while the state is unknown (#1621). The gate's
-  // page and tile have one button per action.
-  const multiAction = enumValues.length > 1;
+  // page and tile have one button per action. A relay (ON / OFF) names no
+  // direction: it stays an impulse.
+  const multiAction =
+    enumValues.length > 1 &&
+    enumValues.some((v) => ["open", "close"].includes(gateActionOf(v, gateState)));
   const compactAction = gateActionOf(null, gateState);
   const compactValue = multiAction
     ? enumValues.find(
