@@ -37,12 +37,13 @@ interface Device {
   name: string; // User-editable display name
   manufacturer?: string;
   model?: string;
-  ieeeAddress?: string; // Hardware address (Zigbee IEEE, MAC, etc.)
+  ieeeAddress?: string; // Hardware address; in the form 0x + 16 hex digits it identifies the device across a rename (spec 265)
   zoneId: string | null; // Optional placement (used by integrations for context)
   source: DeviceSource;
   status: DeviceStatus;
   powerSource: PowerSource; // Spec 143
   lastSeen: string | null; // ISO 8601
+  missingSince?: string; // Spec 265: its integration no longer announces it; kept for the equipments that use it
   annexId?: string; // Spec 230: an annex's device (integrationId "solite"); read-only
   measuresOnly?: boolean; // Spec 263: readings used, commands never bound; absent when off
   rawExpose?: unknown; // Raw plugin-specific metadata
@@ -52,6 +53,10 @@ interface Device {
 ```
 
 The pair `(integrationId, sourceDeviceId)` is unique across all devices and is the natural key used by plugins on rediscovery.
+
+**A device keeps its identity (spec 265).** When a device is announced under a new `sourceDeviceId` with the Zigbee address and the model of a device already known, and the former `sourceDeviceId` is gone from the integration, it is the same device: the row takes the new `sourceDeviceId` and keeps its id, its data, its orders and its bindings. Its name follows only when nobody changed it in Sowel. Two devices announced together are never merged, whatever their address. When the former `sourceDeviceId` now belongs to another device, or was already gone, the change is immediate. Otherwise it waits for `removeStaleDevices()`, and `renamed_from` keeps the link until then, across a restart.
+
+**A device that disappears** from its integration is deleted when no equipment uses it. Otherwise it stays, `offline`, with `missingSince`. Orders to it are refused, with the alarm of an offline device, and the last one is sent again if it is back within the hour. The values and statuses still received for it are ignored, until its integration announces it again.
 
 ### 2 DeviceData
 
@@ -65,6 +70,7 @@ interface DeviceData {
   value: unknown;
   unit?: string;
   lastUpdated: string | null;
+  missing?: true; // Spec 265: not announced by the device for a day, kept because an equipment uses it
 }
 ```
 
@@ -279,6 +285,10 @@ CREATE TABLE devices (
   status TEXT NOT NULL DEFAULT 'unknown',
   power_source TEXT NOT NULL DEFAULT 'unknown',  -- spec 143
   last_seen DATETIME,
+  missing_since TEXT,          -- spec 265: set while the integration no longer announces it
+  renamed_from TEXT,           -- spec 265: the device this one may be, until its integration settles it
+  settled_source_id TEXT,      -- spec 265: its source id before a rename its integration has not settled yet
+  announced_at INTEGER,        -- spec 265: last announcement, in ms
   raw_expose JSON,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -299,6 +309,7 @@ CREATE TABLE device_data (
   last_updated DATETIME,
   last_changed TEXT,
   enum_values JSON,
+  announcement TEXT,           -- spec 265: 'announced', the date since when it is not, 'reports' (a value never announced), NULL not known
   UNIQUE(device_id, key)
 );
 
@@ -325,6 +336,7 @@ CREATE TABLE device_orders (
   max_value REAL,
   enum_values JSON,
   unit TEXT,
+  announcement TEXT,           -- spec 265: as in device_data
   -- Legacy columns kept for backward compatibility (ignored at runtime):
   mqtt_set_topic TEXT,
   payload_key TEXT,

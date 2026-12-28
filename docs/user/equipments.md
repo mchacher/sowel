@@ -405,6 +405,16 @@ This rebuilds the bindings from scratch, so custom aliases and per-binding
 historization settings are lost. To pick up new values without losing them,
 use **Add missing bindings** below.
 
+### When a device is renamed or disappears { #device-gone }
+
+**Renamed in Zigbee2MQTT**, a device keeps its equipments, its history and its place in the recipes. It takes its new name in Sowel too, unless you gave it one of your own there.
+
+**Disabled, removed or no longer listed** by its integration, a device used by an equipment is not deleted. It shows offline, and so does its equipment. When it comes back, everything is as you left it. If it is gone for good, use **Change device** on its equipment, or delete the device from its page. A device no equipment uses is deleted at once.
+
+**Replaced by another Zigbee device of the same kind**, remove the old one from Zigbee2MQTT, then give the new one the same name, before you use it in Sowel: it takes over the equipments of the old one. If the old one is still listed under another name, it keeps the equipments, and you have to bind them again by hand.
+
+After an update, a device may stop providing a value or a command. In the **Bindings** section, the binding is marked « No longer announced by the device » after a day, and the count next to the title says how many are without a source. Remove the binding, or add the value that replaces it.
+
 ### Adding missing bindings
 
 A plugin update can start publishing values a device did not report before. Those values reach the device, but an equipment bound before they existed does not pick them up on its own.

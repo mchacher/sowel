@@ -142,6 +142,8 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 | `GET`    | `/api/v1/devices/battery-alerts` | Alertes de batterie faible actives (spec 143). Liste de `BatteryAlert`.                                                                                                                                                                                                                                   |
 | `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                                                                                                                                                                                                                                       |
 
+Un device que son intégration n'annonce plus est gardé, `offline`, tant qu'un équipement s'en sert : il porte alors `missingSince` (ISO 8601). Une donnée ou un ordre que le device n'annonce plus depuis un jour porte `missing: true` (spec 265).
+
 ---
 
 ## Equipments
@@ -305,6 +307,15 @@ L'adresse ne quitte jamais le serveur, quel que soit le rôle : chez certains fa
 | `GET`   | `/api/v1/equipments/:id/camera/stream/segment?u=<ref>` | Segment ou sous-manifeste. `u` est la référence opaque écrite dans le manifeste : 400 pour toute autre valeur, ou pour une référence d'avant un redémarrage de Sowel. 403 si elle ne mène pas à la même origine que `camera_stream_url`.                                                                  |
 
 `404` si l'équipement n'existe pas ou si la donnée n'y est pas liée, `400` si ce n'est pas une caméra, `409` si elle est hors ligne ou n'a pas encore d'adresse, `502` si l'image n'a pas pu être récupérée.
+
+### Les liaisons sans rien derrière (spec 265)
+
+Une entrée de `dataBindings[]` ou de `orderBindings[]` porte `missing` quand ce à quoi elle est liée n'est plus annoncé :
+
+- `"device"` : l'intégration n'annonce plus le device. Il est `offline`, et un ordre vers lui échoue avec `Device "…" is no longer announced by its integration`. Il lève l'alarme d'un device hors ligne, et n'est jamais renvoyé à son retour.
+- `"key"` : le device n'annonce plus cette valeur ou cet ordre depuis un jour, et la valeur n'est pas arrivée depuis. La liaison marche comme avant : une valeur qui arrive est prise, un ordre est envoyé.
+
+Le champ est absent le reste du temps.
 
 ### Le rôle submeter (`?role=submeter`)
 

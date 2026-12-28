@@ -210,7 +210,7 @@ zigbee2mqtt, zigbee2mqtt_annex
 The first network keeps its device names as-is. Devices of the following networks are prefixed with their base topic — `zigbee2mqtt_annex/kitchen_lamp` — so that two networks can host the same friendly name without their devices merging in Sowel.
 
 !!! warning "The order of the list is part of the device identity"
-Device identifiers derive from this list. Reordering it, or renaming a base topic, orphans the affected devices and drops their equipment bindings. Append new networks at the end.
+Device identifiers derive from this list. Reordering it, or renaming a base topic, makes Sowel take the affected devices for new ones: their equipments stay linked to the former ones, shown offline, until you change their device. Append new networks at the end.
 
 If friendly names are known to be unique across all your networks, you can drop the prefix for a given network by suffixing its entry with a colon:
 

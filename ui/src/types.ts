@@ -249,6 +249,8 @@ export interface Device {
   status: DeviceStatus;
   powerSource?: PowerSource;
   lastSeen: string | null;
+  /** Spec 265 — since when its integration no longer announces it: kept for the equipments that use it. */
+  missingSince?: string;
   rawExpose?: unknown;
   /** Spec 230 — the annex whose box this device belongs to; read-only in Sowel. */
   annexId?: string;
@@ -267,6 +269,8 @@ export interface DeviceData {
   value: unknown;
   unit?: string;
   lastUpdated: string | null;
+  /** Spec 265 — no longer announced by the device, kept for the equipment that uses it. */
+  missing?: true;
 }
 
 export interface DeviceOrder {
@@ -282,6 +286,8 @@ export interface DeviceOrder {
   step?: number;
   enumValues?: string[];
   unit?: string;
+  /** Spec 265 — no longer announced by the device, kept for the equipment that uses it. */
+  missing?: true;
 }
 
 export interface DeviceWithDetails extends Device {
@@ -782,6 +788,7 @@ export interface DataBindingWithValue extends DataBinding {
    * window, never that there is no budget.
    */
   freshnessBudgetMs?: number;
+  missing?: MissingSource;
   /** Spec 258: on a home battery, the device this reading comes from is offline. */
   deviceOffline?: true;
   /** Spec 258: a home battery's power that the other meters contradict: it counts nowhere. */
@@ -790,6 +797,9 @@ export interface DataBindingWithValue extends DataBinding {
    *  the arbiter does without it. */
   suspect?: true;
 }
+
+/** Spec 265 — why nothing is behind a binding any more: the whole device is gone, or its key. */
+export type MissingSource = "device" | "key";
 
 export interface OrderBindingWithDetails extends OrderBinding {
   deviceId: string;
@@ -804,6 +814,7 @@ export interface OrderBindingWithDetails extends OrderBinding {
   step?: number;
   enumValues?: string[];
   unit?: string;
+  missing?: MissingSource;
 }
 
 /** A computed data value not backed by a device binding (e.g. energy cumuls). */

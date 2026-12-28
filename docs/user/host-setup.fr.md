@@ -210,7 +210,7 @@ zigbee2mqtt, zigbee2mqtt_annexe
 Le premier réseau conserve les noms d'appareils tels quels. Les appareils des réseaux suivants sont préfixés par leur base topic — `zigbee2mqtt_annexe/lampe_cuisine` — afin que deux réseaux puissent héberger le même nom sans que leurs appareils ne fusionnent dans Sowel.
 
 !!! warning "L'ordre de la liste fait partie de l'identité des appareils"
-Les identifiants d'appareils dérivent de cette liste. La réordonner, ou renommer un base topic, orpheline les appareils concernés et supprime leurs liaisons d'équipement. Ajoutez les nouveaux réseaux à la fin.
+Les identifiants d'appareils dérivent de cette liste. La réordonner, ou renommer un base topic, fait passer les appareils concernés pour des nouveaux : leurs équipements restent liés aux anciens, montrés hors ligne, jusqu'à ce que vous changiez leur device. Ajoutez les nouveaux réseaux à la fin.
 
 Si vous savez que les noms sont uniques sur l'ensemble de vos réseaux, vous pouvez supprimer le préfixe d'un réseau donné en terminant son entrée par deux-points :
 
