@@ -77,6 +77,14 @@ describe("phone tile", () => {
     );
   });
 
+  it("tells a smoke or leak alert before the readings (#1641)", () => {
+    const alerts = [sensor("s4", { smoke: true }), sensor("s5", { water_leak: true })];
+    expect(stateOf([...BOTH, ...alerts])).toBe(
+      "FloorSmoke, Water leak – 20.0° – 50% – Motion, open details",
+    );
+    expect(screen.getByText("Smoke, Water leak").className).toContain("text-error");
+  });
+
   it("shows no reading when every sensor is offline", () => {
     expect(stateOf([{ ...BOTH[1], status: "offline" }])).toBe("Floor, open details");
   });
@@ -101,6 +109,14 @@ describe("desktop tile", () => {
     expect(onOpenDetail).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: /^Floor.*Motion.*open details$/ }));
     expect(onOpenDetail).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells a smoke or leak alert in red, above the readings (#1641)", () => {
+    const alerts = [sensor("s4", { smoke: true }), sensor("s5", { water_leak: true })];
+    render(<ZoneWidget widget={WIDGET} zone={ZONE} equipments={[...BOTH, ...alerts]} />);
+    const smoke = screen.getByText("Smoke");
+    expect(smoke.className).toContain("text-error");
+    expect(smoke.parentElement?.textContent).toBe("SmokeWater leak20.0°50%Motion");
   });
 
   it("says nothing of motion without a motion sensor", () => {

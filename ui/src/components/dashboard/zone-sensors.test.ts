@@ -8,6 +8,28 @@ const sensor = (...values: unknown[]) =>
     dataBindings: values.map((value, i) => ({ alias: `motion_${i}`, category: "motion", value })),
   }) as unknown as EquipmentWithDetails;
 
+// #1641: the tile said nothing of a smoke or leak detector in alert.
+describe("the alerts of a room's sensors", () => {
+  const detector = (category: string, value: unknown, status = "online") =>
+    ({ status, dataBindings: [{ alias: category, category, value }] }) as never;
+
+  it("are the detectors in alert, smoke first", () => {
+    expect(
+      summarizeZoneSensors([detector("water_leak", true), detector("smoke", "ON")]).alerts,
+    ).toEqual(["smoke", "water_leak"]);
+  });
+
+  it("leave out a detector at rest, offline, or never heard from", () => {
+    expect(
+      summarizeZoneSensors([
+        detector("smoke", false),
+        detector("smoke", null),
+        detector("water_leak", true, "offline"),
+      ]).alerts,
+    ).toEqual([]);
+  });
+});
+
 // #1631: a room whose motion sensors were never heard from read "Calm".
 describe("the motion of a room's sensors", () => {
   it("is unknown while no sensor has reported", () => {

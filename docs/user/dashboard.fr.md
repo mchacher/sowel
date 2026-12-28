@@ -83,7 +83,7 @@ Affiche les données agrégées d'une zone entière. Vous choisissez quelle **fa
 
 Les widgets de zone vous donnent une vue d'ensemble rapide d'une pièce entière.
 
-Un widget **Capteurs** couvre la zone et ses sous-zones, et signale un mouvement dès qu'un de leurs capteurs en détecte un. Un capteur hors ligne ne compte ni dans les moyennes ni dans le statut de mouvement. Cliquez ou touchez-le pour ouvrir son panneau : les moyennes, puis une ligne par capteur avec ses propres mesures, pour qu'une pièce froide ne se cache pas derrière une pièce chaude. Une batterie faible est signalée sur la ligne de son capteur, et un capteur hors ligne affiche « Déconnecté » à la place de ses dernières mesures. Une ligne ouvre la fiche du capteur.
+Un widget **Capteurs** couvre la zone et ses sous-zones, et signale un mouvement dès qu'un de leurs capteurs en détecte un. Quand un détecteur de fumée ou de fuite est en alerte, la tuile le dit en premier, en rouge, avec le dessin de ce détecteur. Un capteur hors ligne ne compte ni dans les moyennes, ni dans le statut de mouvement, ni dans les alertes. Cliquez ou touchez-le pour ouvrir son panneau : les moyennes, puis une ligne par capteur avec ses propres mesures, pour qu'une pièce froide ne se cache pas derrière une pièce chaude. Une batterie faible est signalée sur la ligne de son capteur, et un capteur hors ligne affiche « Déconnecté » à la place de ses dernières mesures. Une ligne ouvre la fiche du capteur.
 
 ### Tuile de recette
 
