@@ -1975,6 +1975,7 @@
   "arbiter.gap.cooldown": "anti-cycle court",
   "arbiter.gap.unresponsive": "sans réponse",
   "arbiter.gap.override": "pilotage manuel",
+  "arbiter.gap.handover": "laisse la place",
   "arbiter.gap.deficit": "déficit",
   "arbiter.aside.available": "Surplus disponible",
   "arbiter.aside.import": "Import réseau",

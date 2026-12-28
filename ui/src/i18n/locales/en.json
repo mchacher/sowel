@@ -1975,6 +1975,7 @@
   "arbiter.gap.cooldown": "cooling down",
   "arbiter.gap.unresponsive": "unresponsive",
   "arbiter.gap.override": "manual override",
+  "arbiter.gap.handover": "giving way",
   "arbiter.gap.deficit": "deficit",
   "arbiter.aside.available": "Available surplus",
   "arbiter.aside.import": "Grid import",

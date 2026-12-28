@@ -62,6 +62,7 @@ const GAP_REASON_KEY: Record<string, string> = {
   "min-off-cooldown": "cooldown",
   unresponsive: "unresponsive",
   "override-active": "override",
+  handover: "handover",
 };
 
 /**
