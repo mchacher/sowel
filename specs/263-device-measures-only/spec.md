@@ -66,6 +66,7 @@ No switch, and the API refuses with the 409 every edit of such a device gets (sp
 - [x] Off by default; an existing installation does not change.
 - [x] A TV created with a plug in measures only gets the plug's measures and none of its commands, from the UI and from the API, whatever the order in which the devices are chosen.
 - [x] The equipment page no longer suggests the plug's commands.
+- [x] A TV in measures only beside a normal plug never takes the plug's relay for its own on/off, even when its readings are `generic`: its unbound commands still tell it from the plug.
 - [x] Turning it on with commands bound names the equipments, and removes these bindings only once confirmed.
 - [x] A plug in measures only is offered as an energy meter, not as a plug to switch.
 - [x] The choice survives a restart and a new discovery.

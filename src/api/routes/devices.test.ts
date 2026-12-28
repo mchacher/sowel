@@ -122,6 +122,17 @@ describe("PUT /devices/:id — measures only (spec 263)", () => {
     expect(setDeviceMeasuresOnly).toHaveBeenCalledWith("d-1", true, true);
   });
 
+  it("refuses a wrong name or zone before anything is written", async () => {
+    const { put, update, setDeviceMeasuresOnly } = await setup();
+    const change = { measuresOnly: true, removeOrderBindings: true };
+    for (const wrong of [{ name: null }, { name: {} }, { zoneId: {} }]) {
+      expect((await put({ ...change, ...wrong })).statusCode).toBe(400);
+    }
+    expect(setDeviceMeasuresOnly).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect((await put({ ...change, zoneId: null })).statusCode).toBe(200);
+  });
+
   it("names the equipments when it is refused, and writes nothing else", async () => {
     const users = [{ id: "e1", name: "TV" }];
     const { put, update } = await setup(users);
@@ -129,5 +140,28 @@ describe("PUT /devices/:id — measures only (spec 263)", () => {
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({ error: expect.any(String), equipments: users });
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /devices/suggest: measures only (spec 263)", () => {
+  it.each([
+    [undefined, "complete", ["R1"]],
+    [true, "state_only", []],
+  ])("measuresOnly %s: %s", async (measuresOnly, completeness, commandKeys) => {
+    const deps = makeDeps();
+    const gate = {
+      id: "g",
+      name: "Gate",
+      integrationId: "x",
+      measuresOnly,
+      data: [{ key: "contact", category: "contact_door" }],
+      orders: [{ key: "R1", category: "gate_trigger" }],
+    };
+    vi.spyOn(deps.deviceManager, "getAllWithData").mockReturnValue([gate] as never);
+    const app = Fastify({ logger: false });
+    registerDeviceRoutes(app, deps);
+    const res = await app.inject({ method: "GET", url: "/api/v1/devices/suggest?type=gate" });
+    expect(res.json()).toMatchObject([{ completeness, commandKeys }]);
+    await app.close();
   });
 });

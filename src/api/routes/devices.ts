@@ -15,6 +15,8 @@ import { maskPrivateReadings } from "../../shared/private-values.js";
 const updateDeviceBodySchema = {
   type: "object",
   properties: {
+    name: { type: "string" },
+    zoneId: { type: ["string", "null"] },
     measuresOnly: { type: "boolean" },
     removeOrderBindings: { type: "boolean" },
   },

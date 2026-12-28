@@ -298,6 +298,24 @@ describe("camera equipment type relevance (spec 133 default auto-binding split)"
     expect(isRelevantOrder("any_vendor_key", "camera", "trigger_camera_siren")).toBe(false);
   });
 
+  it("auto-binds the moves and the saved positions (spec 261)", () => {
+    for (const category of [
+      "move_camera",
+      "go_to_camera_preset",
+      "save_camera_preset",
+      "delete_camera_preset",
+      "set_camera_detection_enabled",
+    ] as const) {
+      expect(isRelevantOrder("any_vendor_key", "camera", category)).toBe(true);
+    }
+    expect(isRelevantData("camera_presets", "camera")).toBe(true);
+    expect(isRelevantData("camera_detection_enabled", "camera")).toBe(true);
+  });
+
+  it("binds move_camera on a camera only", () => {
+    expect(isRelevantOrder("any_vendor_key", "light_onoff", "move_camera")).toBe(false);
+  });
+
   it("without a category, falls back to the (empty) key whitelist — no accidental auto-bind", () => {
     expect(isRelevantOrder("monitoring", "camera")).toBe(false);
   });

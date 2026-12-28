@@ -241,6 +241,36 @@ describe("EquipmentManager", () => {
       expect(events.map((e) => e.type)).toEqual(["equipment.updated", "equipment.updated"]);
     });
 
+    // Its readings say nothing (`generic`): only its commands tell the TV from the plug.
+    it.each([
+      ["before the TV is created", true],
+      ["afterwards", false],
+    ])("never takes the plug's relay for the TV's on/off: set %s", (_, before) => {
+      const tv = seedDevice(db, {
+        name: "TV",
+        dataKeys: [{ key: "onoff", category: "generic" }],
+        orderKeys: [
+          { key: "switch", category: "toggle_power" },
+          { key: "mute", category: "toggle_mute" },
+        ],
+      });
+      const plug = seedPlug();
+      if (before) manager.setDeviceMeasuresOnly(tv.deviceId, true);
+      const eq = createTv([tv.deviceId, plug.deviceId]);
+      if (!eq.dataBindings.some((b) => b.deviceId === tv.deviceId)) {
+        manager.addDataBinding(eq.id, tv.dataIds[0]!, "tv");
+      }
+      if (!before) manager.setDeviceMeasuresOnly(tv.deviceId, true, true);
+
+      const orders = manager.getByIdWithDetails(eq.id)!.orderBindings;
+      expect(orders.map((o) => o.deviceId)).toEqual([plug.deviceId]);
+      expect(orders[0]!.category).toBeUndefined();
+
+      // A TV that is only a plug is still switched by it.
+      const lone = createTv([plug.deviceId]);
+      expect(lone.orderBindings.map((o) => o.category)).toEqual(["toggle_power"]);
+    });
+
     it("answers 404 for a device that does not exist", () => {
       expect(() => manager.setDeviceMeasuresOnly("nope", true)).toThrow(
         expect.objectContaining({ status: 404 }),

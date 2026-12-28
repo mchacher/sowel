@@ -52,7 +52,7 @@ import {
 } from "./vmc-controller.js";
 import { deriveEquipmentStatus, isStaleBinding } from "./equipment-status.js";
 import { resolveFreshnessBudget } from "../shared/reading-freshness.js";
-import { RETRY_CHANNEL } from "./order-confirmation-tracker.js";
+import { PRESS_ORDER_CATEGORIES, RETRY_CHANNEL } from "./order-confirmation-tracker.js";
 import {
   HEATER_CATEGORY_ALIASES,
   heaterModeOrder,
@@ -404,6 +404,13 @@ export class EquipmentManager {
       deleteOrderBindingsOfDevice: this.db.prepare(
         `DELETE FROM order_bindings
          WHERE device_order_id IN (SELECT id FROM device_orders WHERE device_id = ?)`,
+      ),
+      measuresOnlyOrders: this.db.prepare(
+        `SELECT category, device_id AS deviceId FROM device_orders WHERE device_id IN (
+           SELECT dd.device_id FROM data_bindings db
+           JOIN device_data dd ON dd.id = db.device_data_id
+           JOIN devices d ON d.id = dd.device_id
+           WHERE db.equipment_id = ? AND d.measures_only = 1)`,
       ),
       deviceSourceById: this.db.prepare(
         "SELECT integration_id, source_device_id FROM devices WHERE id = ?",
@@ -1669,7 +1676,13 @@ export class EquipmentManager {
   ): OrderBindingWithDetails[] {
     const rows = this.stmts.getOrderBindingsWithDetails.all(id) as OrderBindingJoinRow[];
     const orders = rows.map(rowToOrderBindingWithDetails);
-    return withoutPlugRelay(type, orders, () => dataBindings ?? this.getDataBindingsWithValues(id));
+    return withoutPlugRelay(
+      type,
+      orders,
+      () => dataBindings ?? this.getDataBindingsWithValues(id),
+      () =>
+        this.stmts.measuresOnlyOrders.all(id) as { category: string | null; deviceId: string }[],
+    );
   }
 
   // ============================================================
@@ -2146,8 +2159,9 @@ export class EquipmentManager {
         equipment,
         alias,
       },
-      // Spec 256 — a key pressed again 2 s late is another press.
-      binding.category === "media_key" ? 1 : 2,
+      // Spec 256 — a key pressed again 2 s late is another press, and so is a
+      // camera's step (spec 261).
+      binding.category && PRESS_ORDER_CATEGORIES.has(binding.category) ? 1 : 2,
     );
 
     this.updateOrderAlarms(device.integrationId, dispatched, {
