@@ -13,6 +13,9 @@ import {
   type SimLoadOptions,
 } from "../test-helpers/home-energy-sim.js";
 
+// Whole days, simulated: several seconds on a busy CI runner.
+vi.setConfig({ testTimeout: 30_000 });
+
 const DAY = new Date(2026, 5, 18);
 const BASE_W = 300;
 const BATTERY = { capacityWh: 14_400, soc: 0.2 };
