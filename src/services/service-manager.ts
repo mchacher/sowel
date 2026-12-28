@@ -181,7 +181,7 @@ export interface ServiceManagerDeps {
   healthPollMs?: number;
   /** Port of Sowel's API inside its own container (spec 240). */
   sowelPort?: number;
-  /** Makes and revokes the API token of a service that calls Sowel (spec 265). */
+  /** Makes and revokes the API token of a service that calls Sowel (spec 269). */
   tokens?: Pick<
     AuthService,
     "createAssistantToken" | "holdsAssistantToken" | "deleteApiToken" | "assistantTokenOwner"
@@ -223,7 +223,7 @@ export class ServiceManager implements ServiceDataExporter {
   /** How Sowel reaches the host, learned from its own container; null until then (spec 240). */
   private hostAddress: string | null = null;
 
-  /** Who asked for the running operation, to own a token it makes (spec 265). */
+  /** Who asked for the running operation, to own a token it makes (spec 269). */
   private actor: string | null = null;
 
   constructor(private deps: ServiceManagerDeps) {
@@ -1048,7 +1048,7 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   /**
-   * The assistant token of a service whose templates ask for one (spec 265): the
+   * The assistant token of a service whose templates ask for one (spec 269): the
    * one it holds while it works, else a new one once the old is revoked.
    */
   private sowelToken({ id, name, entry }: ServiceInstance): string | undefined {

@@ -1,4 +1,4 @@
-# Spec 265: Architecture
+# Spec 269: Architecture
 
 - `secrets.ts`: the token, its id and owner are secrets under `$sowel.*` keys, which a manifest
   cannot declare. `serviceSecrets` keeps them out of templates, `revealSecrets` and rollbacks;

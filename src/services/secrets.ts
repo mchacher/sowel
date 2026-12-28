@@ -27,7 +27,7 @@ export function generateSecrets(
 }
 
 /**
- * Keys of an instance's secrets that are Sowel's own (its API token, spec 265). A manifest
+ * Keys of an instance's secrets that are Sowel's own (its API token, spec 269). A manifest
  * cannot declare a `$` key, and nothing shows or templates them.
  */
 export const SOWEL_TOKEN = "$sowel.token";

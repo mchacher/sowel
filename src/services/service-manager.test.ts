@@ -1463,7 +1463,7 @@ describe("ServiceManager", () => {
     });
   });
 
-  describe("the API token of a service (spec 265)", () => {
+  describe("the API token of a service (spec 269)", () => {
     let users: UserManager;
     let auth: AuthService;
     let admin: string;

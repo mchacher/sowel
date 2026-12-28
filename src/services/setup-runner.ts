@@ -118,7 +118,7 @@ export class SetupRunner {
    */
   private made = new Map<string, Map<string, Made>>();
 
-  /** Who asked for the current job: owns the token a service of it gets (spec 265). */
+  /** Who asked for the current job: owns the token a service of it gets (spec 269). */
   private userId: string | undefined;
 
   constructor(private deps: SetupRunnerDeps) {

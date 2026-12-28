@@ -24,5 +24,5 @@ Spec 238 shipped managed services (Mosquitto, Zigbee2MQTT). Its mechanism alread
 
 ## Not covered
 
-- An API token for services. The first version of this branch made one, but tokens carry their owner's role (administrator), so it was removed. A restricted "assistant" token is given by spec 265 (`{{sowel.token}}`).
+- An API token for services. The first version of this branch made one, but tokens carry their owner's role (administrator), so it was removed. A restricted "assistant" token is given by spec 269 (`{{sowel.token}}`).
 - The Matter catalog entry, `services/registry.json`, UI changes.

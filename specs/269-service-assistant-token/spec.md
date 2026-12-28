@@ -1,4 +1,4 @@
-# Spec 265: An assistant token for a service that calls Sowel
+# Spec 269: An assistant token for a service that calls Sowel
 
 ## Context
 
