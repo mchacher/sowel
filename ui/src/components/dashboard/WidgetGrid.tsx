@@ -33,10 +33,10 @@ import {
   AwningWidgetIcon,
   WindowIcon,
   ThermometerIcon,
-  MultiSensorIcon,
 } from "./WidgetIcons";
 import { shutterLevel } from "./widget-icons";
-import { summarizeZoneSensors } from "./zone-sensors";
+import { SENSOR_ALERT_LABELS, summarizeZoneSensors } from "./zone-sensors";
+import { ZoneSensorsIcon } from "./ZoneSensorsIcon";
 import { EquipmentDetailSheet, ZoneDetailSheet } from "./WidgetDetailSheet";
 import { getMobileClickAction } from "./mobile-click-action";
 import { useDashboard } from "../../store/useDashboard";
@@ -635,7 +635,7 @@ export function MobileZoneCard({
   );
 
   // Compute icon with live state
-  const { icon, stateText } = (() => {
+  const { icon, stateText } = ((): { icon: ReactNode; stateText: ReactNode } => {
     if (family === "lights") {
       let onCount = 0;
       for (const eq of filtered) {
@@ -709,13 +709,25 @@ export function MobileZoneCard({
       };
     }
     if (family === "sensors") {
-      const { avgTemp, avgHumidity, motion } = summarizeZoneSensors(filtered);
+      const { alerts, avgTemp, avgHumidity, motion } = summarizeZoneSensors(filtered);
       const parts = [
         avgTemp !== null && formatTemperature(avgTemp, { style: "compact" }),
         avgHumidity !== null && formatPercent(avgHumidity),
         motion !== null && t(motion ? "aggregation.motion" : "aggregation.calm"),
       ].filter(Boolean);
-      return { icon: <MultiSensorIcon />, stateText: parts.join(" – ") || null };
+      const readings = parts.join(" – ");
+      const stateText =
+        alerts.length === 0 ? (
+          readings || null
+        ) : (
+          <>
+            <span className="font-semibold text-error">
+              {alerts.map((alert) => t(SENSOR_ALERT_LABELS[alert])).join(", ")}
+            </span>
+            {readings && ` – ${readings}`}
+          </>
+        );
+      return { icon: <ZoneSensorsIcon alerts={alerts} />, stateText };
     }
     return { icon: null, stateText: null };
   })();

@@ -36,11 +36,11 @@ import {
   AwningWidgetIcon,
   WindowIcon,
   ThermometerIcon,
-  MultiSensorIcon,
 } from "./WidgetIcons";
 import { WaterValveIcon } from "../icons/WaterValveIcon";
 import { shutterLevel } from "./widget-icons";
-import { summarizeZoneSensors } from "./zone-sensors";
+import { SENSOR_ALERT_LABELS, summarizeZoneSensors } from "./zone-sensors";
+import { ZoneSensorsIcon } from "./ZoneSensorsIcon";
 import { booleanSensorTone } from "../equipments/sensorUtils";
 import { WidgetCard } from "./WidgetCard";
 import { formatTemperature } from "../../lib/format";
@@ -813,7 +813,7 @@ function ZoneSensorsWidget({
   onOpenDetail?: () => void;
 }) {
   const { t } = useTranslation();
-  const { avgTemp, avgHumidity, motion } = useMemo(
+  const { alerts, avgTemp, avgHumidity, motion } = useMemo(
     () => summarizeZoneSensors(filteredEquipments),
     [filteredEquipments],
   );
@@ -836,9 +836,17 @@ function ZoneSensorsWidget({
         <div />
         {/* The drawing yields before the readings, as on a sensor's own tile. */}
         <div className="min-w-[72px] [&>svg]:max-w-full [&>svg]:h-auto">
-          <MultiSensorIcon />
+          <ZoneSensorsIcon alerts={alerts} />
         </div>
         <div className="flex flex-col items-start gap-1 pl-2 min-w-fit">
+          {alerts.map((alert) => (
+            <span
+              key={alert}
+              className="text-body font-semibold text-error leading-none whitespace-nowrap"
+            >
+              {t(SENSOR_ALERT_LABELS[alert])}
+            </span>
+          ))}
           {avgTemp !== null && (
             <span className="text-title font-semibold text-text tabular-nums leading-none">
               {formatTemperature(avgTemp, { style: "compact" })}
@@ -859,7 +867,7 @@ function ZoneSensorsWidget({
               {t(motion ? "aggregation.motion" : "aggregation.calm")}
             </span>
           )}
-          {avgTemp === null && avgHumidity === null && motion === null && (
+          {alerts.length === 0 && avgTemp === null && avgHumidity === null && motion === null && (
             <span className="text-title text-text-tertiary">{"\u2013"}</span>
           )}
         </div>

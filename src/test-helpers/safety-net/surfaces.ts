@@ -827,6 +827,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Sensor | Sensors | Smoke | Alert! | Battery | 90 | %",
       "Sensor | Sensors | Smoke | OK | Battery | 90 | %",
     ],
+    zone: ["Room | Room, | Smoke | , open details", "Room | Room, | – | , open details"],
+    zonePhone: ["Room | Smoke | , open details", "Room | , open details"],
     zoneSheet: ["Room | Alert!", "Room | OK"],
   },
   // Never "OK", "Closed" nor "Clear" before a first message (#1631).
@@ -853,6 +855,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Sensor | Sensors | Water leak | Leak! | Battery | 90 | %",
       "Sensor | Sensors | Water leak | OK | Battery | 90 | %",
     ],
+    zone: ["Room | Room, | Water leak | , open details", "Room | Room, | – | , open details"],
+    zonePhone: ["Room | Water leak | , open details", "Room | , open details"],
     zoneSheet: ["Room | Leak!", "Room | OK"],
   },
   "leak detector that never reported": {
