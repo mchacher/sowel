@@ -11,9 +11,8 @@ theme:
   language: en
   logo: assets/logo-night.svg
   favicon: assets/favicon.svg
-  font:
-    text: Inter
-    code: JetBrains Mono
+  # Inter and JetBrains Mono come from docs/assets/fonts (see extra.css), not from Google.
+  font: false
   palette:
     - scheme: default
       primary: custom
@@ -34,6 +33,9 @@ theme:
     - navigation.top
     - navigation.tabs
     - navigation.tabs.sticky
+    - navigation.path
+    - navigation.footer
+    - toc.follow
     - search.highlight
     - search.suggest
     - content.code.copy
@@ -46,11 +48,22 @@ extra_css:
 
 extra_javascript:
   - javascripts/header-link.js
+  - javascripts/diagrams.js
+  - javascripts/moved.js
+
+hooks:
+  - scripts/doc/mkdocs_hooks.py
 
 markdown_extensions:
   - admonition
   - pymdownx.details
-  - pymdownx.superfences
+  # A ```mermaid block is drawn by docs/javascripts/diagrams.js, with the copy of
+  # Mermaid the site serves. Under Material's own class it would come from a CDN.
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: sowel-diagram
+          format: !!python/name:pymdownx.superfences.fence_div_format
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
@@ -64,6 +77,7 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
+      toc_depth: 3
 
 exclude_docs: |
   audit/
@@ -102,6 +116,16 @@ plugins:
             Watching Over the Panels: Veiller sur les panneaux
             Technical Guide: Guide technique
             Architecture: Architecture
+            Plugins and Packages: Plugins et paquets
+            Storage: Stockage
+            Energy: Énergie
+            Access and Security: Accès et sécurité
+            Solite and Services: Solite et services
+            Interface: Interface
+            Operations: Exploitation
+            Building on Sowel: Construire sur Sowel
+            Running Sowel: Faire tourner Sowel
+            Working on the Code: Travailler sur le code
             Deployment: Déploiement
             API Reference: Référence API
             Plugin Development: Développement de plugins
@@ -131,44 +155,55 @@ plugins:
 nav:
   - Home: index.md
   - User Guide:
-    - user/index.md
-    - Preparing the Host: user/host-setup.md
-    - Getting Started: user/getting-started.md
-    - Devices: user/devices.md
-    - Equipments: user/equipments.md
-    - Dashboard: user/dashboard.md
-    - Zones & Rooms: user/zones.md
-    - Modes & Calendar: user/modes.md
-    - Recipes: user/recipes.md
-    - Connections: user/connections.md
-    - Services: user/services.md
-    - Plugins: user/plugins.md
-    - Energy Monitoring: user/energy.md
-    - Shared Access: user/shared-access.md
-    - Solite: user/annexes.md
-    - Remote Access: user/remote-access.md
-    - Release Notes: release-notes.md
+      - user/index.md
+      - Preparing the Host: user/host-setup.md
+      - Getting Started: user/getting-started.md
+      - Devices: user/devices.md
+      - Equipments: user/equipments.md
+      - Dashboard: user/dashboard.md
+      - Zones & Rooms: user/zones.md
+      - Modes & Calendar: user/modes.md
+      - Recipes: user/recipes.md
+      - Connections: user/connections.md
+      - Services: user/services.md
+      - Plugins: user/plugins.md
+      - Energy Monitoring: user/energy.md
+      - Shared Access: user/shared-access.md
+      - Solite: user/annexes.md
+      - Remote Access: user/remote-access.md
+      - Release Notes: release-notes.md
   - In Depth:
-    - Where the Energy Goes: deep-dives/energy-tour.md
-    - The Surplus Arbiter: deep-dives/surplus-arbiter.md
-    - Watching Over the Panels: deep-dives/pv-health.md
+      - Where the Energy Goes: deep-dives/energy-tour.md
+      - The Surplus Arbiter: deep-dives/surplus-arbiter.md
+      - Watching Over the Panels: deep-dives/pv-health.md
   - Technical Guide:
-    - technical/index.md
-    - Architecture: technical/architecture.md
-    - Deployment: technical/deployment.md
-    - API Reference: technical/api-reference.md
-    - Plugin Development: technical/plugin-development.md
-    - Recipe Development: technical/recipe-development.md
-    - Data Model:
-      - Overview: technical/data-model.md
-      - Devices: technical/data-model/devices.md
-      - Equipments: technical/data-model/equipments.md
-      - Zones: technical/data-model/zones.md
-      - Modes: technical/data-model/modes.md
-      - Recipes: technical/data-model/recipes.md
-    - Contributing: technical/contributing.md
-    - Dependency Management: technical/dependency-management.md
-    - Specs Index: specs-index.md
+      - technical/index.md
+      - Architecture:
+          - Overview: technical/architecture.md
+          - Plugins and Packages: technical/architecture/plugins.md
+          - Storage: technical/architecture/storage.md
+          - Energy: technical/architecture/energy.md
+          - Access and Security: technical/architecture/security.md
+          - Solite and Services: technical/architecture/annexes-services.md
+          - Interface: technical/architecture/frontend.md
+          - Operations: technical/architecture/operations.md
+      - Data Model:
+          - Overview: technical/data-model.md
+          - Devices: technical/data-model/devices.md
+          - Equipments: technical/data-model/equipments.md
+          - Zones: technical/data-model/zones.md
+          - Modes: technical/data-model/modes.md
+          - Recipes: technical/data-model/recipes.md
+      - Building on Sowel:
+          - API Reference: technical/api-reference.md
+          - Plugin Development: technical/plugin-development.md
+          - Recipe Development: technical/recipe-development.md
+      - Running Sowel:
+          - Deployment: technical/deployment.md
+      - Contributing:
+          - Working on the Code: technical/contributing.md
+          - Dependency Management: technical/dependency-management.md
+          - Specs Index: specs-index.md
 extra:
   alternate:
     - name: English

@@ -18,3 +18,6 @@ tariffs/
 
 # Recorded from the published plugins, one device per line (spec 268).
 src/shared/__fixtures__/plugin-declarations.json
+
+# Mermaid, as published, served by the documentation site.
+docs/javascripts/vendor/

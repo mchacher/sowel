@@ -8,7 +8,8 @@ This page walks you through installing Sowel, logging in for the first time, and
 - At least one integration installed from the in-app catalogue (**Administration > Connections**). Sowel ships with plugins for Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, and more. New plugins install in seconds and the list grows over time.
 
 !!! tip "Fresh host?"
-If Docker is not yet installed on your machine, or if you plan to use MQTT plugins (Zigbee2MQTT, Tasmota, Shelly...) without an existing broker, read [Preparing the Host](host-setup.md) first. That page covers Docker and Mosquitto setup on Raspberry Pi, Debian and Ubuntu.
+
+    If Docker is not yet installed on your machine, or if you plan to use MQTT plugins (Zigbee2MQTT, Tasmota, Shelly...) without an existing broker, read [Preparing the Host](host-setup.md) first. That page covers Docker and Mosquitto setup on Raspberry Pi, Debian and Ubuntu.
 
 ## Installation
 
@@ -62,7 +63,8 @@ cd ui && npm install && npm run dev    # frontend on :5173 with hot reload
 ```
 
 !!! info "Development vs production"
-When running with `npm run dev`, the UI is on port 5173 (Vite dev server with hot reload). In Docker mode, the backend serves the built UI on port 3000.
+
+    When running with `npm run dev`, the UI is on port 5173 (Vite dev server with hot reload). In Docker mode, the backend serves the built UI on port 3000.
 
 ## First login
 
@@ -79,7 +81,8 @@ Fill in:
 This creates the first administrator account. You can add more users later from **Administration > Users**.
 
 !!! warning
-There is no password recovery mechanism. Make sure you remember your admin credentials.
+
+    There is no password recovery mechanism. Make sure you remember your admin credentials.
 
 Changing your password from **My account → Security** logs out every other browser signed in to your account with a password. The device you made the change from stays signed in. If you think someone else knows your password, change it, then check the API tokens listed in **My account → Security**: a token keeps working after a password change, so delete any you do not recognise.
 
@@ -109,7 +112,8 @@ Fill in:
 Click **Continue**. Sowel saves the settings, derives the local timezone from the coordinates, and restarts the engine. The wizard does not show up again on subsequent logins.
 
 !!! warning "Why this is mandatory"
-Without latitude/longitude set, Sowel runs in UTC. Calendar-based mode scheduling, sunset shutters, and the HP/HC tariff classification on the Energy page will not work correctly until your home location is configured.
+
+    Without latitude/longitude set, Sowel runs in UTC. Calendar-based mode scheduling, sunset shutters, and the HP/HC tariff classification on the Energy page will not work correctly until your home location is configured.
 
 You can fine-tune sunrise/sunset offsets later from **Administration > Property**: the defaults (30 / 45 minutes) suit most setups.
 
@@ -124,7 +128,8 @@ Settings vary: some go through an MQTT broker (Zigbee2MQTT, LoRa2MQTT, Tasmota, 
 An integration that works shows only its name and its number of devices. Otherwise its row says what is wrong.
 
 !!! tip
-Integration settings are stored in the database, not in environment files. You configure everything from the UI.
+
+    Integration settings are stored in the database, not in environment files. You configure everything from the UI.
 
 ### Step 3: Verify device discovery
 
@@ -142,7 +147,8 @@ Once an integration connects, devices appear automatically. The table shows:
 Use the integration tabs at the top to filter by source. If devices do not appear, check that **Administration > Connections** reports nothing for your integration and that devices are paired with your coordinator or registered in your cloud account.
 
 !!! tip "Devices from a second Zigbee coordinator are missing"
-Each Zigbee2MQTT instance has its own base topic, and the plugin only listens to the topics you list in its **Zigbee2MQTT Base Topic(s)** setting. If a whole network is missing, its base topic is probably absent from that list — see [Several Zigbee coordinators](host-setup.md#several-zigbee-coordinators). If the list is right, the devices are there but sorted under their base topic prefix, at the bottom of the table.
+
+    Each Zigbee2MQTT instance has its own base topic, and the plugin only listens to the topics you list in its **Zigbee2MQTT Base Topic(s)** setting. If a whole network is missing, its base topic is probably absent from that list — see [Several Zigbee coordinators](host-setup.md#several-zigbee-coordinators). If the list is right, the devices are there but sorted under their base topic prefix, at the bottom of the table.
 
 ### Step 4: Create your zone topology
 
@@ -182,7 +188,8 @@ For each functional unit in your home:
 5. Bind the device data and orders
 
 !!! tip
-A single equipment can bind to multiple devices. For example, three dimmer modules behind the wall can be grouped as one "Living Room Spots" equipment. One toggle controls all three, and the light shows on when any of them is.
+
+    A single equipment can bind to multiple devices. For example, three dimmer modules behind the wall can be grouped as one "Living Room Spots" equipment. One toggle controls all three, and the light shows on when any of them is.
 
 ### Step 6: Enjoy the Home view
 
@@ -228,4 +235,5 @@ Sowel works out of the box with sensible defaults. For advanced configuration, y
 | `INFLUX_BUCKET`         | `sowel`                 | InfluxDB primary bucket                              |
 
 !!! note
-`JWT_SECRET` and `INFLUX_TOKEN` are auto-generated on first launch and persisted in the `data/` directory. You do not need to set them manually.
+
+    `JWT_SECRET` and `INFLUX_TOKEN` are auto-generated on first launch and persisted in the `data/` directory. You do not need to set them manually.

@@ -150,7 +150,8 @@ Le mode édition est réservé aux administrateurs. Sur ordinateur, il se bascul
 ![Accueil en mode édition : poignées de glisser-déposer, boutons supprimer, action Ajouter](../screenshots/dashboard-edit-fr.png)
 
 !!! tip
-L'Accueil est personnel : chaque utilisateur a sa propre disposition de widgets. Les utilisateurs admin et les utilisateurs réguliers voient chacun leur propre Accueil.
+
+    L'Accueil est personnel : chaque utilisateur a sa propre disposition de widgets. Les utilisateurs admin et les utilisateurs réguliers voient chacun leur propre Accueil.
 
 ## Astuces
 

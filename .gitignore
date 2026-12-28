@@ -33,6 +33,7 @@ plugins/*/
 !plugins/registry.json
 coverage/
 .venv/
+__pycache__/
 
 # MkDocs build output
 site/

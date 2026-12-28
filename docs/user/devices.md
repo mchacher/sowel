@@ -57,7 +57,8 @@ Each plugin does three things:
 You add an integration once, in **Administration > Connections**, and Sowel takes care of the rest. New devices that appear later are picked up automatically.
 
 !!! tip "Browse the plugin catalogue in-app"
-Open **Administration > Connections** and choose **Add** to see what is available.
+
+    Open **Administration > Connections** and choose **Add** to see what is available.
 
 ---
 
@@ -72,7 +73,8 @@ When a plugin reports a device, Sowel reads what the plugin exposes and **automa
 You write no schema. You configure no binding rules. A new device shows up in **Administration > Devices**, fully typed, ready to bind to an equipment.
 
 !!! info "What you actually do as a user"
-Most of the time, you never touch the devices page. You go straight to **Administration > Equipments**, click **Add Equipment**, choose a type ("Light (Dimmable)", "Motion Sensor", ...) -- and Sowel filters the device list to show only the compatible ones. Click. Done.
+
+    Most of the time, you never touch the devices page. You go straight to **Administration > Equipments**, click **Add Equipment**, choose a type ("Light (Dimmable)", "Motion Sensor", ...) -- and Sowel filters the device list to show only the compatible ones. Click. Done.
 
 ---
 
@@ -97,7 +99,8 @@ That prefix is **part of the source device ID**, so it falls under the rule abov
 - Reordering the list, renaming a base topic, or adding or removing a prefix **changes the source device IDs** of the affected network. Those devices may come back as new ones: their equipments then stay linked to the former ones, shown offline, until you change their device.
 
 !!! tip "Decide the naming before you bind"
-Right after you declare a new network, its devices have no bindings yet — that is the one moment where changing your mind about the prefix costs nothing. Once you have built equipments on top, it does not.
+
+    Right after you declare a new network, its devices have no bindings yet — that is the one moment where changing your mind about the prefix costs nothing. Once you have built equipments on top, it does not.
 
 If your device names are unique across all your networks, dropping the prefix (`zigbee2mqtt_annex:`, with a trailing colon) keeps a single flat inventory sorted by name, rather than pushing a whole network to the bottom of the list under its base topic. The trade-off is that two devices sharing a name would then silently become one.
 
@@ -144,7 +147,8 @@ That works -- until you replace the Aqara sensor with a Tuya one, add a second s
 Sowel sits one layer above that. Recipes and zones reference **categories and aliases** (`motion`, `temperature`, `state`), not topics or vendor-specific identifiers. The plugin does the translation work once, and everything you build on top -- equipments, zones, recipes -- keeps working when the hardware changes.
 
 !!! example "Same data, three sources"
-A Zigbee bulb, a Shelly relay, and a Netatmo station all expose `temperature` the same way: same category, same unit, same equipment binding. Swap any one of them out -- nothing else needs to change.
+
+    A Zigbee bulb, a Shelly relay, and a Netatmo station all expose `temperature` the same way: same category, same unit, same equipment binding. Swap any one of them out -- nothing else needs to change.
 
 ---
 

@@ -1,12 +1,15 @@
 # Modes
 
-> **Orchestration**: cross-cutting state machines that flip the whole house in one gesture. This page also covers their two companion entities -- Button Action Bindings (one-tap triggers) and Calendar (scheduled mode changes).
+A named state of the home, such as "Night" or "Away", and what it changes in each zone.
+{ .sowel-lead }
+
+Two entities turn modes on: a physical button ([Button action binding](#button-action-binding)) and the [calendar](#calendar-mode-scheduling).
 
 ## Mode
 
 A **Mode** is a named state (e.g. "Day", "Night", "Away", "Vacances") that, when activated, applies a configured set of **impacts** across one or more zones.
 
-### 1 Interfaces
+### Interfaces { #1-interfaces }
 
 ```typescript
 interface Mode {
@@ -38,7 +41,7 @@ interface ModeWithDetails extends Mode {
 }
 ```
 
-### 2 Behavior
+### Behavior { #2-behavior }
 
 - Modes are **not exclusive by default**: multiple modes can be active simultaneously.
 - **Groups** (spec 219): a mode may carry a `group` name (trimmed, at most 50 characters). `activateMode(id)` on a grouped mode first deactivates the other active modes of its group, in the same transaction, emitting one `mode.deactivated` each (no impact runs), then activates the mode. Calendar slots, button bindings and the API all go through `activateMode`, so the rule holds everywhere. A group may have no active mode. When `updateMode` moves an active mode into a group that already has one, the mode with the latest `activatedAt` stays active (a mode never activated since spec 219 counts as the oldest) and the others are deactivated. A group has no row of its own: it vanishes with its last mode.
@@ -46,7 +49,7 @@ interface ModeWithDetails extends Mode {
 - `applyModeToZone(modeId, zoneId)` re-runs the impact for a single zone without changing the active flag (useful for "re-apply current mode" on a specific room).
 - Action errors are logged but never abort the rest of the impact set.
 
-### 3 SQLite Schema
+### SQLite schema { #3-sqlite-schema }
 
 ```sql
 CREATE TABLE modes (
@@ -70,9 +73,7 @@ CREATE TABLE zone_mode_impacts (
 CREATE UNIQUE INDEX idx_zone_mode_impacts_unique ON zone_mode_impacts(mode_id, zone_id);
 ```
 
----
-
-## Button Action Binding
+## Button action binding
 
 A **ButtonActionBinding** wires a Zigbee button (or any Equipment of type `button` whose data binding alias is `action`) to a high-level effect. When the bound `action` value fires, the engine executes the configured effect.
 
@@ -96,7 +97,7 @@ interface ButtonActionBinding {
 
 The manager subscribes to `equipment.data.changed` events with `alias === "action"` and dispatches the matching binding.
 
-### SQLite Schema
+### SQLite schema
 
 ```sql
 CREATE TABLE button_action_bindings (
@@ -109,9 +110,7 @@ CREATE TABLE button_action_bindings (
 );
 ```
 
----
-
-## Calendar (Mode Scheduling)
+## Calendar (mode scheduling)
 
 Calendars schedule mode activations/deactivations on a recurring weekly basis. Two profiles are seeded at first run: **Travail** and **Vacances** (ids `travail`, `vacances`, `built_in = 1`). Their identity is the id: the UI shows them in the viewer's language (`calendar.builtInProfile.*`) for as long as they keep their seeded name, and shows a name set otherwise as it is. There is no rename API. Only one profile is **active** at a time (key `calendar.activeProfileId` in the `settings` table).
 
@@ -139,7 +138,7 @@ interface CalendarSlot {
 
 `CalendarManager` uses `croner` to schedule every slot of the active profile. On profile change, all crons are torn down and rebuilt. Slot firing calls `ModeManager.activateMode` / `deactivateMode` and emits `calendar.profile.changed` when the active profile itself is changed.
 
-### SQLite Schema
+### SQLite schema
 
 ```sql
 CREATE TABLE calendar_profiles (
@@ -163,5 +162,3 @@ CREATE TABLE calendar_slots (
 ```
 
 <!-- MISMATCH: the legacy `mode_ids` column is still required by the schema (NOT NULL) but is not part of the runtime CalendarSlot interface; new code reads `mode_actions` only. Inserts must keep filling `mode_ids` with a JSON array (commonly the modeIds extracted from modeActions) until a future migration drops it. -->
-
----

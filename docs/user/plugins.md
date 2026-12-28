@@ -45,7 +45,8 @@ When you click **Install** on a personal plugin, Sowel downloads the release, co
 - The dialog appears **wherever you start the update**: the integration's page, or the updates panel in the top bar. A personal package is marked with its **Personal** badge there too, so the extra step is no surprise.
 
 !!! warning "You are trusting the repository owner"
-Nobody reviews the code of a personal plugin. It runs with the same privileges as Sowel itself. Only add repositories you own or fully trust -- the fingerprint guarantees _what_ you install never changes silently, not that the code is safe.
+
+    Nobody reviews the code of a personal plugin. It runs with the same privileges as Sowel itself. Only add repositories you own or fully trust -- the fingerprint guarantees _what_ you install never changes silently, not that the code is safe.
 
 ### Removing a source
 

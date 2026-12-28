@@ -1,12 +1,13 @@
-# Recipe Developer Guide
+# Recipe developer guide
 
 How to create a new recipe for Sowel.
+{ .sowel-lead }
 
 ## Architecture
 
 A recipe is a reusable automation template. Users instantiate recipes with parameters (slots) to create running automation instances.
 
-Since specs 053/054, **recipes are external packages in their own GitHub repos** (e.g. `mchacher/sowel-recipe-schedule-on-off`) — nothing recipe-specific lives in the Sowel repo. A recipe package ships a `manifest.json` (`type: "recipe"`) and a compiled `dist/index.js` exporting a `createRecipe()` factory. The `RecipeLoader` imports it at startup and registers the returned definition.
+Since specs 053/054, **recipes are external packages in their own GitHub repos** (e.g. `mchacher/sowel-recipe-schedule-on-off`): nothing recipe-specific lives in the Sowel repo. A recipe package ships a `manifest.json` (`type: "recipe"`) and a compiled `dist/index.js` exporting a `createRecipe()` factory. The `RecipeLoader` imports it at startup and registers the returned definition.
 
 ```
 Recipe package (GitHub repo, released as sowel-recipe-<id>-<version>.tar.gz)
@@ -18,9 +19,9 @@ Recipe package (GitHub repo, released as sowel-recipe-<id>-<version>.tar.gz)
             -> Recipe subscribes to EventBus events and reacts
 ```
 
-Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source) — see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Recipes page (Store tab), install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
+Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source), see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Recipes page (Store tab), install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
 
-## Creating a Recipe
+## Creating a recipe
 
 ### 1. Scaffold the package repo
 
@@ -39,7 +40,7 @@ The manifest `repo` field must equal the GitHub repo the package is served from,
 
 ### 2. Export the factory
 
-Recipe packages never import Sowel core — they mirror the few types they need (copy them from `src/shared/types.ts`: `RecipeDefinition`, `RecipeSlotDef`, `RecipeInstanceHandle`) and export a factory:
+Recipe packages never import Sowel core: they mirror the few types they need (copy them from `src/shared/types.ts`: `RecipeDefinition`, `RecipeSlotDef`, `RecipeInstanceHandle`) and export a factory:
 
 ```typescript
 export function createRecipe(): RecipeDefinition {
@@ -256,13 +257,13 @@ export function createRecipe(): RecipeDefinition {
 
 ### What the tile renders
 
-Everything comes from **instance state** your recipe writes with `ctx.state.set()`, and every element is optional — a key your state does not carry renders nothing rather than an empty slot.
+Everything comes from **instance state** your recipe writes with `ctx.state.set()`, and every element is optional: a key your state does not carry renders nothing rather than an empty slot.
 
 | Element     | Source                                                 | Notes                                                                                                                                                                                               |
 | ----------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Icon        | `tile.icon`                                            | Closed set: `ChefHat`, `Clock`, `DoorClosed`, `Droplets`, `Fan`, `Flame`, `Lightbulb`, `Snowflake`, `Sun`, `Thermometer`, `Timer`, `Truck`, `Waves`, `Zap`. An unknown key falls back to `ChefHat`. |
 | Title       | the widget label, else your recipe's localized name    | The user can rename a tile; their label wins.                                                                                                                                                       |
-| Status line | `state[tile.summaryKey ?? "summary"]`                  | A short string. Keep it under ~40 characters — a tile is ~240 px wide.                                                                                                                              |
+| Status line | `state[tile.summaryKey ?? "summary"]`                  | A short string. Keep it under ~40 characters: a tile is ~240 px wide.                                                                                                                               |
 | Countdown   | `state[tile.countdownKey ?? "timerExpiresAt"]`         | An **ISO-8601 instant**. The UI ticks it down each second and hides it once passed.                                                                                                                 |
 | Controls    | the `tile.actions` ids, matched against your `actions` | Rendered as the same pill the recipe row shows. An id you do not declare in `actions` is skipped.                                                                                                   |
 
@@ -279,17 +280,17 @@ Publish the resting value of a cycle action's `stateKey` from the start of `crea
 
 ### A click on the tile fires its control (spec 171)
 
-When a tile renders **exactly one** control, a click anywhere on the card fires it — the same cycle, the same next value as the pill, which stays where it is for anyone who prefers to aim. Two controls and the card stays inert: it would have to guess which one you meant. So does a tile with no control at all, a disabled instance, and a Dashboard in edit mode.
+When a tile renders **exactly one** control, a click anywhere on the card fires it: the same cycle, the same next value as the pill, which stays where it is for anyone who prefers to aim. Two controls and the card stays inert: it would have to guess which one you meant. So does a tile with no control at all, a disabled instance, and a Dashboard in edit mode.
 
-`confirm: true` says that firing this tile **moves something physical** — a gate, a door, a pump. The card then asks before it acts, naming the position it is about to switch to: a slide-to-confirm sheet on a touch screen, a two-button dialog with a mouse (spec 196; until then the desktop click fired directly). The pill is never guarded: a 10 px target is already an aim.
+`confirm: true` says that firing this tile **moves something physical**: a gate, a door, a pump. The card then asks before it acts, naming the position it is about to switch to: a slide-to-confirm sheet on a touch screen, a two-button dialog with a mouse (spec 196; until then the desktop click fired directly). The pill is never guarded: a 10 px target is already an aim.
 
-`confirmParam` names one of your **`boolean` slots**, and hands that choice to the user — the recipe's equivalent of the confirmation toggle a gate equipment carries. Whatever the instance answers wins; `confirm` is only the default for an instance that was never asked, so adding the slot to an existing recipe never silently drops the guard on the instances already running.
+`confirmParam` names one of your **`boolean` slots**, and hands that choice to the user: the recipe's equivalent of the confirmation toggle a gate equipment carries. Whatever the instance answers wins; `confirm` is only the default for an instance that was never asked, so adding the slot to an existing recipe never silently drops the guard on the instances already running.
 
-**`confirmFrom` is the one to reach for first.** It names one of your **`equipment` slots** — the equipment the tile's single control actuates. When that slot resolves, **that equipment's own "Confirmation before action" (spec 146) decides, and `confirm` and `confirmParam` are not consulted at all.**
+**`confirmFrom` is the one to reach for first.** It names one of your **`equipment` slots**: the equipment the tile's single control actuates. When that slot resolves, **that equipment's own "Confirmation before action" (spec 146) decides, and `confirm` and `confirmParam` are not consulted at all.**
 
 That is not a precedence detail, it is the point: without it, the same physical gate is asked about in three places, and two of them can disagree. Somebody turns the guard on for their Portail equipment and still gets a recipe tile that fires on a tap. With `confirmFrom`, the answer is given **once, on the equipment**, and every surface that actuates it asks the same question.
 
-Only your recipe knows whether such a derivation is meaningful — an action touching several equipments, or none directly, or doing more than an equipment's own order cannot derive anything — which is why this is a declaration and not something the core infers. When you name no slot, or the slot does not resolve (the user left it empty, the equipment was deleted), `confirmParam` and then `confirm` decide as before. An unresolvable slot is **never** read as "do not ask".
+Only your recipe knows whether such a derivation is meaningful (an action touching several equipments, or none directly, or doing more than an equipment's own order cannot derive anything), which is why this is a declaration and not something the core infers. When you name no slot, or the slot does not resolve (the user left it empty, the equipment was deleted), `confirmParam` and then `confirm` decide as before. An unresolvable slot is **never** read as "do not ask".
 
 ```typescript
 // A slot the user can untick, and a tile that reads it.
@@ -317,7 +318,7 @@ Declare `confirm` on a tile whose action opens something, and leave all three ou
 
 ### Rules worth knowing
 
-- The tile follows the instance live over the `recipe.instance.state.changed` event — no polling, nothing to declare.
+- The tile follows the instance live over the `recipe.instance.state.changed` event, no polling, nothing to declare.
 - A **disabled instance** renders greyed with its controls suppressed. It is not hidden: a user who disabled a recipe should see why the tile went quiet.
 - Removing `tile` in a later version does **not** delete a user's widget; it renders as unavailable. Removing it is therefore a user-visible change, worth a release note.
 - The tile shows state; it does not configure. Parameters stay on the zone page.
@@ -426,19 +427,19 @@ Every thermometer carries today's minimum and maximum as computed data, `<alias>
 - **`lastUpdated`** is the instant of the last sample taken into the envelope, even one that did not move it: a minimum reached at 06:30 still reads fresh at 18:00 while the probe reports.
 - **Events.** Both entries are emitted as `equipment.data.changed` when the envelope moves (a sample inside it only refreshes `lastUpdated`). A recipe reacting to every change of a sensor should filter on the alias it watches.
 
-## Shared Helpers
+## Shared helpers
 
 Recipe packages reach shared utilities through `ctx.helpers` (the `RecipeHelpers` interface in `src/shared/types.ts`):
 
-| Helper                                                                         | Purpose                                        |
-| ------------------------------------------------------------------------------ | ---------------------------------------------- |
-| `parseDuration(value)`, `formatDuration(ms)`                                   | `"10m"` / `"30s"` style duration handling      |
-| `isAnyLightOn()`, `turnOnLights()`, `turnOffLights()`, `setLightsBrightness()` | Lights, by equipment id: see below             |
-| `getSunlight()`                                                                | Sun-aware scheduling (spec 126) — see below    |
-| `getTariff()`                                                                  | Tariff-aware scheduling (spec 138) — see below |
-| `energy.claimCapacity()` / `energy.getCapacityState()`                         | Solar-surplus claims (spec 140) — see below    |
-| `equipmentData.publish()`                                                      | Data on an equipment (spec 214) — see above    |
-| `history?.query()`                                                             | Read Sowel's history (spec 211) — see below    |
+| Helper                                                                         | Purpose                                       |
+| ------------------------------------------------------------------------------ | --------------------------------------------- |
+| `parseDuration(value)`, `formatDuration(ms)`                                   | `"10m"` / `"30s"` style duration handling     |
+| `isAnyLightOn()`, `turnOnLights()`, `turnOffLights()`, `setLightsBrightness()` | Lights, by equipment id: see below            |
+| `getSunlight()`                                                                | Sun-aware scheduling (spec 126), see below    |
+| `getTariff()`                                                                  | Tariff-aware scheduling (spec 138), see below |
+| `energy.claimCapacity()` / `energy.getCapacityState()`                         | Solar-surplus claims (spec 140), see below    |
+| `equipmentData.publish()`                                                      | Data on an equipment (spec 214), see above    |
+| `history?.query()`                                                             | Read Sowel's history (spec 211), see below    |
 
 The light helpers treat a light bound to several modules as one light (spec 266): it is on when one of its modules is, and every module is driven. `setLightsBrightness()` takes a value on the scale of the light's first dimmer, and the others get the same proportion of theirs. On an OFF, the first module goes last: a recipe that listens to the light's `state` finds the other modules off already. A recipe that sends its own orders reaches only the alias it names.
 
@@ -446,7 +447,7 @@ These helpers return at once, before the outcome of the orders is known: the arr
 
 `getSunlight(): { sunrise, sunset, isDaylight }` returns the current sun times (`"HH:MM"`, spec 023 offsets applied). Pair it with the `sunlight.changed` event to re-sync across days; fields are `null` when sun times are not yet computed or no home coordinates are configured.
 
-### `getTariff()` — off-peak hours, read-only
+### `getTariff()`: off-peak hours, read-only
 
 `getTariff(): { configured, offPeakToday, isOffPeakNow }` returns the HP/HC schedule the user configured under **Administration → Contract**, so a load-shifting recipe (water heater, pool pump, EV charger) does not have to ask for hours the instance already knows.
 
@@ -469,7 +470,7 @@ Three properties are worth relying on:
 
 `offPeakToday` reflects the current local day-of-week, and the season of today when the user entered a summer and a winter schedule (spec 204): a schedule that only covers weekdays yields an empty list on Sunday. Re-read it rather than caching it at start.
 
-### `energy` — surplus capacity claims (spec 140)
+### `energy`: surplus capacity claims (spec 140)
 
 Recipes never read the grid meter to decide whether to consume: one core
 arbiter is the single meter reader, does reservation accounting, and allocates
@@ -519,23 +520,23 @@ Rules for authors (spec 140, enforced socially and audited by the core):
 2. **A claim is a bonus, never a plan.** Keep a standalone fallback (tariff
    windows, schedules, thresholds): it is your behavior on older cores
    (`ctx.helpers.energy === undefined`), when the arbiter is disabled, after
-   `meter-stale`, and on the many homes with **no solar production** — where
+   `meter-stale`, and on the many homes with **no solar production**, where
    tariff-only is a complete mode, never a degraded one.
 3. **Act on callbacks immediately.** The reservation is freed at revocation;
    not honoring a revoke is detected (`revoke-not-honored`) and the equipment
    is temporarily excused as background.
 4. **Never read the grid meter** to decide whether to consume when a claim is
-   possible — private meter logic reintroduces the oscillation the arbiter
+   possible: private meter logic reintroduces the oscillation the arbiter
    removes.
-5. **`release()` when the need disappears** — the watts belong to the next
+5. **`release()` when the need disappears**: the watts belong to the next
    load in the list.
 6. **Hard-quota loads**: when your deadline forces you to run without a
-   grant, run — but keep the claim open while you do. A grant landing on an
+   grant, run, but keep the claim open while you do. A grant landing on an
    already-running load makes the arbiter's books exact, and the journal
    shows an `unclaimed-run` entry instead of a mystery hole in the surplus.
 7. **Modulating loads follow their budget** (spec 185). A load that can draw
    anywhere in a range (an EV charger: 6–16 A) declares it instead of one
-   power, and applies each budget promptly — within `modulationSettleS` — and
+   power, and applies each budget promptly, within `modulationSettleS`, and
    never draws above it:
 
    ```typescript
@@ -556,7 +557,7 @@ Rules for authors (spec 140, enforced socially and audited by the core):
    `invalid-modulation`. A decrease the load does not follow is journaled
    `budget-not-honored`.
 
-### `history` — reading history (spec 211)
+### `history`: reading history (spec 211)
 
 `ctx.helpers.history.query({ equipmentId, alias, from, to?, aggregation })` reads the hourly or daily buckets Sowel already keeps in InfluxDB, read-only. Use it rather than sampling a value yourself: the figures are the ones the charts show.
 
@@ -577,18 +578,18 @@ if (ctx.helpers.history) {
 - **Days.** `1d` cuts rain at local midnight, energy and continuous measures (temperature…) at UTC midnight. For energy by local day, read `1h` and keep the hours you want. For today's extremes, read `<alias>_min_today` / `_max_today`: `1d` history holds complete days only.
 - **Sparse.** A period without samples has no point; nothing is zero-filled. Continuous measures also carry `min` and `max`.
 - **Bounds.** The window is clamped to the last 7 days. `alias` must be a data binding or a computed data entry of the equipment; a boolean or enum binding, an unknown alias or an invalid window answer `{ points: [], ok: true }` without querying.
-- **`ok: false`** means InfluxDB is not configured, unreachable or failed, or the rate limit was reached — not that there is nothing to read. Partial results are never returned.
+- **`ok: false`** means InfluxDB is not configured, unreachable or failed, or the rate limit was reached, not that there is nothing to read. Partial results are never returned.
 - **Rate limit.** At most 10 calls reaching InfluxDB per rolling minute per instance; beyond, the call answers `{ points: [], ok: false }` (it never rejects). One call per series per closed hour is far under the limit. On `ok: false`, keep what you already read and resume at the next tick.
 
-## Event Bus Events
+## Event bus events
 
 Key events recipes typically subscribe to:
 
-| Event                    | Payload                                                                                                   |
-| ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `zone.data.changed`      | `{ zoneId, aggregatedData: { motion, luminosity, ... } }`                                                 |
-| `equipment.data.changed` | `{ equipmentId, alias, value, category }`                                                                 |
-| `sunlight.changed`       | (no payload) — sun times recomputed (new day / daylight transition); read via `ctx.helpers.getSunlight()` |
+| Event                    | Payload                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `zone.data.changed`      | `{ zoneId, aggregatedData: { motion, luminosity, ... } }`                                                |
+| `equipment.data.changed` | `{ equipmentId, alias, value, category }`                                                                |
+| `sunlight.changed`       | (no payload): sun times recomputed (new day / daylight transition); read via `ctx.helpers.getSunlight()` |
 
 ## Lifecycle
 
@@ -599,7 +600,7 @@ Key events recipes typically subscribe to:
 5. **Recipe update**: new package version installed -> definition re-registered from a fresh copy of `dist/`, every file included -> running instances are restarted so they execute the new version (issue #349). No restart of Sowel is needed, and a recipe need not be bundled into a single file for it
 6. **Delete**: `stop("delete")` -> removed from DB (cascades to state + logs)
 
-## Existing Recipes
+## Existing recipes
 
 The live catalog is `plugins/registry.json` in the Sowel repo (every `"type": "recipe"` entry, one GitHub repo each). Good exemplars to copy from:
 
@@ -615,7 +616,7 @@ The live catalog is `plugins/registry.json` in the Sowel repo (every `"type": "r
 - [ ] External repo `sowel-recipe-<id>` with `manifest.json` (`type: "recipe"`, `repo` matching the GitHub repo) and `dist/index.js` exporting `createRecipe()`
 - [ ] Definition carries id, name, description, slots, i18n (FR + EN)
 - [ ] `validate()` checks all params, throws on error
-- [ ] `createInstance()` subscribes to events, stores unsubs; triggers are edge-guarded (`equipment.data.changed` re-fires with unchanged values — track the last-seen value and react on real transitions only)
+- [ ] `createInstance()` subscribes to events, stores unsubs; triggers are edge-guarded (`equipment.data.changed` re-fires with unchanged values: track the last-seen value and react on real transitions only)
 - [ ] `stop()` clears all timers and unsubscribes (idempotent)
 - [ ] Tests written and passing in the recipe repo (`npm test`), `npm run build` clean
 - [ ] Release tarball `sowel-recipe-<id>-<version>.tar.gz` attached to the `v<version>` GitHub release, manifest version matching the tag

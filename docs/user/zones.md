@@ -45,7 +45,8 @@ Zones have a display order that controls how they appear in the sidebar. You can
 - Delete removes the zone and **unassigns** its equipments (they are not deleted)
 
 !!! warning
-You cannot delete a zone that has child zones. Delete or move the children first.
+
+    You cannot delete a zone that has child zones. Delete or move the children first.
 
 ## Zone aggregation
 
@@ -134,7 +135,8 @@ Three rules are worth knowing:
 - **A reading that stopped arriving is dropped, not counted as zero.** A clamp that went quiet says nothing about whether its load is running, so it leaves the sum rather than pulling it down. Sowel re-checks this every minute, so a meter that dies clears itself from the total even in a quiet zone.
 
 !!! warning "A feed meter and its own submeters double-count"
-If a zone holds both a meter on a circuit and a meter on a load fed by that circuit, the load is counted twice: once inside the feed, once on its own. Sowel has no meter hierarchy, so keep the two in different zones, or read the total knowing what it overlaps. The same overlap already affects the "Other" residual on the Energy page.
+
+    If a zone holds both a meter on a circuit and a meter on a load fed by that circuit, the load is counted twice: once inside the feed, once on its own. Sowel has no meter hierarchy, so keep the two in different zones, or read the total knowing what it overlaps. The same overlap already affects the "Other" residual on the Energy page.
 
 ## Activity feed
 

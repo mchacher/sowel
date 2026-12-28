@@ -1,14 +1,15 @@
 # Devices
 
-> **Layer 3 -- Physical**: hardware discovered from integration plugins, with their raw data and orders. Never directly manipulated by the end user.
->
-> See also: [Equipments](equipments.md) for the user-facing layer that binds to devices.
+The hardware a plugin found, with its raw data and its orders.
+{ .sowel-lead }
+
+People never use a device directly: they use the [equipments](equipments.md) bound to it.
 
 ## Device
 
-Devices are auto-discovered by integration plugins. They are documented here for completeness; users do not create them manually.
+Integration plugins discover the devices. Nobody creates one by hand.
 
-### 1 Interface
+### Interface { #1-interface }
 
 ```typescript
 type DeviceSource =
@@ -58,7 +59,7 @@ The pair `(integrationId, sourceDeviceId)` is unique across all devices and is t
 
 **A device that disappears** from its integration is deleted when no equipment uses it. Otherwise it stays, `offline`, with `missingSince`. Orders to it are refused, with the alarm of an offline device, and the last one is sent again if it is back within the hour. The values and statuses still received for it are ignored, until its integration announces it again.
 
-### 2 DeviceData
+### DeviceData { #2-devicedata }
 
 ```typescript
 interface DeviceData {
@@ -74,7 +75,7 @@ interface DeviceData {
 }
 ```
 
-### 3 DeviceOrder
+### DeviceOrder { #3-deviceorder }
 
 ```typescript
 interface DeviceOrder {
@@ -96,7 +97,7 @@ For boolean orders, `valueOn` / `valueOff` carry the wire representation the dev
 
 > **Note**: earlier versions exposed MQTT-specific fields (`mqttSetTopic`, `payloadKey`, `dispatch_config`) on `DeviceOrder`. These are no longer part of the runtime API. Migration `004_drop_dispatch_config.sql` deprecated them; the underlying SQLite columns remain (SQLite cannot drop columns without rebuilding the table) but are ignored. Order delivery is now fully delegated to the integration plugin via `IntegrationPlugin.executeOrder()`.
 
-### 4 DataType / DataCategory / OrderCategory
+### DataType / DataCategory / OrderCategory { #4-datatype-datacategory-ordercategory }
 
 ```typescript
 type DataType = "boolean" | "number" | "enum" | "text" | "json";
@@ -269,7 +270,7 @@ An order is read back on the reading named here, in its unit.
 
 <!-- /order-categories -->
 
-### 5 SQLite Schema
+### SQLite schema { #5-sqlite-schema }
 
 ```sql
 CREATE TABLE devices (
@@ -344,5 +345,3 @@ CREATE TABLE device_orders (
   UNIQUE(device_id, key)
 );
 ```
-
----

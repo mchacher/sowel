@@ -150,7 +150,8 @@ Edit mode is an administrator action. On a computer it is toggled with the **Edi
 ![Dashboard in edit mode — drag handles, delete buttons, Add widget action](../screenshots/dashboard-edit-en.png)
 
 !!! tip
-The dashboard is personal -- each user has their own widget layout. Admin and regular users see their own dashboards.
+
+    The dashboard is personal -- each user has their own widget layout. Admin and regular users see their own dashboards.
 
 ## Tips
 

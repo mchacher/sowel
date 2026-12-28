@@ -1,31 +1,13 @@
-# Sowel Plugin Development Guide
+# Sowel plugin development guide
 
 This guide explains how to create a third-party plugin for Sowel. A plugin is a self-contained integration that can be installed, enabled, disabled, and removed at runtime without restarting the Sowel engine.
+{ .sowel-lead }
 
 The `sowel-plugin-weather-forecast` plugin is used as the reference example throughout this document.
 
----
-
-## Table of Contents
-
-1. [Overview](#overview)
-2. [Plugin Structure](#plugin-structure)
-3. [Manifest Schema](#manifest-schema)
-4. [PluginDeps API Reference](#plugindeps-api-reference)
-5. [IntegrationPlugin Interface](#integrationplugin-interface)
-6. [Creating a Plugin Step by Step](#creating-a-plugin-step-by-step)
-7. [Device Discovery](#device-discovery)
-8. [Device Data Updates](#device-data-updates)
-9. [Order Execution](#order-execution)
-10. [Settings](#settings)
-11. [Publishing and Versioning](#publishing-and-versioning)
-12. [Troubleshooting](#troubleshooting)
-
----
-
 ## Overview
 
-A Sowel plugin is an ESM (ECMAScript Module) Node.js package that exports a `createPlugin` factory function. When loaded, Sowel injects a `PluginDeps` object providing access to core services (logging, event bus, device management, settings). The plugin uses these dependencies to discover devices, push data updates, and handle orders -- exactly like built-in integrations.
+A Sowel plugin is an ESM (ECMAScript Module) Node.js package that exports a `createPlugin` factory function. When loaded, Sowel injects a `PluginDeps` object providing access to core services (logging, event bus, device management, settings). The plugin uses these dependencies to discover devices, push data updates, and handle orders: exactly like built-in integrations.
 
 Plugins live in the `plugins/` directory at the Sowel root. Each plugin has its own subdirectory containing a `manifest.json` and compiled JavaScript in `dist/`.
 
@@ -38,9 +20,7 @@ Plugins live in the `plugins/` directory at the Sowel root. Each plugin has its 
 5. If the plugin is configured (`isConfigured()` returns true), Sowel calls `plugin.start()`
 6. On disable/uninstall, Sowel calls `plugin.stop()` and unregisters from the registry
 
----
-
-## Plugin Structure
+## Plugin structure
 
 ```
 sowel-plugin-my-device/
@@ -57,15 +37,13 @@ sowel-plugin-my-device/
 **Key rules:**
 
 - The entry point is always `dist/index.js`, which the loader copies to a fresh `.hot/<timestamp>/` on **every** load, keeping the last two. A plugin that resolves sibling files from `import.meta.url` therefore resolves them inside a directory that will be pruned: read your own files from `deps.pluginDir`, which points at `plugins/<id>/`
-- Use **ESM format** (`export { createPlugin }`) -- Sowel uses dynamic `import()` to load plugins
+- Use **ESM format** (`export { createPlugin }`): Sowel uses dynamic `import()` to load plugins
 - Set `"type": "module"` in `package.json`
 - Set `"module": "NodeNext"` and `"moduleResolution": "NodeNext"` in `tsconfig.json`
 - The `src/` directory is for development only; Sowel never reads it
 - Plugin-specific `node_modules/` are isolated from Sowel's dependencies
 
----
-
-## Manifest Schema
+## Manifest schema
 
 The `manifest.json` file describes the plugin to Sowel. It lives at the root of the plugin directory.
 
@@ -93,7 +71,7 @@ The `manifest.json` file describes the plugin to Sowel. It lives at the root of 
 }
 ```
 
-### Field Reference
+### Field reference
 
 | Field          | Type                    | Required | Description                                                                                                                                                                                                                                  |
 | -------------- | ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -175,9 +153,7 @@ Texts need both `en` and `fr`. A field that is not well formed is left out.
 
 **Fields that do NOT exist in the manifest:** `entry`, `integrationId`, `license`, `repository`. Do not include these. Note `repo` above is required and is a different field from `repository`.
 
----
-
-## PluginDeps API Reference
+## PluginDeps API reference
 
 When Sowel loads a plugin, it passes a `PluginDeps` object to the `createPlugin` factory function. This is the plugin's gateway to all Sowel core services.
 
@@ -194,7 +170,7 @@ interface PluginDeps {
 
 ### `logger`
 
-A pino child logger pre-configured with `{ module: "plugin:<pluginId>" }`. Use this for all logging -- never use `console.log`.
+A pino child logger pre-configured with `{ module: "plugin:<pluginId>" }`. Use this for all logging, never use `console.log`.
 
 ```typescript
 deps.logger.info({ deviceCount: 5 }, "Devices discovered");
@@ -204,13 +180,13 @@ deps.logger.error({ err }, "Poll failed");
 
 **Level guidelines:**
 
-| Level   | Usage                                                              |
-| ------- | ------------------------------------------------------------------ |
-| `info`  | Significant events: connected, devices discovered, poll completed  |
-| `debug` | Operational details: API responses, intermediate steps             |
-| `trace` | High-volume data: every message, every data point                  |
-| `error` | Operation failed -- always include `{ err }` with the Error object |
-| `warn`  | Unexpected but handled: retry, fallback, recoverable               |
+| Level   | Usage                                                             |
+| ------- | ----------------------------------------------------------------- |
+| `info`  | Significant events: connected, devices discovered, poll completed |
+| `debug` | Operational details: API responses, intermediate steps            |
+| `trace` | High-volume data: every message, every data point                 |
+| `error` | Operation failed, always include `{ err }` with the Error object  |
+| `warn`  | Unexpected but handled: retry, fallback, recoverable              |
 
 ### `eventBus`
 
@@ -254,7 +230,7 @@ Manage devices discovered by your plugin. Three main methods are used:
 | Method                | Signature                                                                                | Description                                                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `upsertFromDiscovery` | `(integrationId: string, source: string, discovered: DiscoveredDevice) => void`          | Create or update a device from discovery data                                                                       |
-| `updateDeviceData`    | `(integrationId, sourceDeviceId, payload, sourceTimestamp?) => void`                     | Push new data values. Pass `sourceTimestamp` (epoch **seconds**) when the reading is not for now — see below.       |
+| `updateDeviceData`    | `(integrationId, sourceDeviceId, payload, sourceTimestamp?) => void`                     | Push new data values. Pass `sourceTimestamp` (epoch **seconds**) when the reading is not for now, see below.        |
 | `updateDeviceStatus`  | `(integrationId: string, sourceDeviceId: string, status: "online" \| "offline") => void` | Reflect device availability (mandatory, see [Device availability contract](#device-availability-contract-spec-116)) |
 
 See [Device Discovery](#device-discovery) and [Device Data Updates](#device-data-updates) for detailed usage.
@@ -291,11 +267,12 @@ Sowel sums the hourly `rain` series of the last 24 hours into `rain_24h`. Withou
 only the rain since the top of the hour: publish a true rolling hour if your source has one.
 
 !!! warning "A new data point does not reach existing equipments on its own"
-Adding a key to `DiscoveredDevice.data` creates the `device_data` row at the
-next discovery, but auto-binding only ever runs when an **equipment is
-created** or given another device. Every equipment already bound to that device keeps the bindings
-it had, so the new value is live on the device and invisible on the
-equipment.
+
+    Adding a key to `DiscoveredDevice.data` creates the `device_data` row at the
+    next discovery, but auto-binding only ever runs when an **equipment is
+    created** or given another device. Every equipment already bound to that device keeps the bindings
+    it had, so the new value is live on the device and invisible on the
+    equipment.
 
     This is deliberate: rebuilding bindings automatically would put back the
     ones the owner deleted on purpose, and would silently change the shape of an
@@ -305,15 +282,13 @@ equipment.
 
     What this means when you publish a plugin release that adds data points: say
     so in the release notes, and expect existing installations to need one
-    click per equipment. Renaming an existing key is worse than adding one — the
+    click per equipment. Renaming an existing key is worse than adding one: the
     old key's binding keeps pointing at a row nothing updates any more, so
     prefer adding alongside and deprecating.
 
----
-
 ## Device availability contract (spec 116)
 
-**Mandatory.** Every plugin MUST keep `device.status` truthful — it is the single source of truth Sowel relies on to derive equipment availability (`online` / `degraded` / `offline`), to drive UI badges, and to exclude offline equipments from zone aggregations.
+**Mandatory.** Every plugin MUST keep `device.status` truthful: it is the single source of truth Sowel relies on to derive equipment availability (`online` / `degraded` / `offline`), to drive UI badges, and to exclude offline equipments from zone aggregations.
 
 ### What to call
 
@@ -336,7 +311,7 @@ Both calls are idempotent: emitting the same status twice in a row is cheap and 
 
 Plugins that do not maintain `device.status` leave their devices stuck at `online` indefinitely, which makes equipments appear functional in the UI when they are not. A real bug in v1.13 surfaced this: a Shelly Pro 3EM was hors-tension for 30+ minutes; the Live Energy page kept displaying the last known value as if it was live because the plugin had not yet been wired to the LWT topic.
 
-An audit on a 96-device production instance (2026-05-24) found 24 devices stuck at `online` with `lastSeen` between 1 hour and 49 days — every one of those is a missed `updateDeviceStatus("offline")` call in the upstream plugin.
+An audit on a 96-device production instance (2026-05-24) found 24 devices stuck at `online` with `lastSeen` between 1 hour and 49 days: every one of those is a missed `updateDeviceStatus("offline")` call in the upstream plugin.
 
 ### Limitations Sowel core does NOT compensate for
 
@@ -355,8 +330,8 @@ const cachePath = resolve(deps.pluginDir, "cache.json");
 
 ### `sharedAccess` (spec 181, optional)
 
-Present on an engine with shared access, bound to your plugin's id. It lets a plugin — typically a
-booking system connector — create keys for the people it knows about, **without ever choosing what
+Present on an engine with shared access, bound to your plugin's id. It lets a plugin, typically a
+booking system connector, create keys for the people it knows about, **without ever choosing what
 they open**: the owner writes **profiles** (gates, dates, hours, code or not) and grants each to one
 plugin. Test for it before use, and expect `SharedAccessDisabledError` while the owner has the
 feature off.
@@ -383,7 +358,7 @@ interface SharedAccessApi {
 - `from` / `until` are a date **and** an hour on the house's clock (`"2026-10-03T16:00"`) or ISO.
   `until` is required (`NoEndError`): a plugin cannot make a key that never ends. The core ends it on
   its own, whether your plugin is running or not.
-- Without `profileId`, the **default profile** is used — provided the owner granted it to your plugin
+- Without `profileId`, the **default profile** is used, provided the owner granted it to your plugin
   (`UnknownProfileError` otherwise). While that profile lists no gate, `ProfileIncompleteError` and
   nothing is created: retry on your next pass and say so on your plugin's page.
 - A replayed `upsert` changes nothing. A later one updates the label and the dates, never the gates,
@@ -415,8 +390,6 @@ if (deps.sharedAccess) {
   // send invitation.code and invitation.invitationUrl through your own channel
 }
 ```
-
----
 
 ## Plugin scoping (spec 111)
 
@@ -486,11 +459,11 @@ You are free to throw inside any lifecycle method without worrying about taking 
 
 Gates that fail loudly, because a silent `undefined` there would hide a real mistake:
 
-| Call                                                                              | Throws when                                                                                        |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `settingsManager.setMany()`                                                       | **any** key in the batch is outside `integration.<your-id>.*` — the whole batch, not just that key |
-| `settingsManager.getMqttConfig()` / `getZ2mConfig()`                              | your plugin id is not `zigbee2mqtt`. These are not general helpers                                 |
-| `deviceManager.markRemoved()` / `removeStaleDevices()` / `migrateIntegrationId()` | the device is not yours                                                                            |
+| Call                                                                              | Throws when                                                                                       |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `settingsManager.setMany()`                                                       | **any** key in the batch is outside `integration.<your-id>.*`: the whole batch, not just that key |
+| `settingsManager.getMqttConfig()` / `getZ2mConfig()`                              | your plugin id is not `zigbee2mqtt`. These are not general helpers                                |
+| `deviceManager.markRemoved()` / `removeStaleDevices()` / `migrateIntegrationId()` | the device is not yours                                                                           |
 
 Two more things worth knowing:
 
@@ -510,9 +483,7 @@ For full transparency, the soft isolation does not block:
 
 These would require hard isolation via worker threads (a future Sowel spec). For now, plugin authors must follow the spirit of the contract: only access your own settings, only emit your own events, only mutate your own devices.
 
----
-
-## IntegrationPlugin Interface
+## IntegrationPlugin interface
 
 The `createPlugin` factory must return an object implementing the `IntegrationPlugin` interface:
 
@@ -545,7 +516,7 @@ interface PairingControl {
 type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "error";
 ```
 
-### Method Reference
+### Method reference
 
 | Method                  | Required | Description                                                                                                                                                                                                              |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -556,27 +527,27 @@ type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "erro
 | `stop()`                | Yes      | Stop gracefully: cancel timers, close connections.                                                                                                                                                                       |
 | `executeOrder()`        | Yes      | Execute a command on a device. Throw an error if the plugin does not support orders.                                                                                                                                     |
 | `refresh()`             | No       | Force an immediate data refresh (e.g. re-poll the cloud API). Called from the UI refresh button.                                                                                                                         |
-| `getPollingInfo()`      | No       | Return last poll timestamp and interval. **Implement it if you poll** — see the warning below.                                                                                                                           |
+| `getPollingInfo()`      | No       | Return last poll timestamp and interval. **Implement it if you poll**, see the warning below.                                                                                                                            |
 | `getStatusDetail()`     | No       | One short sentence saying why you are not connected and what to check. Shown under the status.                                                                                                                           |
 | `getOAuthUrl()`         | No       | Return the authorization URL. Implementing it is what makes the OAuth button appear. The core replaces any `state` parameter of the URL with its own single-use one and checks it on the callback: do not rely on yours. |
 | `handleOAuthCallback()` | No       | Exchange the callback code for tokens.                                                                                                                                                                                   |
 
 !!! tip "`pairing`: adding a device from Sowel"
-With it, **Add a device** on the integration's page opens the search itself. Without it, the page sends to the interface of the service that pairs. `open()` is called with 254 seconds at most and rejects with the reason when nobody was let in. `close()` is called when the panel closes, even while `open()` has not answered yet. `state()` is read every two seconds and must answer from memory: `joining` counts the devices seen but not described yet, and `networks` lists the networks to choose from when there are several, the default first. A device that has joined is announced with `upsertFromDiscovery()`, like any other. The plugin's manifest entry in the registry carries `connection.kind: "pairing"`.
+
+    With it, **Add a device** on the integration's page opens the search itself. Without it, the page sends to the interface of the service that pairs. `open()` is called with 254 seconds at most and rejects with the reason when nobody was let in. `close()` is called when the panel closes, even while `open()` has not answered yet. `state()` is read every two seconds and must answer from memory: `joining` counts the devices seen but not described yet, and `networks` lists the networks to choose from when there are several, the default first. A device that has joined is announced with `upsertFromDiscovery()`, like any other. The plugin's manifest entry in the registry carries `connection.kind: "pairing"`.
 
 !!! warning "Polling plugins: implement `getPollingInfo()`"
-Since spec 141, Sowel watches every order it dispatches and expects the equipment to report
-the ordered value within 30 s. For a polling plugin the value cannot move before the next
-poll, so without `getPollingInfo()` **every order you execute raises a system alarm and a
-push notification** about 30 s later. With it, the window stretches to twice your poll
-interval.
+
+    Since spec 141, Sowel watches every order it dispatches and expects the equipment to report
+    the ordered value within 30 s. For a polling plugin the value cannot move before the next
+    poll, so without `getPollingInfo()` **every order you execute raises a system alarm and a
+    push notification** about 30 s later. With it, the window stretches to twice your poll
+    interval.
 
     The same mechanism can call `executeOrder()` again on its own, once, when a device comes
     back online within the hour. **Orders must be idempotent.**
 
----
-
-## Creating a Plugin Step by Step
+## Creating a plugin step by step
 
 ### 1. Initialize the project
 
@@ -587,7 +558,7 @@ npm init -y
 npm install -D typescript
 ```
 
-Edit `package.json` -- set `"type": "module"`:
+Edit `package.json`: set `"type": "module"`:
 
 ```json
 {
@@ -608,7 +579,7 @@ Edit `package.json` -- set `"type": "module"`:
 
 ### 2. Configure TypeScript
 
-Create `tsconfig.json` -- use `NodeNext` module format:
+Create `tsconfig.json`: use `NodeNext` module format:
 
 ```json
 {
@@ -952,15 +923,13 @@ Then manually register it in the database (Sowel auto-loads from the `plugins` t
 sqlite3 data/sowel.db "INSERT INTO plugins (id, version, enabled, installed_at, manifest) VALUES ('my-device', '0.1.0', 1, datetime('now'), readfile('plugins/my-device/manifest.json'));"
 ```
 
-Start Sowel -- it will detect and load the plugin automatically. Check the logs for your plugin's output:
+Start Sowel: it will detect and load the plugin automatically. Check the logs for your plugin's output:
 
 ```
 [info] plugin:my-device -- Plugin started
 ```
 
----
-
-## Device Discovery
+## Device discovery
 
 When your plugin detects devices (from an API, MQTT, or local scan), register them with `deviceManager.upsertFromDiscovery()`.
 
@@ -1081,15 +1050,13 @@ this.deviceManager.upsertFromDiscovery(PLUGIN_ID, SOURCE_DEVICE_ID, WEATHER_DISC
 **Important:**
 
 - `friendlyName` becomes the `source_device_id` in the database. It must match the `sourceDeviceId` argument used in `updateDeviceData()`.
-- Call `upsertFromDiscovery()` on every poll cycle -- it is idempotent (creates on first call, updates metadata on subsequent calls).
+- Call `upsertFromDiscovery()` on every poll cycle: it is idempotent (creates on first call, updates metadata on subsequent calls).
 - Include all data points and orders in the `DiscoveredDevice` definition. Entries missing from a later discovery are dropped **unless an equipment is bound to them**, which are kept so a transient discovery gap cannot silently unbind a user's equipment, and shown as no longer announced after a day (spec 265), unless the value still arrives.
 - `ieeeAddress` in the form `0x` + 16 hexadecimal digits (a Zigbee address) is the identity of the device: announced under a new `friendlyName` with the same address and the same `model`, while the former name is absent from `removeStaleDevices()`, it keeps its id, its data and its equipments (spec 265). Use this form only for an address that belongs to this one device. Two devices that share an address must differ by their `model`. Any other form (a MAC, a serial, a topic) is only shown.
 - `removeStaleDevices()` and `markRemoved()` delete a device only when no equipment uses it. Otherwise the device stays `offline`, and `updateDeviceData()` and `updateDeviceStatus()` do nothing for it until `upsertFromDiscovery()` announces it again.
 - A data point added in a later version reaches `device_data` but **not** the equipments already bound to that device: auto-binding runs only when an equipment is created or given another device. Owners pick the new values up from the equipment's Bindings section. Say so in your release notes. Renaming a key is worse than adding one, since the old binding keeps pointing at a row nothing updates any more: add alongside and deprecate.
 
----
-
-## Device Data Updates
+## Device data updates
 
 After device discovery, push data updates when new values arrive. Use `deviceManager.updateDeviceData()`.
 
@@ -1120,7 +1087,7 @@ this.deviceManager.updateDeviceData(PLUGIN_ID, SOURCE_DEVICE_ID, payload);
 
 **Critical:** the `sourceDeviceId` parameter must exactly match the `friendlyName` used in `upsertFromDiscovery()`. This is how Sowel looks up the device in the database. In the weather-forecast plugin, both are set to `"Weather Forecast"`.
 
-The payload is a **flat `Record<string, unknown>`** -- keys are data point names, values are the raw values (number, boolean, string). This is not a nested object with labels or units; those are defined once in `upsertFromDiscovery()`.
+The payload is a **flat `Record<string, unknown>`**: keys are data point names, values are the raw values (number, boolean, string). This is not a nested object with labels or units; those are defined once in `upsertFromDiscovery()`.
 
 This triggers the reactive pipeline:
 
@@ -1131,9 +1098,7 @@ This triggers the reactive pipeline:
 5. Scenario triggers are checked
 6. UI receives a WebSocket push
 
----
-
-## Order Execution
+## Order execution
 
 When a user or scenario sends a command to a device managed by your plugin, Sowel calls `executeOrder()` on your plugin instance.
 
@@ -1170,7 +1135,7 @@ async executeOrder(device: Device, orderKey: string, value: unknown): Promise<vo
 5. Plugin sends the command to the physical device
 6. On next poll (or immediate refresh), the new state is reflected
 
-**Important — MQTT-based plugins**: resolve the full topic at runtime in `executeOrder()`, from the order key and the current `base_topic` setting. Nothing per-order is persisted, so a user changing the base topic does not leave stale topics behind.
+**Important: MQTT-based plugins**: resolve the full topic at runtime in `executeOrder()`, from the order key and the current `base_topic` setting. Nothing per-order is persisted, so a user changing the base topic does not leave stale topics behind.
 
 If your plugin does not support orders (e.g. a read-only weather plugin), throw an error:
 
@@ -1180,13 +1145,11 @@ async executeOrder(): Promise<void> {
 }
 ```
 
----
-
 ## Settings
 
 Plugins declare their settings in `manifest.json` and return the same schema from `getSettingsSchema()`. Sowel renders a configuration form in the UI automatically.
 
-### Setting Definition Schema
+### Setting definition schema
 
 ```typescript
 interface IntegrationSettingDef {
@@ -1236,7 +1199,7 @@ interface IntegrationSettingDef {
 }
 ```
 
-### Reading Settings at Runtime
+### Reading settings at runtime
 
 Settings are stored with the full key `integration.<pluginId>.<key>`:
 
@@ -1256,16 +1219,14 @@ this.settingsManager.set(`${SETTINGS_PREFIX}last_token_refresh`, Date.now().toSt
 
 **Important notes:**
 
-- `get()` always returns `string | undefined` -- parse numbers with `parseInt()` / `parseFloat()`
+- `get()` always returns `string | undefined`: parse numbers with `parseInt()` / `parseFloat()`
 - The `defaultValue` in the settings schema is for UI display only; always handle undefined in code
-- Use `"password"` type for secrets -- the UI masks these values
+- Use `"password"` type for secrets: the UI masks these values
 - There are no `"select"`, `"string"`, or `"secret"` types. The valid types are: `"text"`, `"password"`, `"number"`, `"boolean"`
 
----
+## Publishing and versioning
 
-## Publishing and Versioning
-
-### Creating a Release Tarball
+### Creating a release tarball
 
 Plugins are installed from GitHub release tarballs. The tarball **must include** `dist/` (compiled JS) and **must exclude** `src/` and `node_modules/`.
 
@@ -1282,7 +1243,7 @@ tar -czf sowel-plugin-my-device-0.1.0.tar.gz \
 
 If your plugin has production dependencies (listed in `dependencies`, not `devDependencies`), also include `package.json` so that Sowel can run `npm install --production` after extraction. If there are no runtime dependencies, `package.json` is still recommended but `node_modules/` should not be included.
 
-### Creating a GitHub Release
+### Creating a GitHub release
 
 ```bash
 gh release create v0.1.0 \
@@ -1305,7 +1266,7 @@ Two consequences for what you ship:
 - `dist/` must be built and included.
 - Runtime dependencies must be bundled. Excluding `node_modules/` from the tarball without bundling produces an artifact that installs cleanly and then fails at dynamic import.
 
-### Updating a Plugin
+### Updating a plugin
 
 When a newer version is available in `registry.json` compared to the installed version, Sowel shows an update indicator in the UI (sidebar badge, header pill, and an "Update" button on the plugin card).
 
@@ -1317,11 +1278,11 @@ When a newer version is available in `registry.json` compared to the installed v
 4. Updates the version and manifest in the database
 5. Restarts the plugin if it was enabled
 
-**What is preserved:** all plugin settings, discovered devices, equipment bindings, and historization configuration. The update only replaces the plugin code — it does not touch the database.
+**What is preserved:** all plugin settings, discovered devices, equipment bindings, and historization configuration. The update only replaces the plugin code: it does not touch the database.
 
 **What changes:** the plugin files in `plugins/<id>/` and the version recorded in the `plugins` table.
 
-### Registering in the Plugin Store
+### Registering in the plugin store
 
 To make your plugin appear in the Sowel plugin store, submit a PR to the Sowel repository adding an entry to `plugins/registry.json`:
 
@@ -1341,12 +1302,12 @@ To make your plugin appear in the Sowel plugin store, submit a PR to the Sowel r
 }
 ```
 
-#### Registry Entry Schema
+#### Registry entry schema
 
 | Field                  | Type     | Required     | Description                                                                                                                             |
 | ---------------------- | -------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                   | string   | Yes          | Must match the plugin's `manifest.json` id                                                                                              |
-| `type`                 | string   | Yes          | `integration` or `recipe` — routes to PluginLoader or RecipeLoader at install time                                                      |
+| `type`                 | string   | Yes          | `integration` or `recipe`: routes to PluginLoader or RecipeLoader at install time                                                       |
 | `name`                 | string   | Yes          | Display name in the store                                                                                                               |
 | `description`          | string   | Yes          | Short description                                                                                                                       |
 | `icon`                 | string   | Yes          | Lucide icon name. A new name must be added to `ui/src/lib/plugin-icons.ts` in the same bump PR, or `plugin-icons.test.ts` fails         |
@@ -1354,7 +1315,7 @@ To make your plugin appear in the Sowel plugin store, submit a PR to the Sowel r
 | `repo`                 | string   | Yes          | GitHub `owner/repo` path (used to fetch releases)                                                                                       |
 | `owner`                | string   | Yes          | GitHub login that owns the repo. Used for the official-vs-community distinction (spec 089). Defaults to `repo.split("/")[0]` if absent. |
 | `version`              | string   | No           | Latest available version (shown in the store "Available" tab)                                                                           |
-| `sha256`               | string   | **Yes**      | SHA256 of the release tarball (64 hex chars). Required since spec 089 — installs fail without it.                                       |
+| `sha256`               | string   | **Yes**      | SHA256 of the release tarball (64 hex chars). Required since spec 089: installs fail without it.                                        |
 | `tags`                 | string[] | Yes          | Searchable tags (e.g. `["camera", "security"]`)                                                                                         |
 | `connection`           | object   | No           | How it is presented, see [above](#how-it-is-presented-connection-spec-243)                                                              |
 | `settings`, `requires` | array    | Integrations | Copied from the released manifest by the backfill script (spec 243), so the form is known before the install. Never typed by hand       |
@@ -1387,7 +1348,7 @@ chore(registry): bump my-device to 0.2.0
 
 The Sowel code hard-codes a small `OFFICIAL_OWNERS` whitelist (currently `["mchacher"]`). Plugins from these owners install with no UI friction. **Any other owner** is treated as a community plugin: the UI shows a "Community" badge in the store and opens an explicit confirmation modal before install, warning the user that Sowel verifies the SHA256 but does not vouch for the code.
 
-To become an official owner today, ping the Sowel maintainer — the whitelist is intentionally short and grows by review.
+To become an official owner today, ping the Sowel maintainer: the whitelist is intentionally short and grows by review.
 
 Two things the modal wording hides. The install path **throws** `CommunityPluginConfirmationRequiredError` until the confirmation is passed through, which every non-official author meets on their first install. And three separate refusals sit in front of it, each with its own error: a registry entry with no `sha256` at all fails before anything is downloaded (`RegistryEntryInvalidError`), a tarball whose hash does not match fails after (`ChecksumMismatchError`), and a tarball containing a symlink that escapes the extraction directory is refused outright (`SymlinkInTarballError`).
 
@@ -1399,7 +1360,7 @@ After the transfer, change `repo` in the plugin's `manifest.json`, release a new
 
 ### Personal sources (spec 136)
 
-Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Connections page, **Add**, "Personal sources" section; for a `sowel-recipe-*` repository, the same section of the Recipes page) — no registry PR needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
+Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Connections page, **Add**, "Personal sources" section; for a `sowel-recipe-*` repository, the same section of the Recipes page), no registry PR needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
 
 | Tier      | Listed in               | Integrity anchor                     | Install friction                         |
 | --------- | ----------------------- | ------------------------------------ | ---------------------------------------- |
@@ -1410,18 +1371,17 @@ Since spec 136 there is a third trust tier next to official and community: **per
 **Requirements for a repo to work as a personal source:**
 
 - Public GitHub repository (no token support yet).
-- A GitHub release whose assets include a `sowel-plugin-<id>-<version>.tar.gz` (or `sowel-recipe-...`) tarball — the exact same artifact you would publish for the registry.
+- A GitHub release whose assets include a `sowel-plugin-<id>-<version>.tar.gz` (or `sowel-recipe-...`) tarball: the exact same artifact you would publish for the registry.
 - The tarball's `manifest.json` must declare `repo` equal to the source repository (a mismatch refuses the install).
 - The plugin `id` must not collide with any id in the central registry (shadowing an official plugin is refused).
 
-**Trust model (TOFU — Trust On First Use):** there is no central hash for a personal source, so Sowel downloads the tarball, computes its SHA256, and shows it in a confirmation modal together with the release version. Once you confirm, the hash is pinned in the database. Any content change — including a new release — triggers a new confirmation showing the new fingerprint; backup restores re-verify downloads against the pinned hash. Removing a source keeps installed plugins running but blocks further installs and updates from it.
+**Trust model (TOFU, trust on first use):** there is no central hash for a personal source, so Sowel downloads the tarball, computes its SHA256, and shows it in a confirmation modal together with the release version. Once you confirm, the hash is pinned in the database. Any content change, including a new release, triggers a new confirmation showing the new fingerprint; backup restores re-verify downloads against the pinned hash. Removing a source keeps installed plugins running but blocks further installs and updates from it.
 
 !!! warning "Personal plugins run unreviewed code"
-Nobody has reviewed the code of a personal plugin. It runs with the full privileges of the Sowel server process (spec 111 scoping is a soft boundary, not a sandbox). Only add repositories you own or fully trust.
+
+    Nobody has reviewed the code of a personal plugin. It runs with the full privileges of the Sowel server process (spec 111 scoping is a soft boundary, not a sandbox). Only add repositories you own or fully trust.
 
 When your plugin is ready to share with others, the community tier is the promotion path: open a registry PR as described above.
-
----
 
 #### Author release workflow (TL;DR)
 
@@ -1435,32 +1395,30 @@ When your plugin is ready to share with others, the community tier is the promot
 
 Since spec 059, Sowel fetches `plugins/registry.json` from `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` with a 1-hour cache, falling back to the local file shipped in the Docker image. This means:
 
-- **Publishing a new plugin version** only requires updating `plugins/registry.json` on `main` — no Sowel release needed
+- **Publishing a new plugin version** only requires updating `plugins/registry.json` on `main`, no Sowel release needed
 - **Private forks** can point Sowel at their own registry by changing `REGISTRY_URL` in `package-manager.ts`
-- **Plugins are re-downloaded automatically** on container startup if their directory is missing (e.g. after a backup restore — spec 058)
+- **Plugins are re-downloaded automatically** on container startup if their directory is missing (e.g. after a backup restore, spec 058)
 
 ### Versioning
 
 There are **two places** where the version matters, and they serve different purposes:
 
-1. **`manifest.json` (in the plugin repository)** -- the `version` field here is read when the plugin is installed. It is stored in Sowel's database and displayed on the integration's page, under **Connections**.
+1. **`manifest.json` (in the plugin repository)**: the `version` field here is read when the plugin is installed. It is stored in Sowel's database and displayed on the integration's page, under **Connections**.
 
-2. **`plugins/registry.json` (in the Sowel repository)** -- the `version` field here is the one a new install gets, and the one Sowel offers as an update on the **Connections** page.
+2. **`plugins/registry.json` (in the Sowel repository)**: the `version` field here is the one a new install gets, and the one Sowel offers as an update on the **Connections** page.
 
 **Rules:**
 
 - Update `manifest.json` version with **every release**. This is how Sowel knows what version is installed.
-- Update `plugins/registry.json` version in the Sowel repo when you publish a new release. This is how users see that an update is available — Sowel compares the installed version (from manifest) against the registry version and shows an update badge when they differ.
+- Update `plugins/registry.json` version in the Sowel repo when you publish a new release. This is how users see that an update is available: Sowel compares the installed version (from manifest) against the registry version and shows an update badge when they differ.
 - Keep both versions in sync. If `manifest.json` says `0.2.0` but `registry.json` says `0.1.0`, the store will show an outdated version.
 - The version in the release tag (e.g. `v0.2.0`) should match `manifest.json`.
 
-### Release Naming Convention
+### Release naming convention
 
 - Git tag: `v0.2.0` (SemVer with `v` prefix)
 - Tarball asset: `sowel-plugin-<id>-<version>.tar.gz`
 - The `version` in the tarball's `manifest.json` must match the release tag
-
----
 
 ## Troubleshooting
 
@@ -1468,7 +1426,7 @@ There are **two places** where the version matters, and they serve different pur
 
 - Verify `plugins/<id>/manifest.json` exists and is valid JSON
 - Check that the `id` field matches the directory name
-- Check the `plugins` table in SQLite -- the plugin must have a row with `enabled = 1`
+- Check the `plugins` table in SQLite: the plugin must have a row with `enabled = 1`
 
 **Plugin fails to load:**
 
@@ -1479,7 +1437,7 @@ There are **two places** where the version matters, and they serve different pur
 
 **Plugin loads but does not start:**
 
-- Verify `isConfigured()` returns true -- Sowel skips `start()` when it returns false
+- Verify `isConfigured()` returns true: Sowel skips `start()` when it returns false
 - Check that all required settings are configured in the UI (Administration > Connections)
 
 **Devices not appearing:**
@@ -1499,10 +1457,8 @@ There are **two places** where the version matters, and they serve different pur
 - Check that the device's `orders` array declares the order key
 - Look for order dispatch events in the logs
 
----
-
 ## Reference
 
-- [Sowel Architecture](architecture.md) -- Technical architecture overview
-- [Weather Forecast Plugin](https://github.com/mchacher/sowel-plugin-weather-forecast) -- Complete working example
-- [Netatmo Security Plugin](https://github.com/mchacher/sowel-plugin-netatmo-security) -- Plugin with OAuth and orders
+- [Sowel Architecture](architecture.md): the parts of the engine
+- [Weather Forecast Plugin](https://github.com/mchacher/sowel-plugin-weather-forecast): a complete working example
+- [Netatmo Security Plugin](https://github.com/mchacher/sowel-plugin-netatmo-security): a plugin with OAuth and orders

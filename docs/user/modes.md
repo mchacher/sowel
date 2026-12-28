@@ -99,7 +99,8 @@ To add an event trigger:
 5. Set the trigger value (e.g., "toggle" or "single press")
 
 !!! tip
-A single button can trigger different modes for different actions. For example: single press for "Night", double press for "Away".
+
+    A single button can trigger different modes for different actions. For example: single press for "Night", double press for "Away".
 
 ### Calendar scheduling
 
@@ -153,7 +154,8 @@ Go to **Administration > Calendar**:
 The active profile's slots run automatically. When a time slot is reached, the specified mode is activated.
 
 !!! info
-Manual mode activation always takes priority. If you manually activate a mode, it stays active until the next calendar slot fires or you manually change it.
+
+    Manual mode activation always takes priority. If you manually activate a mode, it stays active until the next calendar slot fires or you manually change it.
 
 ## Tips
 

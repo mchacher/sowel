@@ -16,7 +16,8 @@ A recipe has two parts:
 You can have **multiple instances** of the same recipe. The same Motion Light pattern can run independently in your kitchen, your hallway, and your stairwell -- each with its own brightness setpoints and timeouts.
 
 !!! info "A recipe instance is more than a script"
-Behind the scenes, a recipe instance is a small running program that listens to the event bus, keeps state across restarts, and reacts in real time. You don't need to know any of that to use it.
+
+    Behind the scenes, a recipe instance is a small running program that listens to the event bus, keeps state across restarts, and reacts in real time. You don't need to know any of that to use it.
 
 ---
 
@@ -109,7 +110,8 @@ Slots are typed and validated. Depending on the recipe, you might be asked for:
 Sowel only shows you devices and equipments that are **compatible** with the slot. You can't bind a thermostat to a "lights" slot.
 
 !!! tip "Most slots are pre-validated"
-If a slot looks empty or wrong, the **Save** button stays disabled and the recipe explains what's missing.
+
+    If a slot looks empty or wrong, the **Save** button stays disabled and the recipe explains what's missing.
 
 ### Step 3: Save and let it run
 
@@ -172,7 +174,8 @@ Now multiply this by every room, every time-of-day variation, every "but only if
 A recipe encodes the **complete pattern** -- including the edge cases that took the recipe author six months to get right. You set the brightness, the duration, the rooms; the recipe handles the rest. When you add a new room, you create a new instance of the same recipe -- not a new rule to maintain.
 
 !!! example "What you don't have to think about"
-Take **Motion Light (Dimmable)**. Out of the box, one recipe handles: multiple PIR sensors aggregated as a single signal, a brightness target that changes by time of day, manual brightness override detection (so dimming the light yourself doesn't get instantly overridden), a lux threshold (so it doesn't turn on at noon), button toggles to force-cancel, and recovery when the bridge reconnects after a Zigbee outage.
+
+    Take **Motion Light (Dimmable)**. Out of the box, one recipe handles: multiple PIR sensors aggregated as a single signal, a brightness target that changes by time of day, manual brightness override detection (so dimming the light yourself doesn't get instantly overridden), a lux threshold (so it doesn't turn on at noon), button toggles to force-cancel, and recovery when the bridge reconnects after a Zigbee outage.
 
     You'd have spent a weekend hand-rolling that. The recipe ships with it.
 

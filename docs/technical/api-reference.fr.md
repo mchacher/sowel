@@ -6,41 +6,6 @@ Sowel expose une API REST sous `/api/v1/` et un endpoint WebSocket à `/ws`. Tou
 
 **Authentification** : passez un token d'accès JWT en header `Authorization: Bearer <token>`, ou un token d'API en `Authorization: Bearer swl_<token>`. Les deux sont vérifiés contre le compte à chaque requête HTTP : un compte désactivé ou supprimé est refusé, et le rôle appliqué est celui enregistré actuellement. Un WebSocket est vérifié une seule fois, à la connexion ; un changement de mot de passe, une désactivation, un changement de rôle ou une réinitialisation MFA par un admin ferme les sockets ouverts de l'utilisateur avec le code 1008, et le client doit se reconnecter (4001 signifie que le token est désormais refusé).
 
----
-
-## Sommaire
-
-- [Authentication](#authentication)
-- [Current User (Me)](#current-user-me)
-- [Users (Admin)](#users-admin)
-- [Devices](#devices)
-- [Equipments](#equipments)
-- [Zones](#zones)
-- [Modes](#modes)
-- [Calendar](#calendar)
-- [Recipes](#recipes)
-- [Dashboard](#dashboard)
-- [Charts](#charts)
-- [Energy](#energy)
-- [History](#history)
-- [Integrations (Admin)](#integrations-admin)
-- [Plugins (Admin)](#plugins-admin)
-- [Settings (Admin)](#settings-admin)
-- [Shared Access](#shared-access-spec-181)
-- [Annexes](#annexes-spec-230)
-- [Services gérés](#services-geres-spec-238)
-- [MQTT Brokers](#mqtt-brokers)
-- [MQTT Publishers](#mqtt-publishers)
-- [Notification Publishers](#notification-publishers)
-- [Button Actions](#button-actions)
-- [Activité](#activite)
-- [Logs (Admin)](#logs-admin)
-- [Backup (Admin)](#backup-admin)
-- [Health](#health)
-- [WebSocket](#websocket)
-
----
-
 ## Authentication
 
 Endpoints publics, aucune auth requise pour `status` et `setup`.
@@ -54,8 +19,6 @@ Endpoints publics, aucune auth requise pour `status` et `setup`.
 | `POST` | `/api/v1/auth/logout`  | Invalide le refresh token. Body : `{ refreshToken }`. Retourne 204.                                                                                 |
 
 Les espaces autour de `username` sont ignorés à la connexion. Ils sont retirés à la création d'un compte (`/auth/setup` et `POST /api/v1/users`), et un nom d'utilisateur composé uniquement d'espaces est refusé avec `400`. Le mot de passe est toujours pris tel quel.
-
----
 
 ## Rôles et autorisation
 
@@ -86,14 +49,14 @@ Un token API hérite du rôle de son créateur : un token de portée standard es
 
 **Les modes sont répartis des deux côtés** (issue #912). _Quand_ un mode est actif
 relève de l'état d'exécution, changé plusieurs fois par jour : un utilisateur
-`standard` peut donc le basculer. Ce qu'un mode _est_ — son nom, ses impacts de
-zone, ses actions — relève de la configuration et reste réservé à l'admin :
+`standard` peut donc le basculer. Ce qu'un mode _est_ (son nom, ses impacts de
+zone, ses actions) relève de la configuration et reste réservé à l'admin :
 `POST /api/v1/modes`, `PUT`/`DELETE /api/v1/modes/:id` et les routes d'impacts
 répondent `403` à un non-admin.
 
 Attention à ce que l'activation emporte : les impacts d'un mode peuvent contenir
 des actions `recipe_toggle` et `recipe_params`, qui activent, désactivent ou
-reparamètrent durablement une instance de recette — des écritures qu'un
+reparamètrent durablement une instance de recette : des écritures qu'un
 utilisateur `standard` se voit refuser directement, et que la désactivation du
 mode n'annule pas. C'est une délégation assumée, pas un oubli : un admin a écrit
 ces impacts, et l'utilisateur standard choisit seulement le moment où ils
@@ -114,8 +77,6 @@ Profil et tokens de l'utilisateur authentifié.
 | `POST`   | `/api/v1/me/tokens`      | Crée un token d'API. Body : `{ name, expiresAt?, scope? }`. `scope: "assistant"` (spec 241) limite le token à `GET /equipments`, `GET /equipments/:id`, `GET /zones`, `POST /equipments/:id/intent` et au topic WebSocket `equipments` ; le reste répond 403 `{ code: "token_scope" }`. La chaîne du token commence par `swa_`. Le rôle du propriétaire s'applique toujours. La liste renvoie le `scope` de chaque token (`null` = rôle complet). Retourne la chaîne de token (affichée une fois). |
 | `DELETE` | `/api/v1/me/tokens/:id`  | Révoque un token d'API. Retourne 204.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
----
-
 ## Users (Admin)
 
 Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
@@ -127,8 +88,6 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 | `PUT`    | `/api/v1/users/:id`     | Met à jour un utilisateur. Body : `{ displayName?, role?, enabled? }`. Un changement de rôle ou une désactivation ferme toutes les sessions de l'utilisateur. Retourne 400 si la requête désactive son propre compte, ou rétrograde ou désactive le dernier admin actif.                                    |
 | `DELETE` | `/api/v1/users/:id`     | Supprime un utilisateur. Impossible de se supprimer ou de supprimer le dernier admin actif (un admin désactivé ne compte pas). Retourne 204.                                                                                                                                                                |
 | `DELETE` | `/api/v1/users/:id/mfa` | Désactive de force la MFA d'un autre utilisateur (spec 151 FR6), chemin de récupération quand il a perdu son appareil TOTP et ses codes de secours. Aucune vérification demandée à l'admin. Ferme aussi toutes les sessions de l'utilisateur, l'appareil perdu pouvant encore en détenir une. Retourne 204. |
-
----
 
 ## Devices
 
@@ -143,8 +102,6 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 | `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                                                                                                                                                                                                                                       |
 
 Un device que son intégration n'annonce plus est gardé, `offline`, tant qu'un équipement s'en sert : il porte alors `missingSince` (ISO 8601). Une donnée ou un ordre que le device n'annonce plus depuis un jour porte `missing: true` (spec 265).
-
----
 
 ## Equipments
 
@@ -246,7 +203,7 @@ Un équipement désactivé, ou qui appartient à une annexe, n'annonce aucune in
 
 | Méthode  | Chemin                                | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | -------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/timed-action` | Agit maintenant, revient en arrière à l'échéance. Body : `{ alias, value, revertValue, durationMs }`, ou vide pour armer ce que l'équipement a configuré. Retourne l'action armée, qui porte `stepIndex` et `nextDurationMs` (spec 178). **Spec 178** : avec des paliers `durationStepsMs` configurés, un appui supplémentaire monte au palier suivant, et un appui au-delà du dernier répond `{ "disarmed": true }` — l'échéance est abandonnée et RIEN n'est envoyé. |
+| `POST`   | `/api/v1/equipments/:id/timed-action` | Agit maintenant, revient en arrière à l'échéance. Body : `{ alias, value, revertValue, durationMs }`, ou vide pour armer ce que l'équipement a configuré. Retourne l'action armée, qui porte `stepIndex` et `nextDurationMs` (spec 178). **Spec 178** : avec des paliers `durationStepsMs` configurés, un appui supplémentaire monte au palier suivant, et un appui au-delà du dernier répond `{ "disarmed": true }` : l'échéance est abandonnée et RIEN n'est envoyé. |
 | `DELETE` | `/api/v1/equipments/:id/timed-action` | Termine le créneau plus tôt. `?revert=true` envoie le retour tout de suite ; sans ce paramètre, l'échéance est simplement abandonnée. 404 si rien n'est armé.                                                                                                                                                                                                                                                                                                          |
 
 ```json
@@ -266,7 +223,7 @@ POST /api/v1/equipments/eq-gate/timed-action
 
 Les règles à connaître avant d'appeler :
 
-- **Une seule par équipement.** Ré-armer la _même_ action repousse l'échéance et n'envoie rien — « ouvre encore », de la part de quelqu'un qui regarde un portail déjà ouvert, veut dire « laisse-moi plus de temps ». Un alias ou une valeur différents remplacent le créneau et sont envoyés.
+- **Une seule par équipement.** Ré-armer la _même_ action repousse l'échéance et n'envoie rien : « ouvre encore », de la part de quelqu'un qui regarde un portail déjà ouvert, veut dire « laisse-moi plus de temps ». Un alias ou une valeur différents remplacent le créneau et sont envoyés.
 - **Un retour fait à la main termine le créneau.** La mesure miroir qui annonce la valeur de retour désarme, et rien ne part à l'échéance.
 - **Un retour qui n'a pas pu partir lève une alerte et s'arrête.** Il n'est jamais rejoué : le moteur ne peut pas savoir si un second envoi remettrait l'équipement en place ou agirait une deuxième fois.
 - `durationMs` est compris entre 10 s et 24 h. Une action et son retour **peuvent porter la même valeur** : un portail coulissant à impulsion séquentielle s'ouvre et se ferme avec la même commande.
@@ -308,8 +265,6 @@ PUT /api/v1/equipments/eq-gate
 | -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `POST`   | `/api/v1/equipments/:id/order-bindings`            | Ajoute un OrderBinding. Body : `{ deviceOrderId, alias }`. 409 si le device est en mesures seules (spec 263). |
 | `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Supprime un OrderBinding. Retourne 204.                                                                       |
-
----
 
 ### Images des caméras (spec 133)
 
@@ -417,8 +372,6 @@ La règle est `readHomeBattery` dans `src/shared/home-battery-contract.ts`, lue 
 | `GET`    | `/api/v1/zones/aggregation`          | Récupère les données agrégées de toutes les zones (température, mouvement, lightsOn, etc.).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `POST`   | `/api/v1/zones/:id/orders/:orderKey` | Exécute un ordre au niveau zone (par ex. `allLightsOff`, `allShuttersClose`, `allWindowsClose`, `allHeatersMode`). `allWindowsOpen` / `allWindowsStop` / `allWindowsClose` n'atteignent que les équipements `window`, jamais les volets (spec 257). Body : `{ value? }`, qui suit la règle des valeurs d'ordre de `POST /equipments/:id/orders/:alias` ; une valeur refusée compte comme une erreur pour l'équipement concerné. `allHeatersMode` prend un mode de radiateur (`comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`) ; toute autre valeur répond 400 et rien n'est envoyé. |
 
----
-
 ## Modes
 
 | Method   | Path                                      | Description                                                                                                 |
@@ -446,8 +399,6 @@ La règle est `readHomeBattery` dans `src/shared/home-battery-contract.ts`, lue 
 | ------ | ---------------------------- | -------------------------------------------------------- |
 | `GET`  | `/api/v1/modes/:id/triggers` | Récupère les liaisons de bouton qui déclenchent ce mode. |
 
----
-
 ## Calendar
 
 | Method   | Path                                  | Description                                                     |
@@ -459,8 +410,6 @@ La règle est `readHomeBattery` dans `src/shared/home-battery-contract.ts`, lue 
 | `POST`   | `/api/v1/calendar/profiles/:id/slots` | Ajoute un créneau. Body : `{ days, time, modeActions }`.        |
 | `PUT`    | `/api/v1/calendar/slots/:slotId`      | Met à jour un créneau. Body : `{ days?, time?, modeActions? }`. |
 | `DELETE` | `/api/v1/calendar/slots/:slotId`      | Supprime un créneau. Retourne 204.                              |
-
----
 
 ## Recipes
 
@@ -486,8 +435,6 @@ Une définition porte `icon` (un nom Lucide) quand le manifeste de son paquet en
 | `POST`   | `/api/v1/recipe-instances/:id/actions` | Envoie une action à une recette en cours. Body : `{ action, payload? }`. Ouvert aux utilisateurs `standard` (liste autorisée, #1211) ; les autres routes d'instance restent réservées à l'admin. |
 | `GET`    | `/api/v1/recipe-instances/:id/log`     | Récupère le journal d'exécution. Query : `?limit=50`.                                                                                                                                            |
 
----
-
 ## Dashboard
 
 | Method   | Path                              | Description                                                                                         |
@@ -508,8 +455,6 @@ Deux points qui ne vont pas de soi :
 
 Deux entrées auparavant acceptées répondent désormais 400. Les deux étaient des échecs silencieux plutôt que des fonctionnalités : un `label` non textuel était stocké tel quel, et `PUT /order` acceptait n'importe quel tableau, si bien que `{ "order": [1, 2] }` ne correspondait à aucune ligne et répondait `{ "ok": true }` sans rien avoir réordonné.
 
----
-
 ## Charts
 
 | Method   | Path                 | Description                                           |
@@ -520,15 +465,13 @@ Deux entrées auparavant acceptées répondent désormais 400. Les deux étaient
 | `PUT`    | `/api/v1/charts/:id` | Met à jour un graphique. Body : `{ name?, config? }`. |
 | `DELETE` | `/api/v1/charts/:id` | Supprime un graphique. Retourne 204.                  |
 
----
-
 ## Energy
 
 | Method   | Path                                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET`    | `/api/v1/energy/status`                                | Statut du module énergie (disponibilité, sources, `tariffConfigured`). Spec 123 : `tariffConfigured` vaut `true` ssi au moins un de `prices.hp` / `prices.hc` est > 0.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `GET`    | `/api/v1/energy/history`                               | Interroge l'historique d'énergie. Query : `?period=day&date=2026-01-15`. Périodes : `day` (un point par heure : 24, ou 23 et 25 les jours où l'heure change), `week`, `month`, `year`. Retourne la ventilation HP/HC et les données de production. **Spec 123** : chaque point et les totaux portent aussi `cost_hp` / `cost_hc` / `cost_total` (€, 4 décimales), calculés au moment de la requête à partir des `TariffPrices` courants. Coût par point = consommation brute × prix ; coût des totaux = consommation côté réseau (autoconso soustraite) × prix. Si aucun tarif n'est configuré, tous les champs de coût valent 0. **Spec 195** : `prod` additionne aussi la série `production` de chaque sous-compteur (écrite seulement tant qu'il est marqué `localProduction`, conservée après ; déjà comprise dans `autoconso` / `injection`). **Spec 258** : un intervalle mesuré avec une batterie domestique porte aussi `battery_to_house` (Wh donnés par la batterie à la maison), `battery_charged` (Wh qui l'ont chargée, soleil et réseau), `battery_from_grid` (la part achetée), `grid_hp` / `grid_hc` (l'import mesuré) et `cost_grid_hp` / `cost_grid_hc` (ses €), les deux parts par tarif (`battery_to_house_hp` / `_hc`, `battery_from_grid_hp` / `_hc` : les champs ci-dessus en sont les sommes) et leur prix, `cost_battery_to_house` et `cost_battery_from_grid` (€) ; les totaux portent `total_battery_to_house`, `total_battery_from_grid` et sa part dans `total_hp` et `total_hc`, `total_battery_from_grid_hp` / `_hc`. `total_hp` / `total_hc` et le coût des totaux sont alors l'import mesuré : la consommation moins `autoconso` n'est donc plus ce qui a été acheté. Ces champs sont absents, et non à 0, d'un intervalle ou d'une période sans batterie.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `GET`    | `/api/v1/energy/by-usage`                              | Séries temporelles de consommation par sous-compteur pour les mêmes buckets de période que `/energy/history`. Query : `?period=day&date=2026-01-15`. Retourne une série par sous-compteur `energy_meter` plus un résidu `other` (`max(0, total - Σ submeters)`) et les totaux par équipement. **Spec 123** : chaque `SubmeterSeries` porte un `cost` (€) et `totals` ajoute `costByEquipment` / `otherCost` / `totalCost` (€). **Spec 202** : les coûts sont valorisés point par point, chaque intervalle au prix moyen €/kWh du compteur principal sur cet intervalle (`cost_total / ((hp + hc) / 1000)` du point `/energy/history` correspondant) : un compteur qui ne tourne qu'en heures creuses coûte donc le prix des heures creuses ; `totalCost` est la somme des coûts des points du compteur principal. Avant la spec 202, un seul taux moyen sur la période était appliqué à toutes les séries. Sans compteur principal ou sans consommation, tous les champs de coût valent 0. **Spec 179** : un équipement marqué `separateSupply` (via `PUT /api/v1/equipments/:id`) quitte `submeters`, Σ, `other` et tous les champs de coût, et revient dans un `separateSupply: SubmeterSeries[]` optionnel — séries brutes, `cost` figé à 0, clé omise quand aucun équipement ne porte le drapeau. **Spec 196** : chaque série porte aussi `colorIndex` (entier), sa place dans la palette de huit couleurs de séries (`colorIndex % 8`) : triée par id dans `submeters`, puis à la suite dans `separateSupply`. `color` ne change pas : le même hex qu'avant la spec 196, au même index (`#60A5FA`, `#34D399`, `#F87171`, `#A78BFA`, `#22D3EE`, `#FB7185`, `#FBBF24`, `#818CF8`) ; l'interface Sowel peint à partir de `colorIndex`, pour que la couleur suive le thème.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `GET`    | `/api/v1/energy/by-usage`                              | Séries temporelles de consommation par sous-compteur pour les mêmes buckets de période que `/energy/history`. Query : `?period=day&date=2026-01-15`. Retourne une série par sous-compteur `energy_meter` plus un résidu `other` (`max(0, total - Σ submeters)`) et les totaux par équipement. **Spec 123** : chaque `SubmeterSeries` porte un `cost` (€) et `totals` ajoute `costByEquipment` / `otherCost` / `totalCost` (€). **Spec 202** : les coûts sont valorisés point par point, chaque intervalle au prix moyen €/kWh du compteur principal sur cet intervalle (`cost_total / ((hp + hc) / 1000)` du point `/energy/history` correspondant) : un compteur qui ne tourne qu'en heures creuses coûte donc le prix des heures creuses ; `totalCost` est la somme des coûts des points du compteur principal. Avant la spec 202, un seul taux moyen sur la période était appliqué à toutes les séries. Sans compteur principal ou sans consommation, tous les champs de coût valent 0. **Spec 179** : un équipement marqué `separateSupply` (via `PUT /api/v1/equipments/:id`) quitte `submeters`, Σ, `other` et tous les champs de coût, et revient dans un `separateSupply: SubmeterSeries[]` optionnel : séries brutes, `cost` figé à 0, clé omise quand aucun équipement ne porte le drapeau. **Spec 196** : chaque série porte aussi `colorIndex` (entier), sa place dans la palette de huit couleurs de séries (`colorIndex % 8`) : triée par id dans `submeters`, puis à la suite dans `separateSupply`. `color` ne change pas : le même hex qu'avant la spec 196, au même index (`#60A5FA`, `#34D399`, `#F87171`, `#A78BFA`, `#22D3EE`, `#FB7185`, `#FBBF24`, `#818CF8`) ; l'interface Sowel peint à partir de `colorIndex`, pour que la couleur suive le thème.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `GET`    | `/api/v1/energy/bilan`                                 | **Spec 200** : le Bilan énergie en une lecture. Query : `?period=day\|month\|year&date=2026-11-10` (400 sur une autre période, 404 sans compteur principal, 503 sans InfluxDB). Retourne `bill` (`total`, `hp`, `hc` : les € côté réseau des totaux de `/energy/history`), `avoided` (€ qu'aurait coûté le solaire autoconsommé, chaque point au prix moyen de ce point) et `selfConsumedWh` ; `points[]` avec `paidHp`, `paidHc`, `avoided` par bucket (vue année : `previousYearBill`, null si ce mois n'est pas couvert) ; `comparison` (`days` : facture moyenne des 7 jours précédents qui ont des données ; `month` : `projectedBill` dès le 3e jour du mois en cours et `previousYearBill` ; `year` : les mois entièrement écoulés avec des données tous les jours sauf deux au plus, les deux années, `months` en `YYYY-MM`, `bill`, `previousYearBill`), ou null ; `usage[]` (`id`, null pour Autres, `name`, `colorIndex`, `wh`, `paid`, `avoided`, triés par `paid` ; chaque compteur réparti par point) ; `arbiter` (`enabled`, `since`, `measured` : `none`/`partial`/`full`, `solarWh`, `avoided`, `loads[]`) ; `tariffConfigured`, `prices` (**spec 202** : ceux en vigueur le dernier jour de la période, aujourd'hui pour une période en cours), `hasProduction`. **Spec 202** : `arbiter.avoided` est valorisé à la lecture à partir des Wh comptés en heures pleines et en heures creuses, aux prix en vigueur le jour de chaque ligne ; ce qui a été compté en euros avant la migration 044 est ajouté tel quel. **Spec 205** : `fee` (`total` en € non arrondi, `days` comptés du début de la période au plus tôt de sa fin et d'aujourd'hui, `daysWithoutFee`, `kva` du dernier jour compté), chaque jour au `fixedFeeYear` de sa version divisé par la longueur de son année ; null en vue jour, pour une période à venir, et quand aucun jour compté n'a d'abonnement. `priceSpans[]` (`from`, `to` en `YYYY-MM-DD`, `hp`, `hc`, `fixedFeeYear`, `kva`) : les versions en vigueur sur la période, de la plus ancienne à la plus récente, bornées à la période. **Spec 207** : `energy` (`gridHpWh`, `gridHcWh` : les Wh achetés au réseau, les `total_hp` / `total_hc` de `/energy/history` ; `solarWh` : le solaire autoconsommé, chaque point borné à sa consommation ; `consumedWh` : réseau plus `solarWh`), et chaque `comparison` porte les Wh réseau de ses montants en € : `days` `averageGridWh` (mêmes jours que `averageBill`), `month` `projectedGridWh` (même rythme, null avec `projectedBill`) et `previousYearGridWh` (null avec `previousYearBill`) et `comparable` (les deux mois ont des données tous les jours sauf deux au plus, la règle de la vue année), `year` `gridWh` et `previousYearGridWh` (mêmes mois). **Spec 258** : avec une batterie domestique, `batteryAvoided` (€ qu'elle a fait économiser, moins ce qu'a coûté sa charge depuis le réseau, donc parfois négatif), `points[].batteryAvoided`, `energy.batteryWh` et `energy.batteryFromGridWh` (la part des Wh réseau qui l'a chargée, hors de `consumedWh`), répartie par tarif dans `energy.batteryFromGridHpWh` / `batteryFromGridHcWh` : `gridHpWh` moins la première est ce que la maison a pris au réseau en heures pleines. `bill.total + avoided + batteryAvoided` est la valeur de ce que la maison a utilisé. Dans `usage[]`, `avoided` couvre le soleil et la batterie, et la charge achetée au réseau n'appartient à aucune ligne. Absents sans batterie. |
 | `GET`    | `/api/v1/settings/energy/tariff`                       | Récupère la configuration tarifaire : `schedules` (plages HP/HC) et `prices`. **Spec 202** : `prices` sont ceux de la version tarifaire en vigueur aujourd'hui. **Spec 204** : `summer` (`{ from, to, schedules }`) quand un planning saisonnier est enregistré ; `schedules` est alors celui de l'hiver. Réservé aux administrateurs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `PUT`    | `/api/v1/settings/energy/tariff`                       | Met à jour les plages HP/HC. Body : `{ schedules, summer?, prices? }`. **Spec 204** : le body est le planning entier, donc un body sans `summer` enregistre un seul planning pour toute l'année. `summer.schedules` est obligatoire, `summer.from` et `summer.to` (premier et dernier jour de l'été, `MM-DD`, inclus) valent `04-01` et `10-31` par défaut ; `from` après `to` répond `400`. **Spec 202** : `prices` est optionnel ; s'il est envoyé, il modifie sur place la version en vigueur aujourd'hui (ou crée la première), comme cette route l'a toujours fait.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -550,8 +493,6 @@ Deux entrées auparavant acceptées répondent désormais 400. Les deux étaient
 
 Le `PUT` n'a pas besoin de sa propre vérification admin : il est absent de la liste blanche des écritures standard, donc la barrière de rôle globale, fail-closed, refuse un non-admin en amont. Le `GET` à côté en porte une, parce que cette barrière ne couvre que les méthodes mutantes.
 
----
-
 ## Recharges de véhicules électriques
 
 Spec 191. Une recharge par branchement sur une `ev_charger`, avec son énergie répartie en réseau heures pleines, réseau heures creuses et solaire (la voiture passe après la maison), son coût figé aux prix de chaque tranche de 5 minutes, et le véhicule auquel elle appartient. Tout rôle authentifié peut lire, et choisir l'attribution.
@@ -560,14 +501,12 @@ Spec 191. Une recharge par branchement sur une `ev_charger`, avec son énergie r
 | ------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`   | `/api/v1/ev-sessions`                 | Les recharges d'un mois, de la plus récente à la plus ancienne. Paramètres : exactement un de `chargerId` (toutes les recharges de la borne) ou `vehicleId` (celles attribuées à la voiture), et `month=YYYY-MM` (local, ce mois par défaut). Renvoie `{ sessions: EvChargeSession[] }` : énergie, `gridHpWh` / `gridHcWh` / `solarWh`, **spec 258** `batteryWh` (venue de la batterie de la maison, comptée 0 €, absente quand elle n'a rien donné ; à ne pas confondre avec `batteryStart` / `batteryEnd`, le niveau de la voiture), `costHpEur` / `costHcEur` / `costEur` (`null` sans tarif ; **spec 202** : calculés à la lecture à partir des Wh réseau de la session, aux prix en vigueur le jour où elle a commencé), `attribution` (`pending`, `vehicle`, `unattributed`, `other`), `attributionSource` (`auto`, `manual`), `attributionReason`, et `candidates` (chaque voiture connue à l'ouverture de la recharge, avec si elle a été vue en charge et sa batterie, du niveau juste avant le début au plus haut). |
 | `GET`   | `/api/v1/ev-sessions/summary`         | Le mois d'une voiture : `vehicleId` (obligatoire), `month`. Totaux et répartition (`batteryWh` comme ci-dessus), `homePriceEurPerKwh`, `kWhPer100km` (mesurée), `eurPer100km`, ou `eurPer100kmUnavailable` (`plug-in-hybrid`, `no-home-session`, `not-learned`, `too-few-km`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `GET`   | `/api/v1/ev-sessions/current`         | Spec 192 — les recharges en cours d'une voiture : `vehicleId` (obligatoire). Les recharges ouvertes, et celles terminées encore dans leur délai de grâce, qui iraient à cette voiture — attribuées à la main pendant la recharge, ou que l'attribution automatique lancée maintenant lui donnerait. Renvoie `{ sessions: EvChargeSession[] }`, de la plus récente à la plus ancienne. Vide quand aucune ou plusieurs voitures correspondent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `GET`   | `/api/v1/ev-sessions/current`         | Spec 192 : les recharges en cours d'une voiture : `vehicleId` (obligatoire). Les recharges ouvertes, et celles terminées encore dans leur délai de grâce, qui iraient à cette voiture : attribuées à la main pendant la recharge, ou que l'attribution automatique lancée maintenant lui donnerait. Renvoie `{ sessions: EvChargeSession[] }`, de la plus récente à la plus ancienne. Vide quand aucune ou plusieurs voitures correspondent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `PUT`   | `/api/v1/ev-sessions/:id/attribution` | Corps `{ "target": "vehicle", "vehicleId": "…" }`, `{ "target": "other" }` (un invité) ou `{ "target": "unattributed" }`. Définitif : l'attribution automatique ne le change plus. Ouvert aux utilisateurs `standard` (liste autorisée). 400 pour un véhicule qui n'est pas un `electric_vehicle`, 404 pour une recharge inconnue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Une voiture est déclarée hybride rechargeable (pas de coût aux 100 km) par `PUT /api/v1/equipments/:id` avec `{ "plugInHybrid": true }` (admin). Spec 193 : une borne désigne sa voiture habituelle avec `{ "usualVehicleId": "<id d'un electric_vehicle>" }`, ou `null` pour l'effacer (admin ; 400 sur un autre type ou un id qui n'est pas une voiture). Elle départage plusieurs voitures possibles, `attributionReason` `usual-vehicle`, après les signaux mesurés de la spec 194 : `power-match` (le `charge_power` de la voiture concorde avec la puissance de la borne) et `energy-match` (sa hausse de batterie × l'énergie par point apprise colle à l'énergie de la recharge).
 
 Mises à jour en direct sur le topic WebSocket `energy` : `energy.ev_session.updated` (`{ session }`, au plus une fois par tranche de 5 minutes et par recharge en cours, puis à la fin et à l'attribution) et `energy.ev_session.deleted` (`{ sessionId, chargerId }`, une recharge de moins de 0,1 kWh supprimée à la fin).
-
----
 
 ## History
 
@@ -582,8 +521,6 @@ Mises à jour en direct sur le topic WebSocket `energy` : `energy.ev_session.upd
 | `GET`  | `/api/v1/history/sparkline/:equipmentId/:alias`    | Données de sparkline 24 h au niveau équipement.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `GET`  | `/api/v1/history/:equipmentId`                     | Liste les alias historisés pour un équipement.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET`  | `/api/v1/history/:equipmentId/:alias`              | Interroge les données de série temporelle. Query : `?from=-24h&to=&aggregation=auto`. Agrégations : `raw`, `1h`, `1d`, `auto`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-
----
 
 ## Integrations (Admin)
 
@@ -601,8 +538,6 @@ Routes admin uniquement pour gérer les plugins d'intégration de devices.
 | `DELETE` | `/api/v1/integrations/:id/pairing` | N'autorise plus de nouveaux appareils.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Les routes d'appairage sont réservées aux admins, et aux intégrations avec `supportsPairing`. Les refus portent un `code` : `pairing_unsupported` (400), `not_connected` (409), `pairing_failed` (502, avec la raison).
-
----
 
 ## Plugins (Admin)
 
@@ -629,12 +564,11 @@ Les bodies des routes plugins sont validés par schéma (issue #597). `repo` doi
 Toutes les écritures ici sont réservées aux admins, et la vérification s'applique avant la validation pour qu'un non-admin envoyant un body malformé apprenne d'abord qu'il n'y a pas droit. `GET /api/v1/plugins/:id/oauth/callback` fait exception et ne porte aucune session : c'est le fournisseur OAuth qui y redirige. Elle est liée au clic de l'admin : `GET /plugins/:id/oauth/url` pose un `state` aléatoire à usage unique (10 minutes, remplaçant celui que le plugin aurait mis dans son URL) et le callback refuse tout autre appel avec `?oauth_error=state`, avant d'appeler le plugin.
 
 !!! note "Poignées de confirmation (409)"
-`install` et `update` répondent `409` quand une confirmation explicite est requise :
+
+    `install` et `update` répondent `409` quand une confirmation explicite est requise :
 
     - `CommunityPluginConfirmationRequired` (spec 089) : plugin du registre publié par un owner non officiel. Réessayer avec `confirmed: true`.
     - `PersonalPluginConfirmationRequired` (spec 136) : plugin issu d'une source personnelle. La réponse contient `{ repo, owner, version, sha256 }` calculés depuis le tarball réel. Réessayer avec `confirmed: true` et `expectedSha256` égal au hash approuvé ; le tarball retéléchargé doit correspondre, et le hash est ensuite épinglé pour les vérifications d'intégrité futures.
-
----
 
 ## Settings (Admin)
 
@@ -644,8 +578,6 @@ Stockage clé-valeur des réglages admin (utilisé pour les configs d'intégrati
 | ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/api/v1/settings` | Récupère tous les réglages.                                                                                                                                                                                                                                                                                    |
 | `PUT`  | `/api/v1/settings` | Met à jour les réglages. Body : objet clé-valeur `{ "key": "value", ... }`. **Spec 243** : `400` avec `code: "invalid_setting"` et `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) quand une nouvelle valeur sort des limites déclarées par son intégration ; rien n'est enregistré. |
-
----
 
 ## Shared Access (spec 181)
 
@@ -672,18 +604,18 @@ de la maison dont dérivent les jetons de lien, `sharedAccess.linkSecret`, n'est
 | `POST`   | `/api/v1/shared-access/accesses`                             | `{ label, gates: [{ equipmentId, value? }], withCode?, validFrom?, validUntil?, timeWindows? }` ; une plage est `{ from, to, days? }`, `days` = jours ISO 1–7, sans = tous les jours. `201` avec l'accès. |
 | `PATCH`  | `/api/v1/shared-access/accesses/:id`                         | Mêmes champs. Sur un accès créé par un plugin : `label`, `gates`, `timeWindows`, et `earlyOpenAt` / `extendedUntil`, qui ne peuvent qu'élargir ses dates.                                                 |
 | `POST`   | `/api/v1/shared-access/accesses/:id/{suspend,resume,revoke}` | Suspendre, reprendre, révoquer.                                                                                                                                                                           |
-| `POST`   | `/api/v1/shared-access/accesses/:id/code`                    | `{ cutPhones }` — un nouveau code (s'il en a un) et un nouveau lien ; les téléphones gardés ou coupés.                                                                                                    |
-| `GET`    | `/api/v1/shared-access/accesses/:id/phones`                  | `{ phones: [{ id, platform, tag, firstSeenAt, lastSeenAt }] }` — `platform` vaut `iphone`, `ipad`, `android`, `mac`, `windows` ou `other`.                                                                |
-| `DELETE` | `/api/v1/shared-access/accesses/:id/phones/:phoneId`         | `204` — coupe ce téléphone seulement. `404 unknown_phone`.                                                                                                                                                |
+| `POST`   | `/api/v1/shared-access/accesses/:id/code`                    | `{ cutPhones }` : un nouveau code (s'il en a un) et un nouveau lien ; les téléphones gardés ou coupés.                                                                                                    |
+| `GET`    | `/api/v1/shared-access/accesses/:id/phones`                  | `{ phones: [{ id, platform, tag, firstSeenAt, lastSeenAt }] }` : `platform` vaut `iphone`, `ipad`, `android`, `mac`, `windows` ou `other`.                                                                |
+| `DELETE` | `/api/v1/shared-access/accesses/:id/phones/:phoneId`         | `204` : coupe ce téléphone seulement. `404 unknown_phone`.                                                                                                                                                |
 | `DELETE` | `/api/v1/shared-access/accesses/:id`                         | `204`. `422 still_live` s'il n'est ni révoqué ni terminé.                                                                                                                                                 |
 | `GET`    | `/api/v1/shared-access/equipment/:id`                        | `{ armed, people }` pour le panneau d'un portail.                                                                                                                                                         |
-| `PUT`    | `/api/v1/shared-access/equipment/:id`                        | `{ armed }` — l'interrupteur armé du portail.                                                                                                                                                             |
+| `PUT`    | `/api/v1/shared-access/equipment/:id`                        | `{ armed }` : l'interrupteur armé du portail.                                                                                                                                                             |
 | `GET`    | `/api/v1/shared-access/profiles`                             | `{ profiles }`.                                                                                                                                                                                           |
 | `POST`   | `/api/v1/shared-access/profiles`                             | `{ name, gates?, validFrom?, validUntil?, timeWindows?, withCode?, pluginId? }`.                                                                                                                          |
 | `PATCH`  | `/api/v1/shared-access/profiles/:id`                         | Mêmes champs.                                                                                                                                                                                             |
 | `DELETE` | `/api/v1/shared-access/profiles/:id`                         | `204`. `422 default_profile` pour le profil par défaut. Les accès créés depuis ce profil gardent leurs portails.                                                                                          |
-| `GET`    | `/api/v1/shared-access/app`                                  | `{ name, customIcon, version }` — la page du visiteur sur un écran d'accueil.                                                                                                                             |
-| `PUT`    | `/api/v1/shared-access/app`                                  | `{ name?, icons?: { "180", "192", "512": PNG en base64 } \| null }` — `400 invalid_app` sauf si chacune est un PNG de sa taille, 256 Kio au plus.                                                         |
+| `GET`    | `/api/v1/shared-access/app`                                  | `{ name, customIcon, version }` : la page du visiteur sur un écran d'accueil.                                                                                                                             |
+| `PUT`    | `/api/v1/shared-access/app`                                  | `{ name?, icons?: { "180", "192", "512": PNG en base64 } \| null }` : `400 invalid_app` sauf si chacune est un PNG de sa taille, 256 Kio au plus.                                                         |
 
 Les dates sont en ISO 8601, ou `YYYY-MM-DDTHH:MM` lu sur l'horloge de la maison ; `null` efface. Les
 plages horaires s'écrivent `[{ "from": "08:00", "to": "20:00" }]`, sans traverser minuit ni se
@@ -702,17 +634,17 @@ pour tout internet. Servies deux fois, sous `/api/v1/shared-access/public/*` et 
 `/access/api/*`, pour qu'un hôte alias qui réécrit tout vers `/access/` n'ait besoin d'aucune autre
 règle. Le jeton du téléphone passe en `Authorization: Bearer <jeton>`.
 
-| Méthode | Chemin     | Description                                                                                                                                                                                                                                                                    |
-| ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST`  | `/enrol`   | `{ code }` ou `{ link }` → `{ token, session }`. `401 unknown_code`, `410 ended`, `429 too_many`, `409 too_many_phones` (50 téléphones déjà installés sur l'accès).                                                                                                            |
-| `GET`   | `/session` | `{ label, status, gates, activeAt, nextOpeningAt, validUntil, travelS, presses }` — jamais l'état du portail, sauf `expected` / `outcome` d'un appui suivi de ce téléphone (spec 188, amende la spec 181 R4.16) ; `presses` sont ceux de ce téléphone. `401` s'il est inconnu. |
-| `POST`  | `/open`    | `{ gate }` → `{ ok: true, outcome?, expected?, windowS? }`, ou `409 { ok: false, reason, activeAt?, nextOpeningAt? }`.                                                                                                                                                         |
-| `GET`   | `/share`   | `{ url, qr }` — le lien d'invitation et son QR code en URI `data:image/svg+xml`. `409 ended`, `409 no_public_url`, `401` si inconnu.                                                                                                                                           |
+| Méthode | Chemin     | Description                                                                                                                                                                                                                                                                   |
+| ------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`  | `/enrol`   | `{ code }` ou `{ link }` → `{ token, session }`. `401 unknown_code`, `410 ended`, `429 too_many`, `409 too_many_phones` (50 téléphones déjà installés sur l'accès).                                                                                                           |
+| `GET`   | `/session` | `{ label, status, gates, activeAt, nextOpeningAt, validUntil, travelS, presses }`, jamais l'état du portail, sauf `expected` / `outcome` d'un appui suivi de ce téléphone (spec 188, amende la spec 181 R4.16) ; `presses` sont ceux de ce téléphone. `401` s'il est inconnu. |
+| `POST`  | `/open`    | `{ gate }` → `{ ok: true, outcome?, expected?, windowS? }`, ou `409 { ok: false, reason, activeAt?, nextOpeningAt? }`.                                                                                                                                                        |
+| `GET`   | `/share`   | `{ url, qr }` : le lien d'invitation et son QR code en URI `data:image/svg+xml`. `409 ended`, `409 no_public_url`, `401` si inconnu.                                                                                                                                          |
 
 **Résultat (spec 188).** Quand l'état du portail est connu à l'appui, `open` renvoie
 `outcome: "pending"`, `expected: "open" | "close"` et `windowS` (le temps que le cœur attend la
 preuve : 15 depuis fermé, 60 depuis ouvert), et cet appui dans `session.presses` porte ensuite
-`outcome` — `pending`, `confirmed` ou `unconfirmed` — et `expected`. La page relit la session
+`outcome` (`pending`, `confirmed` ou `unconfirmed`) et `expected`. La page relit la session
 toutes les 2 s, 70 s au plus, jusqu'à `confirmed`, et garde la sphère verrouillée sur la plus
 longue de `travelS` et `windowS`, et tant que le résultat est en attente. Un rapport tardif
 confirme encore un appui jusqu'à 5 min après sa fenêtre. Les entrées du journal du propriétaire
@@ -732,12 +664,10 @@ Au-delà de 25 échecs dans la fenêtre, un `system.alarm.raised` est émis sous
 
 ### La page
 
-`GET /access/` (et `app.js`, `style.css`, `manifest.webmanifest`, `icon.svg`) — du HTML, du CSS et du
+`GET /access/` (et `app.js`, `style.css`, `manifest.webmanifest`, `icon.svg`) : du HTML, du CSS et du
 JavaScript à elle, avec `Content-Security-Policy: default-src 'none'; script-src 'self'; ...`,
 `X-Robots-Tag: noindex`, `Cache-Control: no-store`, et aucun cookie. Le lien d'invitation porte son
 jeton dans le fragment, `/access/#i=<jeton>`, qu'aucun serveur ni journal ne voit.
-
----
 
 ## Annexes (spec 230)
 
@@ -900,8 +830,6 @@ l'utilisateur. `error` ne vient que du flux du boîtier : après un redémarrage
 (`{ annexId }`, topic `system`) dit quand la réponse a changé. Les modes du boîtier ne sont pas
 ceux de Sowel : `GET /api/v1/modes` ne les liste pas.
 
----
-
 ## Services gérés (spec 238)
 
 Les programmes que Sowel installe et fait tourner à côté de lui. **Administrateurs seulement, lectures comprises** : elles portent des journaux, des adresses et, sur demande, des mots de passe.
@@ -954,8 +882,6 @@ Corps d'une mise en place : `{ settings?, sources?, alsoFor?, confirmed? }`. Une
 
 `alsoFor` (`{ capacité: [integrationId] }`) donne la même source à d'autres intégrations. Un service géré qui tourne pour l'une d'elles et utilise cette capacité change avec elle. Les refus portent un `code` : `setup_running` (409, un à la fois), `unknown_plugin` (404), `sowel_too_old` (409), `community_confirmation` (409, avec `owner` : demander, puis renvoyer avec `confirmed`), `kept_data` (409, avec `kept` par service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. Un travail qui finit en `integration_not_loaded` a tout réglé, mais Sowel n'a pas pu charger l'intégration : ses journaux disent pourquoi. Après un échec, la même requête reprend : ce qui a été installé est repris tel quel. Un service choisi qui est arrêté est démarré, un service cassé est recréé. Le travail est en mémoire : après un redémarrage de Sowel, l'intégration indique ce qui manque (`missing`), et les services déjà installés se choisissent en `instance`. Un travail en échec porte `error: { code, message, port? }`, `port` étant celui qui est déjà pris.
 
----
-
 ## MQTT Brokers
 
 Brokers MQTT externes pour la publication sortante.
@@ -966,8 +892,6 @@ Brokers MQTT externes pour la publication sortante.
 | `POST`   | `/api/v1/mqtt-brokers`     | Crée un broker. Body : `{ name, url, username?, password? }`.         |
 | `PUT`    | `/api/v1/mqtt-brokers/:id` | Met à jour un broker. Body : `{ name?, url?, username?, password? }`. |
 | `DELETE` | `/api/v1/mqtt-brokers/:id` | Supprime un broker. Retourne 204.                                     |
-
----
 
 ## MQTT Publishers
 
@@ -986,8 +910,6 @@ Chaque mapping porte son propre flag `enabled` (par défaut `true`). Les mapping
 | `POST`   | `/api/v1/mqtt-publishers/:id/mappings`            | Ajoute un mapping de données. Body : `{ publishKey, sourceType, sourceId, sourceKey, enabled? }`. `enabled` par défaut à `true` si omis.                                   |
 | `PUT`    | `/api/v1/mqtt-publishers/:id/mappings/:mappingId` | Met à jour un mapping. Accepte `{ publishKey?, sourceType?, sourceId?, sourceKey?, enabled? }`. Le flag `enabled` bascule la publication on/off sans supprimer le mapping. |
 | `DELETE` | `/api/v1/mqtt-publishers/:id/mappings/:mappingId` | Supprime un mapping. Retourne 204.                                                                                                                                         |
-
----
 
 ## Notification Publishers
 
@@ -1021,8 +943,6 @@ Abonnements navigateur par utilisateur pour le canal `web-push` (spec 127). Le c
 
 Chaque envoi enregistre son résultat sur l'abonnement (spec 199) : `lastSuccessAt` est le dernier push **accepté** par le service push (2xx), ce qui ne prouve pas que l'appareil l'a affiché ; `lastError` et `consecutiveFailures` décrivent les échecs depuis. Un 404/410 supprime l'abonnement aussitôt, un cinquième refus d'affilée aussi (un 4xx autre que 429). Une erreur réseau, un 5xx ou un 429 est noté dans `lastError` sans compter.
 
----
-
 ## Button Actions
 
 Mappe les appuis sur des boutons physiques (boutons Zigbee, etc.) à des actions (activation de mode, ordres d'équipement, basculement de recette).
@@ -1034,11 +954,9 @@ Mappe les appuis sur des boutons physiques (boutons Zigbee, etc.) à des actions
 | `PUT`    | `/api/v1/equipments/:id/action-bindings/:bindingId` | Met à jour une liaison.                                                                                                                             |
 | `DELETE` | `/api/v1/equipments/:id/action-bindings/:bindingId` | Supprime une liaison. Retourne 204.                                                                                                                 |
 
----
-
 ## Activité
 
-Événements moteur récents pour le panneau d'activité de la vue Zone. Rétention de 7 jours, plafonnée à 2000 entrées, persistée en SQLite et rechargée au démarrage. Voir [Zones — Fil d'activité](../user/zones.md#fil-dactivite) pour la description côté utilisateur.
+Événements moteur récents pour le panneau d'activité de la vue Zone. Rétention de 7 jours, plafonnée à 2000 entrées, persistée en SQLite et rechargée au démarrage. Voir [Zones : Fil d'activité](../user/zones.md#fil-dactivite) pour la description côté utilisateur.
 
 | Method | Path               | Description                                                                                                                       |
 | ------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -1070,8 +988,6 @@ Catégories : `order`, `motion`, `recipe`, `mode`, `sunlight`, `alarm`.
 
 Sources : `recipe`, `mode`, `manual`, `button`, `external`. Le champ `source` n'est présent que sur les items `category=order`.
 
----
-
 ## Logs (Admin)
 
 Accès aux logs admin uniquement depuis le ring buffer en mémoire.
@@ -1082,8 +998,6 @@ Accès aux logs admin uniquement depuis le ring buffer en mémoire.
 | `GET`  | `/api/v1/logs/level` | Récupère le niveau de log runtime courant.                                                                                                                               |
 | `PUT`  | `/api/v1/logs/level` | Change le niveau de log runtime. Body : `{ level }`. Valides : `debug`, `info`, `warn`, `error`, `fatal`, `silent`.                                                      |
 
----
-
 ## Backup (Admin)
 
 Backup et restauration complète de la configuration, admin uniquement.
@@ -1093,8 +1007,6 @@ Backup et restauration complète de la configuration, admin uniquement.
 | `GET`  | `/api/v1/backup` | Exporte la configuration complète. Retourne un ZIP (JSON SQLite + CSV InfluxDB) ou JSON s'il n'y a pas de données InfluxDB. |
 | `POST` | `/api/v1/backup` | Restaure la configuration depuis un backup JSON. Body : payload de backup avec `{ version: 1, tables }`.                    |
 
----
-
 ## Health
 
 Aucune authentification requise, mais la réponse en dépend.
@@ -1103,13 +1015,13 @@ Aucune authentification requise, mais la réponse en dépend.
 | ------ | ---------------- | ------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/api/v1/health` | Vérification de santé du système. Répond toujours `200`, jamais `401`. Voir les deux formes ci-dessous. |
 
-**Anonyme** — la vivacité seule, ce dont une sonde de démarrage ou un moniteur d'uptime a besoin :
+**Anonyme** : la vivacité seule, ce dont une sonde de démarrage ou un moniteur d'uptime a besoin :
 
 ```json
 { "status": "ok", "uptime": { "ms": 10212688, "human": "2h 50m" } }
 ```
 
-**Authentifié** — envoyez un JWT ou un token d'API dans l'en-tête `Authorization` pour obtenir en
+**Authentifié** : envoyez un JWT ou un token d'API dans l'en-tête `Authorization` pour obtenir en
 plus les statuts d'intégration, le nombre de devices et la version du moteur :
 
 ```json
@@ -1135,8 +1047,6 @@ plus les statuts d'intégration, le nombre de devices et la version du moteur :
 La version du moteur et la liste des plugins installés sont du matériau de reconnaissance, elles ne
 sont donc pas servies anonymement (issue #926). Un token absent, malformé ou expiré retombe sur la
 forme anonyme (un token restreint aussi) au lieu d'échouer : un moniteur n'est jamais cassé par un identifiant périmé.
-
----
 
 ## WebSocket
 

@@ -6,6 +6,7 @@ on:
     paths:
       - 'docs/**'
       - 'mkdocs.yml'
+      - 'scripts/doc/**'
   # Build only, no deployment: `--strict` turns a broken link or anchor into a
   # failure, and until this ran on pull requests the failure showed up after the
   # merge, with the site silently no longer published.
@@ -14,6 +15,7 @@ on:
     paths:
       - 'docs/**'
       - 'mkdocs.yml'
+      - 'scripts/doc/**'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 

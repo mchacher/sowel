@@ -154,7 +154,8 @@ cd ui && npm run build && cp -r dist ../ui-dist
 ```
 
 !!! info
-Cela n'est nécessaire que lorsque le code de l'UI change. En développement local, utilisez `localhost:5173` (serveur de dev Vite) pour le hot reload. L'URL distante sert toujours la version compilée depuis `ui-dist/`.
+
+    Cela n'est nécessaire que lorsque le code de l'UI change. En développement local, utilisez `localhost:5173` (serveur de dev Vite) pour le hot reload. L'URL distante sert toujours la version compilée depuis `ui-dist/`.
 
 ## Accès local vs distant
 
@@ -205,7 +206,8 @@ l'ancien.
 ## Considérations de sécurité
 
 !!! warning
-Assurez-vous d'utiliser un mot de passe fort pour votre compte admin Sowel. Toute personne disposant de l'URL distante peut atteindre votre page de connexion.
+
+    Assurez-vous d'utiliser un mot de passe fort pour votre compte admin Sowel. Toute personne disposant de l'URL distante peut atteindre votre page de connexion.
 
 - Tout le trafic distant est chiffré (HTTPS via Cloudflare)
 - L'authentification JWT intégrée à Sowel protège tous les endpoints d'API

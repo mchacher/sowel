@@ -33,20 +33,34 @@ src/shared/types.ts|docs/technical/data-model.md, docs/technical/api-reference.m
 src/api/routes/|docs/technical/api-reference.md
 src/api/websocket.ts|docs/technical/api-reference.md
 src/shared/plugin-api.ts|docs/technical/plugin-development.md
-src/plugins/|docs/technical/plugin-development.md
-src/packages/|docs/technical/plugin-development.md
+src/plugins/|docs/technical/plugin-development.md, docs/technical/architecture/plugins.md
+src/packages/|docs/technical/plugin-development.md, docs/technical/architecture/plugins.md
+src/integrations/|docs/technical/architecture/plugins.md
 src/recipes/|docs/technical/recipe-development.md
-src/energy/|docs/deep-dives/surplus-arbiter.md, docs/user/energy.md
+src/energy/|docs/deep-dives/surplus-arbiter.md, docs/user/energy.md, docs/technical/architecture/energy.md
+src/history/|docs/technical/architecture/storage.md
+src/core/influx|docs/technical/architecture/storage.md
+src/core/database.ts|docs/technical/architecture/storage.md
+src/core/timezone.ts|docs/technical/architecture/operations.md
+src/core/logger.ts|docs/technical/architecture/operations.md
+src/core/update-manager.ts|docs/technical/architecture/operations.md
+src/core/version-checker.ts|docs/technical/architecture/operations.md
+src/backup/|docs/technical/architecture/operations.md
+src/activity/|docs/technical/architecture/operations.md
+src/config.ts|docs/technical/architecture/operations.md
+src/annexes/|docs/technical/architecture/annexes-services.md
+src/services/|docs/technical/architecture/annexes-services.md
 src/devices/|docs/technical/data-model/devices.md
 src/equipments/|docs/technical/data-model/equipments.md
 src/zones/|docs/technical/data-model/zones.md
 src/modes/|docs/technical/data-model/modes.md
-src/auth/|docs/technical/api-reference.md
-src/shared-access/|docs/user/shared-access.md, docs/technical/api-reference.md, docs/technical/data-model.md, docs/technical/plugin-development.md
+src/auth/|docs/technical/api-reference.md, docs/technical/architecture/security.md
+src/shared-access/|docs/user/shared-access.md, docs/technical/architecture/security.md, docs/technical/api-reference.md, docs/technical/data-model.md, docs/technical/plugin-development.md
 ui/src/components/shared-access/|docs/user/shared-access.md
 migrations/|docs/technical/data-model/
 Dockerfile|docs/technical/deployment.md
 docker-compose.yml|docs/technical/deployment.md
+.github/workflows/release.yml|docs/technical/architecture/operations.md
 .github/dependabot.yml|docs/technical/dependency-management.md
 '
 

@@ -1,0 +1,99 @@
+# Stockage { #database-architecture }
+
+Ce que Sowel garde, où, combien de temps, et quelle partie l'écrit.
+{ .sowel-lead }
+
+| Base         | Contient                                                                             | Sans elle                                                        |
+| ------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| **SQLite**   | Configuration, valeurs actuelles, utilisateurs, sessions, journaux : `data/sowel.db` | Sowel ne démarre pas                                             |
+| **InfluxDB** | Historique des mesures, et énergie                                                   | Sowel tourne, sans courbes et avec des totaux d'énergie partiels |
+
+## SQLite { #sqlite }
+
+- La bibliothèque est `better-sqlite3`, dont l'API est synchrone exprès : ni callback, ni file d'attente.
+- `PRAGMA journal_mode=WAL` permet de lire et d'écrire en même temps.
+- Les fichiers de `migrations/` passent au démarrage, dans l'ordre de leurs numéros.
+- Les lots sont écrits dans une transaction.
+- Les identifiants sont des UUID v4 (`crypto.randomUUID()`), les dates sont en ISO 8601.
+
+??? note "Pourquoi `synchronous=NORMAL` est écrit noir sur blanc (issue #694)"
+
+    `PRAGMA synchronous=NORMAL` était déjà la valeur effective, mais seulement parce que better-sqlite3 compile `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1` et que SQLite l'applique à une base déjà en mode WAL à son ouverture. Un fichier neuf est créé en mode `delete` et prend FULL. Le passer ensuite en WAL n'applique pas cette valeur, donc une installation neuve faisait toute sa première exécution en FULL. L'écrire en fait un choix de Sowel, et `database.test.ts` le vérifie.
+
+    NORMAL accepte un risque. Une coupure de courant ou un plantage du système peut perdre les transactions validées depuis le dernier checkpoint : jusqu'à environ 4 Mo de WAL avec le `wal_autocheckpoint` par défaut, donc peut-être des minutes d'écritures, même si Linux écrit bien plus tôt en pratique. La base ne peut pas en être abîmée, et ce qui est récupéré est cohérent. Un plantage du processus ou un redémarrage du conteneur ne perd rien. Arrêter de force une machine virtuelle compte comme une coupure de courant.
+
+    Ce réglage décide du moment où SQLite appelle fsync, jamais du nombre de pages qu'il écrit. Il ne réduit pas l'usure.
+
+## InfluxDB { #influxdb }
+
+InfluxDB est facultatif. Quand la connexion échoue, Sowel l'écrit dans ses logs et continue. Quand elle réussit, Sowel crée lui-même les buckets et les tâches ci-dessous.
+
+```mermaid
+flowchart LR
+  accTitle: Buckets InfluxDB
+  accDescr: L'enregistreur d'historique et celui d'autoconsommation écrivent dans le bucket brut sowel, gardé 7 jours. L'énergie est additionnée par heure dans sowel-energy-hourly, gardé 2 ans, puis par jour dans sowel-energy-daily, gardé 10 ans. Toutes les mesures sont moyennées par heure dans sowel-hourly, gardé 90 jours, puis par jour dans sowel-daily, gardé 5 ans. La pluie horaire est copiée dans sowel-rain-hourly, gardé 1 an.
+  writers["Écriture<br/>historique, énergie"]:::outside
+  raw["sowel<br/>brut, 7 jours"]:::key
+  eh["sowel-energy-hourly<br/>sommes, 2 ans"]
+  ed["sowel-energy-daily<br/>sommes, 10 ans"]
+  h["sowel-hourly<br/>moyenne, min, max,<br/>90 jours"]
+  d["sowel-daily<br/>moyenne, min, max,<br/>5 ans"]
+  r["sowel-rain-hourly<br/>pluie, 1 an"]
+  writers --> raw
+  raw -- "énergie" --> eh --> ed
+  raw -- "mesures" --> h --> d
+  h -- "pluie" ---> r
+```
+
+| Tâche                     | De, vers                                        | Passe                     | Relit                   |
+| ------------------------- | ----------------------------------------------- | ------------------------- | ----------------------- |
+| `sowel-energy-sum-hourly` | `sowel` vers `sowel-energy-hourly`              | chaque heure              | les 7 dernières heures  |
+| `sowel-energy-sum-daily`  | `sowel-energy-hourly` vers `sowel-energy-daily` | chaque jour               | les 2 derniers jours    |
+| `sowel-downsample-hourly` | `sowel` vers `sowel-hourly`                     | chaque heure              | la dernière heure       |
+| `sowel-downsample-daily`  | `sowel-hourly` vers `sowel-daily`               | chaque jour               | le dernier jour         |
+| `sowel-rain-copy-hourly`  | `sowel-hourly` vers `sowel-rain-hourly`         | chaque heure, 5 min après | les dernières 24 heures |
+
+!!! warning "Dans une requête Flux sur l'énergie"
+
+    `aggregateWindow` demande `timeSrc: "_start"`. Par défaut, une somme est datée de la fin de sa fenêtre, une heure ou un jour trop tard.
+
+### Pluie { #rain }
+
+Le bucket journalier ne garde que des moyennes. La pluie est donc additionnée à partir des points horaires, que `sowel-hourly` garde 90 jours. `sowel-rain-hourly` garde les mêmes points un an (spec 186). Il est rempli à chaque démarrage avec tout ce que `sowel-hourly` contient ; copier deux fois un point ne change rien.
+
+Une requête lit les deux buckets, garde un point par heure, puis additionne par heure ou par jour local. Les jours sont découpés à ce moment-là, donc rien de ce qui est stocké ne dépend du fuseau horaire : un nouveau `TZ` ou un nouvel emplacement du logement déplace les jours à la lecture suivante. Si `sowel-rain-hourly` ne peut pas être lu, la requête se sert de `sowel-hourly` seul.
+
+Une heure de pluie peut arriver une fois terminée, d'une lecture tardive ou d'un plugin qui rattrape son retard (`sourceTimestamp` avant l'heure en cours). L'enregistreur l'écrit alors directement dans `sowel-hourly` et `sowel-rain-hourly`, chacun dans la limite de sa durée, datée de la fin de l'heure comme le fait la tâche (#1036). Au-delà de la durée du bucket brut, il saute celui-ci.
+
+## Ce qui est écrit, et quand { #what-is-written }
+
+### Une valeur retenue est écrite plus tard { #a-held-back-value-is-written-later }
+
+L'enregistreur d'historique laisse de côté les échantillons qui n'apportent rien : une valeur dans la zone morte de sa catégorie, ou arrivée moins de 30 s après la dernière écriture (`history.minWriteInterval`).
+
+Une valeur écartée par ce délai est gardée. Elle est écrite à la fin des 30 s, datée de son arrivée, sauf si une valeur plus récente est écrite avant ou si elle est entre-temps dans la zone morte. Sans cette règle, un volet qui annonçait 97 % puis 0 % en 25 s apparaissait ouvert pendant des heures (#1382). Les valeurs retenues à l'arrêt sont écrites aussi.
+
+### Les deltas d'énergie sont cumulés, jamais échantillonnés { #energy-deltas-are-accumulated-never-sampled }
+
+Une liaison `energy` porte ce qui s'est ajouté depuis le message précédent, en Wh. En perdre un, c'est le perdre pour de bon. Les compteurs parlent à des rythmes très différents : un Shelly EM envoie un message par minute, un Tuya PJ-1203A une trentaine, dont un seul porte tout le pas de 10 Wh de son compteur.
+
+- `HistoryWriter` additionne les messages de chaque minute et écrit un point, daté du début de la minute, avec ses parts en heures pleines et en heures creuses.
+- `SelfConsumptionWriter` fait de même avec le réseau et la production de cette minute, et en tire `autoconso`, `injection` et ce que la maison a consommé.
+- La production comprend les deltas `production` que `PowerSubmeterIntegrator` écrit pour un sous-compteur marqué `localProduction` (spec 195) : un panneau branché derrière lui, que le compteur du réseau voit et que celui de la production ne voit pas. Une minute qui contient un tel delta et aucun message du réseau le transmet à la prochaine minute écrite.
+
+### Un seul écrivain par série { #one-authority-per-series }
+
+Les deux enregistreurs ne ferment pas leurs minutes au même moment : `HistoryWriter` pour chaque liaison, `SelfConsumptionWriter` au premier message de la minute suivante de l'un ou l'autre compteur. Si les deux écrivaient une série, le dernier gagnerait par hasard. `energy`, `energy_hp` et `energy_hc` du compteur du réseau ont donc un seul écrivain :
+
+| Logement                                | Qui écrit les trois séries | Ce que `HistoryWriter` écrit encore                                                                                                  |
+| --------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Compteur du réseau seul                 | `HistoryWriter`            | Tout                                                                                                                                 |
+| Avec un compteur de production          | `SelfConsumptionWriter`    | Tout le reste : puissance, tension, `energy_forward`, `energy_reverse`, chaque sous-compteur, l'énergie du compteur de production    |
+| Avec une batterie domestique (spec 258) | `SelfConsumptionWriter`    | Pareil, sauf `autoconso` et `injection` du compteur de production, qui changent aussi de main quand le compteur les annonce lui-même |
+
+Les deux lisent la même règle, `ownsGridSeries` (`src/energy/household-inputs.ts`), d'après les équipements connus à cet instant. Ajouter ou retirer le compteur de production ou la batterie transfère les séries sans redémarrage.
+
+- Chaque minute qui a un message du réseau est écrite. Une minute sans production est un pur achat (`autoconso = 0`). Seule une minute avec de la production et sans message du réseau est abandonnée, puisque l'export est alors inconnu.
+- Les messages qui portent un `sourceTimestamp`, comme les fenêtres de 30 minutes de Netatmo et Legrand, sont déjà des sommes. `HistoryWriter` les écrit tels quels, et leurs parts en heures pleines et creuses sont calculées sur les 30 minutes.
+
+Le sens des chiffres et leur prix sont dans [Énergie](energy.md).
