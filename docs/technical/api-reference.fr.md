@@ -340,6 +340,8 @@ Le champ est absent le reste du temps.
 
 Une entrée de l'`orderBindings[]` d'une lampe porte `ofPlug: true` quand c'est le relais d'une prise qui mesure la lampe : un device qui mesure sans varier ni changer de couleur, à côté d'un autre qui varie ou change de couleur, ou d'un relais qui ne mesure rien. L'interface et les helpers de recettes ne la comptent pas comme un module. Quand c'est le premier ordre `toggle_power` de la lampe, ils envoient cet ordre seul, comme pour une lampe à un device. Les ordres de zone et les intentions la pilotent dans tous les cas. Le champ est absent le reste du temps.
 
+Une entrée de `dataBindings[]` de catégorie `on_off_state` porte `ofMeter: true`, et vient après les autres, quand son device est en mesures seules (spec 263) et qu'un autre device commande l'équipement et dit s'il est allumé : ce n'est pas l'état de l'équipement. L'alias ne change pas. Pour savoir si un équipement est allumé, prenez la première entrée de cette catégorie, pas celle nommée `state`. Le champ est absent le reste du temps.
+
 `allLightsBrightness` prend sa valeur sur l'échelle du premier variateur de chaque lampe. Les autres variateurs de la lampe reçoivent la même proportion de la leur.
 
 ### Le rôle submeter (`?role=submeter`)

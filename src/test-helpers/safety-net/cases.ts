@@ -13,6 +13,8 @@ export interface NetEquipment {
   type: EquipmentType;
   /** How it stands in the database. Never rewrite it: such installations exist. */
   bindings: Bindings;
+  /** Its devices used for their measures only (spec 263), set once it is bound. */
+  measuresOnly?: readonly string[];
   /** What Sowel derives for a gate or a pool cover, on, then off: null when it cannot tell. */
   derived?: readonly [on: string | null, off: string | null];
 }
@@ -2028,6 +2030,77 @@ export const INSTALLED: readonly NetEquipment[] = [
       orders: ["state <- esphomeSwitch.rele_pompa (toggle_power)"],
     },
   },
+  // Spec 263: the first device is used for its measures only, and always on.
+  {
+    name: "bulb behind its plug, the plug in measures only",
+    type: "light_dimmable",
+    measuresOnly: ["z2mPlugAlwaysOn"],
+    bindings: {
+      data: [
+        "brightness <- z2mDimmer.brightness (light_brightness)",
+        "state <- z2mPlugAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mDimmer.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mDimmer.brightness (set_brightness)",
+        "state_2 <- z2mDimmer.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "bulb behind its plug, created with the plug in measures only",
+    type: "light_dimmable",
+    measuresOnly: ["z2mPlugAlwaysOn"],
+    bindings: {
+      data: [
+        "brightness <- z2mDimmer.brightness (light_brightness)",
+        "state <- z2mPlugAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mDimmer.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mDimmer.brightness (set_brightness)",
+        "state <- z2mDimmer.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "light on two relays, the first in measures only",
+    type: "light_onoff",
+    measuresOnly: ["z2mRelayAlwaysOn"],
+    bindings: {
+      data: [
+        "state <- z2mRelayAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mRelay.state (on_off_state)",
+      ],
+      orders: ["state_2 <- z2mRelay.state (toggle_power)"],
+    },
+  },
+  {
+    name: "water valve on a relay, behind a plug in measures only",
+    type: "water_valve",
+    measuresOnly: ["z2mPlugAlwaysOn"],
+    bindings: {
+      data: [
+        "state <- z2mPlugAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mRelay.state (on_off_state)",
+      ],
+      orders: ["state_2 <- z2mRelay.state (toggle_power)"],
+    },
+  },
+  {
+    name: "water heater on a relay, behind a plug in measures only",
+    type: "water_heater",
+    measuresOnly: ["z2mPlugAlwaysOn"],
+    bindings: {
+      data: [
+        "energy <- z2mPlugAlwaysOn.energy (energy)",
+        "power <- z2mPlugAlwaysOn.power (power)",
+        "state <- z2mPlugAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mRelay.state (on_off_state)",
+      ],
+      orders: ["state_2 <- z2mRelay.state (toggle_power)"],
+    },
+  },
 ];
 
 export const EQUIPMENTS: readonly NetEquipment[] = [...CASES, ...INSTALLED];
@@ -2074,5 +2147,9 @@ export const OFFERED_BINDINGS: Record<string, Bindings> = {
   "water valve on a relay, bound before 1.109": {
     data: [],
     orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
+  },
+  "water valve on a relay, behind a plug in measures only": {
+    data: ["power_on_behavior <- z2mRelay.power_on_behavior (generic)"],
+    orders: [],
   },
 };

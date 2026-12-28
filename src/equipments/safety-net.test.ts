@@ -118,13 +118,14 @@ describe("the interface's tests get what the core returns", () => {
     }
   });
 
-  it.each(EQUIPMENTS)("$name", ({ name, type, bindings, derived }) => {
+  it.each(EQUIPMENTS)("$name", (equipment) => {
+    const { bindings, derived } = equipment;
     const installed = open(devicesIn(bindings));
-    const id = installed.install(name, type, bindings);
+    const id = installed.install(equipment);
     expect(installed.bindingsOf(installed.equipments.getByIdWithDetails(id)!)).toEqual(bindings);
     for (const [rank, state] of STATES.entries()) {
       installed.play(state);
-      expect(comparable(equipmentView({ name, type }, bindings, state, derived?.[rank]))).toEqual(
+      expect(comparable(equipmentView(equipment, bindings, state, derived?.[rank]))).toEqual(
         comparable(installed.equipments.getByIdWithDetails(id)),
       );
     }
@@ -169,13 +170,14 @@ describe("what a change of devices binds, asked by the interface", () => {
 });
 
 describe("what the core sends and reads", () => {
-  it.each(EQUIPMENTS)("$name", async ({ name, type, bindings }) => {
+  it.each(EQUIPMENTS)("$name", async (equipment) => {
+    const { name, type, bindings } = equipment;
     const names = devicesIn(bindings);
     /** Each look in a house of its own: no command disturbs the next reading. */
     const look = async <T>(state: State, act: (h: House, id: string) => T | Promise<T>) => {
       const fresh = new House(names);
       try {
-        const id = fresh.install(name, type, bindings);
+        const id = fresh.install(equipment);
         fresh.play(state);
         return await act(fresh, id);
       } finally {
@@ -194,7 +196,7 @@ describe("what the core sends and reads", () => {
         return lines.sort();
       }),
       zoneOrders: await look("on", (h) => h.zoneOrders()),
-      intents: await House.intents(name, type, bindings),
+      intents: await House.intents(equipment),
       ...(type.startsWith("light_") && {
         lightHelpers: await look("on", (h, id) => h.lightHelpers(id)),
       }),

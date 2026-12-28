@@ -88,9 +88,6 @@ export const MEDIA_PLAYER_ORDER_CATEGORIES: readonly OrderCategory[] = [
   ...PANEL_ORDER_CATEGORIES,
 ];
 
-/** Alias of on/off, reading and order, as on any equipment. */
-export const MEDIA_PLAYER_STATE_ALIAS = "state";
-
 /** The contract alias of a point, `undefined` for one the contract does not name. */
 export function mediaPlayerAlias(category: string): string | undefined {
   return MEDIA_PLAYER_CATEGORY_ALIASES[category];

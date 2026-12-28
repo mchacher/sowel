@@ -2000,4 +2000,85 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Off >> Turn on: power1="ON" and power2="ON" and power3="ON"',
     ],
   },
+  "bulb behind its plug, the plug in measures only": {
+    tile: [
+      "[127] | 50 | % >> slider: brightness=64; Turn off: state_2=false",
+      "[127] | 50 | % >> slider: brightness=64; Turn on: state_2=true",
+    ],
+    phone: "50% | , open details",
+    sheet: [
+      "[127] | 50% | On | Open the page | › >> slider: brightness=64; On: state_2=false",
+      "[127] | 50% | Off | Open the page | › >> slider: brightness=64; Off: state_2=true",
+    ],
+    row: [
+      "[127] | 50% >> slider: brightness=64; Turn off: state_2=false",
+      "[127] | 50% >> slider: brightness=64; Turn on: state_2=true",
+    ],
+    card: [
+      "Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn off: state_2=false",
+      "Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn on: state_2=true",
+    ],
+    page: [
+      "Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state_2=false; slider: brightness=64",
+      "Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state_2=true; slider: brightness=64",
+    ],
+    zone: "Room | [127] | 50 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | [127] | 50% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | [127] | 50% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "bulb behind its plug, created with the plug in measures only": { like: "dimmable light" },
+  "light on two relays, the first in measures only": {
+    tile: ["On >> Turn off: state_2=false", "Off >> Turn on: state_2=true"],
+    phone: ['On | , toggle >> tap: state_2="OFF"', 'Off | , toggle >> tap: state_2="ON"'],
+    row: [" >> Turn off: state_2=false", " >> Turn on: state_2=true"],
+    card: ["Light (On/Off) >> Turn off: state_2=false", "Light (On/Off) >> Turn on: state_2=true"],
+    page: [
+      "Light (On/Off) | Controls | On >> On: state_2=false",
+      "Light (On/Off) | Controls | Off >> Off: state_2=true",
+    ],
+    zone: [
+      "Room | 1 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "water valve on a relay, behind a plug in measures only": {
+    tile: ["Open >> Turn off: state_2=false", "Closed >> Turn on: state_2=true"],
+    phone: ['Open | , toggle >> tap: state_2="OFF"', 'Closed | , toggle >> tap: state_2="ON"'],
+    row: [' >> Close: state_2="OFF"', ' >> Open: state_2="ON"'],
+    card: ['Water valve >> Close: state_2="OFF"', 'Water valve >> Open: state_2="ON"'],
+    page: [
+      'Water valve | Controls | Open | Duration | [10] | min | Water for 10 min >> Open: state_2="OFF"; Water for 31 min: state_2={"state":"ON","on_time":1860}',
+      'Water valve | Controls | Closed | Duration | [10] | min | Water for 10 min >> Closed: state_2="ON"; Water for 31 min: state_2={"state":"ON","on_time":1860}',
+    ],
+    zone: [
+      "Room | 1 | / | 1 | Close all >> Close all: state_2=false",
+      "Room | 0 | / | 1 | Close all",
+    ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
+  },
+  "water heater on a relay, behind a plug in measures only": {
+    tile: ["On | 60 | W >> Turn off: state_2=false", "Off | 0 | W >> Turn on: state_2=true"],
+    phone: ['On | , toggle >> tap: state_2="OFF"', 'Off | , toggle >> tap: state_2="ON"'],
+    row: ["60 W >> Turn off: state_2=false", "0 W >> Turn on: state_2=true"],
+    card: ["Water Heater >> Turn off: state_2=false", "Water Heater >> Turn on: state_2=true"],
+    page: [
+      "Water Heater | Controls | On | Energy | Electrical metering | Power | 60 | W >> On: state_2=false",
+      "Water Heater | Controls | Off | Energy | Electrical metering | Power | 0 | W >> Off: state_2=true",
+    ],
+    zone: [
+      "Room | 1 | / | 1 | Close all >> Close all: state_2=false",
+      "Room | 0 | / | 1 | Close all",
+    ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
+  },
 };

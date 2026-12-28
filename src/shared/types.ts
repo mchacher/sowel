@@ -736,6 +736,8 @@ export interface DataBindingWithValue extends DataBinding {
   /** Spec 258: that power may be an old one, and unread panels leave no proof: only
    *  the arbiter does without it. */
   suspect?: true;
+  /** Spec 266: the on/off of a device used for its measures only, not the equipment's. */
+  ofMeter?: true;
 }
 
 /**

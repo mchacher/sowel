@@ -46,6 +46,7 @@ import {
   parseLine,
   payloadOf,
 } from "./view.js";
+import type { NetEquipment } from "./cases.js";
 import type { NetDeviceName } from "./devices.js";
 
 const logger = createLogger("silent").logger;
@@ -181,9 +182,12 @@ export class House {
   }
 
   /** An equipment as it stands in an installation: created bare, then bound line by line. */
-  install(name: string, type: EquipmentType, bindings: Bindings): string {
+  install({ name, type, bindings, measuresOnly = [] }: NetEquipment): string {
     const { id } = this.equipments.create({ name, type, zoneId: this.zoneId });
     this.bind(id, bindings);
+    for (const device of measuresOnly) {
+      this.equipments.setDeviceMeasuresOnly(this.deviceId(device), true);
+    }
     return id;
   }
 
@@ -301,11 +305,11 @@ export class House {
    * Every intent the equipment accepts, and what it sends when the equipment is
    * on and when it is off. One house per intent: a gate remembers the last one.
    */
-  static async intents(name: string, type: EquipmentType, bindings: Bindings): Promise<string[]> {
+  static async intents(equipment: NetEquipment): Promise<string[]> {
     const enter = async <T>(state: State, act: (house: House, id: string) => T | Promise<T>) => {
-      const house = new House(devicesIn(bindings));
+      const house = new House(devicesIn(equipment.bindings));
       try {
-        const id = house.install(name, type, bindings);
+        const id = house.install(equipment);
         house.play(state);
         return await act(house, id);
       } finally {

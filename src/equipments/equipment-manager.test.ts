@@ -271,6 +271,97 @@ describe("EquipmentManager", () => {
       expect(lone.orderBindings.map((o) => o.category)).toEqual(["toggle_power"]);
     });
 
+    describe("the state of what another device switches", () => {
+      const seedRelay = (name: string, value: string, category = "on_off_state") =>
+        seedDevice(db, {
+          name,
+          dataKeys: [
+            { key: "state", category, value },
+            { key: "power", type: "number", category: "power" },
+          ],
+          orderKeys: [{ key: "state", category: "toggle_power" }],
+        });
+      const readings = (id: string) =>
+        manager
+          .getDataBindingsWithValues(id)
+          .filter((b) => b.key === "state")
+          .map((b) => `${b.alias} ${b.deviceName}${b.ofMeter ? " (meter)" : ""}`);
+      const bound = (type: EquipmentType, ...deviceIds: string[]) =>
+        manager.createWithAutoBindings({ name: "Lamp", type, zoneId: zoneId(), deviceIds }).id;
+
+      it.each<EquipmentType>([
+        "light_onoff",
+        "light_dimmable",
+        "switch",
+        "heater",
+        "water_heater",
+        "water_valve",
+      ])("a %s reads the device that switches it first", (type) => {
+        const plug = seedRelay("Plug", "true");
+        const relay = seedRelay("Relay", "false");
+        const id = bound(type, plug.deviceId, relay.deviceId);
+        expect(readings(id)).toEqual(["state Plug", "state_2 Relay"]);
+        manager.setDeviceMeasuresOnly(plug.deviceId, true, true);
+        expect(readings(id)).toEqual(["state_2 Relay", "state Plug (meter)"]);
+        manager.setDeviceMeasuresOnly(plug.deviceId, false);
+        expect(readings(id)).toEqual(["state Plug", "state_2 Relay"]);
+      });
+
+      it("changes nothing when no other device says whether it is on", () => {
+        const plug = seedRelay("Plug", "true");
+        const blind = seedRelay("Relay", "false", "generic");
+        const id = bound("light_onoff", plug.deviceId);
+        manager.setDeviceMeasuresOnly(plug.deviceId, true, true);
+        expect(readings(id)).toEqual(["state Plug"]);
+        manager.addOrderBinding(id, blind.orderIds[0]!, "state");
+        expect(readings(id)).toEqual(["state Plug"]);
+      });
+
+      // The order left is the plug's: the player, and the machine, still speak for themselves.
+      it.each<EquipmentType>(["media_player", "washing_machine"])(
+        "changes nothing for a %s in measures only, on its plug",
+        (type) => {
+          const own = seedDevice(db, {
+            name: "Own",
+            dataKeys: [
+              { key: "state", category: "on_off_state" },
+              {
+                key: "program",
+                category: type === "media_player" ? "media_input" : "cycle_program",
+              },
+            ],
+          });
+          const plug = seedRelay("Plug", "true");
+          const id = manager.create({ name: "TV", type, zoneId: zoneId() }).id;
+          own.dataIds.forEach((dataId, i) => manager.addDataBinding(id, dataId, `own${i}`));
+          manager.addDataBinding(id, plug.dataIds[0]!, "state");
+          manager.addOrderBinding(id, plug.orderIds[0]!, "state");
+          manager.setDeviceMeasuresOnly(own.deviceId, true);
+          expect(readings(id)).toEqual(["own0 Own", "state Plug"]);
+        },
+      );
+
+      it("changes nothing for a command taken off by hand", () => {
+        const id = bound(
+          "light_onoff",
+          seedRelay("Plug", "true").deviceId,
+          seedRelay("Relay", "false").deviceId,
+        );
+        const [first] = manager.getOrderBindingsWithDetails(id);
+        manager.removeOrderBinding(id, first!.id);
+        expect(readings(id)).toEqual(["state Plug", "state_2 Relay"]);
+      });
+
+      it("tells the screens when the setting changes and no command was bound", () => {
+        const plug = seedRelay("Plug", "true");
+        manager.setDeviceMeasuresOnly(plug.deviceId, true);
+        bound("light_onoff", plug.deviceId, seedRelay("Relay", "false").deviceId);
+        events.length = 0;
+        manager.setDeviceMeasuresOnly(plug.deviceId, false);
+        expect(events.map((e) => e.type)).toEqual(["equipment.updated"]);
+      });
+    });
+
     it("answers 404 for a device that does not exist", () => {
       expect(() => manager.setDeviceMeasuresOnly("nope", true)).toThrow(
         expect.objectContaining({ status: 404 }),
@@ -2400,6 +2491,30 @@ describe("EquipmentManager", () => {
         expect(read).toBe(state);
       },
     );
+
+    it("a gate whose contact is gone is unknown, not what the contact last said", () => {
+      const eq = manager.create({
+        name: "Gate",
+        type: "gate",
+        zoneId: zoneManager.create({ name: "Garden" }).id,
+      });
+      const contacts = ["true", "false"].map((value, i) =>
+        seedDevice(db, {
+          name: `contact ${i}`,
+          dataKeys: [{ key: "contact", category: "contact_door", value }],
+        }),
+      );
+      contacts.forEach(({ dataIds }, i) => manager.addDataBinding(eq.id, dataIds[0]!, `c${i}`));
+      const state = () =>
+        manager.getDataBindingsWithValues(eq.id).find((b) => b.category === "gate_state")?.value;
+      const gone = (deviceId: string) =>
+        db.prepare("UPDATE devices SET missing_since = datetime('now') WHERE id = ?").run(deviceId);
+      expect(state()).toBe("open");
+      gone(contacts[1]!.deviceId);
+      expect(state()).toBe("closed");
+      gone(contacts[0]!.deviceId);
+      expect(state()).toBe("unknown");
+    });
 
     it("resolves null to true on a boolean binding (gate momentary command, spec 150)", async () => {
       // GateControl's single button sends null ("just trigger it"). On enum

@@ -88,7 +88,9 @@ function feedsSheet(equipment: EquipmentWithDetails, binding: DataBindingWithVal
   // aggregation skips it whole, its indoor module included.
   if (equipment.type === "weather") return false;
   if (!ZONE_HISTORY_CATEGORIES.has(binding.category)) return false;
-  if (binding.category === "on_off_state" && !keepsLightState(equipment)) return false;
+  if (binding.category === "on_off_state" && (binding.ofMeter || !keepsLightState(equipment))) {
+    return false;
+  }
   if (
     binding.category === "power" &&
     !isSubmeterEquipment(equipment.type, equipment.dataBindings)

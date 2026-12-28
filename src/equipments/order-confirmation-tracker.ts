@@ -1040,7 +1040,8 @@ export class OrderConfirmationTracker {
     deviceIds: string[],
     targets: { deviceId: string; key: string }[],
   ): { mirror?: DataBindingWithValue; deviceMirror?: { deviceId: string; key: string } } {
-    const candidates = bindings.filter((b) => b.alias === alias);
+    // Not the on/off of a plug used for its measures only: it proves nothing (spec 266).
+    const candidates = bindings.filter((b) => b.alias === alias && !b.ofMeter);
 
     const isOnOff = typeof normalizeValue(value) === "boolean";
     const onTarget = candidates.find(

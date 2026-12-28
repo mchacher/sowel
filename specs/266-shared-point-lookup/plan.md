@@ -15,6 +15,7 @@ Starts once spec 263 (#1633) and the equipment safety net are on `main`. One com
 - [x] 8. The core: recipe helpers, `toggle` of the intents, `allLightsBrightness` (B1)
 - [x] 9. The lint rule, in both configurations
 - [x] 10. Docs, EN and FR: `docs/user/equipments.md`, `docs/user/getting-started.md`, `docs/technical/recipe-development.md`, `docs/technical/data-model/recipes.md`, `docs/technical/api-reference.md`.
+- [x] 11. After the final review: the state of an equipment behind a device in measures only, `ownOnOffFirst` in `own-on-off.ts` (B6), and the gate whose contact is gone (B7)
 
 For the release notes: "A light bound to several modules is now one light everywhere: it shows on when one of them is, and its button, its slider and the recipes drive them all (#1626). A light bound with a metering plug keeps its behaviour. The Minuterie recipe must be updated to turn such a light off whole."
 
@@ -40,6 +41,8 @@ Each test of a behaviour change is first run on the old code, where it must fail
 | `order-confirmation-tracker` | Two modules, one silent; its return; a second press meanwhile                                                                                                | One alarm, for it alone; one replay; the first order dropped for both       |
 | `power-submeter-integrator`  | `demand_30min` and `power`, no energy, no event                                                                                                              | The catch-up adds up `power`                                                |
 | Safety net, core and UI      | All the equipments                                                                                                                                           | Only the lines named in the spec move                                       |
+| `equipment-manager`          | A device in measures only, first, on six types; without another on/off; a command taken off by hand; a player and a machine on their plug                    | The other device first; else today's order                                  |
+| `order-confirmation-tracker` | A bulb and a plug in measures only, both named `state`                                                                                                       | Confirmed by the bulb alone                                                 |
 | Lint                         | A new `.find` on `toggle_power` in a component; the same in `src/shared`                                                                                     | Error; accepted                                                             |
 | Bundle                       | `check-bundle-budget.mjs`                                                                                                                                    | Within the budget, which does not change                                    |
 

@@ -20,7 +20,7 @@ import type {
   OrderBindingWithDetails,
   OrderCategory,
 } from "../../shared/types.js";
-import { LAMP_ORDERS, markPlugOrders } from "../../shared/own-on-off.js";
+import { LAMP_ORDERS, markPlugOrders, ownOnOffFirst } from "../../shared/own-on-off.js";
 import { normalizeValue } from "../../shared/value-normalization.js";
 import { type NetDevice, type NetDeviceName, netDevice } from "./devices.js";
 
@@ -104,7 +104,11 @@ function storedValue(deviceName: string, key: string, state: State): unknown {
 }
 
 /** The device as `GET /devices/:id` answers it. */
-export function deviceView(name: string, state: State = "on"): DeviceWithDetails {
+export function deviceView(
+  name: string,
+  state: State = "on",
+  measuresOnly = false,
+): DeviceWithDetails {
   const declared = declarationOf(name);
   const now = NOW();
   return {
@@ -120,6 +124,7 @@ export function deviceView(name: string, state: State = "on"): DeviceWithDetails
     lastSeen: now,
     createdAt: now,
     updatedAt: now,
+    ...(measuresOnly && { measuresOnly }),
     data: declared.data
       .map((d): DeviceData => ({
         id: `${name}/data/${d.key}`,
@@ -153,7 +158,12 @@ export function deviceView(name: string, state: State = "on"): DeviceWithDetails
 
 /** The equipment as `GET /equipments/:id` answers it. */
 export function equipmentView(
-  equipment: { name: string; type: EquipmentType; zoneId?: string },
+  equipment: {
+    name: string;
+    type: EquipmentType;
+    zoneId?: string;
+    measuresOnly?: readonly string[];
+  },
   bindings: Bindings,
   state: State,
   /** The reading Sowel adds by itself to a gate and to a pool cover. */
@@ -253,7 +263,15 @@ export function equipmentView(
     ...(detects && {
       cameraDetection: { dataId: "", kinds: ["person", "animal", "vehicle"], last: null },
     }),
-    dataBindings: [...virtual, ...data.sort(byAlias)],
+    dataBindings: [
+      ...virtual,
+      ...ownOnOffFirst(
+        equipment.type,
+        data.sort(byAlias),
+        (device) => equipment.measuresOnly?.includes(device) ?? false,
+        () => orders,
+      ),
+    ],
     orderBindings: markPlugOrders(equipment.type, orders.sort(byAlias), (device) => ({
       measures: declarationOf(device).data.some((d) =>
         METERING_CATEGORIES.has(currentCategory(d.category, d.type)),
