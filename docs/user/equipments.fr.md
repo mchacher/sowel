@@ -398,9 +398,9 @@ Vanne d'arrosage connectée pour le jardin. Conçue pour des devices comme la SO
 - **Contrôles** : température d'eau demandée
 - **Données attendues** : température de l'eau, consigne, mode, relais de la pompe de filtration
 
-La sonde ne mesure le bassin que lorsque l'eau circule. Quand la filtration s'arrête, tous les écrans gardent la dernière température mesurée pendant que l'eau circulait. Après 24 heures sans filtration, un tiret la remplace.
+La sonde ne mesure le bassin que lorsque l'eau circule. Quand la filtration s'arrête, tous les écrans gardent la dernière température mesurée pendant que l'eau circulait. Après 24 heures sans nouvelle mesure, un tiret la remplace.
 
-Sowel sait que l'eau circule grâce au relais de la pompe de filtration, celui que vous choisissez en créant l'équipement. Si plusieurs relais sont liés, ou aucun, il se fie au mode de la pompe à chaleur.
+Sowel sait que l'eau circule grâce au relais de la pompe de filtration, celui que vous choisissez en créant l'équipement. Au démarrage de la pompe, la température est actualisée avec la première mesure qui suit. Si plusieurs relais sont liés, ou aucun, ou si le relais appartient au même appareil que la sonde, Sowel se fie au mode de la pompe à chaleur.
 
 ### Caméras
 

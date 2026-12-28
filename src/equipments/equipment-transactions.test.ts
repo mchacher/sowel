@@ -305,8 +305,9 @@ describe("one event instead of one per binding leaves every listener in the same
     before(like);
     replace(like);
     const pointByPoint = (house: House) => changePointByPoint(house, first(house), like);
-    expect(withoutPoolWater(await statesAfter(devices, replace, before))).toEqual(
-      withoutPoolWater(await statesAfter(devices, pointByPoint, before)),
+    const compared = type === "pool_heat_pump" ? withoutPoolWater : (states: unknown[]) => states;
+    expect(compared(await statesAfter(devices, replace, before))).toEqual(
+      compared(await statesAfter(devices, pointByPoint, before)),
     );
   });
 });

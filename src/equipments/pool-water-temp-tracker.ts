@@ -13,9 +13,13 @@
  *
  *   - filtration pump known + ON  → live water temperature, cache updated
  *   - filtration pump known + OFF → cached value (within 24h) or null
+ *     A reading older than the start of the pump was taken in still water: the
+ *     cached value stays until the probe speaks again.
  *   - pump unknown, mode != OFF → live water temperature
  *   - pump unknown, mode == OFF → cached value (within 24h) or null
  *   - pump unknown, mode not bound → live water temperature (no gating)
+ *
+ * The 24 h run from the reading itself: a probe that went silent expires too.
  *
  * What it reads comes from the equipment's own bindings: see `poolWaterSources`.
  */
@@ -150,7 +154,9 @@ export class PoolWaterTempTracker {
     const prior = this.state.get(equipmentId) ?? { lastActiveValue: null, lastActiveTs: null };
     const { effective, next } = evaluateEffectiveWaterTemperature({
       water: numberOf(water?.value),
+      waterAt: timeOf(water?.lastUpdated),
       filtration: filtration?.value,
+      filtrationSince: timeOf(filtration?.lastChanged),
       mode: mode?.value,
       prior,
       now,
@@ -227,7 +233,10 @@ export class PoolWaterTempTracker {
 // Pure helpers (exported for unit testing)
 // ────────────────────────────────────────────────────────────────
 
-type Reading = Pick<DataBindingWithValue, "alias" | "category" | "deviceId" | "value">;
+type Reading = Pick<
+  DataBindingWithValue,
+  "alias" | "category" | "deviceId" | "value" | "lastUpdated" | "lastChanged"
+>;
 
 /**
  * The readings the rule needs, by category, then by alias.
@@ -235,7 +244,7 @@ type Reading = Pick<DataBindingWithValue, "alias" | "category" | "deviceId" | "v
  * The filtration pump is the reading named `filtration_state`, else the only
  * on/off reading of another device than the heat pump: the form binds the relay
  * under its usual name, `state` (#1642). Among several relays none is chosen,
- * and the mode decides.
+ * and the mode decides. A reading without a device is a recipe's, not a relay.
  */
 export function poolWaterSources(bindings: readonly Reading[]) {
   const water = findDataByCategory(
@@ -244,7 +253,7 @@ export function poolWaterSources(bindings: readonly Reading[]) {
     ["temperature"],
   );
   const relays = pointsOf<DataCategory, Reading>(bindings, { categories: ["on_off_state"] }).filter(
-    (b) => b.deviceId !== water?.deviceId,
+    (b) => b.deviceId !== "" && b.deviceId !== water?.deviceId,
   );
   return {
     water,
@@ -262,6 +271,11 @@ export function numberOf(value: unknown): number | null {
   }
   return null;
 }
+
+const timeOf = (date: string | null | undefined): number | null => {
+  const time = date ? Date.parse(date) : NaN;
+  return Number.isNaN(time) ? null : time;
+};
 
 /**
  * Decide whether the heat pump's water sensor reading is "active" — i.e. water
@@ -294,7 +308,11 @@ export function decideActive(filtration: unknown, mode: unknown): boolean {
  */
 export function evaluateEffectiveWaterTemperature(args: {
   water: number | null;
+  /** When the probe last spoke; null when unknown, taken as now. */
+  waterAt?: number | null;
   filtration: unknown;
+  /** Since when the filtration pump is in its present state. */
+  filtrationSince?: number | null;
   mode: unknown;
   prior: { lastActiveValue: number | null; lastActiveTs: number | null };
   now: number;
@@ -303,19 +321,11 @@ export function evaluateEffectiveWaterTemperature(args: {
   next: { lastActiveValue: number | null; lastActiveTs: number | null };
 } {
   const { water, filtration, mode, prior, now } = args;
-  const isActive = decideActive(filtration, mode);
-  if (isActive && water !== null) {
-    return {
-      effective: water,
-      next: { lastActiveValue: water, lastActiveTs: now },
-    };
-  }
-  if (
-    prior.lastActiveTs !== null &&
-    prior.lastActiveValue !== null &&
-    now - prior.lastActiveTs < FRESHNESS_WINDOW_MS
-  ) {
-    return { effective: prior.lastActiveValue, next: prior };
-  }
-  return { effective: null, next: prior };
+  // The probe's clock and Sowel's may differ: a reading is never in the future.
+  const at = Math.min(args.waterAt ?? now, now);
+  const inFlowingWater = decideActive(filtration, mode) && at >= (args.filtrationSince ?? at);
+  const next =
+    water !== null && inFlowingWater ? { lastActiveValue: water, lastActiveTs: at } : prior;
+  const fresh = next.lastActiveTs !== null && now - next.lastActiveTs < FRESHNESS_WINDOW_MS;
+  return { effective: fresh ? next.lastActiveValue : null, next };
 }

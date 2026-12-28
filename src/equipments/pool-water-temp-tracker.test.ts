@@ -67,6 +67,10 @@ describe("poolWaterSources", () => {
   it("chooses no relay among several, nor the heat pump's own", () => {
     expect(sourcesOf(water, relay("power1"), relay("power2")).filtration).toBeUndefined();
     expect(sourcesOf(water, relay("state", "ON", PAC)).filtration).toBeUndefined();
+    // What a recipe adds to the equipment has no device.
+    expect(sourcesOf(water, relay("state"), relay("held", "ON", "")).filtration?.alias).toBe(
+      "state",
+    );
   });
 
   it("finds the water and the mode by category, else by alias", () => {
@@ -148,6 +152,30 @@ describe("PoolWaterTempTracker", () => {
     expect(shown()).toBeNull();
     bindings = [{ ...water, value: 24 }, mode, relay("state", "ON")];
     expect(shown()).toBe(24);
+  });
+
+  it("waits for a reading taken since the pump started", () => {
+    const at = (ms: number) => new Date(ms).toISOString();
+    bindings = [{ ...water, lastUpdated: at(now) }, mode, relay("state", "ON")];
+    expect(shown()).toBe(26);
+    // In the pipe, before the pump starts again.
+    const pipe = { ...water, value: 10.5, lastUpdated: at(now + HOUR_MS) };
+    const started = { ...relay("state", "ON"), lastChanged: at(now + 2 * HOUR_MS) };
+    now += 2 * HOUR_MS;
+    bindings = [pipe, mode, started];
+    expect(shown()).toBe(26);
+    bindings = [{ ...water, value: 25, lastUpdated: at(now + 60_000) }, mode, started];
+    now += 60_000;
+    expect(shown()).toBe(25);
+  });
+
+  it("drops the temperature of a probe silent for 24 h, even with the pump on", () => {
+    // As the database writes it.
+    const lastUpdated = "2026-12-28 11:00:00Z";
+    bindings = [{ ...water, lastUpdated }, mode, relay("state", "ON")];
+    expect(shown()).toBe(26);
+    now += 24 * HOUR_MS;
+    expect(shown()).toBeNull();
   });
 
   it("remembers it across a restart", () => {

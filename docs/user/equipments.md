@@ -290,9 +290,9 @@ Pool equipments work with the **Pool Pump Schedule** recipe (daily runtime tied 
 
 #### Water temperature of a pool heat pump
 
-The probe only measures the pool while the water flows. When the filtration pump stops, every screen keeps the last temperature measured in flowing water. After 24 hours without filtration, a dash replaces it.
+The probe only measures the pool while the water flows. When the filtration pump stops, every screen keeps the last temperature measured in flowing water. After 24 hours without a new reading, a dash replaces it.
 
-Sowel knows that the water flows from the relay of the filtration pump, the one you choose when you create the equipment. If several relays are bound, or none, it goes by the mode of the heat pump.
+Sowel knows that the water flows from the relay of the filtration pump, the one you choose when you create the equipment. When the pump starts, the temperature is refreshed with the first reading that follows. If several relays are bound, or none, or if the relay belongs to the same device as the probe, Sowel goes by the mode of the heat pump.
 
 ### Cameras
 
