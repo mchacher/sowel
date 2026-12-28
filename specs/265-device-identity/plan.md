@@ -3,7 +3,7 @@
 ## Tasks
 
 - [x] 1. Read what the published packages put in `ieeeAddress` and when they remove devices
-- [x] 2. Migration 061
+- [x] 2. Migration 062
 - [x] 3. Identity, clean-up and dead keys in `DeviceManager`
 - [x] 4. Bindings, orders, zones, batteries and status of a missing device
 - [x] 5. Device and equipment pages
@@ -39,7 +39,7 @@
 | Zone motion, battery alert, remote, zone order                                                                   | The missing device takes no part                                                            |
 | Two networks: rename twice while the other is silent; device moved                                               | Decided when both have answered, last values kept                                           |
 | Dropped value, dropped order, battery never announced                                                            | Marked after a day with one warning, marked and still sent, not marked                      |
-| Database from before 061                                                                                         | Nothing marked, everything kept                                                             |
+| Database from before 062                                                                                         | Nothing marked, everything kept                                                             |
 
 UI: `EquipmentDetailPage.test.tsx`, the mark on a folded and an unfolded list.
 

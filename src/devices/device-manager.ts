@@ -443,7 +443,7 @@ export class DeviceManager {
         const bound = this.stmts.countDataBindingsForDeviceData.get(row.id) as
           { c: number } | undefined;
         if (bound && bound.c > 0) {
-          // A row from before migration 061: a key Sowel creates from a payload may
+          // A row from before migration 062: a key Sowel creates from a payload may
           // never have been announced, and is alive.
           const next =
             row.announcement === null && PROPERTY_TO_CATEGORY[row.key]

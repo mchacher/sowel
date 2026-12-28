@@ -791,7 +791,7 @@ describe("back from an older version", () => {
   });
 });
 
-describe("migration 061, on a house that already runs", () => {
+describe("migration 062, on a house that already runs", () => {
   it("marks nothing, and keeps every device and binding", () => {
     const dir = resolve(import.meta.dirname, "../../migrations");
     const old = new Database(":memory:");
@@ -800,7 +800,7 @@ describe("migration 061, on a house that already runs", () => {
       .filter((f) => f.endsWith(".sql"))
       .sort();
     const run = (f: string) => old.exec(readFileSync(resolve(dir, f), "utf-8"));
-    files.filter((f) => f < "061").forEach(run);
+    files.filter((f) => f < "062").forEach(run);
     old.exec(`
       INSERT INTO zones (id, name) VALUES ('z', 'Kitchen');
       INSERT INTO devices (id, integration_id, source_device_id, name, ieee_address, model, status)
@@ -812,7 +812,7 @@ describe("migration 061, on a house that already runs", () => {
       INSERT INTO equipments (id, name, zone_id, type) VALUES ('e', 'Presence', 'z', 'sensor');
       INSERT INTO data_bindings (id, equipment_id, device_data_id, alias)
         VALUES ('b1', 'e', 'd1', 'motion'), ('b2', 'e', 'd2', 'battery'), ('b3', 'e', 'd3', 'light');`);
-    files.filter((f) => f >= "061").forEach(run);
+    files.filter((f) => f >= "062").forEach(run);
     db.close();
     db = old;
     zone = "z";
