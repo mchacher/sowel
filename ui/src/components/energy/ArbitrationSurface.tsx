@@ -246,8 +246,9 @@ function BatteryRow({
 }
 
 /**
- * Memoised: it reads the arbiter's own store and takes nothing from the Live
- * page, which renders again at every meter reading.
+ * Memoised: the Live page renders again at every meter reading, and gives it
+ * no props. What moves here comes from the stores it reads (arbiter, root
+ * zone). What depends on the time of day needs a clock of its own.
  */
 export const ArbitrationSurface = memo(function ArbitrationSurface() {
   const { t } = useTranslation();

@@ -1,63 +1,91 @@
 /** The equipment form is a chunk of its own, fetched at the first press of the button. */
 import { beforeEach, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { fireEvent, render, screen, within } from "../test-utils";
-import { useAuth } from "../store/useAuth";
-import { useEquipments } from "../store/useEquipments";
-import { useZones } from "../store/useZones";
-import type { ZoneWithChildren } from "../types";
-import { HomePage } from "./HomePage";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { act, fireEvent, render, screen, within } from "../test-utils";
 
-const chunk = vi.hoisted(() => {
-  let arrive = () => {};
-  const arrived = new Promise<void>((resolve) => (arrive = resolve));
-  return { arrive, arrived };
-});
+const chunk = vi.hoisted(() => ({ arrive: () => {}, arrived: Promise.resolve() }));
 vi.mock("../components/equipments/EquipmentForm", async (original) => {
   await chunk.arrived;
   return original();
 });
 vi.mock("../hooks/useWsSubscription", () => ({ useWsSubscription: () => {} }));
 
-beforeEach(() => {
+beforeEach(async () => {
+  chunk.arrived = new Promise<void>((resolve) => (chunk.arrive = resolve));
   vi.stubGlobal("fetch", () => new Promise(() => {}));
-  const zone = { id: "z", name: "Garage", parentId: null, children: [] };
-  useZones.setState({ tree: [zone as unknown as ZoneWithChildren], loading: false });
+  // The page remembers that the form is here: each test loads it anew.
+  vi.resetModules();
+  const [{ HomePage }, { useZones }, { useEquipments }, { useAuth }] = await Promise.all([
+    import("./HomePage"),
+    import("../store/useZones"),
+    import("../store/useEquipments"),
+    import("../store/useAuth"),
+  ]);
+  const zone = (id: string, name: string) => ({ id, name, parentId: null, children: [] });
+  useZones.setState({
+    tree: [zone("garage", "Garage"), zone("cellar", "Cellar")] as never,
+    loading: false,
+  });
   useEquipments.setState({ equipments: [], loading: false });
   useAuth.setState({ user: { id: "u", role: "admin" } as never });
-});
-
-it("keeps the page while the form arrives, says so, then opens it as before", async () => {
   render(
-    <MemoryRouter initialEntries={["/home/z"]}>
+    <MemoryRouter initialEntries={["/home/garage"]}>
+      <Link to="/home/cellar">to the cellar</Link>
       <Routes>
         <Route path="/home/:zoneId" element={<HomePage />} />
       </Routes>
     </MemoryRouter>,
   );
-  const add = screen.getAllByRole("button", { name: "Create equipment" })[0]!;
-  const busy = () => add.getAttribute("aria-busy");
-  const title = () => screen.queryByRole("heading", { name: "Create equipment" });
-  expect(busy()).toBe("false");
+});
 
-  fireEvent.click(add);
-  expect(busy()).toBe("true");
+/** The one of the panel's header, then the one of the empty room. */
+const addButtons = () => screen.getAllByRole("button", { name: "Create equipment" });
+const busy = () => addButtons().map((button) => button.getAttribute("aria-busy"));
+const spinning = () => addButtons().map((button) => !!button.querySelector(".animate-spin"));
+const title = () => screen.queryByRole("heading", { name: "Create equipment" });
+const form = () => within(title()!.closest<HTMLElement>(".fixed")!);
+const chosenZone = () => form().getAllByRole<HTMLSelectElement>("combobox")[1]!.value;
+
+it.each([0, 1])(
+  "keeps the page while the form arrives, says so, then opens it as before (button %i)",
+  async (pressed) => {
+    expect(busy()).toEqual(["false", "false"]);
+
+    fireEvent.click(addButtons()[pressed]!);
+    expect(busy()).toEqual(["true", "true"]);
+    expect(spinning()).toEqual([true, true]);
+    expect(title()).toBeNull();
+    expect(screen.getByRole("heading", { name: "Garage" })).toBeTruthy();
+
+    chunk.arrive();
+    await screen.findByRole("heading", { name: "Create equipment" });
+    expect(busy()).toContain("false");
+    expect(busy()).not.toContain("true");
+    expect(chosenZone()).toBe("garage");
+    expect(document.activeElement).toBe(form().getByRole("textbox"));
+
+    // From then on it opens within the press.
+    fireEvent.click(form().getByRole("button", { name: "Cancel" }));
+    expect(title()).toBeNull();
+    fireEvent.click(addButtons()[pressed]!);
+    expect(title()).not.toBeNull();
+    expect(document.activeElement).toBe(form().getByRole("textbox"));
+  },
+);
+
+it("drops the request when the room changes before the form arrives", async () => {
+  fireEvent.click(addButtons()[0]!);
+  fireEvent.click(screen.getByText("to the cellar"));
+  expect(await screen.findByRole("heading", { name: "Cellar" })).toBeTruthy();
+  expect(busy()).toEqual(["false", "false"]);
+
+  await act(async () => {
+    chunk.arrive();
+    await vi.dynamicImportSettled();
+  });
   expect(title()).toBeNull();
-  expect(screen.getAllByText("Garage").length).toBeGreaterThan(0);
 
-  chunk.arrive();
-  const form = (await screen.findByRole("heading", { name: "Create equipment" })).closest(
-    ".fixed",
-  )!;
-  expect(busy()).toBe("false");
-  const [, zone] = within(form as HTMLElement).getAllByRole<HTMLSelectElement>("combobox");
-  expect(zone!.value).toBe("z");
-  expect(document.activeElement).toBe(within(form as HTMLElement).getByRole("textbox"));
-
-  // From then on it opens within the press.
-  fireEvent.click(within(form as HTMLElement).getByRole("button", { name: "Cancel" }));
-  expect(title()).toBeNull();
-  fireEvent.click(add);
-  expect(title()).not.toBeNull();
-  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  fireEvent.click(addButtons()[0]!);
+  expect(await screen.findByRole("heading", { name: "Create equipment" })).toBeTruthy();
+  expect(chosenZone()).toBe("cellar");
 });

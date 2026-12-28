@@ -16,7 +16,7 @@ import {
   surplusScale,
 } from "./arbiter-timeline-geometry";
 import { currentLocale, formatPower, formatRange } from "../../lib/format";
-import type { Translate } from "../../i18n/translate";
+import { useStalenessClock } from "../../hooks/useStalenessClock";
 
 // Spec 148 (Phase B) — the redesigned Energy → arbitrage timeline: a signed
 // surplus/deficit curve above per-load quarter-hour ribbons, paged back to 48h,
@@ -328,7 +328,6 @@ export function ArbiterTimeline() {
   const uid = `arbtl-${pageOffset}`;
   // The live window ends at the end of the quarter under way: say now.
   const rangeEnd = live ? Math.min(geom.end, now) : geom.end;
-  const rangeLabel = `${dayLabel(start, t)}, ${formatRange(hhmm(start), hhmm(rangeEnd))}`;
   const legend = legendStates(data.loads);
   const colLeft = (f: number) => `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX}px) * ${f})`;
 
@@ -354,7 +353,9 @@ export function ArbiterTimeline() {
       {/* header */}
       <div className="flex items-center gap-2 mb-2">
         <h3 className="text-small font-semibold text-text">{t("arbiter.timeline.title")}</h3>
-        <span className="ml-auto text-micro text-text-tertiary tabular-nums">{rangeLabel}</span>
+        <span className="ml-auto text-micro text-text-tertiary tabular-nums">
+          <DayLabel at={start} />, {formatRange(hhmm(start), hhmm(rangeEnd))}
+        </span>
         {/* Spec 197 (FR-E5.7) — 24 px buttons, 44 px to a finger. */}
         <div className="flex gap-1 hit-group">
           <button
@@ -740,9 +741,12 @@ export function ArbiterTimeline() {
   );
 }
 
-function dayLabel(ms: number, t: Translate): string {
+/** On a clock of its own: nothing else renders the timeline when the day turns. */
+function DayLabel({ at }: { at: number }) {
+  const { t } = useTranslation();
+  const now = useStalenessClock();
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const diff = Math.floor((startOfDay(new Date()) - startOfDay(new Date(ms))) / 86_400_000);
+  const diff = Math.floor((startOfDay(new Date(now)) - startOfDay(new Date(at))) / 86_400_000);
   if (diff <= 0) return t("arbiter.timeline.today");
   if (diff === 1) return t("arbiter.timeline.yesterday");
   return t("arbiter.timeline.daysAgo", { n: diff });

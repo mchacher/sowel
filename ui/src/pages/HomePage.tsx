@@ -61,12 +61,19 @@ export function HomePage() {
   const aggregationData = useZoneAggregation((s) => s.data);
   const fetchAggregation = useZoneAggregation((s) => s.fetchAggregation);
   const [showEquipmentForm, setShowEquipmentForm] = useState(false);
+  // The room the form was asked for in, while its file is on its way. Leaving
+  // that room drops the request, instead of opening the form over another one.
+  const [formAwaitedIn, setFormAwaitedIn] = useState<string | null>(null);
   const [formLoading, startFormLoading] = useTransition();
+  if (formAwaitedIn !== null) {
+    setFormAwaitedIn(null);
+    if (formAwaitedIn === zoneId) setShowEquipmentForm(true);
+  }
   // The page stays as it is while the form arrives, its button turning. Once
   // here the form opens within the press: a phone only shows its keyboard then.
   const openEquipmentForm = () => {
     if (formLoaded) setShowEquipmentForm(true);
-    else startFormLoading(() => setShowEquipmentForm(true));
+    else startFormLoading(() => setFormAwaitedIn(zoneId ?? null));
   };
 
   // Check if history (InfluxDB) is enabled — used for sparklines
@@ -275,6 +282,7 @@ export function HomePage() {
             equipments={zoneEquipments}
             onExecuteOrder={executeOrder}
             onAdd={isAdmin && !currentZone.annexId ? openEquipmentForm : undefined}
+            adding={formLoading}
           />
         </Panel>
 
