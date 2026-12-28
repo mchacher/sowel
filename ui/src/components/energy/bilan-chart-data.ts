@@ -5,6 +5,7 @@
 import { formatHourLabel, formatHourRange } from "../../lib/hour-label";
 import { localDateStr } from "../../lib/local-date";
 import type { BilanPeriod, BilanPoint } from "../../types";
+import { capitalizeFirst } from "../../lib/capitalize";
 
 export interface Datum {
   /** The local day ("YYYY-MM-DD") or month ("YYYY-MM") of the bucket, for the markers. */
@@ -17,10 +18,6 @@ export interface Datum {
   /** Spec 258: € the home battery saved, below zero when it was charged for later. */
   batteryAvoided: number;
   previousYearBill: number | null;
-}
-
-function capitalizeFirst(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function toData(points: BilanPoint[], period: BilanPeriod, locale: string): Datum[] {

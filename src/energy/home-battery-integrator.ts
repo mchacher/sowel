@@ -1,4 +1,3 @@
-import { Point } from "../core/influx-client.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { InfluxClient } from "../core/influx-client.js";
 import type { Logger } from "../core/logger.js";
@@ -14,6 +13,7 @@ import {
 import { BUDGET_LEARNING_MS } from "../shared/reading-freshness.js";
 import { findHomeBattery } from "./household-inputs.js";
 import { splitTrapezoidWh } from "./power-submeter-integrator.js";
+import { energyPoint } from "./energy-point.js";
 
 const MINUTE_MS = 60_000;
 /** How often ended minutes are looked for. */
@@ -301,16 +301,7 @@ export class HomeBatteryIntegrator {
     coveredS: number,
   ): void {
     if (this.influxClient.isConnected()) {
-      this.influxClient.writePoint(
-        new Point("equipment_data")
-          .tag("equipmentId", battery.id)
-          .tag("alias", alias)
-          .tag("category", "energy")
-          .tag("zoneId", battery.zoneId)
-          .tag("type", "number")
-          .floatField("value_number", wh)
-          .timestamp(minuteS),
-      );
+      this.influxClient.writePoint(energyPoint(battery, alias, wh, minuteS));
     }
     this.eventBus.emit({
       type: "equipment.data.changed",
