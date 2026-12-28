@@ -19,8 +19,12 @@ import type {
   TariffPrices,
   TariffVersion,
 } from "../shared/types.js";
+import { gridSide, hasBatteryFigures } from "../shared/grid-side.js";
 import { localDateStr } from "../shared/local-date.js";
 import { computeCost, type CostBreakdown } from "./cost-calculator.js";
+
+// The UI bundles these too: they live in src/shared (spec 258).
+export { gridSide, hasBatteryFigures };
 
 const NO_PRICES: TariffPrices = { hp: 0, hc: 0 };
 /** Group key of the energy that no version covers (no tariff at all). */
@@ -212,7 +216,17 @@ function monthCrossesChange(versions: TariffVersion[], time: string): boolean {
   return crossesChange(versions, from, new Date(from.getFullYear(), from.getMonth() + 1, 1));
 }
 
-type UnpricedPoint = Omit<EnergyPoint, "cost_hp" | "cost_hc" | "cost_total">;
+/** A history point before its prices. */
+export type UnpricedPoint = Omit<
+  EnergyPoint,
+  | "cost_hp"
+  | "cost_hc"
+  | "cost_total"
+  | "cost_grid_hp"
+  | "cost_grid_hc"
+  | "cost_battery_to_house"
+  | "cost_battery_from_grid"
+>;
 
 /**
  * Price each point with the version in force at its start.
@@ -238,11 +252,37 @@ export function pricePoints(
   }
   return points.map((p) => {
     const days = options.monthly ? dailyByMonth.get(monthKey(p.time)) : undefined;
-    const cost =
-      days && days.length > 0 && monthCrossesChange(sorted, p.time)
-        ? costOfGroups(groupByVersion(days, sorted))
-        : computeCost(p.hp, p.hc, pricesAt(sorted, new Date(p.time)));
-    return { ...p, ...cost };
+    const perVersion =
+      days && days.length > 0 && monthCrossesChange(sorted, p.time) ? days : undefined;
+    const cost = perVersion
+      ? costOfGroups(groupByVersion(perVersion, sorted))
+      : computeCost(p.hp, p.hc, pricesAt(sorted, new Date(p.time)));
+    if (!hasBatteryFigures(p)) return { ...p, ...cost };
+    // Spec 258: the import has its own price, it no longer follows from the
+    // consumption's (a night charge, a house fed by the battery).
+    const priced = perVersion ?? [p];
+    const paid = priceTotals(priced, sorted);
+    const costOf = (wh: (d: UnpricedPoint) => { hp?: number; hc?: number }) =>
+      costOfGroups(
+        groupByVersion(
+          priced.map((d) => ({ time: d.time, hp: wh(d).hp ?? 0, hc: wh(d).hc ?? 0 })),
+          sorted,
+        ),
+      ).cost_total;
+    return {
+      ...p,
+      ...cost,
+      cost_grid_hp: paid.cost_hp,
+      cost_grid_hc: paid.cost_hc,
+      cost_battery_to_house: costOf((d) => ({
+        hp: d.battery_to_house_hp,
+        hc: d.battery_to_house_hc,
+      })),
+      cost_battery_from_grid: costOf((d) => ({
+        hp: d.battery_from_grid_hp,
+        hc: d.battery_from_grid_hc,
+      })),
+    };
   });
 }
 
@@ -268,24 +308,6 @@ export function monthlyPricingPoints<P extends UnpricedPoint>(
     const days = dailyByMonth.get(monthKey(p.time));
     return days && days.length > 0 && monthCrossesChange(sorted, p.time) ? days : [p];
   });
-}
-
-/**
- * The grid-side Wh of a point: its consumption less what solar covered,
- * taken from HP and HC in proportion (a point can straddle a tariff boundary).
- */
-export function gridSide(p: { hp: number; hc: number; autoconso: number }): {
-  hp: number;
-  hc: number;
-} {
-  const conso = p.hp + p.hc;
-  if (conso > 0 && p.autoconso > 0) {
-    return {
-      hp: Math.max(0, p.hp - p.autoconso * (p.hp / conso)),
-      hc: Math.max(0, p.hc - p.autoconso * (p.hc / conso)),
-    };
-  }
-  return { hp: p.hp, hc: p.hc };
 }
 
 /**

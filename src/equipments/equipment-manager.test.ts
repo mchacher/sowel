@@ -210,6 +210,26 @@ describe("EquipmentManager", () => {
       expect(powerBudget(equipmentId)).toBe(BUDGET_FLOOR_MS);
     });
 
+    it("budgets a home battery's power like any other power (spec 258)", () => {
+      const { dataIds } = seedDevice(db, {
+        name: "Battery",
+        dataKeys: [
+          { key: "battery_power", type: "number", category: "battery_power", value: "-800" },
+          { key: "battery_level", type: "number", category: "home_battery_level", value: "60" },
+        ],
+      });
+      const zone = zoneManager.create({ name: "Cellar" });
+      const eq = manager.create({ name: "Battery", type: "home_battery", zoneId: zone.id });
+      for (const id of dataIds) manager.addDataBinding(eq.id, id, id);
+      const base = Date.now() - 10_000;
+      for (let i = 0; i <= 5; i++) deviceManager.cadence.record(dataIds[0]!, base + i * 1000);
+
+      const bindings = manager.getDataBindingsWithValues(eq.id);
+      const budgetOf = (c: string) => bindings.find((b) => b.category === c)?.freshnessBudgetMs;
+      expect(budgetOf("battery_power")).toBe(BUDGET_FLOOR_MS);
+      expect(budgetOf("home_battery_level")).toBeUndefined();
+    });
+
     it("budgets power bindings only", () => {
       const { equipmentId } = seedMeter();
       const other = manager
@@ -386,7 +406,7 @@ describe("EquipmentManager", () => {
           {
             key: "state",
             type: "boolean",
-            category: "light_toggle",
+            category: "toggle_power",
             valueOn: "ON",
             valueOff: "OFF",
           },
@@ -504,6 +524,25 @@ describe("EquipmentManager", () => {
       const updated = manager.update(eq.id, { type: "door" });
       expect(updated?.id).toBe(eq.id);
       expect(updated?.type).toBe("door");
+      expect(manager.getByIdWithDetails(eq.id)?.orderBindings.map((b) => b.alias)).toEqual([
+        "state",
+      ]);
+    });
+
+    it("switches a shutter to a window, keeping its id and bindings (spec 257)", () => {
+      const zone = zoneManager.create({ name: "Grenier" });
+      const eq = manager.create({ name: "Velux", type: "shutter", zoneId: zone.id });
+      const { orderIds } = seedDevice(db, {
+        name: "RoofWindow",
+        orderKeys: [
+          { key: "state", category: "shutter_move", enumValues: ["OPEN", "CLOSE", "STOP"] },
+        ],
+      });
+      manager.addOrderBinding(eq.id, orderIds[0], "state");
+
+      const updated = manager.update(eq.id, { type: "window" });
+      expect(updated?.id).toBe(eq.id);
+      expect(updated?.type).toBe("window");
       expect(manager.getByIdWithDetails(eq.id)?.orderBindings.map((b) => b.alias)).toEqual([
         "state",
       ]);
@@ -930,7 +969,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds, orderIds } = seedDevice(db, {
-        dataKeys: [{ key: "state", category: "light_state" }],
+        dataKeys: [{ key: "state", category: "on_off_state" }],
         orderKeys: [{ key: "state" }],
       });
       manager.addDataBinding(eq.id, dataIds[0], "state");
@@ -995,7 +1034,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds } = seedDevice(db, {
-        dataKeys: [{ key: "state", category: "light_state" }],
+        dataKeys: [{ key: "state", category: "on_off_state" }],
       });
 
       const binding = manager.addDataBinding(eq.id, dataIds[0], "state");
@@ -1009,7 +1048,7 @@ describe("EquipmentManager", () => {
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds } = seedDevice(db, {
         dataKeys: [
-          { key: "state", category: "light_state" },
+          { key: "state", category: "on_off_state" },
           { key: "brightness", category: "light_brightness" },
         ],
       });
@@ -1098,7 +1137,7 @@ describe("EquipmentManager", () => {
     });
 
     it("does not touch an override that is not a temperature's", () => {
-      const relay = stored("water_heater", "state_l2", "light_state", "solar_state");
+      const relay = stored("water_heater", "state_l2", "on_off_state", "solar_state");
       db.prepare("UPDATE data_bindings SET category_override = 'solar_state'").run();
       manager.repairMeasureCategories();
       expect(relay.read()).toBe("solar_state");
@@ -1172,7 +1211,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds } = seedDevice(db, {
-        dataKeys: [{ key: "state", category: "light_state" }],
+        dataKeys: [{ key: "state", category: "on_off_state" }],
       });
       const binding = manager.addDataBinding(eq.id, dataIds[0], "state");
 
@@ -1198,7 +1237,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds } = seedDevice(db, {
-        dataKeys: [{ key: "state", category: "light_state" }],
+        dataKeys: [{ key: "state", category: "on_off_state" }],
       });
       events.length = 0;
 
@@ -1215,7 +1254,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds } = seedDevice(db, {
-        dataKeys: [{ key: "state", category: "light_state" }],
+        dataKeys: [{ key: "state", category: "on_off_state" }],
       });
       const binding = manager.addDataBinding(eq.id, dataIds[0], "state");
       events.length = 0;
@@ -1230,7 +1269,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds } = seedDevice(db, {
-        dataKeys: [{ key: "state", category: "light_state" }],
+        dataKeys: [{ key: "state", category: "on_off_state" }],
       });
       const binding = manager.addDataBinding(eq.id, dataIds[0], "state");
       events.length = 0;
@@ -1245,7 +1284,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { orderIds } = seedDevice(db, {
-        orderKeys: [{ key: "state", category: "light_toggle" }],
+        orderKeys: [{ key: "state", category: "toggle_power" }],
       });
       events.length = 0;
 
@@ -1259,7 +1298,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { orderIds } = seedDevice(db, {
-        orderKeys: [{ key: "state", category: "light_toggle" }],
+        orderKeys: [{ key: "state", category: "toggle_power" }],
       });
       const binding = manager.addOrderBinding(eq.id, orderIds[0], "state");
       events.length = 0;
@@ -1278,7 +1317,7 @@ describe("EquipmentManager", () => {
       const { dataIds } = seedDevice(db, {
         name: "Variateur",
         dataKeys: [
-          { key: "state", category: "light_state", value: JSON.stringify(true) },
+          { key: "state", category: "on_off_state", value: JSON.stringify(true) },
           { key: "brightness", category: "light_brightness", value: JSON.stringify(180) },
         ],
       });
@@ -1444,12 +1483,12 @@ describe("EquipmentManager", () => {
         const { deviceId } = seedDevice(db, {
           name: "module",
           dataKeys: [
-            { key: "state", type: "boolean", category: "light_state" },
+            { key: "state", type: "boolean", category: "on_off_state" },
             { key: "power", type: "number", category: "power" },
             ...(pilot ? [{ key: "wire", type: "enum", category: "pilot_wire_mode" }] : []),
           ],
           orderKeys: [
-            { key: "state", type: "boolean", category: "light_toggle" },
+            { key: "state", type: "boolean", category: "toggle_power" },
             ...(pilot ? [{ key: "wire", type: "enum", category: "set_pilot_wire_mode" }] : []),
           ],
         });
@@ -1509,11 +1548,11 @@ describe("EquipmentManager", () => {
         const { deviceId } = seedDevice(db, {
           name: "Prise",
           dataKeys: [
-            { key: "state", type: "boolean", category: "light_state" },
+            { key: "state", type: "boolean", category: "on_off_state" },
             { key: "power", type: "number", category: "power" },
             { key: "energy", type: "number", category: "energy" },
           ],
-          orderKeys: [{ key: "state", type: "boolean", category: "light_toggle" }],
+          orderKeys: [{ key: "state", type: "boolean", category: "toggle_power" }],
         });
         const eq = manager.createWithAutoBindings({
           name: "Lave-linge",
@@ -1532,7 +1571,7 @@ describe("EquipmentManager", () => {
       const washer = seedDevice(db, {
         name: "Washer",
         dataKeys: [
-          { key: "power", type: "boolean", category: "power" },
+          { key: "power", type: "boolean", category: "on_off_state" },
           { key: "state", type: "enum", category: "appliance_state" },
         ],
       });
@@ -1550,9 +1589,108 @@ describe("EquipmentManager", () => {
         eq.dataBindings.map((b) => [b.alias, [b.type, b.category]]),
       );
       expect(byAlias).toEqual({
-        on: ["boolean", "generic"],
+        on: ["boolean", "on_off_state"],
         state: ["enum", "appliance_state"],
         power: ["number", "power"],
+      });
+    });
+
+    describe("a media player (spec 256)", () => {
+      const TV = {
+        name: "TV",
+        // A maker's names, in an order that would let its own keys win.
+        dataKeys: [
+          { key: "volume", type: "text", category: "generic" },
+          { key: "rssi", type: "number", category: "rssi" },
+          { key: "onoff", type: "boolean", category: "on_off_state" },
+          { key: "source", type: "enum", category: "media_input" },
+          { key: "level", type: "number", category: "media_volume" },
+          { key: "muted", type: "boolean", category: "media_mute" },
+          { key: "tuner", type: "text", category: "media_channel" },
+        ],
+        orderKeys: [
+          { key: "switch", type: "boolean", category: "toggle_power" },
+          { key: "launch", type: "enum", category: "set_input" },
+          { key: "setLevel", type: "number", category: "set_volume" },
+          { key: "muting", type: "boolean", category: "toggle_mute" },
+          { key: "button", type: "enum", category: "media_key" },
+          { key: "reboot", type: "boolean", category: "generic" },
+        ],
+      };
+      // Its relay is filed like the TV's own on/off.
+      const PLUG = {
+        name: "Prise",
+        dataKeys: [
+          { key: "state", type: "boolean", category: "on_off_state" },
+          { key: "power", type: "number", category: "power" },
+          { key: "energy", type: "number", category: "energy" },
+          { key: "voltage", type: "number", category: "voltage" },
+        ],
+        orderKeys: [{ key: "relay", type: "boolean", category: "toggle_power" }],
+      };
+      const create = (...devices: Parameters<typeof seedDevice>[1][]) => {
+        const zone = zoneManager.create({ name: "Salon" });
+        return manager.createWithAutoBindings({
+          name: "TV",
+          type: "media_player",
+          zoneId: zone.id,
+          deviceIds: devices.map((d) => seedDevice(db, d).deviceId),
+        });
+      };
+      const aliases = (list: { key: string; alias: string }[]) =>
+        Object.fromEntries(list.map((b) => [b.key, b.alias]));
+
+      it("binds the points of the contract, and only those", () => {
+        const eq = create(TV);
+        expect(aliases(eq.dataBindings)).toEqual({
+          onoff: "state",
+          source: "input_source",
+          level: "volume",
+          muted: "mute",
+          tuner: "channel",
+          volume: "volume_2",
+        });
+        expect(aliases(eq.orderBindings)).toEqual({
+          switch: "state",
+          launch: "input_source",
+          setLevel: "volume",
+          muting: "mute",
+          button: "key",
+        });
+      });
+
+      it.each([
+        ["TV first", [TV, PLUG]],
+        ["plug first", [PLUG, TV]],
+      ])("binds a plug beside it like any device: %s", (_, devices) => {
+        const eq = create(...devices);
+        const byAlias = Object.fromEntries(eq.dataBindings.map((b) => [b.alias, b]));
+        // `state` is the TV's own, never the relay of the plug.
+        expect(byAlias.state).toMatchObject({ key: "onoff", category: "on_off_state" });
+        expect(Object.keys(byAlias).filter((a) => /^(state_|voltage)/.test(a))).toEqual([]);
+        expect(byAlias.power).toMatchObject({ type: "number", category: "power" });
+        expect(byAlias.energy).toMatchObject({ type: "number", category: "energy" });
+        // Both commands are bound: the TV's is `state`, whatever was chosen first.
+        expect(aliases(eq.orderBindings)).toMatchObject({ switch: "state", relay: "state_2" });
+      });
+
+      it("tries a key once, and power twice", async () => {
+        vi.useFakeTimers();
+        try {
+          const eq = create(TV);
+          failOnceOrderKeys.add("button");
+          const key = manager.executeOrder(eq.id, "key", "digit_5");
+          await vi.advanceTimersByTimeAsync(5000);
+          // The first attempt fails, a second one would pass.
+          expect((await key).success).toBe(false);
+
+          failOnceOrderKeys.add("switch");
+          const power = manager.executeOrder(eq.id, "state", true);
+          await vi.advanceTimersByTimeAsync(5000);
+          expect((await power).success).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
       });
     });
 
@@ -1624,6 +1762,216 @@ describe("EquipmentManager", () => {
       expect(manager.getById(eq.id)?.energyProfile ?? null).toBeNull();
       // And a profile sent for a car is refused (cleared).
       manager.update(eq.id, { energyProfile: profile });
+      expect(manager.getById(eq.id)?.energyProfile ?? null).toBeNull();
+    });
+
+    it("binds a home battery by category, without its orders (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const { deviceId } = seedDevice(db, {
+        name: "Pack",
+        dataKeys: [
+          { key: "power", type: "number", category: "battery_power" },
+          { key: "electricLevel", type: "number", category: "home_battery_level" },
+          { key: "cycles", type: "number", category: "generic" },
+        ],
+        orderKeys: [{ key: "outputLimit", type: "number" }],
+      });
+      const eq = manager.createWithAutoBindings({
+        name: "Batterie",
+        type: "home_battery",
+        zoneId: zone.id,
+        deviceIds: [deviceId],
+      });
+      expect(Object.fromEntries(eq.dataBindings.map((b) => [b.key, b.alias]))).toEqual({
+        power: "battery_power",
+        electricLevel: "battery_level",
+        cycles: "cycles",
+      });
+      expect(eq.orderBindings).toEqual([]);
+    });
+
+    describe("a meter on the home battery's cable (spec 258)", () => {
+      const n = (key: string, category: string, value = "1900") => ({
+        key,
+        type: "number",
+        category,
+        value,
+      });
+      const clamp = () => seedDevice(db, { name: "Pince", dataKeys: [n("power", "power")] });
+      const create = (type: EquipmentType, deviceIds: string[], invertDirection?: boolean) =>
+        manager.createWithAutoBindings({
+          name: `Un ${type}`,
+          type,
+          zoneId: zoneManager.create({ name: `Z ${Math.random()}` }).id,
+          deviceIds,
+          invertDirection,
+        });
+      const bound = (eq: { dataBindings: { key: string; alias: string; category: string }[] }) =>
+        eq.dataBindings.map((b) => [b.key, b.alias, b.category]).sort();
+
+      it("gives the battery its power, and the maker's device its level", () => {
+        const maker = seedDevice(db, {
+          name: "Pack",
+          dataKeys: [n("p", "battery_power"), n("soc", "home_battery_level")],
+        });
+        // The meter wins, whatever the order.
+        expect(bound(create("home_battery", [maker.deviceId, clamp().deviceId]))).toEqual([
+          ["power", "battery_power", "battery_power"],
+          ["soc", "battery_level", "home_battery_level"],
+        ]);
+      });
+
+      it("leaves a hybrid inverter its grid and its panels", () => {
+        const { deviceId, dataIds } = seedDevice(db, {
+          name: "Hybride",
+          dataKeys: [n("grid", "power"), n("pv", "power"), n("bat", "battery_power")],
+        });
+        const grid = create("sensor", []);
+        manager.addDataBinding(grid.id, dataIds[0], "power");
+        expect(bound(create("home_battery", [deviceId]))).toEqual([
+          ["bat", "battery_power", "battery_power"],
+        ]);
+      });
+
+      it("creates nothing without a power", () => {
+        const { deviceId } = seedDevice(db, { dataKeys: [n("soc", "home_battery_level")] });
+        expect(() => create("home_battery", [deviceId])).toThrow(
+          "None of these devices measures a battery's power",
+        );
+        expect(manager.getAll()).toEqual([]);
+      });
+
+      it("turns the sign once, in what is read and in what is announced", () => {
+        const { deviceId, dataIds } = clamp();
+        const eq = create("home_battery", [deviceId], true);
+        expect(eq.dataBindings[0].value).toBe(-1900);
+        events = [];
+        eventBus.emit({
+          type: "device.data.updated",
+          deviceId,
+          deviceName: "Pince",
+          dataId: dataIds[0],
+          key: "power",
+          value: 800,
+          previous: 1900,
+          timestamp: new Date().toISOString(),
+        });
+        expect(events.find((e) => e.type === "equipment.data.changed")).toMatchObject({
+          alias: "battery_power",
+          value: -800,
+          previous: -1900,
+        });
+        manager.update(eq.id, { invertDirection: false });
+        expect(manager.getDataBindingsWithValues(eq.id)[0].value).toBe(1900);
+      });
+
+      it("never feeds a submeter too, whichever came first", () => {
+        const first = clamp();
+        const meter = create("energy_meter", [first.deviceId]);
+        expect(() => create("home_battery", [first.deviceId])).toThrow(
+          "This meter already feeds an equipment: Un energy_meter",
+        );
+        expect(manager.getAll()).toHaveLength(1);
+        manager.delete(meter.id);
+        create("home_battery", [first.deviceId]);
+        const other = manager.create({
+          name: "Compteur",
+          type: "energy_meter",
+          zoneId: zoneManager.create({ name: "Cave" }).id,
+        });
+        expect(() => manager.addDataBinding(other.id, first.dataIds[0], "power")).toThrow(
+          "This meter already feeds an equipment: Un home_battery",
+        );
+      });
+    });
+
+    it.each(["energy_meter", "switch"] as const)(
+      "keeps the energy counter of the battery's meter from a %s (spec 258)",
+      (type) => {
+        const zone = zoneManager.create({ name: "Garage" });
+        const plug = seedDevice(db, {
+          name: "Prise",
+          dataKeys: [
+            { key: "energy", type: "number", category: "energy" },
+            { key: "power", type: "number", category: "power" },
+          ],
+        });
+        const make = (t: EquipmentType) =>
+          manager.createWithAutoBindings({
+            name: `Un ${t}`,
+            type: t,
+            zoneId: zone.id,
+            deviceIds: [plug.deviceId],
+          });
+        const battery = make("home_battery");
+        // Nothing of the cable is read twice, the counter included.
+        expect(make(type).dataBindings).toEqual([]);
+        manager.delete(battery.id);
+
+        // The other way round: an equipment that holds the counter alone.
+        const holder = manager.create({ name: "Compteur", type, zoneId: zone.id });
+        manager.addDataBinding(holder.id, plug.dataIds[0], "energy");
+        expect(() => make("home_battery")).toThrow(
+          "This meter already feeds an equipment: Compteur",
+        );
+      },
+    );
+
+    it("takes the free channel of a clamp whose other one is the grid's (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const clamp = seedDevice(db, {
+        name: "Pince",
+        dataKeys: [
+          { key: "energy_a", type: "number", category: "energy" },
+          { key: "power_a", type: "number", category: "power" },
+          { key: "power_b", type: "number", category: "power" },
+        ],
+      });
+      const grid = manager.create({ name: "Réseau", type: "main_energy_meter", zoneId: zone.id });
+      manager.addDataBinding(grid.id, clamp.dataIds[0], "energy");
+      manager.addDataBinding(grid.id, clamp.dataIds[1], "power");
+      const battery = manager.createWithAutoBindings({
+        name: "Batterie",
+        type: "home_battery",
+        zoneId: zone.id,
+        deviceIds: [clamp.deviceId],
+      });
+      expect(battery.dataBindings.map((b) => b.key)).toEqual(["power_b"]);
+    });
+
+    it("accepts one enabled home battery, whatever the way in (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const first = manager.create({ name: "Batterie", type: "home_battery", zoneId: zone.id });
+      const second = () => manager.create({ name: "Autre", type: "home_battery", zoneId: zone.id });
+      expect(second).toThrow("A home battery already exists: Batterie");
+      try {
+        second();
+      } catch (err) {
+        expect((err as EquipmentError).status).toBe(409);
+      }
+
+      // Its own update is not a second one.
+      expect(manager.update(first.id, { name: "Batterie 2" })!.name).toBe("Batterie 2");
+
+      // Replaced: the old one is disabled, then cannot be enabled again.
+      manager.update(first.id, { enabled: false });
+      const other = second();
+      expect(() => manager.update(first.id, { enabled: true })).toThrow(EquipmentError);
+      expect(manager.getById(first.id)!.enabled).toBe(false);
+
+      // Nor by a type change.
+      const sensor = manager.create({ name: "Capteur", type: "sensor", zoneId: zone.id });
+      expect(() => manager.update(sensor.id, { type: "home_battery" })).toThrow(EquipmentError);
+      manager.delete(other.id);
+      expect(manager.update(sensor.id, { type: "home_battery" })!.type).toBe("home_battery");
+    });
+
+    it("never keeps an energy profile on a home battery (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const eq = manager.create({ name: "Batterie", type: "home_battery", zoneId: zone.id });
+      manager.update(eq.id, {
+        energyProfile: { class: "deferrable", nominalPowerW: 1800, minOnS: 600, minOffS: 300 },
+      });
       expect(manager.getById(eq.id)?.energyProfile ?? null).toBeNull();
     });
 
@@ -1846,6 +2194,37 @@ describe("EquipmentManager", () => {
       expect(JSON.parse(mockPublished[0].payload)).toEqual({ R1: "latch" });
     });
 
+    // #1621 — only the first contact was read, and a silent reed counted as closed.
+    it.each([
+      ["RS1", "RS2", "generic", "1", "0", "open"],
+      ["RS1", "RS2", "generic", "0", "1", "open"],
+      ["RS1", "RS2", "generic", "1", "1", "closed"],
+      ["RS1", "RS2", "generic", "1", undefined, "unknown"],
+      ["left", "right", "contact_door", "true", "false", "open"],
+      ["left", "right", "contact_door", "false", "true", "open"],
+      ["left", "right", "contact_door", "true", "true", "closed"],
+      ["left", "right", "contact_door", "true", undefined, "unknown"],
+    ])(
+      "a gate with contacts %s and %s (%s) at %s and %s is %s",
+      (k1, k2, category, v1, v2, state) => {
+        const zone = zoneManager.create({ name: "Garden" });
+        const eq = manager.create({ name: "Gate", type: "gate", zoneId: zone.id });
+        const { dataIds } = seedDevice(db, {
+          name: "gate",
+          dataKeys: [
+            { key: k1, category, value: v1 },
+            { key: k2, category, value: v2 },
+          ],
+        });
+        manager.addDataBinding(eq.id, dataIds[0], "contact");
+        manager.addDataBinding(eq.id, dataIds[1], "contact_2");
+        const read = manager
+          .getDataBindingsWithValues(eq.id)
+          .find((b) => b.category === "gate_state")?.value;
+        expect(read).toBe(state);
+      },
+    );
+
     it("resolves null to true on a boolean binding (gate momentary command, spec 150)", async () => {
       // GateControl's single button sends null ("just trigger it"). On enum
       // bindings null resolves to the first enum value; on a boolean Zigbee
@@ -1858,7 +2237,7 @@ describe("EquipmentManager", () => {
           {
             key: "state",
             type: "boolean",
-            category: "light_toggle",
+            category: "toggle_power",
             valueOn: "ON",
             valueOff: "OFF",
           },
@@ -2099,7 +2478,7 @@ describe("EquipmentManager", () => {
       const eq = manager.create({ name: "Vanne", type: "water_valve", zoneId: zone.id });
       const { orderIds } = seedDevice(db, {
         name: "SWV",
-        orderKeys: [{ key: "state", type: "boolean", category: "valve_toggle" }],
+        orderKeys: [{ key: "state", type: "boolean", category: "toggle_power" }],
       });
       manager.addOrderBinding(eq.id, orderIds[0], "state");
       return eq;
@@ -2130,12 +2509,12 @@ describe("EquipmentManager", () => {
   });
 
   describe("zone orders with order categories", () => {
-    it("finds order binding by order category (light_toggle)", async () => {
+    it("finds order binding by order category (toggle_power)", async () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_onoff", zoneId: zone.id });
       const { orderIds } = seedDevice(db, {
         name: "ZLight",
-        orderKeys: [{ key: "state", category: "light_toggle", enumValues: ["ON", "OFF"] }],
+        orderKeys: [{ key: "state", category: "toggle_power", enumValues: ["ON", "OFF"] }],
       });
       manager.addOrderBinding(eq.id, orderIds[0], "state");
 
@@ -2147,14 +2526,14 @@ describe("EquipmentManager", () => {
 
     // #1140 — a two-channel light is one light, on when any channel is on, so
     // "all lights off" must switch every channel off, not only the first.
-    it("sends allLightsOff to every light_toggle channel of a light", async () => {
+    it("sends allLightsOff to every toggle_power channel of a light", async () => {
       const zone = zoneManager.create({ name: "Cuisine" });
       const eq = manager.create({ name: "Plafonnier", type: "light_onoff", zoneId: zone.id });
       const { orderIds } = seedDevice(db, {
         name: "ZDual",
         orderKeys: [
-          { key: "state_l1", category: "light_toggle", enumValues: ["ON", "OFF"] },
-          { key: "state_l2", category: "light_toggle", enumValues: ["ON", "OFF"] },
+          { key: "state_l1", category: "toggle_power", enumValues: ["ON", "OFF"] },
+          { key: "state_l2", category: "toggle_power", enumValues: ["ON", "OFF"] },
         ],
       });
       manager.addOrderBinding(eq.id, orderIds[0], "state");
@@ -2252,6 +2631,77 @@ describe("EquipmentManager", () => {
       expect(mockPublished[0].topic).toContain("ZShutterD");
     });
 
+    // Spec 257 — motorised windows have their own zone commands.
+    describe("windows (spec 257)", () => {
+      function seedCover(type: "shutter" | "window", name: string, zoneId: string) {
+        const eq = manager.create({ name, type, zoneId });
+        const { orderIds } = seedDevice(db, {
+          name: `Z${name}`,
+          orderKeys: [
+            { key: "state", category: "shutter_move", enumValues: ["OPEN", "CLOSE", "STOP"] },
+          ],
+        });
+        manager.addOrderBinding(eq.id, orderIds[0], "state");
+        return eq;
+      }
+
+      it("allWindowsClose closes the windows of the zone and nothing else", async () => {
+        const zone = zoneManager.create({ name: "Combles" });
+        seedCover("shutter", "VoletW1", zone.id);
+        seedCover("window", "VeluxW1", zone.id);
+
+        mockPublished.length = 0;
+        const result = await manager.executeZoneOrder([zone.id], "allWindowsClose");
+        expect(result).toEqual({ executed: 1, errors: 0 });
+        expect(mockPublished).toHaveLength(1);
+        expect(mockPublished[0].topic).toContain("ZVeluxW1");
+        expect(JSON.parse(mockPublished[0].payload)).toEqual({ state: "CLOSE" });
+      });
+
+      it("allShuttersClose leaves the windows of the zone alone", async () => {
+        const zone = zoneManager.create({ name: "Combles2" });
+        seedCover("shutter", "VoletW2", zone.id);
+        seedCover("window", "VeluxW2", zone.id);
+
+        mockPublished.length = 0;
+        const result = await manager.executeZoneOrder([zone.id], "allShuttersClose");
+        expect(result.executed).toBe(1);
+        expect(mockPublished[0].topic).toContain("ZVoletW2");
+      });
+
+      it("allWindowsOpen reaches a window in a child zone", async () => {
+        const parent = zoneManager.create({ name: "Etage" });
+        const child = zoneManager.create({ name: "Chambre", parentId: parent.id });
+        seedCover("window", "VeluxW3", child.id);
+
+        mockPublished.length = 0;
+        // The route passes the zone and its descendants.
+        const result = await manager.executeZoneOrder([parent.id, child.id], "allWindowsOpen");
+        expect(result.executed).toBe(1);
+        expect(JSON.parse(mockPublished[0].payload)).toEqual({ state: "OPEN" });
+      });
+
+      it("allWindowsStop on a zone without windows does nothing", async () => {
+        const zone = zoneManager.create({ name: "Garage" });
+        seedCover("shutter", "VoletW4", zone.id);
+
+        mockPublished.length = 0;
+        const result = await manager.executeZoneOrder([zone.id], "allWindowsStop");
+        expect(result).toEqual({ executed: 0, errors: 0 });
+        expect(mockPublished).toHaveLength(0);
+      });
+
+      it("allWindowsOpen sends CLOSE to an inverted window (spec 154)", async () => {
+        const zone = zoneManager.create({ name: "Combles5" });
+        const eq = seedCover("window", "VeluxW5", zone.id);
+        manager.update(eq.id, { invertDirection: true });
+
+        mockPublished.length = 0;
+        await manager.executeZoneOrder([zone.id], "allWindowsOpen");
+        expect(JSON.parse(mockPublished[0].payload)).toEqual({ state: "CLOSE" });
+      });
+    });
+
     it("allAwningsRetract maps to RF OPEN, allAwningsExtend to CLOSE", async () => {
       const zone = zoneManager.create({ name: "Terrasse2" });
       const awning = manager.create({ name: "Store2", type: "awning", zoneId: zone.id });
@@ -2281,9 +2731,9 @@ describe("EquipmentManager", () => {
       if (!enabled) manager.update(eq.id, { enabled: false });
       const { dataIds, orderIds } = seedDevice(db, {
         name: `Z${name}`,
-        dataKeys: [{ key: "state", type: "enum", category: "light_state", value: '"OFF"' }],
+        dataKeys: [{ key: "state", type: "enum", category: "on_off_state", value: '"OFF"' }],
         orderKeys: [
-          { key: "state", type: "enum", category: "light_toggle", enumValues: ["ON", "OFF"] },
+          { key: "state", type: "enum", category: "toggle_power", enumValues: ["ON", "OFF"] },
         ],
       });
       manager.addDataBinding(eq.id, dataIds[0]!, "state");
@@ -2383,7 +2833,7 @@ describe("EquipmentManager", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds } = seedDevice(db, {
-        dataKeys: [{ id: "data-1", key: "state", category: "light_state" }],
+        dataKeys: [{ id: "data-1", key: "state", category: "on_off_state" }],
       });
       manager.addDataBinding(eq.id, dataIds[0], "state");
 
@@ -2552,7 +3002,7 @@ describe("EquipmentManager", () => {
       const eq = manager.create({ name: "Spots", type: "light_dimmable", zoneId: zone.id });
       const { dataIds, orderIds } = seedDevice(db, {
         name: "Variateur",
-        dataKeys: [{ key: "state", category: "light_state", value: JSON.stringify("ON") }],
+        dataKeys: [{ key: "state", category: "on_off_state", value: JSON.stringify("ON") }],
         orderKeys: [{ key: "state" }],
       });
       manager.addDataBinding(eq.id, dataIds[0], "state");
@@ -2633,7 +3083,7 @@ describe("EquipmentManager", () => {
   // ============================================================
 
   describe("pool category overrides", () => {
-    it("addOrderBinding on pool_pump persists pool_pump_toggle override", () => {
+    it("addOrderBinding on pool_pump persists toggle_power override", () => {
       const zone = zoneManager.create({ name: "Piscine" });
       const eq = manager.create({ name: "Pompe", type: "pool_pump", zoneId: zone.id });
       const { orderIds } = seedDevice(db, {
@@ -2642,7 +3092,7 @@ describe("EquipmentManager", () => {
       manager.addOrderBinding(eq.id, orderIds[0], "state");
 
       const details = manager.getByIdWithDetails(eq.id);
-      expect(details!.orderBindings[0].category).toBe("pool_pump_toggle");
+      expect(details!.orderBindings[0].category).toBe("toggle_power");
     });
 
     it("addOrderBinding on plain switch keeps device order category (no override)", () => {
@@ -2659,7 +3109,7 @@ describe("EquipmentManager", () => {
       expect(details!.orderBindings[0].category).toBe("toggle_power");
     });
 
-    it("update({type: pool_pump}) re-tags existing binding to pool_pump_toggle", () => {
+    it("update({type: pool_pump}) re-tags existing binding to toggle_power", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const eq = manager.create({ name: "Relais", type: "switch", zoneId: zone.id });
       const { orderIds } = seedDevice(db, {
@@ -2671,7 +3121,7 @@ describe("EquipmentManager", () => {
 
       manager.update(eq.id, { type: "pool_pump" });
       const details = manager.getByIdWithDetails(eq.id);
-      expect(details!.orderBindings[0].category).toBe("pool_pump_toggle");
+      expect(details!.orderBindings[0].category).toBe("toggle_power");
     });
 
     it("update({type: switch}) clears pool_pump override (back to device order category)", () => {
@@ -2749,13 +3199,13 @@ describe("EquipmentManager", () => {
 
       const main = seedDevice(db, {
         name: "MainRelay",
-        dataKeys: [{ key: "state", type: "boolean", category: "light_state", value: "OFF" }],
-        orderKeys: [{ key: "state", type: "boolean", category: "light_toggle" }],
+        dataKeys: [{ key: "state", type: "boolean", category: "on_off_state", value: "OFF" }],
+        orderKeys: [{ key: "state", type: "boolean", category: "toggle_power" }],
       });
       const solar = seedDevice(db, {
         name: "SolarRelay",
-        dataKeys: [{ key: "state", type: "boolean", category: "light_state", value: "OFF" }],
-        orderKeys: [{ key: "state", type: "boolean", category: "light_toggle" }],
+        dataKeys: [{ key: "state", type: "boolean", category: "on_off_state", value: "OFF" }],
+        orderKeys: [{ key: "state", type: "boolean", category: "toggle_power" }],
       });
       return { eq, main, solar };
     }

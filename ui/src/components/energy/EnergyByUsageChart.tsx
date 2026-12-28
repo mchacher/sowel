@@ -17,6 +17,10 @@ interface Props {
   height?: number;
   /** Spec 123 — Wh / € unit selector. */
   unit?: EnergyUnit;
+  /** Spec 258: the house has a home battery, which takes violet from the meters. */
+  hasBattery?: boolean;
+  /** What the chart shows, and when, for a screen reader. */
+  label?: string;
 }
 
 const OTHER_COLOR = "var(--color-energy-other)"; // same grey as the Live donut
@@ -154,6 +158,7 @@ function buildChart(
   data: EnergyByUsageResponse,
   period: string,
   locale: string,
+  hasBattery: boolean,
   dateStr?: string,
 ): {
   data: Datum[];
@@ -166,7 +171,7 @@ function buildChart(
     ...data.submeters.map((s) => ({
       id: s.id,
       name: s.name,
-      color: byUsageSeriesColor(s),
+      color: byUsageSeriesColor(s, hasBattery),
       netOfChildren: s.netOfChildren,
     })),
     { id: otherKey, name: "Other", color: OTHER_COLOR },
@@ -200,12 +205,20 @@ function buildChart(
   return { data: datums, series };
 }
 
-export function EnergyByUsageChart({ data, period, date, height = 300, unit = "wh" }: Props) {
+export function EnergyByUsageChart({
+  data,
+  period,
+  date,
+  height = 300,
+  unit = "wh",
+  hasBattery = false,
+  label,
+}: Props) {
   const { t, i18n } = useTranslation();
   const locale = dateLocale(i18n.language);
   const { data: rows, series } = useMemo(
-    () => buildChart(data, period, locale, date),
-    [data, period, locale, date],
+    () => buildChart(data, period, locale, hasBattery, date),
+    [data, period, locale, hasBattery, date],
   );
   const isEur = unit === "eur";
 
@@ -230,7 +243,11 @@ export function EnergyByUsageChart({ data, period, date, height = 300, unit = "w
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer>
-        <BarChart data={rows} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+        <BarChart
+          data={rows}
+          margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+          aria-label={label}
+        >
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
           <XAxis
             dataKey="label"

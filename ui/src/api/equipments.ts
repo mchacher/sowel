@@ -34,6 +34,7 @@ export async function createEquipment(data: {
   zoneId: string;
   icon?: string;
   description?: string;
+  invertDirection?: boolean;
 }): Promise<Equipment> {
   return fetchJSON<Equipment>(`${API_BASE}/equipments`, {
     method: "POST",

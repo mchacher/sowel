@@ -3,13 +3,18 @@
  *
  * Single reader of the grid meter, arbitrating solar surplus between declared
  * flexible loads through reservation accounting: the release pass keys off the
- * SIGNED grid reading (`signedGridW − tolerances`) and the grant pass off the
- * live export (`exportW`) plus each claim's own draw, so a drop in export
+ * SIGNED grid reading (`gridW − tolerances`) and the grant pass off the
+ * live export plus each claim's own draw, so a drop in export
  * caused by its own grants never reads as "surplus gone" (the only honest
  * deficit signal is a real net import, per review decision 10).
  *
+ * Spec 258: with a home battery, the export alone says nothing (the battery
+ * holds it near zero). Every decision reads the balance `battery − grid` from
+ * `arbiter-balance.ts`, on the load's side of the battery's rank. Without one
+ * the balance IS the export.
+ *
  * The user-facing "Surplus / déficit" figure (`availableSurplusW`, curve +
- * pill) is the true signed grid balance `exportW` (>0 exporting, <0 importing)
+ * pill) is that signed balance `balanceW` (>0 surplus, <0 deficit)
  * — NOT a reservation-inflated total, which read as a phantom surplus equal to
  * production while importing (#563). The arbiter issues no orders in phase 1 — recipes act,
  * the arbiter decides — and everything it does lands in a bounded decision
@@ -22,11 +27,42 @@ import type { EventBus } from "../core/event-bus.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import type { ArbiterJournalStore } from "./arbiter-journal-store.js";
-import type { ArbiterSurplusStore } from "./arbiter-surplus-store.js";
+import type { ArbiterSurplusStore, SurplusSample } from "./arbiter-surplus-store.js";
 import type { SunlightManager } from "../zones/sunlight-manager.js";
+import {
+  availableAt,
+  balanceOf,
+  engageToleranceW,
+  excusedImportW,
+  takeFrom,
+  type ArbiterBalance,
+  type BatterySide,
+  type Headroom,
+} from "./arbiter-balance.js";
 import { buildLoadTimelines, sustainedAfter } from "./arbiter-timeline.js";
 import { RETRY_CHANNEL } from "../equipments/order-confirmation-tracker.js";
+import { BatteryPlausibility, isImpossibleBatteryPower } from "./battery-plausibility.js";
+import { countsLocalProduction } from "../equipments/metering.js";
+import {
+  HOME_BATTERY_OFFLINE_GRACE_MS,
+  readHomeBattery,
+  type HomeBatteryReading,
+} from "../shared/home-battery-contract.js";
+import {
+  arbiterOrder,
+  findHomeBattery,
+  isBelowHomeBattery,
+  parseArbiterPriority,
+  rankedLoads,
+} from "../shared/home-battery-rank.js";
+import {
+  BUDGET_LEARNING_MS,
+  classifyPowerReading,
+  parseReadingTime,
+  livePowerBindingOf,
+} from "../shared/reading-freshness.js";
 import type {
+  ArbiterBatteryInfo,
   ArbiterDecision,
   ArbiterLoadInfo,
   ArbiterLoadState,
@@ -41,6 +77,8 @@ import type {
   CapacitySlack,
   EnergyLoadProfile,
   EngineEvent,
+  Equipment,
+  EquipmentType,
   OrderSource,
 } from "../shared/types.js";
 
@@ -136,20 +174,41 @@ interface ModulationState {
   /** 0 while not granted. */
   budgetW: number;
   changedAt: number | null;
-  /** Export when the budget last moved down: a second decrease inside the
-   *  settle window needs the export to have worsened by a step (the meter EMA
-   *  lags, so the first decrease has not shown yet). */
-  exportAtDecrease: number | null;
+  /** Balance when the budget last moved down: a second decrease inside the
+   *  settle window needs it to have worsened by a step (the meter EMA lags, so
+   *  the first decrease has not shown yet). */
+  balanceAtDecrease: number | null;
   raiseSince: number | null;
   journaledW: number | null;
   journaledAt: number | null;
+}
+
+/** Spec 258: the house's battery, as the arbiter reads it. */
+interface BatteryState {
+  equipmentId: string;
+  /** Whether the owner turned its direction. */
+  inverted: boolean;
+  /** As of the last sample: at each report and each evaluation. */
+  reading: HomeBatteryReading;
+  plausibility: BatteryPlausibility;
+  /** Smoothed power, null while there is no fresh reading. */
+  emaW: number | null;
+  emaAt: number;
+}
+
+interface SolarMeter {
+  id: string;
+  type: EquipmentType;
+  behindSubmeter: boolean;
 }
 
 interface RevokeWatchdog {
   equipmentId: string;
   at: number;
   expectedW: number;
-  exportAtRevoke: number;
+  /** The balance at the revoke: the grid does not move when a battery absorbs
+   *  the freed watts (spec 258). */
+  balanceAtRevoke: number;
   /** Spec 185 — set on a budget-decrease watchdog (the claim stays granted). */
   budgetW?: number;
 }
@@ -231,6 +290,16 @@ export class CapacityArbiter {
   private meterAlias: string | null = null;
   private emaPowerW: number | null = null; // signed, +import / −export
   private lastMeterAt: number | null = null;
+  /** The reading itself, not averaged. */
+  private lastMeterW = 0;
+  /** Spec 258: what measures the sun. Empty without a battery. */
+  private solarMeters: SolarMeter[] = [];
+
+  /** Spec 258: the enabled home battery, null in a house without one. */
+  private battery: BatteryState | null = null;
+  /** The order the surplus is shared in: the user's list, completed with a
+   *  battery (`arbiterOrder`). Read by every rank decision. */
+  private order: string[];
 
   // Per-equipment runtime state
   private liveDraw = new Map<string, { ema: number; last: number; at: number }>();
@@ -274,7 +343,9 @@ export class CapacityArbiter {
    *  overturns it at once instead of serving the confirmation window. */
   private declarationDriven = new Set<string>();
 
-  private deficitSince: number | null = null;
+  /** One release hold per side of the battery's rank (spec 258). Without a
+   *  battery every load is "above". */
+  private deficitSince: Record<BatterySide, number | null> = { above: null, below: null };
   private watchdogs: RevokeWatchdog[] = [];
   private lastStatus: {
     state: ArbiterRunState;
@@ -282,14 +353,16 @@ export class CapacityArbiter {
     dormant: boolean;
     /** #1262 — the claims serving their engage hold, and since when. */
     holding: string;
+    /** Spec 258: what the roster shows of the battery, "" without one. */
+    battery: string;
   } | null = null;
   /**
    * ~5 min samples of the signed grid surplus for the day-timeline curve
-   * (FR-10). #563 — this holds exportW (>0 surplus, <0 déficit), the true grid
+   * (FR-10). #563 — this holds balanceW (>0 surplus, <0 déficit), the true
    * balance, not the reservation availableW. The field keeps its `availableW`
    * name to match the persisted store / API shape.
    */
-  private surplusSeries: Array<{ at: number; availableW: number }> = [];
+  private surplusSeries: SurplusSample[] = [];
   private lastSurplusSampleAt = 0;
 
   private tick: NodeJS.Timeout | null = null;
@@ -321,6 +394,7 @@ export class CapacityArbiter {
     this.surplusStore = surplusStore;
     this.sunlight = sunlight;
     this.config = this.readConfig();
+    this.order = this.config.priority;
   }
 
   // ── Lifecycle ───────────────────────────────────────────────
@@ -339,7 +413,15 @@ export class CapacityArbiter {
     this.rehydrateUnclaimedRuns();
     this.closeStaleClaimTails();
     this.resolveMeter();
+    this.resolveBattery();
     this.unsubscribes.push(
+      this.eventBus.onType("equipment.created", () => {
+        try {
+          this.resolveBattery();
+        } catch (err) {
+          this.logger.error({ err }, "Arbiter creation handler failed");
+        }
+      }),
       this.eventBus.onType("equipment.data.changed", (e) => {
         try {
           this.onDataChanged(e.equipmentId, e.alias, e.value);
@@ -400,20 +482,13 @@ export class CapacityArbiter {
       const n = raw !== undefined ? Number(raw) : NaN;
       return Number.isFinite(n) ? n : fallback;
     };
-    let priority: string[] = [];
-    try {
-      const raw = this.settings.get(SETTING_PREFIX + "priority");
-      if (raw) {
-        const parsed = JSON.parse(raw) as unknown;
-        if (Array.isArray(parsed))
-          priority = parsed.filter((x): x is string => typeof x === "string");
-      }
-    } catch {
+    const priority = parseArbiterPriority(this.settings.get(SETTING_PREFIX + "priority"));
+    if (priority === null) {
       this.logger.warn("Invalid energy.arbiter.priority setting, using empty list");
     }
     return {
       enabled: !this.shadowMode && this.settings.get(SETTING_PREFIX + "enabled") === "true",
-      priority,
+      priority: priority ?? [],
       engageMarginW: num("engageMarginW", 100),
       engageHoldS: num("engageHoldS", 120),
       releaseHoldS: num("releaseHoldS", 600),
@@ -433,12 +508,19 @@ export class CapacityArbiter {
     const wasEnabled = this.config.enabled;
     this.config = this.readConfig();
     this.resolveMeter();
+    this.resolveBattery();
     if (wasEnabled && !this.config.enabled) {
       this.revokeAll("disabled");
+      // The battery is no longer followed: what was made of it is void.
+      if (this.battery) {
+        this.battery.emaW = null;
+        this.battery.plausibility = new BatteryPlausibility();
+      }
       this.emitStatus();
     }
     if (!wasEnabled && this.config.enabled) {
       this.logger.info("Capacity arbiter enabled");
+      this.sampleBattery(Date.now());
       this.emitStatus();
     }
   }
@@ -456,19 +538,198 @@ export class CapacityArbiter {
       this.lastMeterAt = null;
     }
     if (this.meterId) {
-      // Re-derive the alias whenever the current one is not (yet) a real
-      // binding: the meter's `power` binding may appear after boot (device
-      // discovered late), and defaulting to "power" forever would leave the
-      // arbiter silently `degraded` if the true alias differs.
+      // Derived again each time: the meter's `power` binding may appear after
+      // boot (device discovered late, or a half-hour average bound first), and
+      // a stale alias would leave the arbiter silently `degraded`.
       const bindings = this.equipments.getDataBindingsWithValues(this.meterId);
-      const known = this.meterAlias && bindings.some((b) => b.alias === this.meterAlias);
-      if (!known) {
-        this.meterAlias =
-          bindings.find((b) => b.category === "power")?.alias ??
-          bindings.find((b) => b.alias === "power")?.alias ??
-          "power";
+      this.meterAlias = livePowerBindingOf(bindings)?.alias ?? "power";
+    }
+  }
+
+  /**
+   * Spec 258: the enabled home battery, looked up when an equipment or a setting
+   * changes. The balance changes meaning when one appears or goes: what was
+   * measured before (holds, watchdog baselines) says nothing about after.
+   */
+  private resolveBattery(): void {
+    const all = this.equipments.getAll();
+    const found = findHomeBattery(all);
+    const id = found?.id ?? null;
+    const inverted = found?.invertDirection === true;
+    // Without a battery the order is the user's list, as it always was: a load
+    // it does not hold has no rank of its own.
+    this.order =
+      id === null ? this.config.priority : arbiterOrder(this.config.priority, rankedLoads(all), id);
+    this.solarMeters = id === null ? [] : this.findSolarMeters(all);
+    if (
+      id !== (this.battery?.equipmentId ?? null) ||
+      inverted !== (this.battery?.inverted ?? false)
+    ) {
+      this.battery =
+        id === null
+          ? null
+          : {
+              equipmentId: id,
+              inverted,
+              reading: readHomeBattery(null, Date.now()),
+              plausibility: new BatteryPlausibility(),
+              emaW: null,
+              emaAt: 0,
+            };
+      this.resetHolds();
+      this.logger.info({ equipmentId: id }, "Arbiter home battery changed");
+    }
+    this.readBattery(Date.now());
+  }
+
+  /** The production meters, and the panels wired behind a submeter (spec 195),
+   *  which shows them as a negative draw. */
+  private findSolarMeters(all: readonly Equipment[]): SolarMeter[] {
+    const meters: SolarMeter[] = [];
+    for (const eq of all) {
+      if (!eq.enabled) continue;
+      const { id, type } = eq;
+      if (type === "energy_production_meter") {
+        meters.push({ id, type, behindSubmeter: false });
+      } else if (
+        eq.localProduction &&
+        countsLocalProduction(eq, this.equipments.getDataBindingsWithValues(id))
+      ) {
+        meters.push({ id, type, behindSubmeter: true });
       }
     }
+    return meters;
+  }
+
+  /** Read the battery's last reported values, without advancing the average. */
+  private readBattery(now: number): void {
+    const b = this.battery;
+    if (!b) return;
+    const equipment = this.equipments.getByIdWithDetails(b.equipmentId);
+    b.reading = readHomeBattery(equipment, now, HOME_BATTERY_OFFLINE_GRACE_MS);
+  }
+
+  /** Recent enough, and not contradicted by the other meters. */
+  private isBatteryFresh(b: BatteryState): boolean {
+    return b.reading.fresh && !b.plausibility.refused;
+  }
+
+  private isBatteryContradicted(b: BatteryState): boolean {
+    return b.reading.fresh && b.plausibility.refused;
+  }
+
+  /**
+   * Advance the battery's average with its last fresh reading, on each report AND
+   * at each evaluation: the battery and the grid do not report together, and an
+   * average that waits for the next report would keep a charge that has stopped.
+   */
+  private sampleBattery(now: number): void {
+    const b = this.battery;
+    if (!b) return;
+    this.readBattery(now);
+    this.checkBatteryPlausible(b, now);
+    if (!this.isBatteryFresh(b)) {
+      b.emaW = null;
+      return;
+    }
+    const value = b.reading.powerW as number;
+    if (b.emaW === null) {
+      b.emaW = value;
+    } else {
+      const dt = Math.max(0, (now - b.emaAt) / 1000);
+      b.emaW += (1 - Math.exp(-dt / Math.max(1, this.config.smoothingS))) * (value - b.emaW);
+    }
+    b.emaAt = now;
+  }
+
+  /** Spec 258: a power the other meters contradict is worth no reading at all. */
+  private checkBatteryPlausible(b: BatteryState, now: number): void {
+    const { powerW, reportedAt, changedAt, fresh } = b.reading;
+    if (!fresh || powerW === null || reportedAt === null || this.isMeterStale(now)) {
+      b.plausibility.pause();
+      return;
+    }
+    const solar = this.solarReading(now);
+    const readings = {
+      batteryW: powerW,
+      gridW: this.lastMeterW,
+      solarW: solar?.watts ?? null,
+      loadW: this.largestLiveDraw(now),
+      unchangedMs: changedAt === null ? null : now - changedAt,
+    };
+    const changed = b.plausibility.update(isImpossibleBatteryPower(readings), {
+      now,
+      oldestReportAt: Math.min(reportedAt, this.lastMeterAt ?? 0, solar?.reportedAt ?? Infinity),
+      changedAt,
+    });
+    if (!changed) return;
+    const context = { equipmentId: b.equipmentId, ...readings };
+    if (b.plausibility.refused) {
+      this.logger.warn(context, "Home battery power contradicts the other meters, ignored");
+    } else {
+      this.logger.info(context, "Home battery power agrees with the other meters again");
+    }
+  }
+
+  /**
+   * The sun as the meters read it now, or null when one of them does not: silent,
+   * or stuck on one value for an hour, as when a battery and its panels go through
+   * the same maker's cloud.
+   */
+  private solarReading(now: number): { watts: number; reportedAt: number } | null {
+    let watts = 0;
+    let oldest = Infinity;
+    for (const { id, type, behindSubmeter } of this.solarMeters) {
+      const power = livePowerBindingOf(this.equipments.getDataBindingsWithValues(id));
+      const reportedAt = parseReadingTime(power?.lastUpdated);
+      const verdict = classifyPowerReading({
+        status: "online", // an offline meter is given its freshness budget
+        value: power?.value,
+        lastUpdated: power?.lastUpdated,
+        lastChanged: power?.lastChanged,
+        equipmentType: type,
+        budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
+        now,
+      });
+      if (verdict !== "current" || reportedAt === null) return null;
+      const value = power?.value as number;
+      watts += behindSubmeter ? Math.max(0, -value) : value;
+      oldest = Math.min(oldest, reportedAt);
+    }
+    return oldest === Infinity ? null : { watts, reportedAt: oldest };
+  }
+
+  /** One load only: two flexible loads may share a meter. */
+  private largestLiveDraw(now: number): number {
+    let max = 0;
+    for (const { last, at } of this.liveDraw.values()) {
+      if (now - at <= LIVE_DRAW_FRESH_MS) max = Math.max(max, last);
+    }
+    return max;
+  }
+
+  /** Drop every hold and baseline built on readings that no longer continue. */
+  private resetHolds(): void {
+    this.deficitSince = { above: null, below: null };
+    // Drop watchdogs: their `at` would otherwise freeze through the outage
+    // and fire a spurious `revoke-not-honored` the instant data returns
+    // (review #9). A stale meter revoked everything anyway.
+    this.watchdogs = [];
+    // #1262 — a hold proves the surplus lasted; through an outage nothing
+    // does. Left armed, the roster froze at 0:00 for the whole outage and
+    // the first sample back granted at once on a pre-outage surplus.
+    for (const c of this.claims.values()) {
+      if (c.status === "pending") c.engageSince = null;
+    }
+    this.clearEngageTimer();
+  }
+
+  /** Which side of the battery's rank a load is on, "above" without one. */
+  private sideOf(equipmentId: string): BatterySide {
+    if (!this.battery) return "above";
+    return isBelowHomeBattery(this.order, this.battery.equipmentId, equipmentId)
+      ? "below"
+      : "above";
   }
 
   /**
@@ -479,6 +740,7 @@ export class CapacityArbiter {
    */
   private onEquipmentUpdated(equipmentId: string): void {
     this.resolveMeter();
+    this.resolveBattery();
     if (!this.profileOf(equipmentId)) {
       for (const claim of [...this.claims.values()]) {
         if (claim.equipmentId !== equipmentId) continue;
@@ -504,8 +766,16 @@ export class CapacityArbiter {
           this.emaPowerW += alpha * (value - this.emaPowerW);
         }
         this.lastMeterAt = now;
+        this.lastMeterW = value;
         this.evaluate();
       }
+      return;
+    }
+
+    if (this.battery && equipmentId === this.battery.equipmentId) {
+      if (!this.config.enabled) return; // the public state reads it when asked
+      const known = this.battery.reading.alias;
+      if (known === null || alias === known) this.sampleBattery(now);
       return;
     }
 
@@ -820,6 +1090,8 @@ export class CapacityArbiter {
     }
     this.forgetEquipment(equipmentId);
     if (equipmentId === this.meterId) this.resolveMeter();
+    // Whatever it was: the battery itself, or the charger it stands before.
+    this.resolveBattery();
   }
 
   /** Drop all per-equipment runtime state (review #5 — otherwise these maps
@@ -904,7 +1176,7 @@ export class CapacityArbiter {
         onBudget: req.onBudget,
         budgetW: 0,
         changedAt: null,
-        exportAtDecrease: null,
+        balanceAtDecrease: null,
         raiseSince: null,
         journaledW: null,
         journaledAt: null,
@@ -1097,14 +1369,15 @@ export class CapacityArbiter {
    * roster computed this alone and the ribbon painted "en attente" all night.
    *
    * No sun source (not injected, or no home coordinates) means never dormant —
-   * the pre-165 fallback, unchanged. A home battery exporting at night keeps a
-   * positive surplus, which is real capacity to arbitrate, so it stays active.
+   * the pre-165 fallback, unchanged. A battery Sowel does not know, exporting at
+   * night, keeps a positive surplus, which is real capacity to arbitrate, so it
+   * stays active. A declared one does not: its discharge is a deficit (spec 258).
    */
-  private isDormant(exportW?: number): boolean {
+  private isDormant(balanceW?: number): boolean {
     const isDaylight = this.sunlight?.getSunlightData().isDaylight ?? null;
     if (isDaylight !== false) return false;
     if (this.runState() !== "active") return false;
-    return quantizeW(exportW ?? this.accounting().headroomW) <= 0;
+    return quantizeW(balanceW ?? this.accounting().balanceW) <= 0;
   }
 
   /**
@@ -1141,6 +1414,9 @@ export class CapacityArbiter {
    * keeps its place only while it still holds a claim or a suspension,
    * otherwise there is nothing left to show.
    *
+   * Spec 258: a home battery is in the priority list for its rank. It has no
+   * profile and claims nothing, so it is not in here.
+   *
    * Spec 165 review — the read model roster and the timeline ribbon BOTH read
    * this. Building the ribbon lanes from `config.priority` alone put a
    * "Granted" roster row on screen with no lane under it, which is exactly the
@@ -1155,10 +1431,13 @@ export class CapacityArbiter {
         ...[...this.overridesUntil.keys()].filter((id) => this.isSuspended(id)),
       ]),
     ];
-    return [
-      ...this.config.priority,
-      ...claimedOrSuspended.filter((id) => !this.config.priority.includes(id)),
-    ].filter(
+    const listed = this.config.priority;
+    // Spec 258: with a battery `order` also holds the loads the list does not.
+    // Which ones the surface shows does not change, only where.
+    const ordered = this.order.filter(
+      (id) => listed.includes(id) || claimedOrSuspended.includes(id),
+    );
+    return [...ordered, ...claimedOrSuspended.filter((id) => !ordered.includes(id))].filter(
       (id) =>
         this.profileOf(id) !== undefined ||
         this.grantedClaimFor(id) !== undefined ||
@@ -1172,8 +1451,8 @@ export class CapacityArbiter {
    * each with its state and its figures. This is the single source the UI
    * renders; it decides nothing on its own.
    */
-  private buildLoads(dormant: boolean, headroomW: number): ArbiterLoadInfo[] {
-    const shortfalls = this.simulateShortfalls(headroomW);
+  private buildLoads(dormant: boolean, balance: ArbiterBalance): ArbiterLoadInfo[] {
+    const shortfalls = this.simulateShortfalls(balance);
     return this.rosterIds().map((id) => {
       const state = this.resolveLoadState(id, dormant);
       const profile = this.profileOf(id);
@@ -1214,7 +1493,7 @@ export class CapacityArbiter {
       } else if (pendingClaim && state === "pending") {
         info.watts = pendingClaim.watts;
         info.shortfallW = shortfalls.get(id) ?? 0;
-        info.reasonWaiting = this.pendingReason(pendingClaim, headroomW);
+        info.reasonWaiting = this.pendingReason(pendingClaim, balance);
         info.engageAtIso = this.engageAt(pendingClaim);
         info.instanceId = pendingClaim.instanceId;
         if (pendingClaim.mod) info.modulation = { ...pendingClaim.mod.range };
@@ -1236,13 +1515,17 @@ export class CapacityArbiter {
       // Load column says beside it; the figure describes the row, not a
       // hypothetical restart. A suspended row keeps its null watts and
       // therefore no need, like the figures beside it.
+      // Spec 258: with a home battery the tolerance does not lower the need, so
+      // `need = watts + margin`.
       // Deliberately NOT floored at 0: a load tolerating more import than it
       // draws has a negative need (it starts without any surplus), and the
       // gate at `engageNeedW` does not floor it either. Presentation decides
       // how to render that, the read model stays truthful.
       if (info.watts !== null) {
         info.needW = Math.round(
-          info.watts + this.config.engageMarginW - (info.toleratedImportW ?? 0),
+          info.watts +
+            this.config.engageMarginW -
+            engageToleranceW(this.battery !== null, info.toleratedImportW ?? 0),
         );
       }
       return info;
@@ -1264,10 +1547,10 @@ export class CapacityArbiter {
    * alone painted an amber gap on a load the engine was seconds from starting,
    * and the roster's reason line then contradicted the engine.
    */
-  private simulateShortfalls(headroomW: number): Map<string, number> {
+  private simulateShortfalls(balance: ArbiterBalance): Map<string, number> {
     const now = Date.now();
     const out = new Map<string, number>();
-    let running = headroomW;
+    const running: Headroom = { aboveW: balance.aboveW, belowW: balance.belowW };
     // `engageSince` is null until a claim is covered, which is also when it
     // stops reserving anything: nulls sort last, priority order breaks ties.
     const ordered = this.pendingOrdered()
@@ -1281,7 +1564,11 @@ export class CapacityArbiter {
       const eq = claim.equipmentId;
       const ownDrawW = this.freshLiveDraw(eq) ?? 0;
       // Spec 185 FR17 — mirrors the grant pass: lower modulating grants yield.
-      const shortfallW = this.engageNeedW(claim) - running - ownDrawW - this.yieldableBelow(eq);
+      const shortfallW =
+        this.engageNeedW(claim) -
+        availableAt(this.sideOf(eq), running) -
+        ownDrawW -
+        this.yieldableBelow(eq);
       out.set(eq, Math.max(0, Math.round(shortfallW)));
       // Blocked by something other than surplus: `evaluate` skips the claim
       // without spending headroom, so the ones behind it still see it all.
@@ -1293,13 +1580,34 @@ export class CapacityArbiter {
       }
       const revokedAt = this.lastRevokedAt.get(eq);
       if (revokedAt !== undefined && now - revokedAt < this.minOffMs(eq)) continue;
-      if (shortfallW <= 0) running -= Math.max(0, claim.watts - ownDrawW);
+      if (shortfallW <= 0) takeFrom(running, Math.max(0, claim.watts - ownDrawW));
     }
     return out;
   }
 
+  /**
+   * Spec 258: the battery's row. `rank` is its place in the roster, counted from
+   * 1, `powerW` its last reading (the figure the Live page shows).
+   */
+  private batteryInfo(now: number): ArbiterBatteryInfo | null {
+    this.readBattery(now);
+    const b = this.battery;
+    if (!b) return null;
+    const { equipmentId, reading } = b;
+    return {
+      equipmentId,
+      name: this.nameOf(equipmentId),
+      rank: this.rosterIds().filter((id) => this.sideOf(id) === "above").length + 1,
+      powerW: reading.powerW === null ? null : Math.round(reading.powerW),
+      level: reading.level,
+      fresh: this.isBatteryFresh(b),
+      contradicted: this.isBatteryContradicted(b),
+    };
+  }
+
   getPublicState(): ArbiterPublicState {
     const now = Date.now();
+    const battery = this.batteryInfo(now);
     const state = this.runState();
     const accounting = this.accounting();
     const dormant = this.isDormant();
@@ -1339,7 +1647,7 @@ export class CapacityArbiter {
         watts: c.watts,
         needW: Math.round(this.engageNeedW(c)),
         toleratedImportW: c.toleratedImportW,
-        reasonWaiting: this.pendingReason(c, accounting.headroomW),
+        reasonWaiting: this.pendingReason(c, accounting),
         // A pending claim whose load a recipe is already running as a must-run
         // fallback (tracked in unclaimedRunning) is drawing power, not idle —
         // the UI relabels it "running (no surplus)" instead of "waiting" (#491).
@@ -1388,20 +1696,21 @@ export class CapacityArbiter {
       enabled: this.settings.get(SETTING_PREFIX + "enabled") === "true",
       state,
       // Spec 165 — the roster, resolved here rather than in the browser.
-      loads: this.buildLoads(dormant, accounting.headroomW),
+      loads: this.buildLoads(dormant, accounting),
       // #807 - the roster spells out `need = watts + margin - tolerated` under
       // the table; the margin appears in no other user-facing place.
       engageMarginW: this.config.engageMarginW,
       // #1262 — the roster draws the hold's progress against its length.
       engageHoldS: this.config.engageHoldS,
       dormant,
-      // #563 — the user-facing figure is the TRUE signed grid balance
-      // (headroomW ≡ exportW: >0 exporting, <0 importing), NOT the
+      battery,
+      // #563 — the user-facing figure is the TRUE signed balance
+      // (>0 surplus, <0 deficit; the export without a battery), NOT the
       // reservation-inflated availableW. A home importing while its managed
       // loads soak up production must read as a deficit, not a phantom surplus
       // equal to production. Reservation accounting stays internal to the
       // grant/revoke passes (it keeps a grant from reading "surplus gone").
-      availableSurplusW: state === "active" ? Math.round(accounting.headroomW) : null,
+      availableSurplusW: state === "active" ? Math.round(accounting.balanceW) : null,
       productionDetected: this.equipments
         .getAll()
         .some((e) => e.type === "energy_production_meter" || e.type === "solar_panel"),
@@ -1426,7 +1735,7 @@ export class CapacityArbiter {
    * Re-entrancy guard. `grant()` / `revoke()` invoke recipe callbacks
    * synchronously, and a callback may `claimCapacity()` (which calls
    * `evaluate()`) or `release()` a sibling. Without this, a nested pass would
-   * grant against a `headroomW` the outer pass has not yet spent (double
+   * grant against a headroom the outer pass has not yet spent (double
    * spend). We coalesce: a re-entrant call is deferred and re-run once after
    * the current pass unwinds. The per-loop `status` guards below handle
    * sibling mutation within a single pass.
@@ -1477,21 +1786,14 @@ export class CapacityArbiter {
       if (until <= now) this.budgetExcuseUntil.delete(eq);
     }
 
-    // Stale meter → revoke everything, degrade, wait for data (FR-7).
-    if (this.lastMeterAt === null || now - this.lastMeterAt > this.config.staleAfterS * 1000) {
-      if (this.hasGrants()) this.revokeAll("meter-stale");
-      this.deficitSince = null;
-      // Drop watchdogs: their `at` would otherwise freeze through the outage
-      // and fire a spurious `revoke-not-honored` the instant data returns
-      // (review #9). A stale meter revoked everything anyway.
-      this.watchdogs = [];
-      // #1262 — a hold proves the surplus lasted; through an outage nothing
-      // does. Left armed, the roster froze at 0:00 for the whole outage and
-      // the first sample back granted at once on a pre-outage surplus.
-      for (const c of this.claims.values()) {
-        if (c.status === "pending") c.engageSince = null;
-      }
-      this.clearEngageTimer();
+    this.sampleBattery(now);
+
+    // Stale meter → revoke everything, degrade, wait for data (FR-7). Spec 258:
+    // a silent battery is the same case, the balance needs both readings.
+    const stale = this.staleReading(now);
+    if (stale) {
+      if (this.hasGrants()) this.revokeAll("meter-stale", stale);
+      this.resetHolds();
       this.emitStatus();
       return;
     }
@@ -1500,7 +1802,8 @@ export class CapacityArbiter {
     this.checkWatchdogs(now);
     this.checkGrantDraw(now);
 
-    const { signedGridW, exportW } = this.accounting();
+    const balance = this.accounting();
+    const { balanceW } = balance;
 
     // ── Release pass (bottom-up). deficit ≡ signed import − tolerances −
     // the known draw of unresponsive equipments (excused as background). ──
@@ -1509,50 +1812,69 @@ export class CapacityArbiter {
       (s, eq) => s + this.drawEstimate(eq),
       0,
     );
-    const deficitW = signedGridW - toleratedSum - unresponsiveDraw - this.budgetExcessW();
-    if (deficitW > 0 && this.hasGrants()) {
-      this.deficitSince ??= now;
-      if (now - this.deficitSince >= this.config.releaseHoldS * 1000) {
-        let remaining = deficitW;
-        let revokedAny = false;
-        // Spec 185 FR6 — lower modulating budgets (lowest priority first)
-        // before shedding anyone. No modulating grant: nothing happens here.
-        for (const claim of this.grantedBottomUp()) {
-          if (remaining <= 0) break;
-          if (!claim.mod || claim.status !== "granted") continue;
-          const freed = this.lowerBudgetBy(claim, remaining, now, exportW);
-          if (freed > 0) {
-            remaining -= freed;
-            revokedAny = true;
-          }
-        }
-        for (const claim of this.grantedBottomUp()) {
-          if (remaining <= 0) break;
-          if (claim.status !== "granted") continue; // a callback released it mid-loop
-          if (claim.grantedAt !== null && now - claim.grantedAt < this.minOnMs(claim.equipmentId)) {
-            continue; // anti short-cycle: an unresolvable deficit simply waits
-          }
-          if (this.unresponsiveUntil.has(claim.equipmentId)) continue;
-          remaining -= this.effectiveWatts(claim);
-          this.revoke(claim, "surplus-deficit");
+    const excusedW = excusedImportW(balance, toleratedSum);
+    // Spec 258: loads ranked below the battery first, on the deficit seen from
+    // there, then the loads above on what is left of theirs. Without a battery
+    // every load is above.
+    let freedW = 0;
+    let revokedAny = false;
+    const sides: BatterySide[] = this.battery ? ["below", "above"] : ["above"];
+    for (const side of sides) {
+      const granted = () =>
+        this.grantedBottomUp().filter((c) => this.sideOf(c.equipmentId) === side);
+      const deficitW =
+        -availableAt(side, balance) - excusedW - unresponsiveDraw - this.budgetExcessW() - freedW;
+      if (!(deficitW > 0) || granted().length === 0) {
+        this.deficitSince[side] = null;
+        continue;
+      }
+      const since = (this.deficitSince[side] ??= now);
+      if (now - since < this.config.releaseHoldS * 1000) continue;
+      let remaining = deficitW;
+      // Spec 185 FR6 — lower modulating budgets (lowest priority first)
+      // before shedding anyone. No modulating grant: nothing happens here.
+      for (const claim of granted()) {
+        if (remaining <= 0) break;
+        if (!claim.mod || claim.status !== "granted") continue;
+        const freed = this.lowerBudgetBy(claim, remaining, now, balanceW);
+        if (freed > 0) {
+          remaining -= freed;
           revokedAny = true;
         }
-        // Only a pass that actually revoked re-arms the hold. When every
-        // remaining grant is inside its minOnS, the deficit "simply waits"
-        // (architecture) — the hold stays armed and the pass retries each
-        // tick until a grant ages out of its minimum-on window.
-        if (revokedAny) this.deficitSince = null;
       }
-    } else {
-      this.deficitSince = null;
+      for (const claim of granted()) {
+        if (remaining <= 0) break;
+        if (claim.status !== "granted") continue; // a callback released it mid-loop
+        if (claim.grantedAt !== null && now - claim.grantedAt < this.minOnMs(claim.equipmentId)) {
+          continue; // anti short-cycle: an unresolvable deficit simply waits
+        }
+        if (this.unresponsiveUntil.has(claim.equipmentId)) continue;
+        remaining -= this.effectiveWatts(claim);
+        this.revoke(claim, "surplus-deficit");
+        revokedAny = true;
+      }
+      freedW += deficitW - remaining;
     }
+    // Only a pass that actually revoked re-arms the hold. When every
+    // remaining grant is inside its minOnS, the deficit "simply waits"
+    // (architecture) — the hold stays armed and the pass retries each
+    // tick until a grant ages out of its minimum-on window. Both sides: the
+    // meters still show what this pass freed, and it must not be paid twice.
+    if (revokedAny) this.deficitSince = { above: null, below: null };
 
     // ── Grant pass (top-down, slack "none" first), then preemption. ──
-    let headroomW = exportW;
+    const headroom: Headroom = { aboveW: balance.aboveW, belowW: balance.belowW };
     const pendingOrdered = this.pendingOrdered();
+    // Spec 258: an offline battery is lent its last power for a moment. Enough to
+    // keep what runs, not to start or raise anything on it.
+    const batteryOffline = this.battery?.reading.offline ?? false;
     for (const claim of pendingOrdered) {
       if (claim.status !== "pending") continue; // a callback released/denied it mid-loop
       const eq = claim.equipmentId;
+      if (batteryOffline) {
+        claim.engageSince = null;
+        continue;
+      }
       if (this.isSuspended(eq) || this.unresponsiveUntil.has(eq)) {
         claim.engageSince = null;
         continue;
@@ -1563,6 +1885,7 @@ export class CapacityArbiter {
         continue;
       }
       const ownDrawW = this.freshLiveDraw(eq) ?? 0;
+      const side = this.sideOf(eq);
       // No floor at 0 (review #6): a claim whose toleratedImportW exceeds
       // watts+margin is explicitly willing to run while importing that much,
       // which is the whole point of the tolerance (FR-3). Flooring needW would
@@ -1571,19 +1894,20 @@ export class CapacityArbiter {
       // Spec 185 FR9 — what lower-priority modulating grants hold above their
       // minimum is available to this claim. 0 without modulating grants.
       const yieldableW = this.yieldableBelow(eq);
-      if (headroomW + ownDrawW + yieldableW >= needW) {
+      if (availableAt(side, headroom) + ownDrawW + yieldableW >= needW) {
         claim.engageSince ??= now;
         if (now - claim.engageSince >= this.config.engageHoldS * 1000) {
-          const missingW = needW - headroomW - ownDrawW;
+          const missingW = needW - availableAt(side, headroom) - ownDrawW;
           if (missingW > 0) {
-            // Baseline for the decrease watchdogs: the export once this
+            // Baseline for the decrease watchdogs: the balance once this
             // claim draws what it is granted.
-            headroomW += this.yieldBelow(
+            const yieldedW = this.yieldBelow(
               eq,
               missingW,
               now,
-              exportW - Math.max(0, claim.watts - ownDrawW),
+              balanceW - Math.max(0, claim.watts - ownDrawW),
             );
+            takeFrom(headroom, -yieldedW);
           }
           if (claim.mod) {
             const initial = budgetOnGrid(
@@ -1591,13 +1915,13 @@ export class CapacityArbiter {
               // No tolerance above the minimum (spec 185 FR3b): the import a
               // load tolerates buys its start and its stay at minW, not a
               // budget that imports all along.
-              headroomW + ownDrawW - this.config.engageMarginW,
+              availableAt(side, headroom) + ownDrawW - this.config.engageMarginW,
             );
             this.grant(claim, initial);
-            headroomW -= Math.max(0, initial - ownDrawW);
+            takeFrom(headroom, Math.max(0, initial - ownDrawW));
           } else {
             this.grant(claim);
-            headroomW -= Math.max(0, claim.watts - ownDrawW);
+            takeFrom(headroom, Math.max(0, claim.watts - ownDrawW));
           }
         }
       } else {
@@ -1605,12 +1929,14 @@ export class CapacityArbiter {
         // Preemption: a pending "none"-slack claim that outranks granted loads
         // may revoke bottom-up until its shortfall is covered; it is then
         // served on a later pass, once the freed watts show up in the export.
-        if (claim.slack === "none") {
+        // Spec 258: not between two loads below the battery, which would absorb
+        // the freed watts first. The claim would still not start.
+        if (claim.slack === "none" && side === "above") {
           const myRank = this.priorityRank(eq);
           const below = this.grantedBottomUp().filter(
             (g) => this.priorityRank(g.equipmentId) > myRank,
           );
-          const shortfallW = needW - headroomW - ownDrawW - yieldableW;
+          const shortfallW = needW - availableAt(side, headroom) - ownDrawW - yieldableW;
           const revocable = below.filter(
             (g) =>
               !(g.grantedAt !== null && now - g.grantedAt < this.minOnMs(g.equipmentId)) &&
@@ -1631,7 +1957,7 @@ export class CapacityArbiter {
     }
 
     // Spec 185 — budgets of the granted modulating claims, priority order.
-    this.budgetPass(headroomW, exportW, now);
+    this.budgetPass(headroom, balanceW, now);
 
     // watts-divergence (FR-9): transparency when reality disagrees with the
     // declared nominal — the books already follow the measurement.
@@ -1672,13 +1998,16 @@ export class CapacityArbiter {
     }
 
     // Day-timeline curve sample (FR-10): ~5 min cadence, bounded to 24 h.
-    // #563 — persist the TRUE signed grid balance (exportW: >0 surplus, <0
+    // #563 — persist the TRUE signed balance (balanceW: >0 surplus, <0
     // déficit), matching the "Surplus / déficit" axis. The reservation
     // availableW would keep the curve positive while importing (a grant does
     // not dent it), which read as a phantom surplus equal to production.
     if (now - this.lastSurplusSampleAt >= 5 * 60_000) {
       this.lastSurplusSampleAt = now;
-      const sample = { at: now, availableW: Math.round(exportW) };
+      const sample: SurplusSample = { at: now, availableW: Math.round(balanceW) };
+      // Spec 258: the daily metrics tell a surplus nobody took from one the
+      // battery was storing.
+      if (balance.batteryW !== null) sample.batteryW = Math.round(balance.batteryW);
       this.surplusSeries.push(sample);
       this.surplusStore?.insert(sample); // spec 148 — persist for the 48h timeline
       const dayAgo = now - 24 * 3_600_000;
@@ -1688,7 +2017,7 @@ export class CapacityArbiter {
     }
 
     this.armEngageTimer(now);
-    this.emitStatus(exportW);
+    this.emitStatus(balanceW);
   }
 
   /**
@@ -1738,20 +2067,14 @@ export class CapacityArbiter {
 
   // ── Accounting helpers ──────────────────────────────────────
 
-  private accounting(): {
-    signedGridW: number;
-    exportW: number;
-    headroomW: number;
-  } {
-    // #563 — decisions key off the signed grid reading directly: the release
-    // pass on `signedGridW − tolerances`, the grant pass on `exportW` (headroom)
+  private accounting(): ArbiterBalance {
+    // #563 — decisions key off the signed readings directly: the release
+    // pass on the deficit minus tolerances, the grant pass on what is available
     // plus each claim's own draw. The reservation is applied per-claim through
     // `effectiveWatts` in those passes; there is no longer a summed
     // `availableW`/`reservedW`, which used to feed the display only and made a
-    // grant read as phantom surplus while importing. `headroomW ≡ exportW`.
-    const signedGridW = this.emaPowerW ?? 0;
-    const exportW = -signedGridW;
-    return { signedGridW, exportW, headroomW: exportW };
+    // grant read as phantom surplus while importing.
+    return balanceOf(this.emaPowerW ?? 0, this.battery ? (this.battery.emaW ?? 0) : null);
   }
 
   /** FR-2 three-tier effective watts: live draw → learned → claim watts. */
@@ -1840,7 +2163,7 @@ export class CapacityArbiter {
       mod.budgetW = watts;
       mod.changedAt = claim.grantedAt;
       mod.raiseSince = null;
-      mod.exportAtDecrease = null;
+      mod.balanceAtDecrease = null;
       mod.journaledW = watts;
       mod.journaledAt = claim.grantedAt;
     }
@@ -1865,7 +2188,13 @@ export class CapacityArbiter {
     }
   }
 
-  private revoke(claim: ClaimRecord, reason: CapacityRevokeReason): void {
+  /** `journalReason` says more than the claimant is told: which reading went
+   *  silent (spec 258), where recipes only know `meter-stale`. */
+  private revoke(
+    claim: ClaimRecord,
+    reason: CapacityRevokeReason,
+    journalReason: string = reason,
+  ): void {
     if (claim.status !== "granted") return; // released by a re-entrant callback
     const watts = Math.round(this.effectiveWatts(claim));
     claim.status = "pending";
@@ -1897,10 +2226,15 @@ export class CapacityArbiter {
         equipmentId: claim.equipmentId,
         at: Date.now(),
         expectedW: watts,
-        exportAtRevoke: -(this.emaPowerW ?? 0),
+        balanceAtRevoke: this.accounting().balanceW,
       });
     }
-    this.journal({ kind: "revoked", equipmentId: claim.equipmentId, watts, reason });
+    this.journal({
+      kind: "revoked",
+      equipmentId: claim.equipmentId,
+      watts,
+      reason: journalReason,
+    });
     this.emitEvent({
       type: "energy.capacity.revoked",
       equipmentId: claim.equipmentId,
@@ -1949,8 +2283,8 @@ export class CapacityArbiter {
     this.claims.delete(claim.id);
   }
 
-  private revokeAll(reason: CapacityRevokeReason): void {
-    for (const claim of this.grantedClaims()) this.revoke(claim, reason);
+  private revokeAll(reason: CapacityRevokeReason, journalReason?: string): void {
+    for (const claim of this.grantedClaims()) this.revoke(claim, reason, journalReason);
   }
 
   private suspend(equipmentId: string, why: string, running?: boolean): void {
@@ -1986,7 +2320,7 @@ export class CapacityArbiter {
     claim.mod.budgetW = 0;
     claim.mod.changedAt = null;
     claim.mod.raiseSince = null;
-    claim.mod.exportAtDecrease = null;
+    claim.mod.balanceAtDecrease = null;
     claim.mod.journaledW = null;
     claim.mod.journaledAt = null;
     this.budgetExcuseUntil.delete(claim.equipmentId);
@@ -2011,8 +2345,11 @@ export class CapacityArbiter {
     return sum;
   }
 
-  /** FR9 — what modulating grants ranked below `equipmentId` hold above their minimum. */
+  /** FR9 — what modulating grants ranked below `equipmentId` hold above their minimum.
+   *  Nothing between two loads below the battery (spec 258): it would absorb the
+   *  freed watts first. */
   private yieldableBelow(equipmentId: string): number {
+    if (this.sideOf(equipmentId) === "below") return 0;
     const rank = this.priorityRank(equipmentId);
     let sum = 0;
     for (const g of this.grantedClaims()) {
@@ -2028,21 +2365,21 @@ export class CapacityArbiter {
 
   /** FR9 — lower modulating grants ranked below `equipmentId`, lowest first,
    *  until `neededW` is freed. Returns what was freed. */
-  private yieldBelow(equipmentId: string, neededW: number, now: number, exportW: number): number {
+  private yieldBelow(equipmentId: string, neededW: number, now: number, balanceW: number): number {
     const rank = this.priorityRank(equipmentId);
     let freed = 0;
     for (const g of this.grantedBottomUp()) {
       if (freed >= neededW) break;
       if (!g.mod || g.equipmentId === equipmentId) continue;
       if (this.priorityRank(g.equipmentId) <= rank) continue;
-      freed += this.lowerBudgetBy(g, neededW - freed, now, exportW);
+      freed += this.lowerBudgetBy(g, neededW - freed, now, balanceW);
     }
     return freed;
   }
 
   /** Lower a modulating budget by at least `watts` (on its grid), not below
    *  minW. Returns what was freed. */
-  private lowerBudgetBy(claim: ClaimRecord, watts: number, now: number, exportW: number): number {
+  private lowerBudgetBy(claim: ClaimRecord, watts: number, now: number, balanceW: number): number {
     const mod = claim.mod;
     if (!mod || claim.status !== "granted") return 0;
     const room = mod.budgetW - mod.range.minW;
@@ -2050,24 +2387,23 @@ export class CapacityArbiter {
     const steps = Math.ceil(Math.min(watts, room) / mod.range.stepW);
     const next = Math.max(mod.range.minW, mod.budgetW - steps * mod.range.stepW);
     const freed = mod.budgetW - next;
-    this.setBudget(claim, next, now, exportW);
+    this.setBudget(claim, next, now, balanceW);
     return freed;
   }
 
   /**
-   * FR3–FR7 — follow the surplus. `headroomW` is what the grant pass left;
+   * FR3–FR7 — follow the surplus. `headroom` is what the grant pass left;
    * each claim's own draw is added back so it never reads as surplus gone.
    *
    * Raise slowly: the target must hold a step above for `modulationRaiseHoldS`
    * and the previous change must have settled. Lower fast, with one guard: the
-   * meter is an EMA, so right after a decrease the export still shows the old
-   * draw; a second decrease inside the settle window needs the export to have
+   * meter is an EMA, so right after a decrease the balance still shows the old
+   * draw; a second decrease inside the settle window needs it to have
    * worsened by a step, or the same deficit would be paid twice.
    */
-  private budgetPass(headroomW: number, exportW: number, now: number): void {
+  private budgetPass(headroom: Headroom, balanceW: number, now: number): void {
     const settleMs = this.config.modulationSettleS * 1000;
     const holdMs = this.config.modulationRaiseHoldS * 1000;
-    let headroom = headroomW;
     for (const claim of this.modulatingTopDown()) {
       const mod = claim.mod;
       if (!mod || claim.status !== "granted") continue;
@@ -2082,7 +2418,8 @@ export class CapacityArbiter {
       // FR3b — the tolerated import is spent at the minimum only: it lets the
       // load start (engage need) and stay at minW through a dip (release
       // pass), but the budget above minW follows the real surplus.
-      const ideal = draw + headroom - this.config.engageMarginW;
+      const ideal =
+        draw + availableAt(this.sideOf(claim.equipmentId), headroom) - this.config.engageMarginW;
       let next = budget;
       // Hysteresis of half a step each way (review): with a floored target the
       // budget sat on the opposite threshold after every change and toggled a
@@ -2090,13 +2427,13 @@ export class CapacityArbiter {
       if (ideal < budget - step / 2) {
         mod.raiseSince = null;
         const repeated =
-          settling && mod.exportAtDecrease !== null && exportW >= mod.exportAtDecrease - step;
+          settling && mod.balanceAtDecrease !== null && balanceW >= mod.balanceAtDecrease - step;
         if (!repeated) next = budgetOnGrid(mod.range, ideal);
       } else if (ideal >= budget + step + step / 2 && budget < mod.range.maxW) {
         // The hold only counts once the previous change has settled: counted
         // during it, the meter EMA still shows part of the last step as
         // surplus, and the raise overshot and came back (review).
-        if (settling) mod.raiseSince = null;
+        if (settling || this.battery?.reading.offline) mod.raiseSince = null;
         else {
           mod.raiseSince ??= now;
           if (now - mod.raiseSince >= holdMs) next = budgetOnGrid(mod.range, ideal);
@@ -2104,9 +2441,9 @@ export class CapacityArbiter {
       } else {
         mod.raiseSince = null;
       }
-      if (next !== budget) this.setBudget(claim, next, now, exportW);
+      if (next !== budget) this.setBudget(claim, next, now, balanceW);
       else this.journalSettledBudget(claim, now);
-      headroom -= mod.budgetW - draw;
+      takeFrom(headroom, mod.budgetW - draw);
     }
   }
 
@@ -2123,7 +2460,7 @@ export class CapacityArbiter {
     this.journal({ kind: "budget-changed", equipmentId: claim.equipmentId, watts: mod.budgetW });
   }
 
-  private setBudget(claim: ClaimRecord, watts: number, now: number, exportW: number): void {
+  private setBudget(claim: ClaimRecord, watts: number, now: number, balanceW: number): void {
     const mod = claim.mod;
     if (!mod || claim.status !== "granted" || watts === mod.budgetW) return;
     const previous = mod.budgetW;
@@ -2131,7 +2468,7 @@ export class CapacityArbiter {
     mod.changedAt = now;
     mod.raiseSince = null;
     if (watts < previous) {
-      mod.exportAtDecrease = exportW;
+      mod.balanceAtDecrease = balanceW;
       // FR12 — watch the decrease, unless the load already draws within it.
       this.watchdogs = this.watchdogs.filter(
         (w) => !(w.budgetW !== undefined && w.equipmentId === claim.equipmentId),
@@ -2142,12 +2479,12 @@ export class CapacityArbiter {
           equipmentId: claim.equipmentId,
           at: now,
           expectedW: previous - watts,
-          exportAtRevoke: exportW,
+          balanceAtRevoke: balanceW,
           budgetW: watts,
         });
       }
     } else {
-      mod.exportAtDecrease = null;
+      mod.balanceAtDecrease = null;
     }
     this.emitEvent({
       type: "energy.capacity.budget",
@@ -2178,7 +2515,7 @@ export class CapacityArbiter {
   private checkBudgetWatchdog(
     w: RevokeWatchdog,
     now: number,
-    exportNow: number,
+    balanceNow: number,
     holdMs: number,
   ): boolean {
     const claim = this.grantedClaimFor(w.equipmentId);
@@ -2189,7 +2526,7 @@ export class CapacityArbiter {
       this.budgetExcuseUntil.delete(w.equipmentId);
       return false;
     }
-    if (exportNow - w.exportAtRevoke >= 0.5 * w.expectedW) return false;
+    if (balanceNow - w.balanceAtRevoke >= 0.5 * w.expectedW) return false;
     if (now - w.at >= holdMs) {
       this.budgetExcuseUntil.set(w.equipmentId, now + 2 * holdMs);
       this.journal({
@@ -2224,9 +2561,9 @@ export class CapacityArbiter {
     // The `unresponsive` excuse lasts 2 × the per-load grace so it spans the
     // whole declared shutdown window.
     const holdMs = this.config.releaseHoldS * 1000;
-    const exportNow = -(this.emaPowerW ?? 0);
+    const balanceNow = this.accounting().balanceW;
     this.watchdogs = this.watchdogs.filter((w) => {
-      if (w.budgetW !== undefined) return this.checkBudgetWatchdog(w, now, exportNow, holdMs);
+      if (w.budgetW !== undefined) return this.checkBudgetWatchdog(w, now, balanceNow, holdMs);
       if (this.grantedClaimFor(w.equipmentId)) return false; // re-granted, moot
       // Honored, by direct evidence (#732): the load's own measurement (or, for
       // a load declaring no inertia, its reported state) says it has stopped.
@@ -2242,7 +2579,7 @@ export class CapacityArbiter {
       // NOT lifting `unresponsiveUntil` here is deliberate (review #733): an
       // export that rose can be the sun coming back or a sibling stopping, so
       // this branch closes the watchdog without claiming the load is idle.
-      if (exportNow - w.exportAtRevoke >= 0.5 * w.expectedW) return false; // honored
+      if (balanceNow - w.balanceAtRevoke >= 0.5 * w.expectedW) return false; // honored
       const graceMs =
         Math.max(this.config.releaseHoldS, this.profileOf(w.equipmentId)?.releaseDelayS ?? 0) *
         1000;
@@ -2485,10 +2822,9 @@ export class CapacityArbiter {
   }
 
   private isPowerAlias(equipmentId: string, alias: string): boolean {
-    const bindings = this.equipments.getDataBindingsWithValues(equipmentId);
-    const powerBinding =
-      bindings.find((b) => b.category === "power") ?? bindings.find((b) => b.alias === "power");
-    return powerBinding?.alias === alias;
+    return (
+      livePowerBindingOf(this.equipments.getDataBindingsWithValues(equipmentId))?.alias === alias
+    );
   }
 
   /**
@@ -2502,7 +2838,9 @@ export class CapacityArbiter {
   private isStateAlias(equipmentId: string, alias: string): boolean {
     const bindings = this.equipments.getDataBindingsWithValues(equipmentId);
     const stateBinding =
-      bindings.find((b) => b.category === "appliance_state" || b.category === "light_state") ??
+      // A charger's or a machine's own state, not the relay of a plug beside it.
+      bindings.find((b) => b.alias === "state" && b.category === "appliance_state") ??
+      bindings.find((b) => b.category === "appliance_state" || b.category === "on_off_state") ??
       bindings.find((b) => b.alias === "state") ??
       bindings.find((b) => b.alias === "power" && isBooleanState(b.value));
     return stateBinding?.alias === alias;
@@ -2527,7 +2865,7 @@ export class CapacityArbiter {
   }
 
   private priorityRank(equipmentId: string): number {
-    const idx = this.config.priority.indexOf(equipmentId);
+    const idx = this.order.indexOf(equipmentId);
     return idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
   }
 
@@ -2567,12 +2905,18 @@ export class CapacityArbiter {
    * No floor at 0 (review #6): a claim whose `toleratedImportW` exceeds
    * `watts + engageMarginW` is explicitly willing to run while importing that
    * much, so a negative need is meaningful and must survive to the caller.
+   * With a home battery the tolerance does not count (spec 258): the watts it
+   * excuses would come from the battery.
    */
   private engageNeedW(claim: ClaimRecord): number {
-    return claim.watts + this.config.engageMarginW - claim.toleratedImportW;
+    return (
+      claim.watts +
+      this.config.engageMarginW -
+      engageToleranceW(this.battery !== null, claim.toleratedImportW)
+    );
   }
 
-  private pendingReason(claim: ClaimRecord, headroomW: number): string {
+  private pendingReason(claim: ClaimRecord, balance: ArbiterBalance): string {
     if (this.isSuspended(claim.equipmentId)) return "override-active";
     // Compared against `now`: only the pass prunes expired entries, and this
     // runs from `getPublicState` between passes (#807 review).
@@ -2582,18 +2926,33 @@ export class CapacityArbiter {
     if (revokedAt !== undefined && Date.now() - revokedAt < this.minOffMs(claim.equipmentId)) {
       return "min-off-cooldown";
     }
-    return `insufficient-surplus:${Math.max(0, Math.round(headroomW))}`;
+    const availableW = availableAt(this.sideOf(claim.equipmentId), balance);
+    return `insufficient-surplus:${Math.max(0, Math.round(availableW))}`;
   }
 
   private runState(): ArbiterRunState {
     if (!this.config.enabled) return "disabled";
-    if (
-      this.lastMeterAt === null ||
-      Date.now() - this.lastMeterAt > this.config.staleAfterS * 1000
-    ) {
-      return "degraded";
-    }
-    return "active";
+    return this.staleReading(Date.now()) ? "degraded" : "active";
+  }
+
+  /** The reading the balance misses, as the journal names it, or null. */
+  private staleReading(
+    now: number,
+  ): "meter-stale" | "battery-stale" | "battery-contradicted" | null {
+    if (this.isMeterStale(now)) return "meter-stale";
+    if (!this.battery || this.isBatteryFresh(this.battery)) return null;
+    return this.isBatteryContradicted(this.battery) ? "battery-contradicted" : "battery-stale";
+  }
+
+  private isMeterStale(now: number): boolean {
+    return this.lastMeterAt === null || now - this.lastMeterAt > this.config.staleAfterS * 1000;
+  }
+
+  /** Spec 258: a change of the battery's row, on the same quantum. */
+  private batteryStatusKey(): string {
+    const b = this.battery;
+    if (!b) return "";
+    return [b.equipmentId, quantizeW(b.emaW ?? 0), Math.round(b.reading.level ?? -1)].join("|");
   }
 
   private emitStatus(signedSurplusW?: number): void {
@@ -2601,9 +2960,8 @@ export class CapacityArbiter {
     // Coarsen to the nearest 25 W so the status event fires on a meaningful
     // change, not on every meter sample (the raw surplus jitters by >1 W
     // almost continuously — review #7; the architecture wants "on change").
-    // #563 — the emitted figure is the TRUE signed grid balance (headroomW ≡
-    // exportW), consistent with the pill in getPublicState.
-    const raw = signedSurplusW ?? this.accounting().headroomW;
+    // #563 — the emitted figure is the TRUE signed balance, consistent with the pill in getPublicState.
+    const raw = signedSurplusW ?? this.accounting().balanceW;
     const quantized = quantizeW(raw);
     const availableSurplusW = state === "active" ? quantized : null;
     // Spec 165 — dormancy is part of what the surface shows and it flips on
@@ -2618,17 +2976,19 @@ export class CapacityArbiter {
       .map((c) => `${c.equipmentId}@${c.engageSince}`)
       .sort()
       .join(",");
+    const battery = this.batteryStatusKey();
     const prev = this.lastStatus;
     if (
       prev &&
       prev.state === state &&
       prev.availableSurplusW === availableSurplusW &&
       prev.dormant === dormant &&
-      prev.holding === holding
+      prev.holding === holding &&
+      prev.battery === battery
     ) {
       return;
     }
-    this.lastStatus = { state, availableSurplusW, dormant, holding };
+    this.lastStatus = { state, availableSurplusW, dormant, holding, battery };
     this.emitEvent({ type: "energy.arbiter.status", state, availableSurplusW });
   }
 

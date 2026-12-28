@@ -3340,5 +3340,141 @@
         "placeholder": "http(s)://<your Sowel address>/api/v1/plugins/miele/oauth/callback"
       }
     ]
+  },
+  {
+    "id": "smart_life",
+    "type": "integration",
+    "name": "Smart Life / Tuya",
+    "description": "Smart Life and Tuya devices, through the cloud or over the local network: plugs and thermostats",
+    "icon": "Plug",
+    "author": "luca95b",
+    "repo": "luca95b/sowel-plugin-smart-life",
+    "version": "0.2.0",
+    "tags": ["tuya", "smart-life", "cloud", "local", "plug", "thermostat", "energy"],
+    "sowelVersion": ">=1.102.1",
+    "owner": "luca95b",
+    "sha256": "80f228ade0469c63038524e69584b1ccce72e60d75981a603d2ec8227193d4fc",
+    "connection": {
+      "name": {
+        "en": "Smart Life / Tuya",
+        "fr": "Smart Life / Tuya"
+      },
+      "examples": {
+        "en": "Plugs and thermostats",
+        "fr": "Prises et thermostats"
+      },
+      "group": "devices",
+      "account": "Smart Life",
+      "keywords": ["tuya", "smart life", "plug", "prise", "thermostat"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the Smart Life or Tuya Smart app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application Smart Life ou Tuya Smart. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "session_token": {
+          "label": {
+            "en": "Session code",
+            "fr": "Code de session"
+          },
+          "help": {
+            "en": "To sign in with the QR code. Printed by the plugin's login command, see its README.",
+            "fr": "Pour la connexion par QR code. Affiché par la commande de connexion du plugin, voir son README."
+          }
+        },
+        "access_id": {
+          "label": {
+            "en": "Access ID",
+            "fr": "Access ID"
+          },
+          "help": {
+            "en": "To sign in with your own Tuya developer project instead, see the README. Slower: changes made in the app show within three minutes, and energy is not counted.",
+            "fr": "Pour utiliser plutôt votre propre projet développeur Tuya, voir le README. Plus lent : les changements faits dans l'application arrivent en trois minutes au plus, et l'énergie n'est pas comptée."
+          }
+        },
+        "access_secret": {
+          "label": {
+            "en": "Access Secret",
+            "fr": "Access Secret"
+          },
+          "help": {
+            "en": "Next to the Access ID, in the project's overview.",
+            "fr": "À côté de l'Access ID, dans la vue d'ensemble du projet."
+          }
+        },
+        "region": {
+          "label": {
+            "en": "Data center",
+            "fr": "Centre de données"
+          },
+          "help": {
+            "en": "Of the developer project: eu, eu-w, us, us-e, in, sg or cn.",
+            "fr": "Celui du projet développeur : eu, eu-w, us, us-e, in, sg ou cn."
+          },
+          "pattern": "eu|eu-w|us|us-e|in|sg|cn"
+        },
+        "local_devices": {
+          "label": {
+            "en": "Local devices",
+            "fr": "Appareils en local"
+          },
+          "help": {
+            "en": "Reached over your network instead of the cloud: name = address, separated by commas. For the models listed in the README.",
+            "fr": "Joints par votre réseau plutôt que par le cloud : nom = adresse, séparés par des virgules. Pour les modèles listés dans le README."
+          }
+        },
+        "local_secrets": {
+          "label": {
+            "en": "Local keys",
+            "fr": "Clés locales"
+          },
+          "help": {
+            "en": "Only without a sign-in: one per local device, in the same order, separated by spaces.",
+            "fr": "Seulement sans connexion à un compte : une par appareil local, dans le même ordre, séparées par des espaces."
+          }
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "session_token",
+        "label": "Session code",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "access_id",
+        "label": "Access ID",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "access_secret",
+        "label": "Access Secret",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "region",
+        "label": "Data center",
+        "type": "text",
+        "required": false,
+        "defaultValue": "eu"
+      },
+      {
+        "key": "local_devices",
+        "label": "Local devices",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "local_secrets",
+        "label": "Local keys",
+        "type": "password",
+        "required": false
+      }
+    ]
   }
 ]

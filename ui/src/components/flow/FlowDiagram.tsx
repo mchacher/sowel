@@ -1,5 +1,6 @@
 /**
- * FlowDiagram — the three-node power-routing diagram (spec 157).
+ * FlowDiagram: the three-node power-routing diagram (spec 157), and its
+ * four-node form when a home battery joins it (spec 258).
  *
  * Extracted from Energy · Live (spec 148), where it was inlined, so a second
  * surface can reuse it instead of cloning its geometry: the UPS panel
@@ -14,6 +15,10 @@
  * │ left  │╌╌╌╌╌╌╌│ right │   the bottom edge is the two sources exchanging:
  * └───────┘       └───────┘   solar export one way, battery charge the other.
  *
+ * Four nodes, only when one sits in the `bottom` slot (Live with a battery):
+ * it goes in the middle, under the focal node, and joins the three others by
+ * straight lines; the bottom edge passes below it.
+ *
  * What the diagram owns: the headline above it, the viewBox, the node slots,
  * the routes (a skeleton at rest; a ribbon of one constant width, its wave
  * moving at a speed that follows the power, and its arrowhead when active) and the share bars under the values.
@@ -24,24 +29,24 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import {
   FLOW_FLOOR_W,
-  PATHS,
-  ROUTE_TARGET,
-  SLOT_ANCHOR,
   SLOT_BAR,
+  SLOT_BAR_WIDE,
   SLOT_ICON_ROW,
   SLOT_LABEL,
   SLOT_VALUE,
-  VIEWBOX_HEIGHT,
   WAVE_PERIOD,
   headSize,
   RIBBON_WIDTH,
+  flowLayout,
   waveDashes,
   waveRate,
   type FlowDiagramProps,
   type FlowHeadline,
+  type FlowLayout,
   type FlowLinkSpec,
   type FlowNodeSpec,
   type FlowShareBar,
+  type FlowSide,
 } from "./flow-geometry";
 
 /** A route carrying power, as drawn: under the floor it is skeleton only. */
@@ -56,7 +61,7 @@ function isLit(l: FlowLinkSpec): boolean {
  * the middle of a route. Part of the node, so it follows the node's real
  * edge at every size.
  */
-function Head({ link, side }: { link: FlowLinkSpec; side: "left" | "right" | "bottom" }) {
+function Head({ link, side }: { link: FlowLinkSpec; side: FlowSide }) {
   // Two sizes, switched by the diagram's container query like the ribbon.
   return (
     <>
@@ -73,7 +78,7 @@ function HeadShape({
   size,
 }: {
   link: FlowLinkSpec;
-  side: "left" | "right" | "bottom";
+  side: FlowSide;
   width: number;
   size: "narrow" | "wide";
 }) {
@@ -110,7 +115,7 @@ function HeadShape({
 
 /**
  * Spec 197 (FR-E7) — the share bar under a node's value: 6 px, segmented in
- * route order and route colours, the first and last percentages at its ends.
+ * route order and route colours, their percentages under it.
  * A level (one part under 1) shows the track for the rest and no figure, the
  * value above already says it. Decoration to a screen reader: the diagram's
  * sentence carries the shares.
@@ -124,7 +129,11 @@ function ShareBar({ bar, slot }: { bar: FlowShareBar; slot: FlowNodeSpec["slot"]
   const first = parts[0];
   const last = parts[parts.length - 1];
   return (
-    <div className={`${SLOT_BAR[slot]} mt-1`} aria-hidden="true" data-testid="flow-share-bar">
+    <div
+      className={`${(parts.length > 2 ? SLOT_BAR_WIDE : SLOT_BAR)[slot]} mt-1`}
+      aria-hidden="true"
+      data-testid="flow-share-bar"
+    >
       <div className="flex gap-0.5 h-1.5 rounded-full overflow-hidden bg-(--n-100)">
         {parts.map((p, i) => (
           <span
@@ -144,8 +153,9 @@ function ShareBar({ bar, slot }: { bar: FlowShareBar; slot: FlowNodeSpec["slot"]
       </div>
       {parts.length > 1 && (first.label || last.label) && (
         <div className="flex justify-between mt-0.5 text-micro font-medium text-text-secondary tabular-nums leading-tight">
-          <span>{first.label}</span>
-          <span>{last.label}</span>
+          {parts.map((p, i) => (
+            <span key={i}>{p.label}</span>
+          ))}
         </div>
       )}
     </div>
@@ -160,12 +170,21 @@ function ShareBar({ bar, slot }: { bar: FlowShareBar; slot: FlowNodeSpec["slot"]
  * the boxes' real edges. The node's colour is on the icon only; the figures
  * are in ink (#1126).
  */
-function FlowNode({ node, incoming }: { node: FlowNodeSpec; incoming: FlowLinkSpec[] }) {
-  const anchor = SLOT_ANCHOR[node.slot];
+function FlowNode({
+  node,
+  incoming,
+  layout,
+}: {
+  node: FlowNodeSpec;
+  incoming: FlowLinkSpec[];
+  layout: FlowLayout;
+}) {
+  const anchor = layout.anchor[node.slot];
+  if (!anchor) return null;
   const dim = node.dimmed ? "opacity-40" : "";
-  const headAt = (side: "left" | "right" | "bottom") =>
+  const headAt = (side: FlowSide) =>
     incoming
-      .filter((l) => ROUTE_TARGET[l.edge].side === side)
+      .filter((l) => layout.target[l.edge]?.side === side)
       .map((l) => <Head key={l.edge} link={l} side={side} />);
   return (
     <div
@@ -247,10 +266,10 @@ function Headline({ headline }: { headline: FlowHeadline }) {
  * diagram's container query. Under reduced motion the wave is hidden and
  * the band takes more colour (index.css).
  */
-function Ribbon({ link }: { link: FlowLinkSpec }): ReactNode {
+function Ribbon({ link, layout }: { link: FlowLinkSpec; layout: FlowLayout }): ReactNode {
   const wide = RIBBON_WIDTH.wide;
   const narrow = RIBBON_WIDTH.narrow;
-  const d = PATHS[link.edge];
+  const d = layout.paths[link.edge];
   const vars = {
     "--flow-c": link.color,
     "--rw": `${narrow}px`,
@@ -309,6 +328,7 @@ function Ribbon({ link }: { link: FlowLinkSpec }): ReactNode {
 
 export function FlowDiagram({ nodes, links, headline, ariaLabel }: FlowDiagramProps) {
   const lit = links.filter(isLit);
+  const layout = flowLayout(nodes);
   // With a sentence for screen readers, everything visible is decoration to
   // them: the figures would otherwise be read twice, once out of order.
   const hidden = ariaLabel ? true : undefined;
@@ -324,9 +344,9 @@ export function FlowDiagram({ nodes, links, headline, ariaLabel }: FlowDiagramPr
         </div>
       )}
       <div className="@container max-w-[600px] mx-auto">
-        <div className="relative h-[280px] @lg:h-auto @lg:aspect-[54/29]" aria-hidden={hidden}>
+        <div className={`relative ${layout.box}`} aria-hidden={hidden}>
           <svg
-            viewBox={`0 0 540 ${VIEWBOX_HEIGHT}`}
+            viewBox={`0 0 540 ${layout.height}`}
             preserveAspectRatio="none"
             className="absolute inset-0 w-full h-full overflow-visible"
           >
@@ -337,7 +357,7 @@ export function FlowDiagram({ nodes, links, headline, ariaLabel }: FlowDiagramPr
               .map((l) => (
                 <path
                   key={`sk-${l.edge}`}
-                  d={PATHS[l.edge]}
+                  d={layout.paths[l.edge]}
                   fill="none"
                   stroke="var(--color-border)"
                   strokeWidth={2}
@@ -346,7 +366,7 @@ export function FlowDiagram({ nodes, links, headline, ariaLabel }: FlowDiagramPr
                 />
               ))}
             {lit.map((l) => (
-              <Ribbon key={`rb-${l.edge}`} link={l} />
+              <Ribbon key={`rb-${l.edge}`} link={l} layout={layout} />
             ))}
           </svg>
 
@@ -354,7 +374,8 @@ export function FlowDiagram({ nodes, links, headline, ariaLabel }: FlowDiagramPr
             <FlowNode
               key={n.slot}
               node={n}
-              incoming={lit.filter((l) => ROUTE_TARGET[l.edge].slot === n.slot)}
+              layout={layout}
+              incoming={lit.filter((l) => layout.target[l.edge]?.slot === n.slot)}
             />
           ))}
         </div>

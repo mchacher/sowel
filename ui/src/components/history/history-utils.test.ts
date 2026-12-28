@@ -51,7 +51,7 @@ describe("familyOf", () => {
   });
 
   it("classifies strictly-binary actuator feedback as states (spec 144)", () => {
-    expect(familyOf("light_state")).toBe("states");
+    expect(familyOf("on_off_state")).toBe("states");
     expect(familyOf("appliance_state")).toBe("states");
     // Spec 152 — the solar command channel state is a strictly-binary ON/OFF.
     expect(familyOf("solar_state")).toBe("states");
@@ -152,7 +152,7 @@ describe("isBooleanCategory", () => {
   });
 
   it("identifies actuator state categories (spec 144)", () => {
-    expect(isBooleanCategory("light_state")).toBe(true);
+    expect(isBooleanCategory("on_off_state")).toBe(true);
     expect(isBooleanCategory("appliance_state")).toBe(true);
   });
 
@@ -172,12 +172,12 @@ describe("booleanTickLabels", () => {
 
   it("returns contact-specific labels for both door and window", () => {
     expect(booleanTickLabels("contact_door")).toEqual([
-      "analyse.bool.contact.closed",
       "analyse.bool.contact.open",
+      "analyse.bool.contact.closed",
     ]);
     expect(booleanTickLabels("contact_window")).toEqual([
-      "analyse.bool.contact.closed",
       "analyse.bool.contact.open",
+      "analyse.bool.contact.closed",
     ]);
   });
 
@@ -196,7 +196,7 @@ describe("booleanTickLabels", () => {
   });
 
   it("returns power labels for actuator feedback (spec 144)", () => {
-    expect(booleanTickLabels("light_state")).toEqual([
+    expect(booleanTickLabels("on_off_state")).toEqual([
       "analyse.bool.power.off",
       "analyse.bool.power.on",
     ]);
@@ -237,7 +237,7 @@ describe("measurementUnits", () => {
   });
 
   it("ignores state categories — they own the [0, 1] axis", () => {
-    expect(measurementUnits(["temperature", "light_state", "motion"])).toEqual(["°C"]);
+    expect(measurementUnits(["temperature", "on_off_state", "motion"])).toEqual(["°C"]);
   });
 
   it("treats categories with no declared unit as one unitless quantity", () => {
@@ -268,7 +268,7 @@ describe("axisForCategory", () => {
   });
 
   it("routes state categories to their own axis whatever the units", () => {
-    expect(axisForCategory("light_state", measurementUnits(["temperature", "humidity"]))).toBe(
+    expect(axisForCategory("on_off_state", measurementUnits(["temperature", "humidity"]))).toBe(
       "state",
     );
     expect(axisForCategory("motion", [])).toBe("state");

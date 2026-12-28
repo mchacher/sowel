@@ -10,6 +10,18 @@ import type { EnergyPoint } from "../../types";
 import type { EnergyUnit } from "../../store/useUiState";
 import { formatEur, formatKwhTick, formatKwhTooltip } from "./format";
 import { TooltipSeriesRow } from "./TooltipSeriesRow";
+import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
+import { PART_EDGE } from "./battery-figures";
+import {
+  addPoint,
+  barFigures,
+  emptyBar,
+  pricedPoints,
+  stackParts,
+  type BarFigures,
+  type BarTotals,
+  type StackPart,
+} from "./consumption-bars";
 
 interface EnergyBarChartProps {
   points: EnergyPoint[];
@@ -19,16 +31,13 @@ interface EnergyBarChartProps {
   height?: number;
   /** Spec 123 — Wh / € unit selector. */
   unit?: EnergyUnit;
+  /** What the chart shows, and when, for a screen reader. */
+  label?: string;
 }
 
-interface ChartDatum {
+interface ChartDatum extends BarFigures {
   label: string;
   tooltipLabel?: string;
-  hp: number; // kWh
-  hc: number; // kWh
-  autoconso: number; // kWh — already included in hp+hc
-  cost_hp: number; // € (spec 123)
-  cost_hc: number; // € (spec 123)
 }
 
 // Spec 148 — energy palette tokens (dark-mode correct), shared across energy UI.
@@ -36,74 +45,41 @@ const HP_COLOR = "var(--color-energy-hp)";
 const HC_COLOR = "var(--color-energy-hc)";
 const AUTOCONSO_COLOR = "var(--color-solar-auto)";
 
+const PART_COLOR: Record<StackPart["key"], string> = {
+  autoconso: AUTOCONSO_COLOR,
+  battery: HOME_BATTERY_COLOR,
+  hc: HC_COLOR,
+  hp: HP_COLOR,
+};
+
 // ============================================================
 // Aggregation: collapse raw points into period-appropriate bars
 // ============================================================
 
-function toDatum(
-  label: string,
-  tooltipLabel: string,
-  hpWh: number,
-  hcWh: number,
-  autoWh: number,
-  costHp: number,
-  costHc: number,
-): ChartDatum {
-  const hp = hpWh / 1000;
-  const hc = hcWh / 1000;
-  const autoconso = Math.min(autoWh / 1000, hp + hc);
-  return { label, tooltipLabel, hp, hc, autoconso, cost_hp: costHp, cost_hc: costHc };
-}
-
-interface BucketAcc {
-  hp: number;
-  hc: number;
-  auto: number;
-  costHp: number;
-  costHc: number;
-}
-
-function newAcc(): BucketAcc {
-  return { hp: 0, hc: 0, auto: 0, costHp: 0, costHc: 0 };
-}
-
-function accumulate(acc: BucketAcc, p: EnergyPoint): void {
-  acc.hp += p.hp;
-  acc.hc += p.hc;
-  acc.auto += p.autoconso;
-  acc.costHp += p.cost_hp ?? 0;
-  acc.costHc += p.cost_hc ?? 0;
-}
-
 /** Day view: always 24 bars (00:00–23:00) */
 function aggregateDay(points: EnergyPoint[], locale: string): ChartDatum[] {
-  const byHour = new Map<number, BucketAcc>();
-  for (let h = 0; h < 24; h++) byHour.set(h, newAcc());
+  const byHour = new Map<number, BarTotals>();
+  for (let h = 0; h < 24; h++) byHour.set(h, emptyBar());
   for (const p of points) {
     const acc = byHour.get(new Date(p.time).getHours());
-    if (acc) accumulate(acc, p);
+    if (acc) addPoint(acc, p);
   }
   return Array.from({ length: 24 }, (_, hour) => {
-    const a = byHour.get(hour)!;
-    return toDatum(
-      formatHourLabel(hour, locale),
-      formatHourRange(hour, locale),
-      a.hp,
-      a.hc,
-      a.auto,
-      a.costHp,
-      a.costHc,
-    );
+    return {
+      label: formatHourLabel(hour, locale),
+      tooltipLabel: formatHourRange(hour, locale),
+      ...barFigures(byHour.get(hour)!),
+    };
   });
 }
 
 /** Week view: always 7 bars (Mon–Sun) */
 function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string): ChartDatum[] {
-  const byDay = new Map<string, BucketAcc>();
+  const byDay = new Map<string, BarTotals>();
   for (const p of points) {
     const key = localDateKey(new Date(p.time));
-    const a = byDay.get(key) ?? newAcc();
-    accumulate(a, p);
+    const a = byDay.get(key) ?? emptyBar();
+    addPoint(a, p);
     byDay.set(key, a);
   }
 
@@ -117,10 +93,9 @@ function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string):
     const day = new Date(monday);
     day.setDate(day.getDate() + i);
     const key = localDateKey(day);
-    const a = byDay.get(key) ?? newAcc();
-    return toDatum(
-      capitalizeFirst(day.toLocaleDateString(locale, { weekday: "short", day: "numeric" })),
-      capitalizeFirst(
+    return {
+      label: capitalizeFirst(day.toLocaleDateString(locale, { weekday: "short", day: "numeric" })),
+      tooltipLabel: capitalizeFirst(
         day.toLocaleDateString(locale, {
           weekday: "long",
           day: "numeric",
@@ -128,22 +103,18 @@ function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string):
           year: "numeric",
         }),
       ),
-      a.hp,
-      a.hc,
-      a.auto,
-      a.costHp,
-      a.costHc,
-    );
+      ...barFigures(byDay.get(key) ?? emptyBar()),
+    };
   });
 }
 
 /** Month view: always N bars (1 per day of the month) */
 function aggregateMonth(points: EnergyPoint[], locale: string, dateStr?: string): ChartDatum[] {
-  const byDay = new Map<string, BucketAcc>();
+  const byDay = new Map<string, BarTotals>();
   for (const p of points) {
     const key = localDateKey(new Date(p.time));
-    const a = byDay.get(key) ?? newAcc();
-    accumulate(a, p);
+    const a = byDay.get(key) ?? emptyBar();
+    addPoint(a, p);
     byDay.set(key, a);
   }
 
@@ -155,10 +126,9 @@ function aggregateMonth(points: EnergyPoint[], locale: string, dateStr?: string)
   return Array.from({ length: daysInMonth }, (_, i) => {
     const day = new Date(year, month, i + 1);
     const key = localDateKey(day);
-    const a = byDay.get(key) ?? newAcc();
-    return toDatum(
-      String(i + 1),
-      capitalizeFirst(
+    return {
+      label: String(i + 1),
+      tooltipLabel: capitalizeFirst(
         day.toLocaleDateString(locale, {
           weekday: "long",
           day: "numeric",
@@ -166,12 +136,8 @@ function aggregateMonth(points: EnergyPoint[], locale: string, dateStr?: string)
           year: "numeric",
         }),
       ),
-      a.hp,
-      a.hc,
-      a.auto,
-      a.costHp,
-      a.costHc,
-    );
+      ...barFigures(byDay.get(key) ?? emptyBar()),
+    };
   });
 }
 
@@ -180,23 +146,20 @@ function aggregateYear(points: EnergyPoint[], locale: string, dateStr?: string):
   const ref = new Date((dateStr ?? localDateStr()) + "T12:00:00");
   const year = ref.getFullYear();
 
-  const accs = Array.from({ length: 12 }, () => newAcc());
+  const accs = Array.from({ length: 12 }, () => emptyBar());
   for (const p of points) {
-    accumulate(accs[new Date(p.time).getMonth()], p);
+    addPoint(accs[new Date(p.time).getMonth()], p);
   }
 
   return Array.from({ length: 12 }, (_, i) => {
     const d = new Date(year, i, 1);
-    const a = accs[i];
-    return toDatum(
-      capitalizeFirst(d.toLocaleDateString(locale, { month: "short" })),
-      capitalizeFirst(d.toLocaleDateString(locale, { month: "long", year: "numeric" })),
-      a.hp,
-      a.hc,
-      a.auto,
-      a.costHp,
-      a.costHc,
-    );
+    return {
+      label: capitalizeFirst(d.toLocaleDateString(locale, { month: "short" })),
+      tooltipLabel: capitalizeFirst(
+        d.toLocaleDateString(locale, { month: "long", year: "numeric" }),
+      ),
+      ...barFigures(accs[i]),
+    };
   });
 }
 
@@ -209,11 +172,12 @@ function capitalizeFirst(s: string): string {
 }
 
 function buildChartData(
-  points: EnergyPoint[],
+  raw: EnergyPoint[],
   period: string,
   locale: string,
   date?: string,
 ): ChartDatum[] {
+  const points = pricedPoints(raw);
   switch (period) {
     case "day":
       return aggregateDay(points, locale);
@@ -247,6 +211,7 @@ export function EnergyBarChart({
   date,
   height = 300,
   unit = "wh",
+  label,
 }: EnergyBarChartProps) {
   const { t, i18n } = useTranslation();
   const locale = dateLocale(i18n.language);
@@ -260,6 +225,8 @@ export function EnergyBarChart({
   // hidden in € mode to keep the bar height = "what you pay".
   const isEur = unit === "eur";
   const hasAutoconso = useMemo(() => !isEur && data.some((d) => d.autoconso > 0), [data, isEur]);
+  // Spec 258: the bars of a period with a battery are drawn part by part.
+  const byPart = useMemo(() => !isEur && data.some((d) => d.battery > 0), [data, isEur]);
 
   // Fixed gridline intervals per period — only meaningful in kWh mode.
   // In € mode let recharts auto-pick (cost distributions vary too much
@@ -301,7 +268,7 @@ export function EnergyBarChart({
 
   return (
     <ResponsiveContainer width="100%" height={height} onResize={(w) => setChartWidth(w)}>
-      <BarChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+      <BarChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }} aria-label={label}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-light)" vertical={false} />
         <XAxis
           dataKey="label"
@@ -329,19 +296,9 @@ export function EnergyBarChart({
             if (!active || !payload?.length) return null;
             const datum = payload[0]?.payload as ChartDatum | undefined;
             if (!datum) return null;
-            // Per-slot hp/hc from Influx already include autoconso (= household).
-            // Match the API totals semantic (energy.ts/computeTotals): show
-            // grid-only HP and HC by subtracting autoconso pro rata, so that
-            // HP + HC + autoconso = household = bar height.
+            // The tariff rows are the grid's part only (`barFigures`), so that
+            // they add up with the sun and the battery to the bar's height.
             const consoTotal = datum.hp + datum.hc;
-            const hpGrid =
-              consoTotal > 0
-                ? Math.max(0, datum.hp - datum.autoconso * (datum.hp / consoTotal))
-                : datum.hp;
-            const hcGrid =
-              consoTotal > 0
-                ? Math.max(0, datum.hc - datum.autoconso * (datum.hc / consoTotal))
-                : datum.hc;
             const costTotal = datum.cost_hp + datum.cost_hc;
             return (
               <div
@@ -363,16 +320,27 @@ export function EnergyBarChart({
                   color={HP_COLOR}
                   label={t("energy.peakHours")}
                   value={
-                    isEur ? formatEur(datum.cost_hp, locale) : formatKwhTooltip(hpGrid, locale)
+                    isEur
+                      ? formatEur(datum.cost_hp, locale)
+                      : formatKwhTooltip(datum.houseFromGridHp, locale)
                   }
                 />
                 <TooltipSeriesRow
                   color={HC_COLOR}
                   label={t("energy.offPeakHours")}
                   value={
-                    isEur ? formatEur(datum.cost_hc, locale) : formatKwhTooltip(hcGrid, locale)
+                    isEur
+                      ? formatEur(datum.cost_hc, locale)
+                      : formatKwhTooltip(datum.houseFromGridHc, locale)
                   }
                 />
+                {!isEur && datum.battery > 0 && (
+                  <TooltipSeriesRow
+                    color={HOME_BATTERY_COLOR}
+                    label={t("energy.fromBattery")}
+                    value={formatKwhTooltip(datum.battery, locale)}
+                  />
+                )}
                 {!isEur && datum.autoconso > 0 && (
                   <TooltipSeriesRow
                     color={AUTOCONSO_COLOR}
@@ -402,7 +370,7 @@ export function EnergyBarChart({
             const { x = 0, y = 0, width: w = 0, height: h = 0, index = 0, payload } = props;
             // Record baseline for autoconso overlay
             hcBaselines[index] = { x, width: w, baseline: y + h };
-            if (!h || h <= 0) return null;
+            if (byPart || !h || h <= 0) return null;
             const topValue = payload ? (isEur ? payload.cost_hp : payload.hp) : 0;
             const rounded = topValue <= 0;
             if (!rounded) return <rect x={x} y={y} width={w} height={h} fill={HC_COLOR} />;
@@ -428,6 +396,31 @@ export function EnergyBarChart({
             const { x = 0, y = 0, width: w = 0, height: h = 0, index = 0, payload } = props;
             const hpRect =
               h > 0 ? <path d={roundedTopRect(x, y, w, h, 4)} fill={HP_COLOR} /> : null;
+
+            // Spec 258: `y` is the top of the whole stack, also when HP is 0:
+            // recharts positions it there.
+            if (byPart) {
+              const geo = hcBaselines[index];
+              if (!geo || !payload) return <g />;
+              return (
+                <g>
+                  {stackParts(payload, geo.baseline - y).map((p) => (
+                    <path
+                      key={p.key}
+                      d={roundedTopRect(
+                        geo.x,
+                        geo.baseline - p.top,
+                        geo.width,
+                        p.height,
+                        p.last ? 4 : 0,
+                      )}
+                      fill={PART_COLOR[p.key]}
+                      stroke={PART_EDGE}
+                    />
+                  ))}
+                </g>
+              );
+            }
 
             // Draw autoconso overlay from baseline upward
             let autoRect = null;

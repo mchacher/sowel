@@ -76,6 +76,7 @@ import { CalendarManager } from "./modes/calendar-manager.js";
 import { ButtonActionManager } from "./buttons/button-action-manager.js";
 import { IntegrationRegistry } from "./integrations/integration-registry.js";
 import { EnergyAggregator } from "./energy/energy-aggregator.js";
+import { HomeBatteryIntegrator } from "./energy/home-battery-integrator.js";
 import { SelfConsumptionWriter } from "./energy/self-consumption-writer.js";
 import { HistoryWriter } from "./history/history-writer.js";
 import { PowerSubmeterIntegrator } from "./energy/power-submeter-integrator.js";
@@ -298,6 +299,7 @@ async function main() {
     logger,
   );
   equipmentManager.repairMeasureCategories();
+  equipmentManager.repairOnOffCategories();
 
   // 9b. Create Pool Runtime Tracker (accumulates daily ON-time per pool_pump)
   const poolRuntimeTracker = new PoolRuntimeTracker(db, eventBus, equipmentManager, logger);
@@ -929,12 +931,23 @@ async function main() {
   // 18. Initialize history writer (connects to InfluxDB if configured, subscribes to events)
   historyWriter.init();
 
+  // 18-ante. Home battery (spec 258): its energy per minute, from its power.
+  // Before the household writer, which reads it: on a removal, the battery's
+  // last minute must reach it while it still knows the battery.
+  const homeBatteryIntegrator = new HomeBatteryIntegrator(
+    eventBus,
+    equipmentManager,
+    influxClient,
+    logger,
+  );
+  homeBatteryIntegrator.start();
+
   // 18-bis. Self-consumption writer: derives autoconso/injection from
   // Grid + Solar energy ticks AND owns the grid-side energy/hp/hc series,
   // writing the household-level equivalent so the consumption chart matches
   // the legacy Netatmo semantic (spec 086 step F). The HistoryWriter skips
   // those three aliases on the main_energy_meter whenever a production meter
-  // is configured — one writer per series, no upsert race.
+  // or a home battery is configured — one writer per series, no upsert race.
   const selfConsumptionWriter = new SelfConsumptionWriter(
     eventBus,
     equipmentManager,
@@ -1198,6 +1211,12 @@ async function main() {
       historyWriter.destroy();
     } catch (err) {
       logger.error({ err }, "Error stopping history writer");
+    }
+    try {
+      // Before the household writer, which takes the battery's last minute.
+      homeBatteryIntegrator.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping home battery integrator");
     }
     try {
       selfConsumptionWriter.destroy();

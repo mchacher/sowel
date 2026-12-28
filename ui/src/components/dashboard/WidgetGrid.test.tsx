@@ -78,7 +78,7 @@ describe("MobileZoneCard", () => {
       id: "l1",
       zoneId: "z1",
       type: "light_onoff",
-      dataBindings: [{ alias: "state", category: "light_state", value: true }],
+      dataBindings: [{ alias: "state", category: "on_off_state", value: true }],
       orderBindings: [],
     } as unknown as EquipmentWithDetails;
     render(<MobileZoneCard widget={widget} zone={zone} equipments={[lamp]} onClick={() => {}} />);

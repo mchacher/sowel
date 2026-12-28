@@ -29,10 +29,12 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
   const isAwning = equipment.type === "awning";
   // Spec 190 — a door is driven like a shutter; only its state and picto differ.
   const isDoor = equipment.type === "door";
+  // Spec 257 — a motorised window: a door's state rule, its own words and picto.
+  const isWindow = equipment.type === "window";
   // Shutter-family equipments share the same control surface (position +
   // open/stop/close). The vocabulary differs (extend/retract), but the wiring
   // is identical, so most existing logic gates on `isShutter || isAwning`.
-  const isShutterFamily = isShutter || isAwning || isDoor;
+  const isShutterFamily = isShutter || isAwning || isDoor || isWindow;
   const isWeatherForecast = equipment.type === "weather_forecast";
   const isSensor =
     equipment.type === "sensor" || equipment.type === "button" || equipment.type === "weather";
@@ -50,20 +52,20 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
   const isPoolCover = equipment.type === "pool_cover";
   const isPoolHeatPump = equipment.type === "pool_heat_pump";
   // A switch (smart plug) is an ON/OFF relay: same control surface as a light
-  // (toggle + light_state indicator), but kept as its own flag so it isn't
+  // (toggle + on_off_state indicator), but kept as its own flag so it isn't
   // styled with the light "glow" tint.
   const isSwitch = equipment.type === "switch";
   // Spec 135 — water heater: an on/off relay, driven exactly like a switch
-  // (light_state indicator + boolean/enum toggle), plus an optional water
+  // (on_off_state indicator + boolean/enum toggle), plus an optional water
   // temperature. Kept as its own flag for icon/label/temperature handling.
   const isWaterHeater = equipment.type === "water_heater";
 
-  // State binding — `light_state` is the canonical ON/OFF data category
+  // State binding — `on_off_state` is the canonical ON/OFF data category
   // used by lights, heaters, switches, valves and pool pumps (plugins emit
   // it for any "relay-style" data). Gate and cover have their own dedicated
   // lookups below because their value space is "open"/"closed" rather than
   // ON/OFF. Spec 110.
-  const stateBinding = findDataByCategory(equipment.dataBindings, ["light_state"], ["state"]);
+  const stateBinding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
   const powerBinding = isThermostat ? thermostatPowerStateBinding(equipment.dataBindings) : null;
   const modeBinding = isPoolHeatPump
     ? equipment.dataBindings.find((db) => db.alias === "mode")
@@ -95,7 +97,8 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
       ["state"],
       [/^shutter\d*_state$/],
     );
-  const doorState: DoorState | null = isDoor ? resolveDoorState(equipment.dataBindings) : null;
+  const doorState: DoorState | null =
+    isDoor || isWindow ? resolveDoorState(equipment.dataBindings) : null;
   const shutterIsOpen =
     doorState !== null
       ? isDoorOpenForCount(doorState)
@@ -144,6 +147,7 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
     isShutter,
     isAwning,
     isDoor,
+    isWindow,
     doorState,
     isShutterFamily,
     isSensor,

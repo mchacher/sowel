@@ -31,6 +31,7 @@ import {
   parseReadingTime,
 } from "../../../../src/shared/reading-freshness";
 import type { EquipmentWithDetails } from "../../types";
+import { readHomeBattery } from "../../lib/home-battery";
 
 /**
  * How long this page lets a meter go quiet before saying so: whatever the
@@ -50,7 +51,7 @@ import type { EquipmentWithDetails } from "../../types";
 const FALLBACK_BUDGET_MS = BUDGET_LEARNING_MS;
 
 /** Which side of the diagram a flagged reading belongs to. */
-export type LiveSource = "grid" | "solar";
+export type LiveSource = "grid" | "battery" | "solar";
 
 export interface LiveStalenessEntry {
   source: LiveSource;
@@ -117,6 +118,26 @@ function judgeMeter(
 }
 
 /**
+ * The battery's own rule (spec 258), shared with the figures and the arbiter.
+ * No `frozen` verdict: a battery charging at its limit repeats one value for hours.
+ */
+function judgeBattery(eq: EquipmentWithDetails, now: number): LiveStalenessEntry | null {
+  const { powerW, fresh, reportedAt } = readHomeBattery(eq, now);
+  if (fresh) return null;
+  if (eq.status === "offline") {
+    return {
+      source: "battery",
+      mode: "offline",
+      since: eq.statusReason?.offlineSince ?? reportedAt,
+    };
+  }
+  // Without a reading, or without its date, there is no age to state.
+  return powerW === null || reportedAt === null
+    ? null
+    : { source: "battery", mode: "stale", since: reportedAt };
+}
+
+/**
  * The entry to keep when several meters feed one side of the diagram.
  *
  * Offline outranks the rest, the same precedence `classifyPowerReading` applies
@@ -138,20 +159,23 @@ function worse(a: LiveStalenessEntry, b: LiveStalenessEntry): LiveStalenessEntry
 }
 
 /**
- * One entry per affected source, in diagram order (grid first). Empty when
+ * One entry per affected source, in the order of the pages: grid, battery, sun. Empty when
  * every reading the diagram draws is current — the caller renders no banner.
  *
  * @param gridEqs  Equipments of type `main_energy_meter` feeding the grid tile.
  * @param solarEqs Equipments of type `energy_production_meter` feeding the
  *                 production tile.
  * @param now      Injection point for tests; defaults to Date.now().
+ * @param battery  The home battery, when the house has one (spec 258).
  */
 export function detectLiveStaleness(
   gridEqs: EquipmentWithDetails[],
   solarEqs: EquipmentWithDetails[],
   now: number = Date.now(),
+  battery?: EquipmentWithDetails | null,
 ): LiveStalenessEntry[] {
   const entries: LiveStalenessEntry[] = [];
+  const batteryEntry = battery ? judgeBattery(battery, now) : null;
   for (const [source, equipments] of [
     ["grid", gridEqs],
     ["solar", solarEqs],
@@ -162,6 +186,7 @@ export function detectLiveStaleness(
       if (entry) worst = worst === null ? entry : worse(worst, entry);
     }
     if (worst) entries.push(worst);
+    if (source === "grid" && batteryEntry) entries.push(batteryEntry);
   }
   return entries;
 }

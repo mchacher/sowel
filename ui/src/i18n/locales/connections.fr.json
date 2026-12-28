@@ -246,6 +246,7 @@
   "connections.addDevice.idle_other": "{{count}} appareils déjà là, sans équipement",
   "connections.addDevice.sameService": "Donnez-lui l'adresse et les identifiants réglés pour {{name}}.",
   "connections.addDevice.nothingToUse": "Cet appareil n'a encore rien envoyé que Sowel sache utiliser. Vous pouvez attendre ici, ou y revenir plus tard.",
+  "connections.addDevice.levelOnly": "Cet appareil ne donne que le niveau d'une batterie. Créez-la depuis Équipements, avec un compteur pour sa puissance.",
   "connections.addDevice.leftFor": "Un appareil remis à plus tard reste dans",
   "connections.actionsOf": "Actions de {{name}}",
   "connections.update.ready": "Version {{version}} disponible",

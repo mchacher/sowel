@@ -30,7 +30,7 @@ function makeSwitch(over: Partial<EquipmentWithDetails> = {}): EquipmentWithDeta
         deviceName: "Plug",
         key: "state",
         type: "boolean",
-        category: "light_state",
+        category: "on_off_state",
         value: false,
         lastUpdated: "2026-01-01T00:00:00Z",
         lastChanged: "2026-01-01T00:00:00Z",
@@ -178,13 +178,13 @@ describe("getMobileClickAction", () => {
         key: "state",
         type: "enum",
         enumValues: ["ON", "OFF"],
-        category: "light_toggle",
+        category: "toggle_power",
       } as EquipmentWithDetails["orderBindings"][number];
       const mainState = {
         ...solarState,
         id: "db-main",
         alias: "state",
-        category: "light_state",
+        category: "on_off_state",
       } as EquipmentWithDetails["dataBindings"][number];
       const eq = makeWaterHeater({
         orderBindings: [mainOrder, solarOrder] as EquipmentWithDetails["orderBindings"],
@@ -255,7 +255,7 @@ describe("mobile tap table (spec 196)", () => {
     alias: "state",
     type: "enum",
     enumValues: ["ON", "OFF"],
-    category: "light_toggle",
+    category: "toggle_power",
   } as EquipmentWithDetails["orderBindings"][number];
   const gateOrder = (enumValues?: string[]) =>
     ({
@@ -446,4 +446,29 @@ it("opens the sheet of a pilot-wire heater", () => {
     onOpenDetail,
   );
   expect(action).toEqual({ kind: "sheet", run: onOpenDetail });
+});
+
+describe("media player (spec 256)", () => {
+  const tv = (orders: string[], over: Partial<EquipmentWithDetails> = {}) =>
+    ({
+      ...makeSwitch(),
+      type: "media_player",
+      dataBindings: [{ alias: "state", category: "on_off_state", type: "boolean", value: true }],
+      orderBindings: orders.map((category) => ({ alias: category, category, type: "boolean" })),
+      ...over,
+    }) as unknown as EquipmentWithDetails;
+
+  it.each([
+    ["with a panel", tv(["toggle_power", "media_key"]), "sheet"],
+    ["with power alone", tv(["toggle_power"]), "toggle"],
+    ["disabled, with a panel", tv(["toggle_power", "set_input"], { enabled: false }), "sheet"],
+  ])("%s", (_name, equipment, kind) => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    const open = vi.fn();
+    const action = getMobileClickAction(widget, equipment, t, send, open);
+    expect(action?.kind).toBe(kind);
+    action!.run();
+    expect(open).toHaveBeenCalledTimes(kind === "sheet" ? 1 : 0);
+    expect(send).toHaveBeenCalledTimes(kind === "sheet" ? 0 : 1);
+  });
 });

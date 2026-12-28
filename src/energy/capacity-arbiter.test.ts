@@ -595,6 +595,19 @@ describe("capacity arbiter", () => {
     expect(again.status()).toBe("pending");
   });
 
+  it("listens to the live power of a meter that also publishes a half-hour average (#1621)", () => {
+    const h = makeHarness({
+      bindings: {
+        grid: [
+          { alias: "demand_30min", category: "power" },
+          { alias: "power", category: "power" },
+        ],
+      },
+    });
+    h.run(-1000, 60); // on `power`
+    expect(h.arbiter.getPublicState().state).toBe("active");
+  });
+
   it("meter silence revokes everything and degrades; fresh data re-arms", () => {
     const h = makeHarness();
     const revoked = vi.fn();
@@ -896,6 +909,51 @@ describe("capacity arbiter", () => {
       previous: null,
     });
     expect(h.arbiter.getPublicState().journal.map((j) => j.kind)).toContain("unclaimed-run-ended");
+  });
+
+  // Spec 264 — two readings in one of the on/off categories: whose is the load's?
+  it.each([
+    [
+      "a pool heat pump: its mode, not the filtration relay",
+      [
+        { alias: "mode", category: "appliance_state", value: "ON" },
+        { alias: "filtration_state", category: "on_off_state", value: true },
+      ],
+      "mode",
+    ],
+    [
+      "a charger: its own state, not the relay bound before it",
+      [
+        { alias: "relay", category: "on_off_state", value: true },
+        { alias: "state", category: "appliance_state", value: true },
+      ],
+      "state",
+    ],
+    [
+      "a thermostat: its on/off, not the watts of its clamp",
+      [
+        { alias: "power", category: "power", value: 900 },
+        { alias: "state", category: "on_off_state", value: true },
+      ],
+      "state",
+    ],
+  ])("reads the run state of %s", (_, bindings, own) => {
+    for (const alias of bindings.map((b) => b.alias)) {
+      const h = makeHarness({ bindings: { pac: bindings } });
+      h.feedMeter(-100);
+      h.order("pac", true, { kind: "recipe", instanceId: "i1" });
+      h.eventBus.emit({
+        type: "equipment.data.changed",
+        equipmentId: "pac",
+        alias,
+        value: false,
+        previous: null,
+      });
+      const ended = h.arbiter
+        .getPublicState()
+        .journal.some((j) => j.kind === "unclaimed-run-ended");
+      expect(ended, alias).toBe(alias === own);
+    }
   });
 
   it("a boolean value on a non-state alias is not read as the run state", () => {

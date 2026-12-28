@@ -40,8 +40,8 @@ export function orderDetail(
 ): string {
   const { orderAlias: alias, value } = action;
 
-  // Spec 190: a door takes the same Open / Close orders as a shutter.
-  if (eq?.type === "shutter" || eq?.type === "door") {
+  // Spec 190: a door takes the same Open / Close orders as a shutter. Spec 257: a window too.
+  if (eq?.type === "shutter" || eq?.type === "door" || eq?.type === "window") {
     if (alias === "state" && value === "OPEN") return t("controls.open");
     if (alias === "state" && value === "CLOSE") return t("controls.close");
     if (alias === "position") return `${t("controls.position")} ${formatPercent(Number(value))}`;

@@ -10,7 +10,13 @@
 import type { Equipment, EquipmentType } from "./types.js";
 
 /** Types whose orders the outcome tracking can follow at all. */
-export const ORDER_OUTCOME_TYPES: readonly EquipmentType[] = ["gate", "door", "shutter", "awning"];
+export const ORDER_OUTCOME_TYPES: readonly EquipmentType[] = [
+  "gate",
+  "door",
+  "shutter",
+  "awning",
+  "window",
+];
 
 /** Types followed unless the admin switched it off. */
 export const ORDER_OUTCOME_DEFAULT_ON: readonly EquipmentType[] = ["gate", "door"];

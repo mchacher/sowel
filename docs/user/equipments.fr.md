@@ -20,7 +20,7 @@ Allez dans **Administration > Équipements** et cliquez sur **Ajouter un équipe
 | Description | Non         | Une note pour vous-même                                                                 |
 
 !!! info "Le type ne peut pas être modifié après création"
-Choisissez le type avec soin, il détermine quels devices sont compatibles et comment l'équipement est affiché. Seule exception : un volet, un store banne et une porte peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement, car ils se lient de la même façon (voir [Porte](#acces)).
+Choisissez le type avec soin, il détermine quels devices sont compatibles et comment l'équipement est affiché. Seule exception : un volet, un store banne, une porte et une fenêtre peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement, car ils se lient de la même façon (voir [Porte](#acces)).
 
 ### Étape 2 : Sélectionner les devices
 
@@ -48,14 +48,14 @@ Un seul équipement peut se lier à **plusieurs devices**. C'est une des fonctio
 
 Chaque type appartient à une **famille** : ce sur quoi l'équipement agit ou ce qu'il mesure. La vue d'une pièce regroupe les équipements par famille, une section chacune, qui porte son nom, et la famille colore le titre de la section et le carré de l'icône de l'équipement.
 
-| Famille (couleur)      | Types                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| **Éclairages** (ambre) | lumières marche/arrêt, à variateur et couleur                                                 |
-| **Ouvrants** (indigo)  | volet, store banne, porte, portail, volet de piscine                                          |
-| **Climat** (brique)    | thermostat, radiateur, VMC                                                                    |
-| **Eau** (turquoise)    | vanne d'eau, pompe de piscine, pompe à chaleur de piscine, chauffe-eau                        |
-| **Énergie** (vert)     | compteurs d'énergie, panneau photovoltaïque, onduleur, borne de recharge, véhicule électrique |
-| **Capteurs** (violet)  | capteur, station météo, prévisions météo, caméra                                              |
+| Famille (couleur)      | Types                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Éclairages** (ambre) | lumières marche/arrêt, à variateur et couleur                                                                      |
+| **Ouvrants** (indigo)  | volet, store banne, porte, fenêtre, portail, volet de piscine                                                      |
+| **Climat** (brique)    | thermostat, radiateur, VMC                                                                                         |
+| **Eau** (turquoise)    | vanne d'eau, pompe de piscine, pompe à chaleur de piscine, chauffe-eau                                             |
+| **Énergie** (vert)     | compteurs d'énergie, panneau photovoltaïque, onduleur, batterie domestique, borne de recharge, véhicule électrique |
+| **Capteurs** (violet)  | capteur, station météo, prévisions météo, caméra                                                                   |
 
 Les lecteurs multimédia, l'électroménager, les prises et relais, les boutons et télécommandes, et les afficheurs n'ont pas de famille : ils ont leurs propres sections (**Multimédia**, **Électroménager**, **Prises**, **Commandes**, **Afficheurs**), sans couleur.
 
@@ -105,6 +105,15 @@ Store banne extérieur motorisé.
 - **Données attendues :** position (0 % = rétracté, 100 % = déployé)
 
 Le store banne partage la surface de contrôle du volet (même binding `shutter_position`, mêmes boutons OPEN/STOP/CLOSE) mais affiche un vocabulaire dédié dans toute l'UI : pastilles _Déployé / Rétracté_, boutons _Déployer / Rétracter_, groupe "Stores bannes" séparé dans la vue zone. Mapping : RF-up = rétracter = position 0, RF-down = déployer = position 100. Le plugin [somfy-rts](https://github.com/mchacher/sowel-plugin-somfy-rts) couvre les deux familles (volets + stores) sur le même matériel Somfy RTS.
+
+#### Fenêtre
+
+Fenêtre motorisée, par exemple une fenêtre de toit Velux pilotée par une box Somfy TaHoma.
+
+- **Contrôles :** Boutons Ouvrir / Stop / Fermer, pastille d'état, curseur si un ordre de position est lié
+- **Données attendues :** position (0 % = fermée) et/ou état de fin de course
+
+Elle se lie et se pilote comme une porte, avec la même pastille (Ouverte, Fermée, En mouvement, Défaut ; la position quand aucun mot n'est envoyé). Elle est rangée avec les autres ouvrants dans la vue zone, mais comptée à part : la zone affiche une pastille fenêtres (« 1/5 »), distincte des volets et des capteurs d'ouverture de fenêtre, et aucune commande « fermer tous les volets » ne l'atteint. Les commandes de zone **Ouvrir les fenêtres**, **Stop** et **Fermer les fenêtres** n'agissent que sur les fenêtres de la zone et de ses sous-zones. Une fenêtre ouverte à 5 % compte comme ouverte.
 
 ---
 
@@ -171,8 +180,8 @@ Elle se lie comme un volet sans en être un : elle a son propre groupe « Portes
 
 La pastille lit d'abord le mot de la porte (Ouverte, Fermée, En mouvement, Défaut), et sa position quand elle n'envoie pas de mot. Dans le comptage de zone, une porte est ouverte tant qu'elle n'est pas prouvée fermée : en mouvement ou en défaut, elle compte comme ouverte ; un état inconnu ne compte pas.
 
-!!! tip "Passer un volet en porte"
-Un volet, un store banne et une porte peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement : le sélecteur de type propose ces trois-là. L'équipement garde ses liaisons, son historique, ses recettes et ses tuiles. Pour tout autre type, le sélecteur reste verrouillé. Une recette dont l'emplacement n'accepte que des volets continue de tourner, mais son sélecteur ne propose plus l'équipement la prochaine fois que vous la modifiez.
+!!! tip "Passer un volet en porte ou en fenêtre"
+Un volet, un store banne, une porte et une fenêtre peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement : le sélecteur de type propose ces quatre-là. L'équipement garde ses liaisons, son historique, ses recettes et ses tuiles. Pour tout autre type, le sélecteur reste verrouillé. Une recette dont l'emplacement n'accepte que des volets continue de tourner, mais son sélecteur ne propose plus l'équipement la prochaine fois que vous la modifiez.
 
 ---
 
@@ -240,6 +249,25 @@ Panneau solaire ou autre source de production. Un seul autorisé par système.
 - **Contrôles :** Affichage de la production avec calcul d'autoconsommation
 - **Données attendues :** puissance de production, production cumulée
 
+#### Batterie domestique { #home-battery }
+
+Une **batterie domestique** stocke l'électricité de toute la maison : elle se charge sur le soleil ou sur le réseau, et rend l'énergie plus tard. Sa tuile, sa ligne et sa fiche disent les trois mêmes choses : ce qu'elle fait (**En charge**, **En décharge**, **Au repos** sous 5 W, ou **Pleine** au repos à partir de 99,5 %), la puissance sans signe, et le niveau. L'éclair de son icône n'apparaît que pendant la charge. Sa fiche ajoute ce que le fabricant remonte en plus, comme la température ou le nombre de cycles, et la [vue En direct](energy.md#live-battery) donne à la batterie sa propre case. Un lien mène à ce qu'elle fait économiser, sur la [page Bilan](energy.md#costs-battery).
+
+- **Données attendues :** puissance, positive en charge et négative en décharge ; niveau en %. Une batterie qui ne remonte pas son niveau fonctionne sans.
+- **Deux façons de la mesurer.** Son intégration (la batterie elle-même, ou son onduleur hybride), ou un **compteur à part** posé sur son câble, comme une pince. Vous pouvez prendre les deux pour une même batterie : le compteur donne alors la puissance, la batterie son niveau, et la fiche dit sur quel appareil la puissance est lue.
+- **Vérifiez le sens une fois**, sur la fiche, pendant que la batterie se charge ou se décharge : si son application dit l'inverse, la consommation de la maison est fausse aussi. Appuyez sur **Inverser le sens** dans la carte Configuration. Ce qui est enregistré ensuite est juste ; ce qui l'était déjà reste tel quel. L'arbitre de surplus se met aussi en pause quand les compteurs contredisent la batterie, le plus souvent le soir, et dit que le sens est peut-être inversé.
+- **Une batterie qui ne répond plus** affiche **Sans mesure**, avec l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. C'est vrai au repos aussi : un 0 W qui n'est plus publié peut venir d'un plugin arrêté.
+
+**Avec un compteur à part.** Choisissez le compteur dans la liste des appareils en créant la batterie. Sowel montre ce qu'il indique et demande ce que fait la batterie : une pince lit une valeur positive ou négative selon la façon dont elle est posée. Si la batterie est au repos, ou si vous ne savez pas, créez-la quand même et vérifiez le sens plus tard. Trois choses à savoir :
+
+- Le compteur doit passer en **négatif** quand le courant change de sens, et envoyer une mesure au moins une fois par minute environ, même quand rien ne change. Une prise qui n'affiche que des valeurs positives ne convient pas, ni pour l'instant un compteur qui ne donne que deux index, un à l'entrée et un à la sortie.
+- Le compteur mesure la batterie et rien d'autre sur ce câble.
+- Un compteur déjà utilisé par un autre équipement est refusé, sinon la charge de la batterie compterait comme une consommation. Si vous l'aviez déclaré comme compteur d'énergie, supprimez d'abord ce compteur.
+
+Sowel affiche la batterie et ne la commande pas. Une maison a une seule batterie au plus, et aucune n'est créée sans puissance.
+
+La batterie domestique est en **bêta** : elle a été testée sur une maison simulée, et les premières vraies installations l'essaient. Comparez les chiffres avec l'application de votre batterie les premiers jours, et [signalez](https://github.com/mchacher/sowel/issues/1593) ce qui ne correspond pas.
+
 #### Véhicule électrique
 
 Un **véhicule électrique** est une voiture électrique ou hybride rechargeable, lue depuis le cloud du constructeur. Sa carte dessine la voiture comme sa propre jauge : la carrosserie se remplit avec le niveau de batterie (ambre pendant la charge, rouge sous 20 %), et une borne avec son câble apparaît tant que la voiture est branchée. Dessous viennent le niveau de batterie, l'autonomie électrique, l'état de charge (_Branché_, _En attente de courant_, _En charge_…) et, quand le dernier relevé de la voiture a plus de 15 minutes, son ancienneté : une voiture endormie ne remonte rien, et un niveau de batterie ancien n'est pas celui d'aujourd'hui. Sa fiche ajoute les boutons **Réveiller** et **Démarrer la charge** et un réglage de la limite de charge quand la voiture le permet, ainsi qu'un petit bouton de relecture qui lit aussitôt le dernier relevé de la voiture (il ne réveille pas une voiture endormie), et montre la limite de charge sur la barre de batterie. Un clic sur la carte ouvre cette fiche, sur ordinateur comme sur mobile.
@@ -266,12 +294,12 @@ La première borne prise en charge est la borne portable dé, via l'intégration
 
 #### Recharges et coût par voiture
 
-Chaque branchement sur une borne est une **recharge**, du branchement au débranchement : les pauses et reprises (surplus solaire, nuages, heures creuses) restent une seule recharge, et une recharge de moins de 0,1 kWh n'est pas gardée. Son énergie est celle que mesure la borne, pertes comprises, puisque c'est ce que vous payez. Chaque tranche de 5 minutes est comptée à son tarif (heures pleines ou creuses), et **le solaire est gratuit** : la voiture passe après la maison, elle ne paie que ce que la maison a dû acheter au réseau à cause d'elle. Le coût est calculé à l'affichage, aux prix en vigueur le jour où la recharge a commencé ([historique des prix](energy.md#etape-4-facultatif-configurer-votre-contrat-vos-prix-et-vos-heures-creuses)) : un changement de prix ultérieur ne touche pas les recharges passées, et corriger le prix de cette période les corrige. Une recharge qui traverse un changement de prix est valorisée en entier aux prix de son début. Une recharge peut durer plusieurs jours (une voiture restée branchée le week-end) : sa fin s'affiche alors avec son jour, comme dans _7 nov. 12:11 → 9 nov. 11:55_.
+Chaque branchement sur une borne est une **recharge**, du branchement au débranchement : les pauses et reprises (surplus solaire, nuages, heures creuses) restent une seule recharge, et une recharge de moins de 0,1 kWh n'est pas gardée. Son énergie est celle que mesure la borne, pertes comprises, puisque c'est ce que vous payez. Chaque tranche de 5 minutes est comptée à son tarif (heures pleines ou creuses), et **le solaire est gratuit** : la voiture passe après la maison, elle ne paie que ce que la maison a dû acheter au réseau à cause d'elle. Dans une maison équipée d'une batterie, **ce que la batterie donne à la voiture est gratuit aussi** et s'affiche à part du soleil ; l'énergie que la batterie achète au réseau n'est jamais comptée à la voiture. Le coût est calculé à l'affichage, aux prix en vigueur le jour où la recharge a commencé ([historique des prix](energy.md#etape-4-facultatif-configurer-votre-contrat-vos-prix-et-vos-heures-creuses)) : un changement de prix ultérieur ne touche pas les recharges passées, et corriger le prix de cette période les corrige. Une recharge qui traverse un changement de prix est valorisée en entier aux prix de son début. Une recharge peut durer plusieurs jours (une voiture restée branchée le week-end) : sa fin s'affiche alors avec son jour, comme dans _7 nov. 12:11 → 9 nov. 11:55_.
 
 Sowel détermine ensuite **quelle voiture a chargé**, d'après ce que les voitures remontent par le cloud du constructeur : branchée, en charge, batterie qui monte, à la maison. Une voiture qui a dit être en charge ou branchée quelques minutes avant l'ouverture de la recharge compte aussi, sauf si une autre recharge était en cours à ce moment-là. Sowel attend deux heures après le débranchement, car le cloud d'une voiture remonte souvent en retard, et ne tranche que s'il est sûr ; sinon la recharge reste **À attribuer**. Toutes les voitures connues de Sowel sont candidates sur toutes les bornes.
 
 - **La fiche de la borne** liste ses recharges mois par mois, avec la voiture de chacune (_auto_, _corrigée_, ou _À attribuer_ avec la raison). Un appui sur une recharge permet de choisir la voiture, **Autre véhicule** pour un invité (compté pour aucune voiture), ou **À attribuer plus tard**. Tout utilisateur peut le faire, pas seulement un administrateur, et le choix est définitif : Sowel ne le modifie plus.
-- **La fiche de la voiture** a une section **Recharges à la maison** : le coût et l'énergie du mois, une barre réseau heures creuses / réseau heures pleines / solaire avec les kWh et les € de chaque part, le **coût aux 100 km**, et les recharges du mois.
+- **La fiche de la voiture** a une section **Recharges à la maison** : le coût et l'énergie du mois, une barre réseau heures creuses / réseau heures pleines / solaire (et batterie, quand elle a donné de l'énergie) avec les kWh et les € de chaque part, le **coût aux 100 km**, et les recharges du mois.
 - **La recharge en cours** apparaît aussi sur la fiche de la voiture, au-dessus du bilan, dès que Sowel sait à quelle voiture il l'attribuerait : la puissance en direct pendant la charge ; pendant une pause, depuis quand et pourquoi (borne coupée, limite de charge de la voiture atteinte, ou en attente de la voiture) ; après le débranchement, l'heure à laquelle elle sera attribuée, avec un bouton **C'est bien …** pour l'attribuer tout de suite. Elle ne compte dans le bilan du mois qu'une fois attribuée.
 
 - **Une borne mesurée** ne dit pas quand une voiture est branchée : sa recharge commence quand sa puissance atteint 500 W et se termine après 30 minutes sous 500 W, datée de sa dernière minute active ; une pause de moins de 30 minutes reste dans la recharge. Le reste est identique : coût, part solaire, attribution, carte sur la voiture (sans la raison d'une pause).
@@ -289,11 +317,26 @@ Les recharges commencent à l'installation de cette fonction : les mois précéd
 
 #### Lecteur multimédia
 
-TV, barre de son, ou appareil multimédia (par ex. TV Samsung SmartThings).
+TV, barre de son, ampli AV, ou autre appareil multimédia (par ex. TV Samsung SmartThings).
 
-- **Contrôles :** Allumage/extinction, volume, mute, sélecteur de source d'entrée
-- **Données attendues :** état d'alimentation, niveau de volume, mute, source d'entrée courante, mode image
-- **Ordres :** allumer/éteindre, régler le volume, basculer mute, changer de source d'entrée
+- **Contrôles :** allumage/extinction, source (entrées et applications), volume, muet, chaîne, flèches, chiffres, lecture
+- **Données attendues :** état d'alimentation, source en cours, niveau de volume, muet, chaîne, mode image
+- **Ordres :** allumer/éteindre, changer de source, régler le volume, couper le son, envoyer une touche
+
+La page de l'équipement et le panneau de sa [tuile sur l'Accueil](dashboard.md) portent la même télécommande. Elle ne montre que ce que l'appareil et son plugin proposent.
+
+- **Source** : une seule liste pour les entrées et les applications. Vous pouvez en choisir une TV éteinte, si son plugin sait l'allumer.
+- **Volume** : − et + changent le niveau tout de suite, et un seul ordre part après le dernier toucher. Le niveau est dans l'unité de l'appareil, « 18 » sur une TV, « −30,5 dB » sur un ampli AV. Changer le niveau pendant que le son est coupé rétablit le son.
+- **Flèches / Chiffres** : le sélecteur choisit les touches affichées. La TV reçoit les chiffres dans l'ordre où vous les pressez.
+- Une touche est envoyée une seule fois. Si la TV ne l'a pas reçue, Sowel dit pourquoi et ne la renvoie jamais plus tard, pas plus qu'un volume : un chiffre en retard changerait de chaîne. Les touches ne laissent aucune ligne dans le fil d'activité.
+
+Une TV configurée avant cette télécommande garde les commandes qu'elle avait. Ajoutez les données et les ordres manquants depuis sa page pour obtenir les autres.
+
+**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, retirez cette commande et gardez les mesures :
+
+1. Ouvrez la page de la TV et dépliez **Liaisons**.
+2. Sous **Commandes**, trouvez la ligne qui nomme la prise et cliquez sur l'icône de déliaison, à son extrémité. Elle apparaît quand la souris est sur la ligne. Les mesures de la prise, sous **Données**, restent liées.
+3. Sur une TV créée avant Sowel 1.109.0, la prise peut avoir pris l'alias `state`, et la commande de la TV est là sous le nom `state_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
 
 ---
 
@@ -402,7 +445,7 @@ Dans la liste, un équipement dont aucun appareil ne répond est marqué « Déc
 
 Cliquez sur n'importe quel équipement pour voir sa page de détail. Elle met d'abord ce qui sert, et la configuration en dernier :
 
-- **Usage** : l'en-tête donne le type et la pièce (« Thermostat · Salon »), puis viennent les contrôles adaptés au type (valeur, consigne, mode, boutons), la commande temporisée quand elle est réglée, les recharges d'une voiture ou d'une borne, et le **graphique d'historique**, ouvert sur la série principale des dernières 24 heures (température d'un thermostat, puissance d'une borne, position d'un volet, batterie d'une voiture). Les réglages fins restent repliés : les **Autres réglages** d'un thermostat (ouverts ou fermés, mémorisé par équipement), les **Détails de la borne**. Le graphique permet toujours de choisir une autre série ou une autre durée.
+- **Usage** : l'en-tête donne le type et la pièce (« Thermostat, Salon »), puis viennent les contrôles adaptés au type (valeur, consigne, mode, boutons), la commande temporisée quand elle est réglée, les recharges d'une voiture ou d'une borne, et le **graphique d'historique**, ouvert sur la série principale des dernières 24 heures (température d'un thermostat, puissance d'une borne, position d'un volet, puissance d'une batterie domestique, batterie d'une voiture). Les réglages fins restent repliés : les **Autres réglages** d'un thermostat (ouverts ou fermés, mémorisé par équipement), les **Détails de la borne**. Le graphique permet toujours de choisir une autre série ou une autre durée.
 - **Énergie** : sur un compteur ou un équipement mesuré, une seule carte avec les cumuls d'énergie et les mesures électriques en direct.
 - **Configuration** (administrateurs) : une carte en bas de page. Chaque réglage y est une ligne repliée qui dit où il en est (« Commande temporisée · Désactivée ») : confirmation avant action, suivi du résultat des ordres, accès partagés, commande temporisée, inversion du sens, déjà compté par, pilotage énergie, actions du bouton, puis les appareils, l'historique et les liaisons. Un **?** à côté d'un réglage l'explique. **Supprimer l'équipement** est au pied de cette carte ; **Modifier** reste dans l'en-tête.
 
@@ -489,7 +532,7 @@ Le contact d'un portail prouve en général qu'il est fermé et ne fait que sugg
 Pour deux sortes d'ordres, Sowel lit ce que l'appareil rapporte ensuite pour savoir si l'ordre a
 fait bouger quelque chose, et l'écrit en une ligne sous le nom de la tuile (bureau, téléphone et
 tuile temporisée) et sur la page de l'équipement. C'est actif par défaut sur un **portail** et une
-**porte**, inactif sur un volet ou un store ; un admin le règle équipement par équipement sur la
+**porte**, inactif sur un volet, une fenêtre ou un store ; un admin le règle équipement par équipement sur la
 page de l'équipement (« Suivre le résultat des ordres »).
 
 - **Une impulsion de portail** — un ordre de valeur `pulse` sur un portail — quand l'état du

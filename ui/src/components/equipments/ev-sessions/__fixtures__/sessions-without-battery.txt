@@ -1,0 +1,162 @@
+<div class="card p-4 mb-6 flex flex-col gap-4">
+<div class="flex items-center justify-between gap-2">
+<h3 class="text-body font-semibold text-text">Home charging</h3>
+<div class="flex items-center gap-0.5">
+<button type="button" class="w-9 h-11 flex items-center justify-center rounded-sm text-text-secondary hover:bg-border-light disabled:text-text-tertiary disabled:hover:bg-transparent disabled:cursor-default cursor-pointer" aria-label="Previous month">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left" aria-hidden="true">
+<path d="m15 18-6-6 6-6">
+</path>
+</svg>
+</button>
+<span class="text-small text-text-secondary min-w-[110px] text-center">June 2026</span>
+<button type="button" class="w-9 h-11 flex items-center justify-center rounded-sm text-text-secondary hover:bg-border-light disabled:text-text-tertiary disabled:hover:bg-transparent disabled:cursor-default cursor-pointer" disabled="" aria-label="Next month">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+</div>
+</div>
+<div class="flex items-end justify-between gap-3">
+<div class="flex flex-col">
+<span class="text-display font-semibold text-text tabular-nums">€0.57</span>
+<span class="text-small text-text-tertiary">added to the bill</span>
+</div>
+<div class="flex flex-col items-end">
+<span class="text-title font-semibold text-text tabular-nums">10&nbsp;kWh</span>
+<span class="text-small text-text-tertiary">1 session</span>
+</div>
+</div>
+<div class="flex flex-col gap-2.5">
+<div role="img" aria-label="Split: 2&nbsp;kWh off-peak, 1&nbsp;kWh peak, 7&nbsp;kWh solar" class="flex h-3.5 rounded-full overflow-hidden bg-border-light gap-[2px]">
+<div class="bg-energy-hc" style="width: 20%;">
+</div>
+<div class="bg-energy-hp" style="width: 10%;">
+</div>
+<div class="bg-solar-auto" style="width: 70%;">
+</div>
+</div>
+<div class="flex flex-col gap-1.5 text-small">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm shrink-0 bg-energy-hc">
+</span>
+<span class="flex-1 text-text">Grid, off-peak</span>
+<span class="text-text-secondary tabular-nums">2&nbsp;kWh</span>
+<span class="w-16 text-right text-text tabular-nums">€0.32</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm shrink-0 bg-energy-hp">
+</span>
+<span class="flex-1 text-text">Grid, peak</span>
+<span class="text-text-secondary tabular-nums">1&nbsp;kWh</span>
+<span class="w-16 text-right text-text tabular-nums">€0.25</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm shrink-0 bg-solar-auto">
+</span>
+<span class="flex-1 text-text">Solar</span>
+<span class="text-text-secondary tabular-nums">7&nbsp;kWh</span>
+<span class="w-16 text-right text-success">free</span>
+</div>
+</div>
+<p class="text-caption text-text-tertiary pt-1">Cost per 100 km: not enough data yet (one home charge of at least 10 % is needed).</p>
+</div>
+<div class="flex flex-col border-t border-border-light">
+<div class="flex flex-col gap-1.5 py-2.5 border-b border-border-light">
+<div class="flex justify-between gap-3">
+<span class="text-body font-medium text-text">Jun 18 <span class="font-normal text-text-tertiary">
+<span class="whitespace-nowrap">08:00 PM →</span> <span class="whitespace-nowrap">11:00 PM</span>
+</span>
+</span>
+<span class="text-body font-semibold text-text tabular-nums whitespace-nowrap">€0.57</span>
+</div>
+<div class="flex items-center gap-2.5">
+<div class="flex-1">
+<div aria-hidden="true" class="flex h-1.5 rounded-full overflow-hidden bg-border-light gap-[2px]">
+<div class="bg-energy-hc" style="width: 20%;">
+</div>
+<div class="bg-energy-hp" style="width: 10%;">
+</div>
+<div class="bg-solar-auto" style="width: 70%;">
+</div>
+</div>
+</div>
+<span class="text-caption text-text-secondary tabular-nums whitespace-nowrap">10&nbsp;kWh</span>
+</div>
+</div>
+</div>
+</div>
+<div class="card p-4 mb-6 flex flex-col gap-3">
+<div class="flex items-center justify-between gap-2">
+<h3 class="text-body font-semibold text-text">Charging sessions</h3>
+<div class="flex items-center gap-0.5">
+<button type="button" class="w-9 h-11 flex items-center justify-center rounded-sm text-text-secondary hover:bg-border-light disabled:text-text-tertiary disabled:hover:bg-transparent disabled:cursor-default cursor-pointer" aria-label="Previous month">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left" aria-hidden="true">
+<path d="m15 18-6-6 6-6">
+</path>
+</svg>
+</button>
+<span class="text-small text-text-secondary min-w-[110px] text-center">June 2026</span>
+<button type="button" class="w-9 h-11 flex items-center justify-center rounded-sm text-text-secondary hover:bg-border-light disabled:text-text-tertiary disabled:hover:bg-transparent disabled:cursor-default cursor-pointer" disabled="" aria-label="Next month">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+</div>
+</div>
+<div class="flex flex-col border-t border-border-light">
+<div class="flex flex-col gap-1.5 py-2.5 border-b border-border-light">
+<button type="button" class="flex flex-col gap-1.5 text-left cursor-pointer rounded-sm hover:bg-border-light/50 -mx-1 px-1" aria-label="Attribute the session of Jun 18">
+<div class="flex justify-between gap-3 w-full">
+<span class="text-body font-medium text-text">Jun 18 <span class="font-normal text-text-tertiary">
+<span class="whitespace-nowrap">08:00 PM →</span> <span class="whitespace-nowrap">11:00 PM</span>
+</span>
+</span>
+<span class="text-body font-semibold text-text tabular-nums whitespace-nowrap">€0.57</span>
+</div>
+<div class="flex items-center justify-between gap-2 w-full">
+<div class="flex items-center gap-2 min-w-0">
+<span class="text-caption font-medium px-2.5 py-0.5 rounded-full whitespace-nowrap bg-border-light text-text-secondary">Identifying…</span>
+<span class="text-caption text-text-tertiary">70% solar</span>
+</div>
+<span class="text-caption text-text-secondary tabular-nums whitespace-nowrap">10&nbsp;kWh</span>
+</div>
+</button>
+</div>
+</div>
+</div>
+<div class="sm:hidden self-center w-10 h-1 rounded-full bg-border" aria-hidden="true">
+</div>
+<div class="flex items-start gap-2">
+<div class="flex flex-col gap-1 flex-1">
+<h3 class="text-lead font-semibold text-text">Session of Jun 18</h3>
+<span class="text-small text-text-secondary">
+<span class="whitespace-nowrap">08:00 PM →</span> <span class="whitespace-nowrap">11:00 PM</span>&nbsp;– <span class="tabular-nums">10&nbsp;kWh</span>&nbsp;– <span class="tabular-nums">€0.57</span>&nbsp;– of which 7&nbsp;kWh solar</span>
+</div>
+<button type="button" class="w-11 h-11 -mt-2 -mr-2 flex items-center justify-center rounded-sm text-text-secondary hover:bg-border-light cursor-pointer" aria-label="Close">
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true">
+<path d="M18 6 6 18">
+</path>
+<path d="m6 6 12 12">
+</path>
+</svg>
+</button>
+</div>
+<fieldset class="flex flex-col gap-1">
+<legend class="text-small text-text-tertiary pb-1.5">Which car charged?</legend>
+<label class="flex items-center gap-3 min-h-[48px] px-3 rounded-md cursor-pointer border border-border">
+<input class="w-[18px] h-[18px]" type="radio" value="other" name="ev-session-vehicle">
+<span class="flex-1 text-body text-text ">Other vehicle</span>
+<span class="text-caption text-text-tertiary text-right">a guest, counted for no car</span>
+</label>
+<label class="flex items-center gap-3 min-h-[48px] px-3 rounded-md cursor-pointer border border-border">
+<input class="w-[18px] h-[18px]" type="radio" value="todo" name="ev-session-vehicle">
+<span class="flex-1 text-body text-text ">Attribute later</span>
+</label>
+</fieldset>
+<span class="text-caption text-text-tertiary">Your choice is final: Sowel will not change this session again.</span>
+<div class="flex gap-2">
+<button type="button" class="inline-flex items-center justify-center gap-1.5 text-small rounded-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default min-h-10 sm:min-h-9 px-4 py-1 font-medium text-text bg-surface border border-border hover:bg-border-light flex-1">Cancel</button>
+<button type="button" disabled="" class="inline-flex items-center justify-center gap-1.5 text-small rounded-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default min-h-10 sm:min-h-9 px-4 py-1 font-medium text-white bg-primary-fill hover:bg-primary-fill-hover flex-1">Save</button>
+</div>

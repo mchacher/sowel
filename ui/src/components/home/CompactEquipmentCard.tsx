@@ -16,7 +16,7 @@ import { useEquipmentState, formatValue } from "../equipments/useEquipmentState"
 import { SensorValues } from "../equipments/SensorValues";
 import { LightControl } from "../equipments/LightControl";
 import { SolarControl } from "../equipments/SolarControl";
-import { findMainOnOffOrder } from "../equipments/bindingUtils";
+import { findDataByCategory, findMainOnOffOrder } from "../equipments/bindingUtils";
 import { ShutterControl, ShutterStatePill } from "../equipments/ShutterControl";
 import { ThermostatCard, ThermostatInsideTemp } from "../equipments/ThermostatCard";
 import { GateControl, GateStateBadge } from "../equipments/GateControl";
@@ -54,6 +54,8 @@ import {
   cycleRemaining,
 } from "../../lib/appliance";
 import { formatRelative } from "../../lib/format-relative";
+import { homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import type { DataBindingWithValue } from "../../types";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
@@ -109,6 +111,7 @@ export function CompactEquipmentCard({
   const isCamera = equipment.type === "camera";
   const isVmc = equipment.type === "vmc";
   const isUps = equipment.type === "ups";
+  const isHomeBattery = equipment.type === "home_battery";
   const isEvCharger = equipment.type === "ev_charger";
   const isElectricVehicle = equipment.type === "electric_vehicle";
 
@@ -134,6 +137,7 @@ export function CompactEquipmentCard({
     isCamera ||
     isVmc ||
     isUps ||
+    isHomeBattery ||
     isEvCharger ||
     isElectricVehicle;
 
@@ -307,6 +311,9 @@ export function CompactEquipmentCard({
       {/* UPS compact (spec 156) — the state, then how much runway is left.
        * Those two answer the only question a glance at a zone asks of a UPS. */}
       {isUps && <CompactUps equipment={equipment} />}
+
+      {/* Home battery compact (spec 258): what it does and how fast, then its level. */}
+      {isHomeBattery && <CompactHomeBattery equipment={equipment} />}
 
       {/* Camera compact — snapshot thumbnail, blob-fetched (an <img src>
        * can't carry the Authorization header the media-proxy route needs). */}
@@ -653,8 +660,12 @@ function CompactEnergyValues({ equipment }: { equipment: EquipmentWithDetails })
 
 function CompactMediaPlayer({ equipment }: { equipment: EquipmentWithDetails }) {
   const { t } = useTranslation();
-  const powerBinding = equipment.dataBindings.find((b) => b.alias === "power");
-  const sourceBinding = equipment.dataBindings.find((b) => b.alias === "input_source");
+  const powerBinding = mediaPlayerOnBinding(equipment.dataBindings);
+  const sourceBinding = findDataByCategory(
+    equipment.dataBindings,
+    ["media_input"],
+    ["input_source"],
+  );
 
   const isOn = powerBinding?.value === true;
   const source = typeof sourceBinding?.value === "string" ? sourceBinding.value : null;
@@ -825,6 +836,31 @@ function CompactUps({ equipment }: { equipment: EquipmentWithDetails }) {
       >
         <Timer size={10} />
         {runtimeLabel}
+      </span>
+    ),
+  ].filter(Boolean);
+  return <RowReadings>{items}</RowReadings>;
+}
+
+function CompactHomeBattery({ equipment }: { equipment: EquipmentWithDetails }) {
+  const { t } = useTranslation();
+  const battery = readHomeBattery(equipment, useStalenessClock());
+  const words = homeBatteryWords(battery, t);
+  const items = [
+    <span key="state" className="text-small text-text-secondary">
+      {words.state}
+      {words.power && (
+        <span className="ml-1 font-semibold text-text tabular-nums">{words.power}</span>
+      )}
+      {words.outdated && (
+        <span className="ml-1 text-micro text-text-tertiary">
+          {formatRelative(battery.reportedAt, t)}
+        </span>
+      )}
+    </span>,
+    words.level && (
+      <span key="level" className="text-micro text-text-secondary tabular-nums">
+        {words.level}
       </span>
     ),
   ].filter(Boolean);

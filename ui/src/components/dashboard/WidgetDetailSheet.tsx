@@ -34,9 +34,9 @@ import { PilotWireModes } from "../equipments/HeaterControl";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
 import { isRunning } from "../equipments/equipment-running";
 import { isHeaterRunning, resolveHeaterState, zoneHeaterModes } from "../../lib/heater-contract";
+import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
 import { VmcControl } from "../equipments/VmcControl";
 import { EvChargerControl } from "../equipments/EvChargerControl";
-import { ElectricVehicleControl } from "../equipments/ElectricVehicleControl";
 import { allSupportStop } from "../../lib/binding-utils";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
@@ -66,6 +66,7 @@ import {
   GateWidgetIcon,
   SlidingGateIcon,
   GarageDoorIcon,
+  WindowIcon,
   PoolCoverIcon,
 } from "./WidgetIcons";
 import { CUSTOM_ICON_REGISTRY, customIconProps, shutterLevel } from "./widget-icons";
@@ -86,7 +87,8 @@ import { applianceShownState } from "../../lib/appliance";
 import { ForecastDetailContent } from "./ForecastDetailContent";
 import { RainDetailContent } from "./RainGauge";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
-import { doorWordPill } from "../equipments/door-pill";
+import { doorWordPill, isDoorLike } from "../equipments/door-pill";
+import { windowsSummary } from "./windows-summary";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
@@ -115,6 +117,20 @@ const ElectricalMeteringPanel = lazy(() =>
 const EnergyDataPanel = lazy(() =>
   importWithReload(() => import("../equipments/EnergyDataPanel")).then((m) => ({
     default: m.EnergyDataPanel,
+  })),
+);
+
+// Fetched when a car opens.
+const ElectricVehicleControl = lazy(() =>
+  importWithReload(() => import("../equipments/ElectricVehicleControl")).then((m) => ({
+    default: m.ElectricVehicleControl,
+  })),
+);
+
+// Spec 256: fetched when a media player opens.
+const MediaPlayerSheet = lazy(() =>
+  importWithReload(() => import("../equipments/MediaPlayerSheet")).then((m) => ({
+    default: m.MediaPlayerSheet,
   })),
 );
 
@@ -246,7 +262,9 @@ export function EquipmentDetailSheet({
                 ? shutterIsOpen
                 : isAppliance
                   ? applianceShownState(equipment.dataBindings) === "running"
-                  : isOn,
+                  : equipment.type === "media_player"
+                    ? mediaPlayerOnBinding(equipment.dataBindings)?.value === true
+                    : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
         }),
@@ -287,7 +305,7 @@ export function EquipmentDetailSheet({
     );
   }
 
-  if (isShutter || isAwning || equipment.type === "door" || equipment.type === "pool_cover") {
+  if (isShutter || isAwning || isDoorLike(equipment.type) || equipment.type === "pool_cover") {
     return (
       <BottomSheet
         open
@@ -412,7 +430,13 @@ export function EquipmentDetailSheet({
         aside={aside}
       >
         <div className="p-4">
-          <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          <Suspense
+            fallback={
+              <Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />
+            }
+          >
+            <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          </Suspense>
         </div>
       </BottomSheet>
     );
@@ -467,6 +491,26 @@ export function EquipmentDetailSheet({
             <ApplianceDetails equipment={equipment} />
           </Suspense>
         </div>
+      </BottomSheet>
+    );
+  }
+
+  if (equipment.type === "media_player") {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={aside}
+        tall
+      >
+        <Suspense
+          fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+        >
+          <MediaPlayerSheet equipment={equipment} onExecuteOrder={execOrder} />
+        </Suspense>
       </BottomSheet>
     );
   }
@@ -731,6 +775,7 @@ const WIDGET_FAMILY_TYPES: Record<string, string[]> = {
   lights: ["light_onoff", "light_dimmable", "light_color"],
   shutters: ["shutter"],
   awnings: ["awning"],
+  windows: ["window"],
   heating: ["thermostat", "heater"],
   sensors: ["sensor"],
   water: ["water_valve", "water_heater"],
@@ -811,6 +856,13 @@ export function ZoneDetailSheet({ widget, zone, zoneLabel, equipments, onClose }
           onCommand={handleZoneCommand}
         />
       )}
+      {family === "windows" && (
+        <ZoneWindowsDetail
+          equipments={filteredEquipments}
+          commandLoading={commandLoading}
+          onCommand={handleZoneCommand}
+        />
+      )}
       {family === "heating" && (
         <ZoneHeatingDetail
           equipments={filteredEquipments}
@@ -849,7 +901,7 @@ function ZoneLightsDetail({
     let dimmableCount = 0;
     const brightnessValues: number[] = [];
     for (const eq of equipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.category === "light_state");
+      const stateBinding = eq.dataBindings.find((b) => b.category === "on_off_state");
       if (stateBinding) {
         const val = stateBinding.value;
         if (val === true || val === "ON" || val === 1) on++;
@@ -1120,6 +1172,84 @@ function ZoneAwningsDetail({
 }
 
 // ============================================================
+// Spec 257 — zone windows detail (mobile)
+// ============================================================
+
+function ZoneWindowsDetail({
+  equipments,
+  commandLoading,
+  onCommand,
+}: {
+  equipments: EquipmentWithDetails[];
+  commandLoading: string | null;
+  onCommand: (orderKey: string, value?: unknown) => void;
+}) {
+  const { t } = useTranslation();
+
+  const {
+    open: openCount,
+    total,
+    labelKey,
+  } = useMemo(() => windowsSummary(equipments), [equipments]);
+  const hasStop = useMemo(() => allSupportStop(equipments), [equipments]);
+
+  if (total === 0) return null;
+
+  const stateText = labelKey ? t(labelKey) : `${openCount}/${total}`;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex justify-center">
+        <WindowIcon open={openCount > 0} />
+      </div>
+
+      <div className="text-center text-body font-medium text-text">{stateText}</div>
+
+      <div className="flex gap-3">
+        <button
+          onClick={() => onCommand("allWindowsOpen")}
+          disabled={commandLoading !== null}
+          className="flex-1 h-12 flex items-center justify-center rounded-sm border border-border bg-surface text-text-secondary hover:bg-border-light transition-colors cursor-pointer active:scale-[0.97]"
+          title={t("zones.commands.allWindowsOpen")}
+        >
+          {commandLoading === "allWindowsOpen" ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <ChevronUp size={20} strokeWidth={2} />
+          )}
+        </button>
+        {hasStop && (
+          <button
+            onClick={() => onCommand("allWindowsStop")}
+            disabled={commandLoading !== null}
+            className="flex-1 h-12 flex items-center justify-center rounded-sm border border-border bg-surface text-text-secondary hover:bg-border-light transition-colors cursor-pointer active:scale-[0.97]"
+            title={t("zones.commands.allWindowsStop")}
+          >
+            {commandLoading === "allWindowsStop" ? (
+              <Loader2 size={18} className="animate-spin" />
+            ) : (
+              <Square size={14} strokeWidth={2.5} />
+            )}
+          </button>
+        )}
+        <button
+          onClick={() => onCommand("allWindowsClose")}
+          disabled={commandLoading !== null}
+          className="flex-1 h-12 flex items-center justify-center rounded-sm border border-border bg-surface text-text-secondary hover:bg-border-light transition-colors cursor-pointer active:scale-[0.97]"
+          title={t("zones.commands.allWindowsClose")}
+        >
+          {commandLoading === "allWindowsClose" ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <ChevronDown size={20} strokeWidth={2} />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
 // Zone heating detail (mobile)
 // ============================================================
 
@@ -1367,7 +1497,7 @@ function LightDetailContent({
   const slider = useSliderOverride();
 
   const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "light_state",
+    (db) => db.alias === "state" || db.category === "on_off_state",
   );
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
@@ -1384,7 +1514,7 @@ function LightDetailContent({
 
   // Category-first resolver — see spec 110.
   const toggleBinding =
-    findOrderByCategory(equipment.orderBindings, ["light_toggle", "toggle_power"], ["state"]) ??
+    findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]) ??
     equipment.orderBindings.find(
       (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
     );
@@ -1486,7 +1616,9 @@ function ShutterDetailContent({
 
   const isAwning = equipment.type === "awning";
   // Spec 190 — a door: garage-door picto, its word pill, the door wording.
-  const isDoor = equipment.type === "door";
+  // Spec 257 — a window too, with its own picto.
+  const isWindow = equipment.type === "window";
+  const isDoor = isDoorLike(equipment.type);
   const doorPill = doorWordPill(equipment);
   const doorOpen = isDoor && isDoorOpenForCount(doorState(equipment.dataBindings));
 
@@ -1556,6 +1688,8 @@ function ShutterDetailContent({
           <PoolCoverIcon position={position} />
         ) : isAwning ? (
           <AwningWidgetIcon deployed={position !== null && position > 0} />
+        ) : isWindow ? (
+          <WindowIcon open={doorOpen} />
         ) : isDoor ? (
           <GarageDoorIcon open={doorOpen} />
         ) : (
@@ -1716,13 +1850,11 @@ function HeaterDetailContent({
   const state = resolveHeaterState(equipment.dataBindings, equipment.orderBindings);
   const isComfort = isHeaterRunning(state);
 
-  // Category-first resolver (spec 110). Heater toggle is `toggle_power` /
-  // `light_toggle` depending on the underlying device. We keep the
-  // type-must-be-toggleable filter so the button is hidden (not just
+  // Category-first resolver (spec 110). We keep the type-must-be-toggleable filter so the button is hidden (not just
   // disabled) when the binding is a non-togglable type.
   const toggleBindingRaw = findOrderByCategory(
     equipment.orderBindings,
-    ["toggle_power", "light_toggle"],
+    ["toggle_power"],
     ["state"],
   );
   const toggleBinding =

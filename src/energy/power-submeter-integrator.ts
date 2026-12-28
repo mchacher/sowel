@@ -4,6 +4,7 @@ import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import type { InfluxClient } from "../core/influx-client.js";
+import { parseReadingTime } from "../shared/reading-freshness.js";
 import { derivesEnergyFromPower, NON_SUBMETER_TYPES } from "../equipments/metering.js";
 
 /**
@@ -37,6 +38,12 @@ import { derivesEnergyFromPower, NON_SUBMETER_TYPES } from "../equipments/meteri
  */
 
 const STALE_THRESHOLD_S = 600; // 10 minutes
+/**
+ * How long a steady load is carried on its last report. A Zigbee clamp may
+ * report only on change, with a heartbeat of up to an hour; past that the clamp
+ * is silent, and its last watts are no longer a consumption (#1621).
+ */
+const MAX_CARRY_MS = 65 * 60_000;
 const FLUSH_INTERVAL_MS = 60_000; // 1 minute
 const MIN_WRITE_WH = 0.001; // skip writing absurdly small deltas
 
@@ -147,7 +154,8 @@ export class PowerSubmeterIntegrator {
   /**
    * For every power-only submeter, look at the equipment's current `power`
    * binding value and integrate from the last sample to "now". This keeps
-   * the energy counter moving when the device only reports on change.
+   * the energy counter moving when the device only reports on change, for
+   * `MAX_CARRY_MS` at most after its last report.
    */
   private catchUpFromBindings(): void {
     // Any equipment except the house/production meters (#523); isPowerOnlySubmeter
@@ -162,6 +170,8 @@ export class PowerSubmeterIntegrator {
       if (!powerBinding) continue;
       const value = powerBinding.value;
       if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      const reportedAt = parseReadingTime(powerBinding.lastUpdated);
+      if (reportedAt !== null && this.now() - reportedAt > MAX_CARRY_MS) continue;
       this.handleEvent(eq.id, "power", value);
     }
   }

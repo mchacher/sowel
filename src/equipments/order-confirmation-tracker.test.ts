@@ -115,6 +115,7 @@ describe("OrderConfirmationTracker", () => {
       status: deviceStatus[id] ?? "online",
       integrationId: "int-1",
     }),
+    getDeviceDataValue: () => null,
   } as unknown as DeviceManager;
 
   let pollingIntervalMs: number | null = null;
@@ -893,6 +894,7 @@ describe("OrderConfirmationTracker — submetered thermostat (issue #901)", () =
   let emitted: EngineEvent[];
   /** What the Panasonic device itself publishes under `power`, or null. */
   let devicePower: boolean | null;
+  let connected: boolean;
   /** Bindings of the equipment: the clamp wattage, plus optionally the device state. */
   let bindings: Record<string, unknown>[];
 
@@ -919,7 +921,7 @@ describe("OrderConfirmationTracker — submetered thermostat (issue #901)", () =
   const integrationRegistry = {
     noteUnreachable: () => {},
     getById: () => ({
-      getStatus: () => "connected",
+      getStatus: () => (connected ? "connected" : "disconnected"),
       // The real plugin polls every 300 s, so the watchdog is 600 s.
       getPollingInfo: () => ({ lastPollAt: "2026-09-04T00:00:00Z", intervalMs: 300_000 }),
     }),
@@ -961,6 +963,7 @@ describe("OrderConfirmationTracker — submetered thermostat (issue #901)", () =
     eventBus = new EventBus(logger);
     emitted = [];
     devicePower = false;
+    connected = true;
     bindings = [{ alias: "power", value: 646, type: "number", deviceId: "dev-clamp" }];
     eventBus.on((event) => {
       emitted.push(event);
@@ -1010,6 +1013,30 @@ describe("OrderConfirmationTracker — submetered thermostat (issue #901)", () =
     expect(alarmsRaised().length).toBe(0);
   });
 
+  it("confirms an order held while the integration was away, not against the watts", () => {
+    connected = false;
+    eventBus.emit({
+      type: "equipment.order.failed",
+      equipmentId: "eq-pac",
+      orderAlias: "power",
+      value: true,
+      error: "not connected",
+    } as EngineEvent);
+    connected = true;
+    eventBus.emit({ type: "system.integration.connected", integrationId: "panasonic_cc" });
+    eventBus.emit({
+      type: "equipment.order.executed",
+      equipmentId: "eq-pac",
+      orderAlias: "power",
+      value: true,
+      source: { kind: "external", channel: RETRY_CHANNEL },
+    } as EngineEvent);
+    emitDevicePower(true);
+    vi.advanceTimersByTime(601_000);
+
+    expect(alarmsRaised().length).toBe(0);
+  });
+
   it("prefers a binding on the ordered device over one on another device", () => {
     bindings = [
       { alias: "power", value: 646, type: "number", deviceId: "dev-clamp" },
@@ -1024,5 +1051,220 @@ describe("OrderConfirmationTracker — submetered thermostat (issue #901)", () =
 
     expect(unconfirmedEvents().length).toBe(0);
     expect(alarmsRaised().length).toBe(0);
+  });
+});
+
+describe("OrderConfirmationTracker — media player (spec 256)", () => {
+  let eventBus: EventBus;
+  let tracker: OrderConfirmationTracker;
+  let emitted: EngineEvent[];
+  let deviceStatus: "online" | "offline";
+  let integrationStatus: "connected" | "disconnected";
+  let executed: [string, unknown][];
+  /** Whether the TV says it is on, under its key `onoff`. */
+  let tvPower: boolean;
+  /** The device whose watts are bound as `power`: a plug, or the TV itself. */
+  let wattsFrom: "plug" | "tv";
+  /** The key of the TV's on/off order. */
+  let orderKey: string;
+
+  const equipmentManager = {
+    getById: (id: string) => ({ id, name: "TV", type: "media_player" }),
+    getDataBindingsWithValues: () => [
+      { alias: "state", key: "onoff", value: tvPower, type: "boolean", deviceId: "tv" },
+      { alias: "power", value: 80, type: "number", deviceId: wattsFrom },
+      { alias: "volume", value: 10, type: "number", deviceId: "tv" },
+    ],
+    getOrderBindingsWithDetails: () => [
+      { alias: "state", key: orderKey, category: "toggle_power", deviceId: "tv" },
+      { alias: "volume", key: "volume", category: "set_volume", deviceId: "tv" },
+      { alias: "key", key: "key", category: "media_key", deviceId: "tv" },
+    ],
+    executeOrder: async (_id: string, alias: string, value: unknown) => {
+      executed.push([alias, value]);
+      return { success: true };
+    },
+  } as unknown as EquipmentManager;
+
+  const deviceManager = {
+    getById: (id: string) => ({
+      id,
+      status: deviceStatus,
+      integrationId: "int-1",
+      sourceDeviceId: id,
+    }),
+    getDeviceDataValue: (_integration: string, id: string, key: string) =>
+      id === "tv" && key === "onoff" ? tvPower : null,
+  } as unknown as DeviceManager;
+
+  const integrationRegistry = {
+    noteUnreachable: () => {},
+    getById: () => ({ getStatus: () => integrationStatus, getPollingInfo: () => null }),
+  } as unknown as IntegrationRegistry;
+
+  const order = (type: "executed" | "failed", orderAlias: string, value: unknown) =>
+    eventBus.emit({
+      type: `equipment.order.${type}`,
+      equipmentId: "eq-tv",
+      orderAlias,
+      value,
+      error: "not connected",
+    } as EngineEvent);
+  const comeBack = () => {
+    integrationStatus = "connected";
+    eventBus.emit({ type: "system.integration.connected", integrationId: "int-1" });
+    deviceStatus = "online";
+    eventBus.emit({
+      type: "device.status_changed",
+      deviceId: "tv",
+      deviceName: "TV",
+      status: "online",
+    });
+  };
+  /** What `executeOrder` emits once the tracker's own replay has left. */
+  const replayed = (orderAlias: string, value: unknown) =>
+    eventBus.emit({
+      type: "equipment.order.executed",
+      equipmentId: "eq-tv",
+      orderAlias,
+      value,
+      source: { kind: "external", channel: RETRY_CHANNEL },
+    } as EngineEvent);
+  const alarms = () => emitted.filter((e) => e.type === "system.alarm.raised");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    eventBus = new EventBus(logger);
+    emitted = [];
+    executed = [];
+    deviceStatus = "online";
+    integrationStatus = "connected";
+    tvPower = false;
+    wattsFrom = "plug";
+    orderKey = "onoff";
+    eventBus.on((event) => {
+      emitted.push(event);
+    });
+    tracker = new OrderConfirmationTracker(
+      eventBus,
+      equipmentManager,
+      deviceManager,
+      integrationRegistry,
+      logger,
+    );
+    tracker.init();
+  });
+
+  afterEach(() => {
+    tracker.destroy();
+    vi.useRealTimers();
+  });
+
+  it("never follows a key", () => {
+    order("executed", "key", "digit_5");
+    vi.advanceTimersByTime(120_000);
+    expect(alarms()).toHaveLength(0);
+  });
+
+  it("sends neither a key nor a volume again when the integration connects, only power", () => {
+    integrationStatus = "disconnected";
+    order("failed", "key", "digit_5");
+    order("failed", "volume", 15);
+    order("failed", "state", true);
+    vi.advanceTimersByTime(5_000);
+    comeBack();
+    expect(executed).toEqual([["state", true]]);
+  });
+
+  it("sends neither a key nor a volume again when the TV comes back, only power", () => {
+    deviceStatus = "offline";
+    order("executed", "key", "digit_5");
+    order("executed", "volume", 15);
+    order("executed", "state", true);
+    vi.advanceTimersByTime(600_000);
+    comeBack();
+    expect(executed).toEqual([["state", true]]);
+  });
+
+  it("still confirms a volume, and alarms when it never shows", () => {
+    order("executed", "volume", 15);
+    eventBus.emit({
+      type: "equipment.data.changed",
+      equipmentId: "eq-tv",
+      alias: "volume",
+      value: 15,
+      previous: 10,
+    });
+    vi.advanceTimersByTime(120_000);
+    expect(alarms()).toHaveLength(0);
+
+    order("executed", "volume", 20);
+    vi.advanceTimersByTime(120_000);
+    expect(alarms()).toHaveLength(1);
+  });
+
+  /** The TV reporting whether it is on. */
+  const report = (value: boolean) => {
+    tvPower = value;
+    eventBus.emit({
+      type: "equipment.data.changed",
+      equipmentId: "eq-tv",
+      alias: "state",
+      value,
+      previous: !value,
+    });
+  };
+
+  describe.each([
+    ["onoff", "plug"],
+    ["onoff", "tv"],
+    ["switch", "plug"],
+    ["switch", "tv"],
+  ] as const)("order key `%s`, watts from the %s", (key, source) => {
+    beforeEach(() => {
+      orderKey = key;
+      wattsFrom = source;
+    });
+
+    it("confirms power from the TV's on/off state, and alarms without it", () => {
+      for (const value of [true, false]) {
+        order("executed", "state", value);
+        report(value);
+        vi.advanceTimersByTime(120_000);
+        expect(alarms()).toHaveLength(0);
+      }
+      order("executed", "state", true);
+      vi.advanceTimersByTime(120_000);
+      expect(alarms()).toHaveLength(1);
+    });
+
+    it("sends power again when the TV comes back", () => {
+      deviceStatus = "offline";
+      order("executed", "state", true);
+      vi.advanceTimersByTime(600_000);
+      comeBack();
+      expect(executed).toEqual([["state", true]]);
+    });
+
+    it("confirms a held power order once replayed", async () => {
+      integrationStatus = "disconnected";
+      order("failed", "state", true);
+      vi.advanceTimersByTime(5_000);
+      comeBack();
+      expect(executed).toEqual([["state", true]]);
+      replayed("state", true);
+      report(true);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(alarms()).toHaveLength(0);
+    });
+
+    it("alarms on a held power order while the integration stays away", () => {
+      integrationStatus = "disconnected";
+      order("failed", "state", true);
+      vi.advanceTimersByTime(120_000);
+      expect(alarms()).toHaveLength(1);
+      report(true);
+      expect(emitted.filter((e) => e.type === "system.alarm.resolved")).toHaveLength(1);
+    });
   });
 });

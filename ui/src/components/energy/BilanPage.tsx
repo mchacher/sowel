@@ -1,10 +1,13 @@
+import "../../i18n/energy";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { getEnergyBilan } from "../../api";
 import { formatNumber } from "../../lib/format";
 import { localDateStr } from "../../lib/local-date";
+import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
 import { dateLocale } from "../../lib/locale";
+import { formatDateLabel } from "../../lib/period-label";
 import { useEnergy } from "../../store/useEnergy";
 import type { BilanPeriod, BilanUsageRow, EnergyBilanResponse } from "../../types";
 import { BilanChart } from "./BilanChart";
@@ -22,6 +25,7 @@ import {
   showArbiterTile,
   type EnergyPart,
 } from "./bilan-format";
+import { statedWh } from "./battery-figures";
 import { EnergyMobileNav } from "./EnergyMobileNav";
 import { formatEur, formatWh } from "./format";
 import { PeriodSelector } from "./PeriodSelector";
@@ -38,6 +42,7 @@ const AVOIDED_COLOR = "var(--color-solar-auto)";
 const PART_COLOR: Record<EnergyPart["key"], string> = {
   hp: PAID_COLOR,
   hc: HC_COLOR,
+  battery: HOME_BATTERY_COLOR,
   solar: AVOIDED_COLOR,
 };
 
@@ -55,6 +60,7 @@ function Swatch({ color }: { color: string }) {
 function SplitBar({
   paid,
   avoided,
+  avoidedColor,
   max,
   className,
   track = "bg-border-light",
@@ -62,6 +68,7 @@ function SplitBar({
 }: {
   paid: number;
   avoided: number;
+  avoidedColor: string;
   max: number;
   className: string;
   /** The background of the part that is neither paid nor avoided. */
@@ -77,7 +84,7 @@ function SplitBar({
       className={`flex overflow-hidden ${track} ${className}`}
     >
       <div style={{ width: pct(paid), backgroundColor: PAID_COLOR }} />
-      <div style={{ width: pct(avoided), backgroundColor: AVOIDED_COLOR }} />
+      <div style={{ width: pct(avoided), backgroundColor: avoidedColor }} />
     </div>
   );
 }
@@ -150,7 +157,7 @@ export function BilanPage() {
           aria-busy={loading}
         >
           <BillCard data={data} date={date} today={today} locale={locale} />
-          <Tiles data={data} locale={locale} />
+          <Tiles data={data} running={data.period === "day" && date === today} locale={locale} />
           <section className="card p-4 sm:p-6 flex flex-col gap-4">
             <h2 className="text-lead font-semibold text-text">
               {t(`energy.bilan.chart.${data.period}`)}
@@ -160,6 +167,7 @@ export function BilanPage() {
               period={data.period}
               showAvoided={data.hasProduction}
               changes={changeMarkers(data.period, data.priceSpans)}
+              label={`${t(`energy.bilan.chart.${data.period}`)}, ${formatDateLabel(date, data.period, locale)}`}
               previousYear={
                 data.period === "year" ? new Date(date + "T12:00:00").getFullYear() - 1 : null
               }
@@ -191,7 +199,7 @@ function BillCard({
   // Spec 207 — the kWh lines, and the average price, which the euro column states.
   const lines = energyLines(data.energy, data.hasProduction, locale, t);
   const price = averagePrice(data.bill.total, data.energy, data.fee, locale, t);
-  const cols = lines.parts.length === 3 ? "grid-cols-3" : "grid-cols-2";
+  const cols = PART_COLS[lines.parts.length];
   const billParts: BarPart[] = [
     {
       key: "hp",
@@ -222,7 +230,11 @@ function BillCard({
           {formatEur(data.bill.total, locale)}
         </span>
         <PartBar parts={billParts} testId="bilan-bill" />
-        <PartGrid parts={billParts} cols={cols} />
+        <PartGrid
+          parts={billParts}
+          // Two amounts keep their two halves on a phone, where the cards stack.
+          cols={lines.parts.length === 4 ? "grid-cols-2 sm:grid-cols-4" : cols}
+        />
         {price && (
           <span className={`${ROW[5]} text-caption text-text-tertiary tabular-nums`}>{price}</span>
         )}
@@ -282,6 +294,12 @@ function BillCard({
   );
 }
 
+/** The columns under the bars: one per part of the kWh, four with sun and battery. */
+const PART_COLS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-[repeat(4,auto)] sm:grid-cols-4",
+};
 /** A column of the bill card: a card of its own on a phone, a subgrid of the card's rows from lg. */
 const COLUMN =
   "max-lg:card p-5 sm:p-7 lg:p-0 flex flex-col gap-2 min-w-0 lg:grid lg:grid-rows-subgrid lg:row-span-7";
@@ -306,16 +324,20 @@ interface BarPart {
   valueClass?: string;
 }
 
-/** The thin bar of a column, each part a share of their sum. */
+/**
+ * The thin bar of a column, each part a share of their sum. Beside a battery's
+ * part, 2 px between them: in dark, violet and off-peak blue are as light.
+ */
 function PartBar({ parts, testId }: { parts: BarPart[]; testId: string }) {
   const max = parts.reduce((s, p) => s + Math.max(0, p.amount), 0);
+  const apart = parts.some((p) => p.key === "battery");
   return (
     <div
       role="img"
       aria-label={parts.map((p) => `${p.label} ${p.value}`).join(", ")}
-      className={`${ROW[3]} mt-1 flex h-3 overflow-hidden rounded-sm bg-border-light`}
+      className={`${ROW[3]} mt-1 flex h-3 overflow-hidden rounded-sm bg-border-light ${apart ? "gap-0.5" : ""}`}
     >
-      {parts.map((p) => (
+      {(apart ? parts.filter((p) => p.amount > 0) : parts).map((p) => (
         <div
           key={p.key}
           data-testid={`${testId}-${p.key}`}
@@ -332,7 +354,8 @@ function PartBar({ parts, testId }: { parts: BarPart[]; testId: string }) {
 /**
  * The parts under the bar. Labels on one row, values on the next: a wrapped
  * label never pushes its value out of line with the others. Both columns use
- * the same column count, so their parts line up.
+ * the same column count, so their parts line up. Four figures take a smaller
+ * type on a phone, where « 9,44 kWh » four times fills the row.
  */
 function PartGrid({ parts, cols }: { parts: BarPart[]; cols: string }) {
   return (
@@ -351,7 +374,7 @@ function PartGrid({ parts, cols }: { parts: BarPart[]; cols: string }) {
         </span>,
         <span
           key={`${p.key}-value`}
-          className={`text-lead font-semibold tabular-nums ${p.valueClass ?? "text-text"}`}
+          className={`${parts.length === 4 ? "text-body sm:text-lead" : "text-lead"} font-semibold tabular-nums ${p.valueClass ?? "text-text"}`}
         >
           {p.value}
         </span>,
@@ -417,14 +440,32 @@ function EnergyColumn({
   );
 }
 
-function Tiles({ data, locale }: { data: EnergyBilanResponse; locale: string }) {
+function Tiles({
+  data,
+  running,
+  locale,
+}: {
+  data: EnergyBilanResponse;
+  /** The period is today, not over. */
+  running: boolean;
+  locale: string;
+}) {
   const { t } = useTranslation();
   const showArbiter = showArbiterTile(data.arbiter);
-  if (!data.hasProduction && !showArbiter) return null;
+  // Spec 258: undefined without a battery. A period where it only charged
+  // from the grid costs more than it saves, and says so.
+  const battery = data.batteryAvoided;
+  const showBattery = battery !== undefined;
+  if (!data.hasProduction && !showArbiter && !showBattery) return null;
+  const boughtWh = statedWh(data.energy.batteryFromGridWh);
+  const three = data.hasProduction && showBattery && showArbiter;
   const arbiter = arbiterTileText(data.arbiter, locale, t);
-  const withoutSolar = formatEur(data.bill.total + data.avoided, locale);
+  const without = `energy.bilan.solar.withoutSolar${showBattery ? "Battery" : ""}`;
+  const withoutSolar = formatEur(data.bill.total + data.avoided + (battery ?? 0), locale);
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-5">
+    <div
+      className={`grid grid-cols-2 gap-3 sm:gap-5 ${three ? "sm:grid-cols-3 max-sm:[&>*:last-child]:col-span-2" : ""}`}
+    >
       {data.hasProduction && (
         <section className="card p-4 sm:px-6 sm:py-5 flex flex-col gap-1 sm:gap-1.5 min-w-0">
           <span className="text-caption sm:text-small font-medium text-text-secondary">
@@ -435,11 +476,39 @@ function Tiles({ data, locale }: { data: EnergyBilanResponse; locale: string }) 
           </span>
           {/* Spec 207 FR4 — the bill without panels; its kWh moved to the kWh column. */}
           <span className="hidden sm:block text-caption text-text-tertiary tabular-nums">
-            {t("energy.bilan.solar.withoutSolar", { amount: withoutSolar })}
+            {t(without, { amount: withoutSolar })}
           </span>
           <span className="sm:hidden text-micro text-text-tertiary tabular-nums">
-            {t("energy.bilan.solar.withoutSolarShort", { amount: withoutSolar })}
+            {t(`${without}Short`, { amount: withoutSolar })}
           </span>
+        </section>
+      )}
+      {showBattery && (
+        <section
+          data-testid="bilan-battery"
+          className="card p-4 sm:px-6 sm:py-5 flex flex-col gap-1 sm:gap-1.5 min-w-0"
+        >
+          <span className="text-caption sm:text-small font-medium text-text-secondary">
+            {t("energy.bilan.battery.title")}
+          </span>
+          <span className="text-title sm:text-display font-semibold text-text tabular-nums">
+            {formatEur(battery, locale)}
+          </span>
+          <span className="text-micro sm:text-caption text-text-tertiary tabular-nums">
+            {t("energy.bilan.battery.caption", {
+              wh: formatWh(data.energy.batteryWh ?? 0, locale),
+            })}
+          </span>
+          {boughtWh !== null && (
+            <span className="text-micro sm:text-caption text-text-tertiary tabular-nums">
+              {t("energy.bilan.battery.bought", { wh: formatWh(boughtWh, locale) })}
+            </span>
+          )}
+          {battery <= -0.005 && (
+            <span className="text-micro sm:text-caption text-text-tertiary">
+              {t(running ? "energy.bilan.battery.later" : "energy.bilan.battery.negative")}
+            </span>
+          )}
         </section>
       )}
       {showArbiter && (
@@ -475,12 +544,37 @@ function usageName(row: BilanUsageRow, t: (k: string) => string): string {
 function UsageCard({ data, locale }: { data: EnergyBilanResponse; locale: string }) {
   const { t } = useTranslation();
   const max = Math.max(...data.usage.map((u) => u.paid + u.avoided), 0);
-  const solar = data.hasProduction;
+  // Spec 258: a usage avoids its share of what the sun and the battery fed.
+  const battery = data.batteryAvoided !== undefined;
+  const own = data.hasProduction || battery;
+  const avoidedColor = data.hasProduction ? AVOIDED_COLOR : HOME_BATTERY_COLOR;
+  const avoidedInk = data.hasProduction ? "text-solar-ink" : "text-text";
+  const avoidedTitle = !battery
+    ? "avoided"
+    : data.hasProduction
+      ? "avoidedSolarBattery"
+      : "batteryAvoided";
   return (
     <section className="card p-4 sm:p-6 flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-lead font-semibold text-text">{t("energy.bilan.usage.title")}</h2>
         <span className="text-caption text-text-tertiary">{t("energy.bilan.usage.sorted")}</span>
+        {battery && (
+          <div className="basis-full flex flex-wrap gap-x-4 gap-y-1 text-caption text-text-secondary">
+            <span className="flex items-center gap-1.5">
+              <Swatch color={PAID_COLOR} />
+              {t("energy.bilan.usage.paid")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Swatch color={avoidedColor} />
+              {t(
+                data.hasProduction
+                  ? "energy.bilan.usage.avoidedTogether"
+                  : "energy.bilan.chart.avoidedBattery",
+              )}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Desktop and tablet: a table. */}
@@ -496,9 +590,9 @@ function UsageCard({ data, locale }: { data: EnergyBilanResponse; locale: string
             <th scope="col" className="py-2 font-semibold text-right w-[12%]">
               {t("energy.bilan.usage.paid")}
             </th>
-            {solar && (
+            {own && (
               <th scope="col" className="py-2 font-semibold text-right w-[14%]">
-                {t("energy.bilan.usage.avoided")}
+                {t(`energy.bilan.usage.${avoidedTitle}`)}
               </th>
             )}
             <th scope="col" className="py-2 pl-8 font-semibold">
@@ -516,15 +610,16 @@ function UsageCard({ data, locale }: { data: EnergyBilanResponse; locale: string
               <td className="py-2.5 text-right font-semibold text-text">
                 {formatEur(u.paid, locale)}
               </td>
-              {solar && (
-                <td className="py-2.5 text-right text-solar-ink">
+              {own && (
+                <td className={`py-2.5 text-right ${avoidedInk}`}>
                   {u.avoided > 0.004 ? formatEur(u.avoided, locale) : "–"}
                 </td>
               )}
               <td className="py-2.5 pl-8">
                 <SplitBar
                   paid={u.paid}
-                  avoided={solar ? u.avoided : 0}
+                  avoided={own ? u.avoided : 0}
+                  avoidedColor={avoidedColor}
                   max={max}
                   className="h-2.5 rounded-xs"
                   track="bg-background"
@@ -550,15 +645,16 @@ function UsageCard({ data, locale }: { data: EnergyBilanResponse; locale: string
             </div>
             <SplitBar
               paid={u.paid}
-              avoided={solar ? u.avoided : 0}
+              avoided={own ? u.avoided : 0}
+              avoidedColor={avoidedColor}
               max={max}
               className="h-2 rounded-xs"
               track="bg-background"
             />
             <div className="flex justify-between text-micro text-text-tertiary tabular-nums">
               <span>{formatWh(u.wh, locale)}</span>
-              {solar && u.avoided > 0.004 && (
-                <span className="text-solar-ink">
+              {own && u.avoided > 0.004 && (
+                <span className={avoidedInk}>
                   {t("energy.bilan.usage.avoidedShort", { amount: formatEur(u.avoided, locale) })}
                 </span>
               )}
@@ -573,6 +669,7 @@ function UsageCard({ data, locale }: { data: EnergyBilanResponse; locale: string
 function MethodText({ data, locale }: { data: EnergyBilanResponse; locale: string }) {
   const { t } = useTranslation();
   // Spec 205 — one sentence for one version, else one item per span.
+  const battery = data.batteryAvoided !== undefined;
   const prices = methodSpans(data.priceSpans, data.prices, locale, t);
   return (
     <>
@@ -590,8 +687,11 @@ function MethodText({ data, locale }: { data: EnergyBilanResponse; locale: strin
         </ul>
       )}
       {data.fee && <p>{t("energy.bilan.method.fee")}</p>}
-      <p>{t("energy.bilan.method.rule")}</p>
-      {data.usage.length > 0 && <p>{t(`energy.bilan.method.${data.period}`)}</p>}
+      <p>{t(`energy.bilan.method.rule${battery ? "Battery" : ""}`)}</p>
+      {battery && <p>{t("energy.bilan.method.battery")}</p>}
+      {data.usage.length > 0 && (
+        <p>{t(`energy.bilan.method.${data.period}${battery ? "Battery" : ""}`)}</p>
+      )}
     </>
   );
 }

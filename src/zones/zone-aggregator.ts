@@ -45,6 +45,8 @@ interface Accumulator {
   shuttersTotal: number;
   doorsOpen: number;
   doorsTotal: number;
+  windowsOpen: number;
+  windowsTotal: number;
   waterValvesOpen: number;
   waterValvesTotal: number;
   waterFlowSum: number;
@@ -85,6 +87,8 @@ function emptyAccumulator(): Accumulator {
     shuttersTotal: 0,
     doorsOpen: 0,
     doorsTotal: 0,
+    windowsOpen: 0,
+    windowsTotal: 0,
     waterValvesOpen: 0,
     waterValvesTotal: 0,
     waterFlowSum: 0,
@@ -130,6 +134,8 @@ function mergeAccumulators(a: Accumulator, b: Accumulator): Accumulator {
     shuttersTotal: a.shuttersTotal + b.shuttersTotal,
     doorsOpen: a.doorsOpen + b.doorsOpen,
     doorsTotal: a.doorsTotal + b.doorsTotal,
+    windowsOpen: a.windowsOpen + b.windowsOpen,
+    windowsTotal: a.windowsTotal + b.windowsTotal,
     waterValvesOpen: a.waterValvesOpen + b.waterValvesOpen,
     waterValvesTotal: a.waterValvesTotal + b.waterValvesTotal,
     waterFlowSum: a.waterFlowSum + b.waterFlowSum,
@@ -169,6 +175,8 @@ function accumulatorToPublic(acc: Accumulator): ZoneAggregatedData {
         : null,
     doorsOpen: acc.doorsOpen,
     doorsTotal: acc.doorsTotal,
+    windowsOpen: acc.windowsOpen,
+    windowsTotal: acc.windowsTotal,
     waterValvesOpen: acc.waterValvesOpen,
     waterValvesTotal: acc.waterValvesTotal,
     waterFlowTotal: acc.waterFlowHasData ? Math.round(acc.waterFlowSum * 100) / 100 : null,
@@ -217,6 +225,8 @@ function aggregatedDataEqual(a: ZoneAggregatedData, b: ZoneAggregatedData): bool
     a.averageShutterPosition === b.averageShutterPosition &&
     a.doorsOpen === b.doorsOpen &&
     a.doorsTotal === b.doorsTotal &&
+    a.windowsOpen === b.windowsOpen &&
+    a.windowsTotal === b.windowsTotal &&
     a.waterValvesOpen === b.waterValvesOpen &&
     a.waterValvesTotal === b.waterValvesTotal &&
     a.waterFlowTotal === b.waterFlowTotal &&
@@ -313,6 +323,8 @@ export class ZoneAggregator {
   private directCache = new Map<string, Accumulator>();
   private mergedCache = new Map<string, Accumulator>();
   private publicCache = new Map<string, ZoneAggregatedData>();
+  /** Set at the end of the first computeAll; a cache filled by sunlight.changed does not count. */
+  private filled = false;
 
   constructor(
     zoneManager: ZoneManager,
@@ -389,10 +401,15 @@ export class ZoneAggregator {
   }
 
   /**
-   * Compute aggregation for all zones (called on startup).
+   * Recompute every zone from scratch (startup, zone created/updated/removed,
+   * equipment moved). Fresh maps are built then swapped in, so a removed zone
+   * leaves the cache, and `zone.data.changed` is emitted for each zone whose
+   * aggregate really changed. The very first computation is a
+   * silent initial fill: at boot nothing "changed", and recipes must not fire.
    */
   computeAll(): void {
     const zones = this.zoneManager.getAll();
+    const initialFill = !this.filled;
 
     // Build parent→children map
     const childrenMap = new Map<string | null, Zone[]>();
@@ -402,46 +419,61 @@ export class ZoneAggregator {
       childrenMap.set(zone.parentId, siblings);
     }
 
-    // Compute direct accumulators for all zones
+    const directCache = new Map<string, Accumulator>();
+    const mergedCache = new Map<string, Accumulator>();
+    const publicCache = new Map<string, ZoneAggregatedData>();
+    const changed: ZoneAggregatedData[] = [];
+    const changedIds: string[] = [];
+
     for (const zone of zones) {
-      this.directCache.set(zone.id, this.computeDirectAccumulator(zone.id));
+      directCache.set(zone.id, this.computeDirectAccumulator(zone.id));
     }
 
     // Compute merged accumulators bottom-up (process leaves first)
-    const computed = new Set<string>();
+    const now = new Date().toISOString();
     const computeZone = (zoneId: string): void => {
-      if (computed.has(zoneId)) return;
+      if (mergedCache.has(zoneId)) return;
 
-      // Compute children first
       const children = childrenMap.get(zoneId) ?? [];
       for (const child of children) {
         computeZone(child.id);
       }
 
-      // Merge direct + all children
-      let merged = this.directCache.get(zoneId) ?? emptyAccumulator();
+      let merged = directCache.get(zoneId) ?? emptyAccumulator();
       for (const child of children) {
-        const childMerged = this.mergedCache.get(child.id);
-        if (childMerged) {
-          merged = mergeAccumulators(merged, childMerged);
-        }
+        const childMerged = mergedCache.get(child.id);
+        if (childMerged) merged = mergeAccumulators(merged, childMerged);
       }
 
-      this.mergedCache.set(zoneId, merged);
+      mergedCache.set(zoneId, merged);
       const pub = accumulatorToPublic(merged);
       const oldPub = this.publicCache.get(zoneId);
       pub.motionSince = resolveMotionSince(pub, oldPub, now);
       this.injectSunlightData(zoneId, pub);
-      this.publicCache.set(zoneId, pub);
-      computed.add(zoneId);
+      publicCache.set(zoneId, pub);
+      if (!initialFill && (!oldPub || !aggregatedDataEqual(oldPub, pub))) {
+        changedIds.push(zoneId);
+        changed.push(pub);
+      }
     };
 
-    const now = new Date().toISOString();
     for (const zone of zones) {
       computeZone(zone.id);
     }
 
-    this.logger.info({ zoneCount: zones.length }, "Zone aggregation computed for all zones");
+    this.directCache = directCache;
+    this.mergedCache = mergedCache;
+    this.publicCache = publicCache;
+    this.filled = true;
+
+    changed.forEach((aggregatedData, i) => {
+      this.eventBus.emit({ type: "zone.data.changed", zoneId: changedIds[i], aggregatedData });
+    });
+
+    this.logger.debug(
+      { zoneCount: zones.length, changed: changedIds.length },
+      "Zone aggregation computed for all zones",
+    );
   }
 
   // ============================================================
@@ -456,8 +488,15 @@ export class ZoneAggregator {
             this.handleEquipmentDataChanged(event.equipmentId);
             break;
           case "equipment.created":
-          case "equipment.updated":
             this.handleEquipmentChanged(event.equipment.zoneId);
+            break;
+          case "equipment.updated":
+            // The event carries no previous zone, so a moved equipment would
+            // leave its old zone stale: rebuild everything (rare, user-driven).
+            this.computeAll();
+            break;
+          case "equipment.status.changed":
+            this.handleEquipmentDataChanged(event.equipmentId);
             break;
           case "equipment.removed":
             this.recomputeZoneChain(event.zoneId);
@@ -623,6 +662,7 @@ export class ZoneAggregator {
         this.accumulateWaterValve(acc, bindings);
       } else {
         if (equipment.type === "door") this.accumulateDoor(acc, bindings);
+        if (equipment.type === "window") this.accumulateWindow(acc, bindings);
         this.accumulateBindings(acc, bindings, equipment.type);
       }
     }
@@ -634,7 +674,7 @@ export class ZoneAggregator {
    * #1134 — the categories an offline equipment is missing from, once each.
    *
    * Counted per equipment, not per binding, and with the rule the online totals
-   * use: a pump whose `state` binding is a `light_state` is not a light while
+   * use: a pump whose `state` binding is an `on_off_state` is not a light while
    * online, so it is not an unavailable light either, and a pool cover is not a
    * shutter. Otherwise the root zone shows unavailable lights that no child zone
    * can account for.
@@ -646,7 +686,7 @@ export class ZoneAggregator {
     const categories = new Set<DataCategory>();
     for (const binding of bindings) {
       if (
-        binding.category === "light_state" &&
+        binding.category === "on_off_state" &&
         !ZoneAggregator.LIGHT_EQUIPMENT_TYPES.has(equipmentType)
       ) {
         continue;
@@ -737,8 +777,17 @@ export class ZoneAggregator {
   }
 
   /**
+   * Spec 257 — count a motorised window by the door's rule, on its own counters:
+   * never in the shutter counts, never in `openWindows` (contact sensors).
+   */
+  private accumulateWindow(acc: Accumulator, bindings: DataBindingWithValue[]): void {
+    acc.windowsTotal += 1;
+    if (isDoorOpenForCount(doorState(bindings))) acc.windowsOpen += 1;
+  }
+
+  /**
    * Accumulate a water_valve equipment: count total/open and sum flow.
-   * Uses alias-based lookup since the SONOFF SWV state is misclassified as light_state.
+   * Uses alias-based lookup: `state` is the valve's own on/off.
    */
   private accumulateWaterValve(acc: Accumulator, bindings: DataBindingWithValue[]): void {
     acc.waterValvesTotal += 1;
@@ -831,7 +880,7 @@ export class ZoneAggregator {
           }
           break;
 
-        case "light_state":
+        case "on_off_state":
           if (ZoneAggregator.LIGHT_EQUIPMENT_TYPES.has(equipmentType)) {
             hasLightState = true;
             if (isBooleanActive(value)) lightOn = true;

@@ -51,3 +51,7 @@ assets/
 # …but the MkDocs site assets do ship.
 !docs/assets/
 !docs/assets/**
+
+# npm run demo:battery
+.demo-ui/
+!e2e/**/dist/

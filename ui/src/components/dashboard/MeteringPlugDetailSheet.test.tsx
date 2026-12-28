@@ -8,7 +8,7 @@ import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 // Spec 255: the panel a metering plug's tile opens.
 
 const now = () => new Date().toISOString();
-const state = { id: "s", alias: "state", category: "light_state", type: "boolean", value: true };
+const state = { id: "s", alias: "state", category: "on_off_state", type: "boolean", value: true };
 const measure = (category: string, value: number, unit: string, lastUpdated = now()) => ({
   id: category,
   alias: category,
@@ -19,7 +19,7 @@ const measure = (category: string, value: number, unit: string, lastUpdated = no
   lastUpdated,
   deviceId: "dev",
 });
-const toggle = { id: "t", alias: "state", category: "light_toggle", type: "boolean" };
+const toggle = { id: "t", alias: "state", category: "toggle_power", type: "boolean" };
 
 async function open(data: object[], over: Partial<EquipmentWithDetails> = {}) {
   const send = vi.fn().mockResolvedValue(undefined);

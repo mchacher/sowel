@@ -1,9 +1,10 @@
 // ============================================================
-// Spec 190 — what state is a door in?
+// Spec 190 — what state is a door in? (Spec 257: a window too.)
 // ============================================================
 //
 // One rule for every place that asks: the zone aggregator counting open doors,
-// and the tile, card, zone row and sheet drawing the pill and the picto. Two
+// and the tile, card, zone row and sheet drawing the pill and the picto. Spec 257
+// reuses it as is for motorised windows, counted on their own. Two
 // implementations would come to disagree about a door that says FAULT.
 //
 // The door's own end-state word wins (a LoRa coop door reports OPEN, CLOSED,

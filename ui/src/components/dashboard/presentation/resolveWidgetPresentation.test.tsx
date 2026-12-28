@@ -26,7 +26,7 @@ function dataBinding(over: Partial<DataBindingWithValue>): DataBindingWithValue 
     deviceName: "Device",
     key: "state",
     type: "boolean",
-    category: "light_state",
+    category: "on_off_state",
     value: false,
     lastUpdated: "2026-01-01T00:00:00Z",
     lastChanged: "2026-01-01T00:00:00Z",
@@ -148,7 +148,7 @@ describe("resolveWidgetPresentation", () => {
       expect(resolveWidgetPresentation(makeWidget(), eq, t)!.controls).toEqual([]);
     });
 
-    it("prefers the category-bound toggle (light_toggle) over an earlier generic boolean order", () => {
+    it("prefers the category-bound toggle (toggle_power) over an earlier generic boolean order", () => {
       const eq = makeEquipment({
         orderBindings: [
           orderBinding({
@@ -158,7 +158,7 @@ describe("resolveWidgetPresentation", () => {
             type: "boolean",
             enumValues: undefined,
           }),
-          orderBinding({ id: "ob-y", alias: "relay", key: "relay", category: "light_toggle" }),
+          orderBinding({ id: "ob-y", alias: "relay", key: "relay", category: "toggle_power" }),
         ],
       });
       expect(toggleOf(resolveWidgetPresentation(makeWidget(), eq, t)).alias).toBe("relay");
@@ -170,7 +170,13 @@ describe("resolveWidgetPresentation", () => {
       return makeEquipment({
         type: "media_player",
         dataBindings: [
-          dataBinding({ id: "db-p", alias: "power", key: "power", value: true }),
+          dataBinding({
+            id: "db-p",
+            alias: "power",
+            key: "power",
+            category: "on_off_state",
+            value: true,
+          }),
           dataBinding({
             id: "db-s",
             alias: "input_source",
@@ -197,6 +203,58 @@ describe("resolveWidgetPresentation", () => {
         onValue: true,
         offValue: false,
       });
+    });
+
+    it("reads `state` when `power` is the watts of its plug (spec 256)", () => {
+      const watts = dataBinding({
+        id: "db-w",
+        alias: "power",
+        key: "w",
+        type: "number",
+        category: "power",
+        value: 80,
+      });
+      const on = dataBinding({
+        id: "db-o",
+        alias: "state",
+        key: "onoff",
+        category: "on_off_state",
+        value: false,
+      });
+      const metered = makeTv({ dataBindings: [watts, on] });
+      expect(resolveWidgetPresentation(makeWidget(), metered, t)!.isActive).toBe(false);
+      on.value = true;
+      expect(resolveWidgetPresentation(makeWidget(), metered, t)!.isActive).toBe(true);
+    });
+
+    it("finds the source by category, and says On when it is empty (spec 256)", () => {
+      const tv = makeTv();
+      Object.assign(tv.dataBindings[1], { alias: "source", category: "media_input" });
+      const primary = () => resolveWidgetPresentation(makeWidget(), tv, t)!.state.primary;
+      expect(primary()).toBe("HDMI 1");
+      tv.dataBindings[1].value = "";
+      expect(primary()).toBe("On");
+    });
+
+    it("adds the channel after the source, and drops both once off (spec 256)", () => {
+      const live = makeTv();
+      live.dataBindings.push(
+        dataBinding({
+          id: "db-c",
+          alias: "channel",
+          key: "channel",
+          type: "text",
+          category: "media_channel",
+          value: "5 Channel 5",
+        }),
+      );
+      const state = () => resolveWidgetPresentation(makeWidget(), live, t)!.state;
+      expect(state()).toEqual({ primary: "HDMI 1", secondary: ["5 Channel 5"] });
+      live.dataBindings[2].value = "";
+      expect(state().secondary).toBeUndefined();
+      live.dataBindings[2].value = "5 Channel 5";
+      live.dataBindings[0].value = false;
+      expect(state()).toEqual({ primary: "Off", secondary: undefined });
     });
 
     it("falls back to ON when powered without a source, OFF otherwise", () => {
@@ -244,7 +302,7 @@ describe("resolveWidgetPresentation", () => {
       expect(resolveWidgetPresentation(makeWidget(), eq, t)!.state.secondary).toBeUndefined();
     });
 
-    it("prefers the pool_pump_toggle category over an unrelated boolean order (auto_mode)", () => {
+    it("prefers the toggle_power category over an unrelated boolean order (auto_mode)", () => {
       const eq = makeEquipment({
         type: "pool_pump",
         orderBindings: [
@@ -255,7 +313,7 @@ describe("resolveWidgetPresentation", () => {
             type: "boolean",
             enumValues: undefined,
           }),
-          orderBinding({ id: "ob-t", alias: "relay", key: "relay", category: "pool_pump_toggle" }),
+          orderBinding({ id: "ob-t", alias: "relay", key: "relay", category: "toggle_power" }),
         ],
       });
       expect(toggleOf(resolveWidgetPresentation(makeWidget(), eq, t)).alias).toBe("relay");

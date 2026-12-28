@@ -167,6 +167,23 @@ describe("ActivityBuffer", () => {
       expect(limit.template === "order.executed" && limit.params.momentary).toBeFalsy();
     });
 
+    it("leaves no line for a remote key, and one for a source (spec 256)", () => {
+      h.addEquipment(mkEquipment("tv", "TV", "zone-living"));
+      h.addOrderBindings("tv", [
+        { alias: "key", category: "media_key" },
+        { alias: "input_source", category: "set_input" },
+      ]);
+      for (const [orderAlias, value] of [
+        ["key", "volume_up"],
+        ["input_source", "HDMI 1"],
+      ]) {
+        h.bus.emit({ type: "equipment.order.executed", equipmentId: "tv", orderAlias, value });
+      }
+      expect(h.buffer.getItems().map((i) => i.message)).toMatchObject([
+        { params: { alias: "input_source" } },
+      ]);
+    });
+
     it("records equipment.order.executed without source (source undefined)", () => {
       h.addEquipment(mkEquipment("eq-1", "Light", "zone-living"));
       h.bus.emit({

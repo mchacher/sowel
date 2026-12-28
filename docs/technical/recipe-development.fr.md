@@ -412,6 +412,8 @@ L'objet `ctx` injecté dans `validate()` et `createInstance()` fournit :
 
 Envoyez les ordres avec `ctx.dispatchOrder`, pas `ctx.equipmentManager.executeOrder` : seul le premier dit à Sowel quelle recette a envoyé l'ordre, ce qui permet au journal d'activité de la nommer (issue #1122).
 
+Allumé ou éteint est la catégorie `on_off_state` sur tous les équipements, lampes comprises, et l'ordre qui le commande est `toggle_power` (spec 264). Avant Sowel 1.109.0, un relais avait `light_state` et `light_toggle`, une pompe de piscine `pool_pump_toggle`. Une recette dont le manifeste ne demande pas `"sowelVersion": ">=1.109.0"` lit encore ces noms dans `equipmentManager`, donc une ancienne recette continue de fonctionner : dès que vous demandez la 1.109.0, lisez les noms actuels. Sur un thermostat ou un lecteur multimédia lié avec une prise de mesure, l'ordre de la prise n'a pas de catégorie : `toggle_power` est celui de l'équipement.
+
 ### Extrêmes du jour d'un thermomètre (spec 211)
 
 Tout thermomètre porte le minimum et le maximum du jour en données calculées, `<alias>_min_today` et `<alias>_max_today` (°C), lues comme n'importe quelle valeur de l'équipement. Elles repartent à minuit heure locale et sont absentes jusqu'au premier échantillon du jour.
@@ -488,7 +490,12 @@ Les refus sont typés : `not-profiled`, `equipment-already-claimed`,
 instantané en lecture seule (`enabled`, `availableSurplusW`, `grants`).
 `availableSurplusW` est le vrai solde réseau signé en watts (positif = export /
 surplus, négatif = import / déficit), pas un total de réservations : il baisse
-quand votre propre charge accordée consomme.
+quand votre propre charge accordée consomme. Dans une maison avec batterie
+domestique, c'est la puissance de la batterie moins celle du réseau : ce qui
+charge la batterie compte comme du surplus. Une recette qui allume une charge sur
+ce seul chiffre ignore la place que l'utilisateur a donnée à la batterie, et peut
+prendre le soleil qui lui revenait. Demandez plutôt de la capacité : l'arbitre,
+lui, applique cet ordre.
 
 Règles pour les auteurs (spec 140, tenues par convention et auditées par le core) :
 

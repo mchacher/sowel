@@ -17,7 +17,7 @@ function dimmer(brightness: number, order: { min?: number; max?: number }): Equi
     updatedAt: "2026-01-01T00:00:00Z",
     status: "online",
     dataBindings: [
-      { id: "b-s", alias: "state", category: "light_state", type: "boolean", value: true },
+      { id: "b-s", alias: "state", category: "on_off_state", type: "boolean", value: true },
       {
         id: "b-b",
         alias: "brightness",
@@ -57,8 +57,8 @@ describe("LightControl — offline (#1578)", () => {
       ...dimmer(0, {}),
       type: "switch",
       status,
-      dataBindings: [{ id: "s", alias: "state", category: "light_state", type: "boolean", value }],
-      orderBindings: [{ id: "o", alias: "state", category: "light_toggle", type: "boolean" }],
+      dataBindings: [{ id: "s", alias: "state", category: "on_off_state", type: "boolean", value }],
+      orderBindings: [{ id: "o", alias: "state", category: "toggle_power", type: "boolean" }],
     }) as unknown as EquipmentWithDetails;
 
   it.each([

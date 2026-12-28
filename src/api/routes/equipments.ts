@@ -22,6 +22,10 @@ import type {
   TimedCommand,
 } from "../../shared/types.js";
 import { BUDGET_LEARNING_MS, classifyPowerReading } from "../../shared/reading-freshness.js";
+import {
+  HOME_BATTERY_POWER_CATEGORY,
+  readHomeBattery,
+} from "../../shared/home-battery-contract.js";
 import { maskPrivateReadings } from "../../shared/private-values.js";
 import type { Logger } from "../../core/logger.js";
 import type { IntentService } from "../../equipments/intents.js";
@@ -64,6 +68,7 @@ const createEquipmentBodySchema = {
     // null is allowed (create with no description), matching the old check that
     // only rejected an over-long non-empty string.
     description: { type: ["string", "null"], maxLength: 500 },
+    invertDirection: { type: "boolean" },
   },
 };
 
@@ -218,6 +223,19 @@ const addOrderBindingBodySchema = {
   properties: { deviceOrderId: { type: "string", minLength: 1 }, alias: nonBlankAlias },
 };
 
+/**
+ * Spec 258: whether a home battery's power may be drawn as a live measurement,
+ * null when it has none. `fresh` is the rule of the Live page; a number it does
+ * not believe is `false`, not `null`.
+ *
+ * The arbiter's cross-check against the other meters is left out, as on the Live
+ * page: `GET /energy/arbiter` gives it as `battery.contradicted`.
+ */
+function homeBatteryReadingCurrent(eq: EquipmentWithDetails, now: number): boolean | null {
+  const power = eq.dataBindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
+  return typeof power?.value === "number" ? readHomeBattery(eq, now).fresh : null;
+}
+
 export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDeps): void {
   const { equipmentManager, timedActionManager, intentService } = deps;
 
@@ -319,7 +337,15 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             return { ...eq, powerReadingCurrent };
           });
       }
-      return type ? all.filter((eq) => eq.type === type) : all;
+      const listed = type ? all.filter((eq) => eq.type === type) : all;
+      // Spec 258: the same flag on a home battery, for the same reason. A battery
+      // can go silent while its device still reads online.
+      const now = Date.now();
+      return listed.map((eq) =>
+        eq.type === "home_battery"
+          ? { ...eq, powerReadingCurrent: homeBatteryReadingCurrent(eq, now) }
+          : eq,
+      );
     },
   );
 
@@ -341,12 +367,13 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
       icon?: string;
       description?: string;
       deviceIds?: string[];
+      invertDirection?: boolean;
     };
   }>(
     "/api/v1/equipments",
     { schema: { body: createEquipmentBodySchema } },
     async (request, reply) => {
-      const { name, type, zoneId, icon, description, deviceIds } = request.body;
+      const { name, type, zoneId, icon, description, deviceIds, invertDirection } = request.body;
 
       try {
         if (deviceIds && deviceIds.length > 0) {
@@ -357,6 +384,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             icon,
             description,
             deviceIds,
+            invertDirection,
           });
           return reply
             .code(201)
@@ -369,6 +397,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           zoneId,
           icon,
           description,
+          invertDirection,
         });
         return reply.code(201).send(equipment);
       } catch (err) {

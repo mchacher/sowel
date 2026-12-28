@@ -6,8 +6,8 @@ import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
 import { EquipmentCard } from "../components/equipments/EquipmentCard";
 import { EquipmentForm } from "../components/equipments/EquipmentForm";
+import { takenTypes } from "../components/equipments/device-types";
 import { Box, Loader2, Search, X } from "lucide-react";
-import type { EquipmentType, EquipmentWithDetails } from "../types";
 import { autoCreateBindings } from "../components/equipments/bindingUtils";
 import { buildBoundOrderKeysByDevice, buildBoundDataKeysByDevice } from "../lib/binding-utils";
 import { flattenZonesWithPath, groupEquipmentsByZone, ZONE_PATH_SEPARATOR } from "../lib/zone-path";
@@ -122,7 +122,7 @@ export function EquipmentsPage() {
         <EquipmentForm
           title={t("equipments.createEquipment")}
           zones={tree}
-          excludeTypes={singletonExcludeTypes(equipments)}
+          excludeTypes={takenTypes(equipments)}
           boundOrderKeysByDevice={buildBoundOrderKeysByDevice(equipments)}
           boundDataKeysByDevice={buildBoundDataKeysByDevice(equipments)}
           onSubmit={async (data) => {
@@ -130,6 +130,7 @@ export function EquipmentsPage() {
               name: data.name,
               type: data.type,
               zoneId: data.zoneId,
+              invertDirection: data.invertDirection,
             });
 
             // Auto-create bindings for selected devices
@@ -152,17 +153,6 @@ export function EquipmentsPage() {
       )}
     </div>
   );
-}
-
-/** Singleton equipment types — only one instance allowed. */
-const SINGLETON_TYPES: EquipmentType[] = ["main_energy_meter", "energy_production_meter"];
-
-function singletonExcludeTypes(equipments: EquipmentWithDetails[]): Set<EquipmentType> {
-  const exclude = new Set<EquipmentType>();
-  for (const t of SINGLETON_TYPES) {
-    if (equipments.some((eq) => eq.type === t)) exclude.add(t);
-  }
-  return exclude;
 }
 
 /**

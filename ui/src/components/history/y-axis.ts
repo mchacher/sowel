@@ -1,3 +1,5 @@
+import { formatNumber } from "../../lib/format";
+
 // ============================================================
 // Fitted Y axis (spec 145)
 // ============================================================
@@ -84,4 +86,11 @@ export function fitYAxis(
     // bounds — fall back to the padded edges themselves.
     ticks: ticks.length >= 2 ? ticks : [clean(low), clean(high)],
   };
+}
+
+/** Label of a watt axis. Short on both sides of zero: a battery goes to −3 000 W. */
+export function formatWattTick(v: number): string {
+  return Math.abs(v) >= 1000
+    ? `${formatNumber(v / 1000, { maxDecimals: 1 })}k`
+    : formatNumber(v, { maxDecimals: 0 });
 }

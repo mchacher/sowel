@@ -28,7 +28,7 @@ function makeEquipment(over: Partial<EquipmentWithDetails> = {}): EquipmentWithD
         deviceName: "Plug",
         key: "state",
         type: "boolean",
-        category: "light_state",
+        category: "on_off_state",
         value: false,
         lastUpdated: "2026-01-01T00:00:00Z",
         lastChanged: "2026-01-01T00:00:00Z",
@@ -211,7 +211,7 @@ describe("EquipmentWidget", () => {
           deviceName: "TV",
           key: "power",
           type: "boolean",
-          category: "light_state",
+          category: "on_off_state",
           value: true,
           lastUpdated: "2026-01-01T00:00:00Z",
           lastChanged: "2026-01-01T00:00:00Z",
@@ -472,7 +472,7 @@ describe("EquipmentWidget", () => {
 
     it("switches from its button without opening the panel", async () => {
       const { onExecuteOrder, onOpenDetail } = setup();
-      await userEvent.click(screen.getByRole("button"));
+      await userEvent.click(screen.getByRole("button", { name: /Turn o/ }));
       expect(onExecuteOrder).toHaveBeenCalledTimes(1);
       expect(onOpenDetail).not.toHaveBeenCalled();
     });
@@ -511,7 +511,7 @@ describe("EquipmentWidget", () => {
           deviceName: "Lamp",
           key: "state",
           type: "boolean",
-          category: "light_state",
+          category: "on_off_state",
           value: true,
           lastUpdated: "2026-01-01T00:00:00Z",
           lastChanged: "2026-01-01T00:00:00Z",
@@ -599,7 +599,7 @@ function waterHeater(over: Partial<EquipmentWithDetails> = {}): EquipmentWithDet
         deviceName: "Relay",
         key: "state",
         type: "boolean",
-        category: "light_state",
+        category: "on_off_state",
         value: true,
         lastUpdated: agoIso(5),
         lastChanged: agoIso(5),
@@ -922,8 +922,8 @@ describe("EquipmentWidget — heater", () => {
     );
     return { onOpenDetail, onExecuteOrder };
   };
-  const state = { alias: "state", category: "light_state", value: false };
-  const toggle = { alias: "state", category: "light_toggle", type: "boolean" };
+  const state = { alias: "state", category: "on_off_state", value: false };
+  const toggle = { alias: "state", category: "toggle_power", type: "boolean" };
 
   it("opens the sheet of a pilot-wire heater and sends nothing", async () => {
     const { onOpenDetail, onExecuteOrder } = tile(
@@ -1071,5 +1071,127 @@ describe("EquipmentWidget — thermostat tile opens its panel", () => {
     await userEvent.click(screen.getByText("PAC"));
     await userEvent.click(screen.getAllByText(/°/)[0]);
     expect(onOpenDetail).not.toHaveBeenCalled();
+  });
+
+  describe("media player (spec 256)", () => {
+    function setup(editMode = false) {
+      const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+      const onOpenDetail = vi.fn();
+      const tv = {
+        ...makeEquipment(),
+        name: "TV",
+        type: "media_player",
+        dataBindings: [{ alias: "state", category: "on_off_state", type: "boolean", value: false }],
+        orderBindings: [
+          { alias: "state", category: "toggle_power", type: "boolean" },
+          { alias: "input_source", category: "set_input", type: "enum" },
+        ],
+      } as unknown as EquipmentWithDetails;
+      render(
+        <EquipmentWidget
+          widget={makeWidget()}
+          equipment={tv}
+          onExecuteOrder={onExecuteOrder}
+          onOpenDetail={editMode ? undefined : onOpenDetail}
+          editMode={editMode}
+        />,
+      );
+      return { onExecuteOrder, onOpenDetail };
+    }
+
+    it("opens the panel on a click, switches from its button, never both", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup();
+      await userEvent.click(screen.getByText("TV"));
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+      expect(onExecuteOrder.mock.calls.map((c) => c.slice(1))).toEqual([["state", true]]);
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the panel from the keyboard, with a button of its own", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup();
+      await userEvent.tab();
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Open the panel of TV");
+      await userEvent.keyboard("{Enter}");
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+    });
+
+    it("does nothing on a click in edit mode", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup(true);
+      await userEvent.click(screen.getByText("TV"));
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+      expect(onOpenDetail).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// #1621 — the tile took the first boolean order, in alphabetical order of the alias.
+describe("EquipmentWidget — the order a relay tile sends", () => {
+  const order = (alias: string, category?: string) => ({
+    ...makeEquipment().orderBindings[0],
+    id: alias,
+    alias,
+    key: alias,
+    type: "boolean",
+    enumValues: undefined,
+    category,
+  });
+  const reading = (alias: string, category: string, value: unknown) => ({
+    ...makeEquipment().dataBindings[0],
+    id: alias,
+    alias,
+    key: alias,
+    category,
+    value,
+  });
+  async function press(over: Partial<EquipmentWithDetails>) {
+    const equipment = makeEquipment(over);
+    const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+    const widget = {
+      id: "w-1",
+      type: "equipment",
+      equipmentId: equipment.id,
+    } as unknown as DashboardWidget;
+    render(
+      <EquipmentWidget widget={widget} equipment={equipment} onExecuteOrder={onExecuteOrder} />,
+    );
+    await userEvent.click(screen.getByText(equipment.name));
+    expect(onExecuteOrder).toHaveBeenCalledOnce();
+    return onExecuteOrder.mock.calls[0].slice(-2);
+  }
+
+  it("a valve switches its water, not its auto-close setting", async () => {
+    const sent = await press({
+      type: "water_valve",
+      orderBindings: [
+        order("autoCloseOnShortage"),
+        order("state", "toggle_power"),
+      ] as EquipmentWithDetails["orderBindings"],
+    });
+    expect(sent[0]).toBe("state");
+  });
+
+  it("a water heater with two relays switches the main one", async () => {
+    const sent = await press({
+      type: "water_heater",
+      orderBindings: [
+        order("solar", "solar_toggle"),
+        order("state", "toggle_power"),
+      ] as EquipmentWithDetails["orderBindings"],
+    });
+    expect(sent[0]).toBe("state");
+  });
+
+  it("a solar-only water heater that is on is turned off", async () => {
+    const sent = await press({
+      type: "water_heater",
+      dataBindings: [
+        reading("solar_state", "solar_state", true),
+      ] as EquipmentWithDetails["dataBindings"],
+      orderBindings: [order("solar", "solar_toggle")] as EquipmentWithDetails["orderBindings"],
+    });
+    expect(sent).toEqual(["solar", false]);
   });
 });

@@ -1,4 +1,4 @@
-import type { EquipmentWithDetails, OrderBindingWithDetails, OrderCategory } from "../../../types";
+import type { EquipmentWithDetails, OrderBindingWithDetails } from "../../../types";
 import { findDataByCategory, findOrderByCategory } from "../../equipments/bindingUtils";
 import { formatDuration } from "../../../lib/format";
 
@@ -12,10 +12,9 @@ import { formatDuration } from "../../../lib/format";
  */
 export function findToggleBinding(
   bindings: readonly OrderBindingWithDetails[],
-  categories: readonly OrderCategory[],
 ): OrderBindingWithDetails | undefined {
   const binding =
-    findOrderByCategory(bindings, categories, ["state"]) ??
+    findOrderByCategory(bindings, ["toggle_power"], ["state"]) ??
     bindings.find((ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"));
   if (!binding) return undefined;
   return binding.type === "enum" || binding.type === "boolean" ? binding : undefined;
@@ -41,12 +40,12 @@ export function toggleValues(binding: OrderBindingWithDetails): {
 }
 
 /**
- * Relay-style ON state from the canonical `light_state` data binding
+ * Relay-style ON state from the `on_off_state` data binding
  * (category-first, `state` alias fallback — spec 110). Accepts the value
  * shapes seen across integrations: boolean, "ON"/"on", numeric 1.
  */
 export function isOnFromStateBinding(equipment: EquipmentWithDetails): boolean {
-  const binding = findDataByCategory(equipment.dataBindings, ["light_state"], ["state"]);
+  const binding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
   if (!binding) return false;
   return (
     binding.value === true ||

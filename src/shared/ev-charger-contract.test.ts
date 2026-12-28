@@ -22,9 +22,8 @@ describe("EV charger contract (spec 182)", () => {
   it("maps every contract category to its alias", () => {
     expect(EV_CHARGER_CATEGORY_ALIASES).toMatchObject({
       appliance_state: "state",
-      light_state: "state",
+      on_off_state: "state",
       toggle_power: "state",
-      light_toggle: "state",
       ev_vehicle_state: "vehicle",
       power: "power",
       energy: "energy",
@@ -49,7 +48,7 @@ describe("EV charger contract (spec 182)", () => {
   it("does not offer a plain relay or a metered plug", () => {
     expect(
       isEvChargerDevice(
-        [{ category: "power" }, { category: "light_state" }],
+        [{ category: "power" }, { category: "on_off_state" }],
         [{ category: "toggle_power" }],
       ),
     ).toBe(false);

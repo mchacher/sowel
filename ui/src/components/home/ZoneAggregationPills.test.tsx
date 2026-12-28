@@ -34,6 +34,8 @@ const data: ZoneAggregatedData = {
   averageShutterPosition: null,
   doorsOpen: 0,
   doorsTotal: 0,
+  windowsOpen: 0,
+  windowsTotal: 0,
   waterValvesOpen: 0,
   waterValvesTotal: 0,
   waterFlowTotal: null,
@@ -81,8 +83,8 @@ describe("ZoneAggregationPills — offline equipments", () => {
     ...data,
     lightsOn: lightsTotal > 0 ? 1 : 0,
     lightsTotal,
-    unavailableEquipmentsByCategory: { light_state: 2 },
-    unavailableEquipmentNamesByCategory: { light_state: ["Guirlande", "Spot Piscine"] },
+    unavailableEquipmentsByCategory: { on_off_state: 2 },
+    unavailableEquipmentNamesByCategory: { on_off_state: ["Guirlande", "Spot Piscine"] },
   });
 
   it("marks the pill and names the offline equipments instead of a count", () => {

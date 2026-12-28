@@ -36,11 +36,14 @@ import { useEquipmentState, formatValue } from "../equipments/useEquipmentState"
 import { Link } from "react-router-dom";
 import { Switch } from "../ui/Switch";
 import { equipmentLinkState } from "../../lib/equipment-origin";
-import { isMeteringPlug } from "../../lib/metering";
 import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraPicture } from "../cameras/CameraPicture";
 import { useCameraSwitch } from "../cameras/useCameraSwitch";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  findDataByCategory,
+  findMainOnOffOrder,
+  findOrderByCategory,
+} from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { RainTileBody } from "./RainGauge";
@@ -56,6 +59,9 @@ import { resolvePowerReading } from "../../lib/power-reading";
 import { pickLivePowerBinding } from "../../lib/energy-meter-display";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { formatRelative } from "../../lib/format-relative";
+import { HOME_BATTERY_COLOR, homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
+import { HomeBatteryBar } from "../equipments/HomeBatteryBar";
 import {
   formatEnergyParts,
   formatPercent,
@@ -83,6 +89,7 @@ import {
   WaterHeaterIcon,
   SlidingGateIcon,
   GarageDoorIcon,
+  WindowIcon,
   EnergyMeterIcon,
   PoolCoverIcon,
   WashingMachineWidgetIcon,
@@ -98,7 +105,8 @@ import { getMobileClickAction } from "./mobile-click-action";
 import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { PresentationWidget } from "./presentation/PresentationWidget";
-import { doorWordPill } from "../equipments/door-pill";
+import { tileOpensPanel } from "./widget-utils";
+import { doorWordPill, isDoorLike } from "../equipments/door-pill";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateActionOf, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
@@ -212,7 +220,7 @@ function EquipmentWidgetBody({
         presentation={presentation}
         onExecuteOrder={execOrder}
         editMode={editMode}
-        onOpenDetail={isMeteringPlug(equipment) ? onOpenDetail : undefined}
+        onOpenDetail={tileOpensPanel(equipment) ? onOpenDetail : undefined}
       />
     );
 
@@ -291,6 +299,8 @@ function EquipmentWidgetBody({
         editMode={editMode}
       />
     );
+  if (equipment.type === "home_battery")
+    return <HomeBatteryWidget label={label} sublabel={sublabel} equipment={equipment} />;
   if (equipment.type === "ups")
     return <UpsEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
   if (equipment.type === "electric_vehicle")
@@ -425,7 +435,7 @@ function LightEquipmentWidget({
   const slider = useSliderOverride();
 
   const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "light_state",
+    (db) => db.alias === "state" || db.category === "on_off_state",
   );
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
@@ -568,16 +578,19 @@ function WaterHeaterEquipmentWidget({
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "light_state",
-  );
+  // Main relay first; solar only when it is the sole channel (spec 152), as on
+  // the phone. The state is read on the channel the press commands (#1621).
+  const mainToggle = findMainOnOffOrder(equipment.orderBindings);
+  const solarToggle = findOrderByCategory(equipment.orderBindings, ["solar_toggle"], ["solar"]);
+  const toggleBinding = mainToggle ?? solarToggle;
+  const usingSolar = !mainToggle && !!solarToggle;
+  const stateBinding = usingSolar
+    ? findDataByCategory(equipment.dataBindings, ["solar_state"], ["solar_state"])
+    : equipment.dataBindings.find((db) => db.alias === "state" || db.category === "on_off_state");
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
     : false;
 
-  const toggleBinding = equipment.orderBindings.find(
-    (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
-  );
   const hasToggle = !!toggleBinding;
 
   // Optional water temperature (aliased water_temperature so it is kept out of
@@ -752,7 +765,9 @@ function ShutterEquipmentWidget({
 
   const isAwning = equipment.type === "awning";
   // Spec 190 — a door draws the garage-door picto and its own state pill.
-  const isDoor = equipment.type === "door";
+  // Spec 257 — a window follows the door's rule and words, with its own picto.
+  const isWindow = equipment.type === "window";
+  const isDoor = isDoorLike(equipment.type);
   const doorPill = doorWordPill(equipment);
   const doorOpen = isDoor && isDoorOpenForCount(doorState(equipment.dataBindings));
 
@@ -816,6 +831,8 @@ function ShutterEquipmentWidget({
           iconKey,
           isAwning ? (
             <AwningWidgetIcon deployed={position !== null && position > 0} />
+          ) : isWindow ? (
+            <WindowIcon open={doorOpen} />
           ) : isDoor ? (
             <GarageDoorIcon open={doorOpen} />
           ) : (
@@ -1704,6 +1721,59 @@ function EvChargerEquipmentWidget({
 }
 
 // ============================================================
+// Home battery widget (spec 258)
+// ============================================================
+
+/**
+ * What it does, how fast, and how full it is.
+ * Read-only. A silent battery shows its age instead of an old power.
+ */
+function HomeBatteryWidget({
+  label,
+  sublabel,
+  equipment,
+}: {
+  label: string;
+  sublabel?: string;
+  equipment: EquipmentWithDetails;
+}) {
+  const { t } = useTranslation();
+  const battery = readHomeBattery(equipment, useStalenessClock());
+  const words = homeBatteryWords(battery, t);
+  return (
+    <WidgetCard label={label} sublabel={sublabel}>
+      <div className="flex-1 flex flex-col items-center justify-center gap-3">
+        <HomeBatteryIcon
+          battery={battery}
+          strokeWidth={1.5}
+          className="w-[52px] h-[52px]"
+          style={{ color: HOME_BATTERY_COLOR }}
+        />
+        <div className="flex flex-col items-center">
+          <span
+            className={`text-lead font-semibold tabular-nums ${battery.fresh ? "text-text" : "text-text-tertiary"}`}
+          >
+            {[words.state, words.power].filter(Boolean).join(" ")}
+          </span>
+          {words.outdated && (
+            <span className="text-micro text-text-tertiary mt-1">{words.outdated}</span>
+          )}
+        </div>
+        {battery.level !== null && (
+          <div className="w-[132px] flex flex-col gap-1">
+            <HomeBatteryBar level={battery.level} />
+            <div className="flex justify-between text-small text-text-secondary">
+              <span>{t("homeBattery.level")}</span>
+              <span className="tabular-nums text-text">{words.level}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </WidgetCard>
+  );
+}
+
+// ============================================================
 // UPS widget (spec 156)
 // ============================================================
 
@@ -1869,15 +1939,14 @@ function WaterValveEquipmentWidget({
   const [executing, setExecuting] = useState(false);
 
   const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "light_state",
+    (db) => db.alias === "state" || db.category === "on_off_state",
   );
   const isOpen = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
     : false;
 
-  const toggleBinding = equipment.orderBindings.find(
-    (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
-  );
+  // #1621: a valve's boolean settings (auto-close on shortage) are orders too.
+  const toggleBinding = findMainOnOffOrder(equipment.orderBindings);
   const hasToggle = !!toggleBinding;
 
   const handleToggle = async () => {

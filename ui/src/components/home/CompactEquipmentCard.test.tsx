@@ -285,8 +285,8 @@ const where = () => screen.getByTestId("where").textContent;
 const light = (over: Partial<EquipmentWithDetails> = {}) =>
   makeEquipment("light_onoff", [], {
     name: "Circulation - Escalier Piscine",
-    dataBindings: [dataBinding("state", "OFF", { category: "light_state" })],
-    orderBindings: [orderBinding("state", { category: "light_toggle", enumValues: ["ON", "OFF"] })],
+    dataBindings: [dataBinding("state", "OFF", { category: "on_off_state" })],
+    orderBindings: [orderBinding("state", { category: "toggle_power", enumValues: ["ON", "OFF"] })],
     ...over,
   });
 
@@ -552,6 +552,27 @@ describe("CompactEquipmentCard — state in the row icon (#1163)", () => {
     const group = container.querySelector('[data-row-readings="main"]')!;
     expect(group.className).not.toContain("sm:flex");
     expect(container.querySelector("[data-row-state]")).toBeNull();
+  });
+});
+
+describe("CompactEquipmentCard — window (spec 257)", () => {
+  const velux = (bindings: EquipmentWithDetails["dataBindings"]) =>
+    makeEquipment("window", [], {
+      name: "Velux",
+      dataBindings: bindings,
+      orderBindings: [
+        orderBinding("state", { category: "shutter_move", enumValues: ["OPEN", "STOP", "CLOSE"] }),
+      ],
+    });
+
+  it("names a closed window in the feminine word", () => {
+    renderCard(velux([dataBinding("position", 0, { category: "shutter_position" })]));
+    expect(screen.getAllByText(/^(Fermée|Closed)$/).length).toBeGreaterThan(0);
+  });
+
+  it("shows a window's fault word", () => {
+    renderCard(velux([dataBinding("state", "FAULT")]));
+    expect(screen.getAllByText(/^(Défaut|Fault)$/).length).toBeGreaterThan(0);
   });
 });
 

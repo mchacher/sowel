@@ -22,10 +22,16 @@
  * callers can pass their own DeviceData/DeviceOrder shapes.
  */
 
-import { CYCLE_MACHINE_ON_ALIAS, isCycleMachine } from "./cycle-machine-contract.js";
 import type { DataCategory, DataType, EquipmentType, OrderCategory } from "./types.js";
-import { THERMOSTAT_STATE_ALIAS, isThermostatDevice } from "./thermostat-contract.js";
+import { isThermostatDevice } from "./thermostat-contract.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
+import {
+  HOME_BATTERY_ALIASES,
+  HOME_BATTERY_LEVEL_CATEGORY,
+  HOME_BATTERY_POWER_CATEGORY,
+  isHomeBatteryDevice,
+  isHomeBatteryPower,
+} from "./home-battery-contract.js";
 import { METERING_CATEGORIES } from "./constants.js";
 
 /** Structural subset of a device_data row this module needs. */
@@ -97,6 +103,8 @@ export const CANDIDATE_BASED_TYPES: ReadonlySet<EquipmentType> = new Set<Equipme
   "awning",
   // Spec 190 — a door binds like a shutter.
   "door",
+  // Spec 257 — a motorised window binds like a door.
+  "window",
   "solar_panel",
   // Spec 150 — gate joins the candidate-based types so an on/off relay
   // (Zigbee dry-contact like the SONOFF MINI-ZBD) is offered as a gate
@@ -105,6 +113,16 @@ export const CANDIDATE_BASED_TYPES: ReadonlySet<EquipmentType> = new Set<Equipme
   // Spec 153 — a VMC groups up to two on/off relay channels (low + optional
   // high) into a single ventilation equipment.
   "vmc",
+  // Spec 258: the battery's own readings, or one power of a meter.
+  "home_battery",
+]);
+
+/** What a battery's own device gives it: the contract, then the maker's extras. */
+const HOME_BATTERY_DATA: ReadonlySet<string> = new Set([
+  HOME_BATTERY_POWER_CATEGORY,
+  HOME_BATTERY_LEVEL_CATEGORY,
+  "temperature_device",
+  "generic",
 ]);
 
 /** ON/OFF-like enum values. Matches common vendor conventions. */
@@ -116,9 +134,6 @@ function isOnOffEnum(order: CandidateOrder): boolean {
   if (!order.enumValues || order.enumValues.length === 0) return false;
   return order.enumValues.every((v) => typeof v === "string" && ONOFF_TOKENS.has(v.toUpperCase()));
 }
-
-/** Order categories that denote a binary power/on-off command channel. */
-const POWER_TOGGLE_CATEGORIES = new Set<OrderCategory>(["light_toggle", "toggle_power"]);
 
 /**
  * Spec 152 — equipment types that can carry a dedicated "solar" command
@@ -143,15 +158,13 @@ export { THERMOSTAT_STATE_ALIAS } from "./thermostat-contract.js";
  * True for an on/off command channel. Two shapes are accepted:
  *  - an ON/OFF enum order (`["ON","OFF"]`, e.g. Tasmota `power1`)
  *  - a boolean power-toggle order (Zigbee2MQTT exposes plug/relay `state` as a
- *    boolean with category `light_toggle`/`toggle_power`)
+ *    boolean with category `toggle_power`)
  * Boolean orders of any other category (config toggles like `power_alarm`,
  * `eco_mode`, …) are intentionally excluded.
  */
 function isOnOffOrder(order: CandidateOrder): boolean {
   if (isOnOffEnum(order)) return true;
-  return (
-    order.type === "boolean" && !!order.category && POWER_TOGGLE_CATEGORIES.has(order.category)
-  );
+  return order.type === "boolean" && order.category === "toggle_power";
 }
 
 /**
@@ -265,7 +278,7 @@ export function computeBindingCandidates(
     case "water_valve": {
       // One candidate per on/off command: an ON/OFF enum order (Tasmota
       // `power1`) OR a boolean power-toggle order (Zigbee2MQTT relay/light
-      // `state`, category light_toggle/toggle_power) — same rule as `switch`.
+      // `state`, category toggle_power) — same rule as `switch`.
       // isOnOffEnum alone silently excluded every Zigbee relay (e.g. Tuya
       // WHD02) from light_onoff/pool_pump (boolean `state`, not enum),
       // though it bound fine to a `switch`.
@@ -286,6 +299,7 @@ export function computeBindingCandidates(
     case "pool_cover":
     case "awning":
     case "door":
+    case "window":
     case "shutter": {
       // Group orders by shutter index (e.g. shutter_state + shutter_position).
       // This key-name convention (Tasmota-style: shutter_state/shutterN_state)
@@ -333,7 +347,8 @@ export function computeBindingCandidates(
       // Spec 190 — a door also binds its end-state word, which no shutter key
       // convention names. Only on a single-channel device: with several
       // channels nothing says which one the word belongs to.
-      if (equipmentType === "door" && byGroup.size === 1) {
+      // Spec 257 — a window follows the same rule.
+      if ((equipmentType === "door" || equipmentType === "window") && byGroup.size === 1) {
         const entry = [...byGroup.values()][0];
         for (const d of deviceData) {
           if (!entry.dataKeys.includes(d.key) && isDoorEndStateData(d, entry.orderKeys)) {
@@ -359,7 +374,7 @@ export function computeBindingCandidates(
     case "light_color": {
       // A dimmable/color light candidate = on/off order + attached brightness
       // (and optionally color temp/color). Accepts BOTH the ON/OFF enum shape
-      // and the Zigbee boolean light_toggle shape — same isOnOffOrder rule as
+      // and the Zigbee boolean toggle_power shape — same isOnOffOrder rule as
       // switch/light_onoff (a boolean-state dimmable bulb previously yielded
       // zero candidates here).
       const candidates: BindingCandidate[] = [];
@@ -417,6 +432,27 @@ export function computeBindingCandidates(
           dataKeys: sharedTemp ? [...keys, sharedTemp] : keys,
           orderKeys: [],
         }));
+    }
+
+    case "home_battery": {
+      // A device that knows the battery's power never offers another one: a
+      // hybrid inverter has the grid's and the panels' too. A meter gives one
+      // power, chosen when it has several.
+      const level = deviceData.filter((d) => d.category === HOME_BATTERY_LEVEL_CATEGORY);
+      if (!isHomeBatteryDevice(deviceData)) {
+        const powers = deviceData.filter(isHomeBatteryPower);
+        if (powers.length > 0) {
+          return powers.map(({ key }) => ({
+            id: key,
+            label: key,
+            dataKeys: [key, ...level.map((d) => d.key)],
+            orderKeys: [],
+          }));
+        }
+        if (level.length === 0) return [];
+      }
+      const own = deviceData.filter((d) => HOME_BATTERY_DATA.has(d.category));
+      return [{ id: "all", label: "All", dataKeys: own.map((d) => d.key), orderKeys: [] }];
     }
 
     case "sensor":
@@ -528,9 +564,8 @@ export function computeBindingCandidates(
       // not even accept a Zigbee relay `state` order as a gate command.
       // The relay's own `state` feedback data is deliberately NOT bound: the
       // gate's open/closed state is a virtual binding (alias `state`, category
-      // gate_state, derived from contact/reed rows), and a light_state data
-      // binding on a gate would both collide with that alias and pollute the
-      // zone aggregator's lights-on count.
+      // gate_state, derived from contact/reed rows), and an on_off_state data
+      // binding on a gate would both collide with that alias and hide it.
       const feedback = gateFeedbackKeys(deviceData);
       const candidates: BindingCandidate[] = [];
       for (const o of deviceOrders) {
@@ -647,7 +682,7 @@ export function inferBindingCategory(
 ): OrderCategory | null {
   // Spec 152 — an on/off order bound under the reserved `solar` alias becomes
   // the dedicated solar command channel, regardless of the device order's own
-  // category (a plain relay reports light_toggle/toggle_power). Guarded to
+  // category (a plain relay reports toggle_power). Guarded to
   // on/off-shaped orders so a setpoint/number can never be tagged solar.
   if (
     alias === SOLAR_ORDER_ALIAS &&
@@ -663,7 +698,8 @@ export function inferBindingCategory(
       order.enumValues &&
       order.enumValues.every((v) => typeof v === "string" && ONOFF_TOKENS.has(v.toUpperCase()))
     ) {
-      return "pool_pump_toggle";
+      // Also when the device says nothing of what its ON/OFF order does.
+      return "toggle_power";
     }
     return null;
   }
@@ -690,7 +726,7 @@ export function inferBindingCategory(
  * Spec 152 — infer a per-binding category override for a DATA binding. Mirrors
  * inferBindingCategory for the order side. A state binding added under the
  * reserved `solar_state` alias on a solar-capable equipment is tagged
- * `solar_state` (distinct from the main on/off `light_state`) so the two
+ * `solar_state` (distinct from the main on/off `on_off_state`) so the two
  * channels resolve independently and the solar state charts as its own series.
  * Returns null when no override applies (the device_data.category is used).
  *
@@ -706,22 +742,14 @@ export function inferDataBindingCategory(
   if (alias === SOLAR_STATE_ALIAS && SOLAR_CHANNEL_TYPES.has(equipmentType)) {
     return "solar_state";
   }
-  // Spec 176 — the thermostat run-state binding must NOT keep the device's
-  // `power` category: a submetered thermostat then carries two category=power
-  // bindings (one boolean, one wattage) and every category-first consumer
-  // (capacity arbiter, power-submeter integrator, energy panel) picks
-  // whichever row comes first. As `appliance_state` it is recognized as the
-  // on/off state by the arbiter's isStateAlias and invisible to metering.
-  if (alias === THERMOSTAT_STATE_ALIAS && equipmentType === "thermostat") {
-    return "appliance_state";
-  }
-  // Spec 246 — same clash on a machine: its on/off reading is not a wattage.
+  // Spec 258: a meter on the battery's cable gives the battery's power. Kept as
+  // `power`, it would make the battery a consumption submeter.
   if (
-    alias === CYCLE_MACHINE_ON_ALIAS &&
-    deviceCategory === "power" &&
-    isCycleMachine(equipmentType)
+    equipmentType === "home_battery" &&
+    alias === HOME_BATTERY_ALIASES.power &&
+    deviceCategory === "power"
   ) {
-    return "generic";
+    return HOME_BATTERY_POWER_CATEGORY;
   }
   if (deviceCategory === "temperature") {
     if (alias === "setpoint") return "setpoint";

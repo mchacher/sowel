@@ -1,5 +1,6 @@
 import {
   BatteryCharging,
+  BatteryMedium,
   Camera,
   Car,
   CircleDot,
@@ -10,6 +11,7 @@ import {
   EvCharger,
   Fan,
   Gauge,
+  Grid2x2,
   Heater,
   Lightbulb,
   Monitor,
@@ -39,14 +41,14 @@ import type { DataCategory, EquipmentType } from "../../types";
 // them is what the rule was asking for all along.
 
 export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCategory[]>> = {
-  light_onoff: ["light_state"],
-  light_dimmable: ["light_state", "light_brightness"],
-  light_color: ["light_state", "light_brightness", "light_color"],
+  light_onoff: ["on_off_state"],
+  light_dimmable: ["on_off_state", "light_brightness"],
+  light_color: ["on_off_state", "light_brightness", "light_color"],
   shutter: ["shutter_position"],
-  switch: ["light_state"],
-  // Spec 135 — water heater: an on/off relay (light_state) is the
+  switch: ["on_off_state"],
+  // Spec 135 — water heater: an on/off relay (on_off_state) is the
   // discriminator; the water temperature is an optional extra binding.
-  water_heater: ["light_state"],
+  water_heater: ["on_off_state"],
   sensor: [
     "temperature",
     "temperature_water",
@@ -78,15 +80,15 @@ export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCatego
     "noise",
   ],
   // gate is candidate-based (spec 150) — no category entry here.
-  heater: ["generic", "light_state", "pilot_wire_mode"],
+  heater: ["generic", "on_off_state", "pilot_wire_mode"],
   energy_meter: ["energy", "power"],
   main_energy_meter: ["energy"],
   energy_production_meter: ["energy", "power"],
   // Solar panel devices expose per-channel DC power; that's the discriminator.
   solar_panel: ["power", "current"],
   // Polytropic PAC matches via pool_water_temperature; Sonoff filtration relay
-  // matches via light_state (used as the optional `filtration_state` binding).
-  pool_heat_pump: ["pool_water_temperature", "light_state"],
+  // matches via on_off_state (used as the optional `filtration_state` binding).
+  pool_heat_pump: ["pool_water_temperature", "on_off_state"],
   // Spec 120 — Sowel-supervised displays (energy display, e-paper, ...).
   // Any device that exposes one of the canonical display fields is a
   // candidate. `firmware_version` / `uptime` would be too generic on
@@ -122,6 +124,7 @@ export const TYPE_ICONS: Record<EquipmentType, React.ReactNode> = {
   shutter: <ShutterClosedIcon size={18} strokeWidth={1.5} />,
   awning: <AwningIcon size={18} strokeWidth={1.5} />,
   door: <DoorClosed size={18} strokeWidth={1.5} />,
+  window: <Grid2x2 size={18} strokeWidth={1.5} />,
   switch: <ToggleLeft size={18} strokeWidth={1.5} />,
   sensor: <Gauge size={18} strokeWidth={1.5} />,
   button: <CircleDot size={18} strokeWidth={1.5} />,
@@ -148,6 +151,7 @@ export const TYPE_ICONS: Record<EquipmentType, React.ReactNode> = {
   ups: <BatteryCharging size={18} strokeWidth={1.5} />,
   ev_charger: <EvCharger size={18} strokeWidth={1.5} />,
   electric_vehicle: <Car size={18} strokeWidth={1.5} />,
+  home_battery: <BatteryMedium size={18} strokeWidth={1.5} />,
 };
 
 export const TYPE_LABELS: Record<EquipmentType, string> = {
@@ -157,6 +161,7 @@ export const TYPE_LABELS: Record<EquipmentType, string> = {
   shutter: "equipments.type.shutter",
   awning: "equipments.type.awning",
   door: "equipments.type.door",
+  window: "equipments.type.window",
   switch: "equipments.type.switch",
   sensor: "equipments.type.sensor",
   button: "equipments.type.button",
@@ -183,4 +188,5 @@ export const TYPE_LABELS: Record<EquipmentType, string> = {
   ups: "equipments.type.ups",
   ev_charger: "equipments.type.ev_charger",
   electric_vehicle: "equipments.type.electric_vehicle",
+  home_battery: "equipments.type.home_battery",
 };

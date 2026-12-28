@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { render, screen } from "../../test-utils";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, userEvent } from "../../test-utils";
 import i18n from "../../i18n";
 import { MobileWidgetCard } from "./MobileWidgetCard";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
@@ -190,7 +190,7 @@ function stateDataBinding(over: Record<string, unknown>) {
     deviceName: "Device",
     key: "state",
     type: "boolean",
-    category: "light_state",
+    category: "on_off_state",
     value: false,
     lastUpdated: "2026-01-01T00:00:00Z",
     lastChanged: "2026-01-01T00:00:00Z",
@@ -438,4 +438,61 @@ it("says the mode of a pilot-wire heater (spec 217)", () => {
     />,
   );
   expect(screen.getByText("Frost protection")).toBeTruthy();
+});
+
+describe("media player (spec 256)", () => {
+  const tv = (over: Partial<EquipmentWithDetails> = {}) =>
+    makeEnergyMeter({
+      name: "TV",
+      type: "media_player",
+      computedData: [],
+      dataBindings: [
+        { alias: "state", category: "on_off_state", type: "boolean", value: true },
+        { alias: "input_source", category: "media_input", type: "text", value: "TV" },
+        { alias: "channel", category: "media_channel", type: "text", value: "5 Channel 5" },
+      ] as EquipmentWithDetails["dataBindings"],
+      orderBindings: [
+        { alias: "state", category: "toggle_power", type: "boolean" },
+        { alias: "key", category: "media_key", type: "enum" },
+      ] as EquipmentWithDetails["orderBindings"],
+      ...over,
+    });
+  function setup(props: Partial<React.ComponentProps<typeof MobileWidgetCard>> = {}) {
+    const open = vi.fn();
+    const send = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(
+      <MobileWidgetCard
+        widget={widget}
+        equipment={tv()}
+        onClick={open}
+        tapKind="sheet"
+        onExecuteOrder={send}
+        {...props}
+      />,
+    );
+    return { open, send, container };
+  }
+
+  it("opens the panel from the tile, switches from its button, never both", async () => {
+    const { open, send, container } = setup();
+    expect(container.querySelector("button button")).toBeNull();
+    expect(screen.getByText("TV – 5 Channel 5")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /open details/ }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(send.mock.calls).toEqual([["state", false]]);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["disabled", { equipment: tv({ enabled: false }) }],
+    ["offline", { equipment: tv({ status: "offline" }) }],
+    ["in edit mode", { editMode: true, onClick: undefined, tapKind: undefined }],
+    ["with power alone, where the tap switches", { tapKind: "toggle" as const }],
+    ["another type", { equipment: makeEnergyMeter() }],
+  ])("%s: no button of its own", (_name, props) => {
+    setup(props);
+    expect(screen.queryByRole("button", { name: /^Turn o/ })).toBeNull();
+  });
 });

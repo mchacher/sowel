@@ -5,6 +5,7 @@ import {
   hasFreeCandidates,
   inferBindingCategory,
   inferDataBindingCategory,
+  type CandidateData,
 } from "./binding-candidates.js";
 import type { DeviceData, DeviceOrder } from "./types.js";
 
@@ -117,6 +118,35 @@ describe("computeBindingCandidates", () => {
     expect(computeBindingCandidates("door", datas, orders)).toHaveLength(1);
   });
 
+  it("window binds like a shutter (spec 257)", () => {
+    const orders = [
+      order("shutter_state", "enum", { enumValues: ["OPEN", "CLOSE", "STOP"] }),
+      order("shutter_position", "number", { min: 0, max: 100 }),
+    ];
+    const datas = [data("shutter_state", "enum"), data("shutter_position", "number")];
+    expect(computeBindingCandidates("window", datas, orders)).toEqual(
+      computeBindingCandidates("shutter", datas, orders),
+    );
+  });
+
+  it("window binds its end-state word like a door (spec 257)", () => {
+    const orders = [
+      order("cmd", "enum", { category: "shutter_move", enumValues: ["OPEN", "CLOSE", "STOP"] }),
+      order("set_position", "number", { category: "set_shutter_position", min: 0, max: 100 }),
+    ];
+    const datas = [
+      data("position", "number", { category: "shutter_position" }),
+      {
+        ...data("status", "enum", { category: "generic" }),
+        enumValues: ["OPEN", "CLOSED", "OPENING", "CLOSING", "FAULT"],
+      },
+    ];
+    const result = computeBindingCandidates("window", datas, orders);
+    expect(result).toHaveLength(1);
+    expect(result[0].dataKeys.sort()).toEqual(["position", "status"]);
+    expect(result[0].orderKeys.sort()).toEqual(["cmd", "set_position"]);
+  });
+
   // Regression test for the bug found while setting up Bubendorff shutters
   // (sowel-plugin-legrand-control): that integration's device data/orders
   // are named current_position/target_position/state — NOT shutter_state/
@@ -181,15 +211,15 @@ describe("computeBindingCandidates", () => {
   });
 
   // Regression: Zigbee2MQTT plugs (e.g. LidlSmartPlug) expose their on/off
-  // command as a boolean `state` order (category light_toggle), not an ON/OFF
+  // command as a boolean `state` order (category toggle_power), not an ON/OFF
   // enum. Such devices must still yield a switch candidate.
-  it("switch on a Zigbee plug (boolean light_toggle `state`) → one candidate", () => {
+  it("switch on a Zigbee plug (boolean toggle_power `state`) → one candidate", () => {
     const orders = [
-      order("state", "boolean", { category: "light_toggle" }),
+      order("state", "boolean", { category: "toggle_power" }),
       order("indicator_mode", "enum", { enumValues: ["off", "off/on", "on/off", "on"] }),
       order("power_on_behavior", "enum", { enumValues: ["off", "previous", "on"] }),
     ];
-    const datas = [data("state", "boolean", { category: "light_state", value: "OFF" })];
+    const datas = [data("state", "boolean", { category: "on_off_state", value: "OFF" })];
     const result = computeBindingCandidates("switch", datas, orders);
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("state");
@@ -208,9 +238,9 @@ describe("computeBindingCandidates", () => {
 
   // Spec 129 — metering-aware switch (SONOFF S60ZBTPF etc.)
   it("metering plug (state + power/energy/voltage/current) → binds on/off + metering", () => {
-    const orders = [order("state", "boolean", { category: "light_toggle" })];
+    const orders = [order("state", "boolean", { category: "toggle_power" })];
     const datas = [
-      data("state", "boolean", { category: "light_state", value: "ON" }),
+      data("state", "boolean", { category: "on_off_state", value: "ON" }),
       data("power", "number", { category: "power", value: 42 }),
       data("energy", "number", { category: "energy", value: 1.5 }),
       data("voltage", "number", { category: "voltage", value: 230 }),
@@ -224,9 +254,9 @@ describe("computeBindingCandidates", () => {
   });
 
   it("metering plug reporting power but not energy → binds power", () => {
-    const orders = [order("state", "boolean", { category: "light_toggle" })];
+    const orders = [order("state", "boolean", { category: "toggle_power" })];
     const datas = [
-      data("state", "boolean", { category: "light_state", value: "ON" }),
+      data("state", "boolean", { category: "on_off_state", value: "ON" }),
       data("power", "number", { category: "power", value: 42 }),
     ];
     const result = computeBindingCandidates("switch", datas, orders);
@@ -234,20 +264,20 @@ describe("computeBindingCandidates", () => {
   });
 
   it("bare relay (state only) → no metering attached (unchanged)", () => {
-    const orders = [order("state", "boolean", { category: "light_toggle" })];
-    const datas = [data("state", "boolean", { category: "light_state", value: "OFF" })];
+    const orders = [order("state", "boolean", { category: "toggle_power" })];
+    const datas = [data("state", "boolean", { category: "on_off_state", value: "OFF" })];
     const result = computeBindingCandidates("switch", datas, orders);
     expect(result[0].dataKeys).toEqual(["state"]);
   });
 
   it("multi-gang switch (2 channels) → metering NOT auto-attached", () => {
     const orders = [
-      order("state_left", "boolean", { category: "light_toggle" }),
-      order("state_right", "boolean", { category: "light_toggle" }),
+      order("state_left", "boolean", { category: "toggle_power" }),
+      order("state_right", "boolean", { category: "toggle_power" }),
     ];
     const datas = [
-      data("state_left", "boolean", { category: "light_state" }),
-      data("state_right", "boolean", { category: "light_state" }),
+      data("state_left", "boolean", { category: "on_off_state" }),
+      data("state_right", "boolean", { category: "on_off_state" }),
       data("power", "number", { category: "power", value: 10 }),
     ];
     const result = computeBindingCandidates("switch", datas, orders);
@@ -258,7 +288,7 @@ describe("computeBindingCandidates", () => {
   it("light_onoff with power data → metering NOT attached (switch-only feature)", () => {
     const orders = [order("state", "enum", { enumValues: ["ON", "OFF"] })];
     const datas = [
-      data("state", "enum", { category: "light_state" }),
+      data("state", "enum", { category: "on_off_state" }),
       data("power", "number", { category: "power", value: 5 }),
     ];
     const result = computeBindingCandidates("light_onoff", datas, orders);
@@ -267,24 +297,24 @@ describe("computeBindingCandidates", () => {
   });
 
   // A Zigbee relay (Tuya WHD02) exposes on/off as a boolean `state` order
-  // (category light_toggle), not an ON/OFF enum. It bound to `switch` but was
+  // (category toggle_power), not an ON/OFF enum. It bound to `switch` but was
   // silently excluded from `light_onoff` (isOnOffEnum-only) → could not drive
   // a light. Now accepted, same rule as `switch`.
-  it("light_onoff on a Zigbee relay (boolean light_toggle `state`) → one candidate", () => {
+  it("light_onoff on a Zigbee relay (boolean toggle_power `state`) → one candidate", () => {
     const orders = [
-      order("state", "boolean", { category: "light_toggle" }),
+      order("state", "boolean", { category: "toggle_power" }),
       order("power_on_behavior", "enum", { enumValues: ["off", "previous", "on"] }),
     ];
-    const datas = [data("state", "boolean", { category: "light_state", value: "OFF" })];
+    const datas = [data("state", "boolean", { category: "on_off_state", value: "OFF" })];
     const result = computeBindingCandidates("light_onoff", datas, orders);
     expect(result).toHaveLength(1);
     expect(result[0].orderKeys).toEqual(["state"]);
     expect(result[0].dataKeys).toEqual(["state"]);
   });
 
-  it("pool_pump on a Zigbee relay (boolean light_toggle `state`) → one candidate", () => {
-    const orders = [order("state", "boolean", { category: "light_toggle" })];
-    const datas = [data("state", "boolean", { category: "light_state", value: "OFF" })];
+  it("pool_pump on a Zigbee relay (boolean toggle_power `state`) → one candidate", () => {
+    const orders = [order("state", "boolean", { category: "toggle_power" })];
+    const datas = [data("state", "boolean", { category: "on_off_state", value: "OFF" })];
     const result = computeBindingCandidates("pool_pump", datas, orders);
     expect(result).toHaveLength(1);
     expect(result[0].orderKeys).toEqual(["state"]);
@@ -297,12 +327,12 @@ describe("computeBindingCandidates", () => {
   });
 
   // Spec 135 — water heater: same candidate shape as a switch.
-  it("water_heater on a Zigbee relay (boolean light_toggle `state`) → one candidate", () => {
+  it("water_heater on a Zigbee relay (boolean toggle_power `state`) → one candidate", () => {
     const orders = [
-      order("state", "boolean", { category: "light_toggle" }),
+      order("state", "boolean", { category: "toggle_power" }),
       order("power_on_behavior", "enum", { enumValues: ["off", "previous", "on"] }),
     ];
-    const datas = [data("state", "boolean", { category: "light_state", value: "OFF" })];
+    const datas = [data("state", "boolean", { category: "on_off_state", value: "OFF" })];
     const result = computeBindingCandidates("water_heater", datas, orders);
     expect(result).toHaveLength(1);
     expect(result[0].orderKeys).toEqual(["state"]);
@@ -310,9 +340,9 @@ describe("computeBindingCandidates", () => {
   });
 
   it("water_heater on a metering relay → attaches power/energy to the candidate", () => {
-    const orders = [order("state", "boolean", { category: "light_toggle" })];
+    const orders = [order("state", "boolean", { category: "toggle_power" })];
     const datas = [
-      data("state", "boolean", { category: "light_state", value: "ON" }),
+      data("state", "boolean", { category: "on_off_state", value: "ON" }),
       data("power", "number", { category: "power", value: 1800 }),
       data("energy", "number", { category: "energy", value: 12.4 }),
     ];
@@ -323,7 +353,7 @@ describe("computeBindingCandidates", () => {
 
   it("water_heater with an ON/OFF enum `state` (Tasmota relay) → one candidate", () => {
     const orders = [order("state", "enum", { enumValues: ["ON", "OFF"] })];
-    const datas = [data("state", "enum", { category: "light_state" })];
+    const datas = [data("state", "enum", { category: "on_off_state" })];
     const result = computeBindingCandidates("water_heater", datas, orders);
     expect(result).toHaveLength(1);
   });
@@ -548,7 +578,7 @@ describe("computeBindingCandidates", () => {
     expect(computeBindingCandidates("solar_panel", plug, relay)).toEqual([]);
     const thermometer = [data("temperature", "number", { category: "temperature_device" })];
     expect(computeBindingCandidates("solar_panel", thermometer, [])).toEqual([]);
-    const onOff = [data("power", "boolean", { category: "power" })];
+    const onOff = [data("power", "boolean", { category: "on_off_state" })];
     expect(computeBindingCandidates("solar_panel", onOff, [])).toEqual([]);
   });
 });
@@ -578,9 +608,9 @@ describe("hasFreeCandidates", () => {
 });
 
 describe("inferBindingCategory", () => {
-  it("pool_pump + enum [ON,OFF] → pool_pump_toggle", () => {
+  it("pool_pump + enum [ON,OFF] → toggle_power", () => {
     expect(inferBindingCategory("pool_pump", { type: "enum", enumValues: ["ON", "OFF"] })).toBe(
-      "pool_pump_toggle",
+      "toggle_power",
     );
   });
 
@@ -607,14 +637,14 @@ describe("inferBindingCategory", () => {
 describe("gate candidates (spec 150)", () => {
   it("boolean relay (Zigbee dry-contact, e.g. SONOFF MINI-ZBD) → one command candidate", () => {
     const orders = [
-      order("state", "boolean", { category: "light_toggle" }),
+      order("state", "boolean", { category: "toggle_power" }),
       // Writable config exposes must NOT become gate candidates
       order("power_on_behavior", "enum", { enumValues: ["off", "on", "toggle", "previous"] }),
       order("turbo_mode", "boolean"),
       order("detach_relay_mode", "boolean"),
     ];
     const datas = [
-      data("state", "boolean", { category: "light_state" }),
+      data("state", "boolean", { category: "on_off_state" }),
       data("turbo_mode", "boolean"),
       data("detach_relay_mode", "boolean"),
     ];
@@ -623,7 +653,7 @@ describe("gate candidates (spec 150)", () => {
     expect(result[0].id).toBe("state");
     expect(result[0].orderKeys).toEqual(["state"]);
     // The relay's own state feedback is NOT bound (alias collision with the
-    // virtual gate state + zone lights-on pollution via light_state).
+    // virtual gate state + zone lights-on pollution via on_off_state).
     expect(result[0].dataKeys).toEqual([]);
   });
 
@@ -689,11 +719,11 @@ describe("gate candidates (spec 150)", () => {
 describe("dimmable/color lights accept boolean relays (spec 150)", () => {
   it("light_dimmable with boolean state + brightness → one candidate", () => {
     const orders = [
-      order("state", "boolean", { category: "light_toggle" }),
+      order("state", "boolean", { category: "toggle_power" }),
       order("brightness", "number", { category: "set_brightness", min: 0, max: 254 }),
     ];
     const datas = [
-      data("state", "boolean", { category: "light_state" }),
+      data("state", "boolean", { category: "on_off_state" }),
       data("brightness", "number", { category: "light_brightness" }),
     ];
     const result = computeBindingCandidates("light_dimmable", datas, orders);
@@ -704,12 +734,12 @@ describe("dimmable/color lights accept boolean relays (spec 150)", () => {
 
   it("light_color with boolean state + color orders → candidate includes color keys", () => {
     const orders = [
-      order("state", "boolean", { category: "light_toggle" }),
+      order("state", "boolean", { category: "toggle_power" }),
       order("brightness", "number", { category: "set_brightness" }),
       order("color_temp", "number", { category: "set_color_temp" }),
       order("color", "json", { category: "set_color" }),
     ];
-    const datas = [data("state", "boolean", { category: "light_state" })];
+    const datas = [data("state", "boolean", { category: "on_off_state" })];
     const result = computeBindingCandidates("light_color", datas, orders);
     expect(result).toHaveLength(1);
     expect(result[0].orderKeys.sort()).toEqual(["brightness", "color", "color_temp", "state"]);
@@ -769,15 +799,8 @@ describe("solar command channel inference (spec 152)", () => {
     expect(inferDataBindingCategory("light_onoff", "solar_state")).toBe(null);
   });
 
-  it("inferDataBindingCategory tags a thermostat's state as appliance_state (spec 176)", () => {
-    // Without the override the binding keeps the device's `power` category and
-    // a submetered thermostat carries two category=power bindings; the
-    // arbiter, the submeter integrator and the energy panel then pick
-    // whichever row comes first.
-    expect(inferDataBindingCategory("thermostat", "state")).toBe("appliance_state");
-  });
-
-  it("inferDataBindingCategory leaves the state alias alone outside thermostats", () => {
+  it("inferDataBindingCategory leaves an on/off as the device declares it (spec 264)", () => {
+    expect(inferDataBindingCategory("thermostat", "state", "on_off_state")).toBe(null);
     expect(inferDataBindingCategory("appliance", "state")).toBe(null);
     expect(inferDataBindingCategory("thermostat", "power")).toBe(null);
   });
@@ -788,12 +811,12 @@ describe("heater candidates (spec 217)", () => {
     const result = computeBindingCandidates(
       "heater",
       [
-        { key: "state", category: "light_state" },
+        { key: "state", category: "on_off_state" },
         { key: "power", category: "power" },
         { key: "pilot_wire_mode", category: "pilot_wire_mode" },
       ],
       [
-        { key: "state", type: "boolean", category: "light_toggle" },
+        { key: "state", type: "boolean", category: "toggle_power" },
         { key: "pilot_wire_mode", type: "enum", category: "set_pilot_wire_mode" },
       ],
     );
@@ -805,9 +828,56 @@ describe("heater candidates (spec 217)", () => {
   it("keeps grouping everything on a relay", () => {
     const result = computeBindingCandidates(
       "heater",
-      [{ key: "state", category: "light_state" }],
-      [{ key: "state", type: "boolean", category: "light_toggle" }],
+      [{ key: "state", category: "on_off_state" }],
+      [{ key: "state", type: "boolean", category: "toggle_power" }],
     );
     expect(result[0]).toMatchObject({ id: "all", dataKeys: ["state"], orderKeys: ["state"] });
+  });
+});
+
+describe("home battery candidates (spec 258)", () => {
+  const n = (key: string, category: string) => ({ key, category, type: "number" }) as CandidateData;
+  const of = (...data: CandidateData[]) => computeBindingCandidates("home_battery", data, []);
+
+  it("takes the battery's readings from a hybrid inverter, never the grid's or the panels'", () => {
+    const result = of(
+      n("grid", "power"),
+      n("pv", "power"),
+      n("bat", "battery_power"),
+      n("soc", "home_battery_level"),
+      n("energy_in", "energy"),
+      n("cycles", "generic"),
+    );
+    expect(result.map((c) => c.dataKeys)).toEqual([["bat", "soc", "cycles"]]);
+  });
+
+  it("offers each power of a meter, without its counters", () => {
+    expect(
+      of(n("power_a", "power"), n("power_b", "power"), n("energy", "energy"), {
+        key: "power",
+        category: "power",
+        type: "boolean",
+      }).map((c) => c.dataKeys),
+    ).toEqual([["power_a"], ["power_b"]]);
+    expect(of(n("power", "power"), n("soc", "home_battery_level"))[0].dataKeys).toEqual([
+      "power",
+      "soc",
+    ]);
+  });
+
+  it("takes a level beside a meter, and nothing from a device that knows no battery", () => {
+    expect(of(n("soc", "home_battery_level"), n("t", "temperature_device"))[0].dataKeys).toEqual([
+      "soc",
+      "t",
+    ]);
+    expect(of(n("cycles", "generic"), n("energy", "energy"))).toEqual([]);
+  });
+
+  it("makes a meter's power the battery's, and leaves an energy meter's alone", () => {
+    expect(inferDataBindingCategory("home_battery", "battery_power", "power")).toBe(
+      "battery_power",
+    );
+    expect(inferDataBindingCategory("home_battery", "battery_power", "battery_power")).toBeNull();
+    expect(inferDataBindingCategory("energy_meter", "power", "power")).toBeNull();
   });
 });

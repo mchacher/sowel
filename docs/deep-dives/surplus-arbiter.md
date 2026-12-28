@@ -51,7 +51,7 @@ Three touchpoints, in increasing order of "you will probably never need this":
 
 ## Part 2: How it works, precisely
 
-_This section documents the actual algorithm and every setting, with the design decisions and their reasons. Feature history: specs 140 (core arbiter), 148 (timeline), 158 (baseline metrics), 164 (granted-but-idle), 165 (one load state model), 166 (claimant-declared need) in the [specs index](../specs-index.md)._
+_This section documents the actual algorithm and every setting, with the design decisions and their reasons. Feature history: specs 140 (core arbiter), 148 (timeline), 158 (baseline metrics), 164 (granted-but-idle), 165 (one load state model), 166 (claimant-declared need), 258 (home battery) in the [specs index](../specs-index.md)._
 
 ### Architecture
 
@@ -68,6 +68,36 @@ Decisions are events on the engine bus, persisted to the timeline store, pushed 
 ### What "surplus" means: one number, measured
 
 The arbiter's surplus is the **signed grid exchange measured at the main meter**: positive when exporting, negative when importing. It is deliberately _not_ "production minus consumption" computed from separate meters (two meters drift; per-minute clamping makes their difference lie), and the user-facing surplus everywhere in Sowel (the pill, the curve, the recipe API) is this same measured number. Internal reservation accounting (how much of the surplus is already promised to granted loads) exists but is never displayed as "surplus": showing the residual made the pill contradict the meter on the wall, and the meter wins.
+
+### With a home battery
+
+A battery in self-consumption mode charges and discharges to hold the grid meter near zero. The meter alone then hides both the surplus and the deficit. When a `home_battery` equipment exists (spec 258), the arbiter reads both and works on their **balance**:
+
+```
+balance = battery power - grid power      (battery: + charging; grid: + importing)
+```
+
+It is what the sun gives beyond the house's use, wherever it goes: into the battery or out to the grid. The pill, the curve and the state API publish this number; below zero, the pill says _No surplus_ instead of a figure. Without a battery it is the measured grid exchange described above, and nothing in the arbiter changes.
+
+**The battery is a line of your priority list, but Sowel does not command it.** It asks for nothing and is never granted. Its place says which loads take the sun before it:
+
+| Load's place      | What it can use         | In practice                                                                                |
+| ----------------- | ----------------------- | ------------------------------------------------------------------------------------------ |
+| Above the battery | The whole balance       | It may take the sun that charges the battery. The battery lowers its own charge by itself. |
+| Below the battery | What the battery leaves | It waits for a real export: battery full, or already charging at its maximum.              |
+
+Until you move it, the battery stands just before the first EV charger, after your other devices, or last when there is no charger. A water heater needs a few kWh and stops; a car can absorb the whole day.
+
+The rules that follow from it:
+
+- **A discharge is a deficit for every load**, whatever its place. A load is never started on the battery, and one that ends up running on it is released after the usual release hold (and its min run).
+- **A tolerated import covers the grid only.** While the battery can discharge, the watts a load tolerates would come from the battery, all evening long. So with a battery, the tolerance no longer lowers the surplus a load waits for, and it never excuses a discharge.
+- **Loads below the battery step back first**, then those above, each on the deficit left once the loads below are gone.
+- **No load gives way to another when both are below the battery.** The watts freed would go to the battery first, and the load that asked for them might still not start.
+- **A silent battery stops the arbiter**, like a silent grid meter: one of the two readings is missing, so the balance is unknown. The journal says which one. The delays differ: a grid meter is silent after _stale after_ (300 s by default), a battery after 2 to 30 minutes depending on how often it usually reports, and an offline battery once its last power is two minutes old. A dropout of a few seconds therefore stops nothing. While the battery is offline, no load starts and no budget goes up. A battery at rest must keep reporting its 0 W: once it says nothing, it may just as well be a plugin that died.
+- **A battery reading the other meters contradict counts as silent.** A maker's cloud that is down can leave a plugin repeating an old power. A charge larger than the sun plus the import, or at night a load running while neither the grid nor the battery supplies it, cannot be true: after about two minutes the arbiter ignores the battery and withdraws the grants. It trusts it again once its value moves and fits the meters. A plugin that reads the battery's direction backwards is caught the same way, in the evening, so the card says that the direction may be reversed. This needs every panel to have its production meter. Without one, only a power that has not moved for an hour is ignored.
+
+**Known limit.** A load below the battery, started on a real export, keeps running while the sun drops for as long as the battery is still charging, even slowly. It never makes the battery discharge beyond the release hold, but the battery ends the day lower than its place suggests. In simulation, on a clear day with a battery too large to fill, a 2 kW pump costs it 3.8 kWh and an EV charger 5.5 kWh. The cost is zero on a day the battery fills. In the same way, moving the battery above a load that is already running does not stop it: the new place counts from its next start.
 
 ### The decision loop
 
@@ -109,7 +139,7 @@ Priority is strict and yours: the list on the Solar installation page, top first
 
 ### Failure modes and their answers
 
-- **Meter silence** → _stale after_ stops all granting; granted loads keep their state rather than being blind-revoked.
+- **Meter silence** → _stale after_ stops all granting and withdraws the grants in force: with no reading, the arbiter can no longer tell a surplus from an import. With a home battery, a silent battery does the same. The journal names the missing reading, and granting resumes with it.
 - **A human at the wall switch** → _switch confirmation_ detects sustained divergence between decision and reality and suspends arbitration for that load; the journal says so. A suspension answers that **event**, not the standing state it leaves behind: a load left running outside arbitration earns one suspension, and the same unchanged state never arms another. Otherwise the manual-override delay expired into an identical suspension a minute later, for ever, and the load could never be taken back — "resume control now" included, which was undone 62 s after every press. A claim waiting on that load changes nothing: a recipe claiming through the whole solar day would otherwise leave a load somebody switched on unprotected for the day, and the arbiter would revoke it out from under them on the first deficit. The protection is deferred by one delay, never removed. Once it lapses the load is journaled as running outside arbitration, so the timeline and the day report say what it is actually doing instead of calling it idle. The same holds for any load handed back while it is still running, when the delay runs out or on "resume control now": the load list and the timeline both read it running outside arbitration, until it stops.
 - **The load that lies about its power** → learned power replaces the declaration after a few runs (the profile card shows "Measured: N W over K runs").
 - **The 15:00 flapping band**, surplus hovering exactly around one load's need, is damped three times over: smoothing flattens the noise, holds demand persistence, min-run/min-rest floor the cycle length.
