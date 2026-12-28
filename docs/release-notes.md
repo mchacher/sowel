@@ -40,7 +40,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 **Fixed**
 
 - Fix (devices): **a device renamed in Zigbee2MQTT keeps its equipments** (spec 265, #1638), and a device in use is no longer deleted when its integration stops listing it. It shows offline until it comes back. A binding that no longer gets anything says so after a day.
-- Fix (equipments): **a gate no longer moves by itself** (#1638). A press on a gate behind a plain relay, while that relay was offline, could be sent when it came back, up to an hour later.
+- Fix (equipments): **a gate no longer moves by itself** (#1638). A press made while the gate's relay or its integration was disconnected could be sent when it came back, minutes later, up to an hour for a plain relay.
 - Fix (ui): **a smoke or leak detector that never reported shows a dash** (#1632) instead of « OK ».
 - Fix (ui): **the tiles of water valves and water heaters switch the right thing** (#1628). On a computer, a click could change a setting of the valve instead of opening it.
 - Fix (ui): **a gate with two contacts is open as soon as one of them is**, and closed only when both say so (#1628). A gate with open, close and stop but no contact has no active button on the room page any more: use its own page or its tile.
