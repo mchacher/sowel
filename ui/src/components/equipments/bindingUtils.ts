@@ -42,6 +42,7 @@ import {
   mediaPlayerAlias,
 } from "../../lib/media-player-contract";
 import { findDataByCategory, findOrderByCategory } from "../../lib/binding-lookup";
+import { isLight, lightIsOn } from "../../lib/light-modules";
 import { bindsOnOffOf, plugRelayAlias } from "../../lib/own-on-off";
 import { resolveHistorize } from "../../lib/history-defaults";
 
@@ -949,9 +950,7 @@ export const readingBehind = (
 ): DataBindingWithValue | undefined =>
   order && readings.find((d) => d.deviceId === order.deviceId && d.key === order.key);
 
-type Light = Pick<EquipmentWithDetails, "type" | "dataBindings" | "orderBindings">;
-
-const LIGHTS: readonly EquipmentType[] = ["light_onoff", "light_dimmable", "light_color"];
+type Light = Pick<EquipmentWithDetails, "type" | "dataBindings" | "orderBindings" | "statusReason">;
 
 /** What `readingBehind` finds for a light's own on/off, and nothing for another type. */
 export const lightReading = ({
@@ -959,10 +958,18 @@ export const lightReading = ({
   dataBindings,
   orderBindings,
 }: Light): DataBindingWithValue | undefined =>
-  LIGHTS.includes(type)
-    ? readingBehind(findMainOnOffOrder(orderBindings), dataBindings)
-    : undefined;
+  isLight(type) ? readingBehind(findMainOnOffOrder(orderBindings), dataBindings) : undefined;
 
-/** Whether the main on/off shown by `LightControl`, a tile or a row is on. */
+/**
+ * Whether the main on/off shown by `LightControl`, a tile or a row is on. A light
+ * on several modules is on when one of them is.
+ */
 export const isSwitchedOn = (equipment: Light): boolean =>
+  lightIsOn(equipment) ??
   saysOn(relayStateBinding(equipment.dataBindings) ?? lightReading(equipment));
+
+/** Whether a zone counts a light as on: by category only, as the zone orders reach it. */
+export function countsAsLit(light: Light): boolean {
+  const value = findDataByCategory(light.dataBindings, ["on_off_state"])?.value;
+  return lightIsOn(light) ?? (value === true || value === "ON" || value === 1);
+}

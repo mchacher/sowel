@@ -10,6 +10,7 @@ import {
   findMainOnOffOrder,
   isSwitchedOn,
 } from "./bindingUtils";
+import { dimmerSends, sendAll, switchSends } from "../../lib/light-modules";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { formatPercent } from "../../lib/format";
 
@@ -71,7 +72,7 @@ export function LightControl({
       const offVal = toggleBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
       const value =
         toggleBinding.type === "boolean" && alias !== "state" ? !isOn : isOn ? offVal : onVal;
-      await onExecuteOrder(alias, value);
+      await sendAll(switchSends(equipment, { alias, value }, !isOn), onExecuteOrder);
     } finally {
       setExecuting(false);
     }
@@ -79,7 +80,12 @@ export function LightControl({
 
   const handleBrightnessCommit = () => {
     if (!brightnessOrderBinding) return;
-    slider.onCommit((v) => onExecuteOrder(brightnessOrderBinding.alias, v));
+    slider.onCommit((v) =>
+      sendAll(
+        dimmerSends(equipment, { alias: brightnessOrderBinding.alias, value: v }),
+        onExecuteOrder,
+      ),
+    );
   };
 
   if (compact) {

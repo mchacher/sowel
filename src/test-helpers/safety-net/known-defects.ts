@@ -29,88 +29,12 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
       "A light on several modules or channels: every surface and the recipe helpers read and drive the first one only (the zone orders and the intents drive them all).",
     expected: "Each surface shows the light on when one module is, and drives them all.",
     surfaces: {
-      "light on two modules": {
-        tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
-        phone: ['On | , toggle >> tap: state="OFF"', 'Off | , toggle >> tap: state="ON"'],
-        row: [' >> Turn off: state="OFF"', ' >> Turn on: state="ON"'],
-        card: ['Light (On/Off) >> Turn off: state="OFF"', 'Light (On/Off) >> Turn on: state="ON"'],
-        page: [
-          'Light (On/Off) | Controls | On >> On: state="OFF"',
-          'Light (On/Off) | Controls | Off >> Off: state="ON"',
-        ],
-      },
-      "light on two identical modules": {
-        tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
-        phone: ['On | , toggle >> tap: state="OFF"', 'Off | , toggle >> tap: state="ON"'],
-        row: [' >> Turn off: state="OFF"', ' >> Turn on: state="ON"'],
-        card: ['Light (On/Off) >> Turn off: state="OFF"', 'Light (On/Off) >> Turn on: state="ON"'],
-        page: [
-          'Light (On/Off) | Controls | On >> On: state="OFF"',
-          'Light (On/Off) | Controls | Off >> Off: state="ON"',
-        ],
-      },
       "dimmable light on two modules": {
-        tile: [
-          '[127] | 50 | % >> slider: brightness=64; Turn off: state="OFF"',
-          '[127] | 50 | % >> slider: brightness=64; Turn on: state="ON"',
-        ],
         phone: "50% | , open details",
-        sheet: [
-          '[127] | 50% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
-          '[127] | 50% | Off | Open the page | › >> slider: brightness=64; Off: state="ON"',
-        ],
-        row: [
-          '[127] | 50% >> slider: brightness=64; Turn off: state="OFF"',
-          '[127] | 50% >> slider: brightness=64; Turn on: state="ON"',
-        ],
-        card: [
-          'Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn off: state="OFF"',
-          'Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn on: state="ON"',
-        ],
-        page: [
-          'Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state="OFF"; slider: brightness=64',
-          'Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state="ON"; slider: brightness=64',
-        ],
-      },
-      "light on both channels of a relay": {
-        tile: 'Off >> Turn on: state="ON"',
-        phone: 'Off | , toggle >> tap: state="ON"',
-        row: ' >> Turn on: state="ON"',
-        card: 'Light (On/Off) >> Turn on: state="ON"',
-        page: 'Light (On/Off) | Controls | Off >> Off: state="ON"',
-        zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
-        zonePhone: "Room | 0/1 | , open details",
-        zoneSheet:
-          "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
-      },
-      "light on a Tasmota channel, created by the API": {
-        tile: "Off",
-        phone: 'Off | , toggle >> tap: power1="ON"',
-        row: ' >> Turn on: power1="ON"',
-        card: 'Light (On/Off) >> Turn on: power1="ON"',
-        page: 'Light (On/Off) | Controls | Off >> Off: power1="ON"',
-        zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
-        zonePhone: "Room | 0/1 | , open details",
-        zoneSheet:
-          "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
-      },
-      "light on two modules, created by the API": {
-        tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
-        phone: ['On | , toggle >> tap: power1="OFF"', 'Off | , toggle >> tap: power1="ON"'],
-        row: [' >> Turn off: power1="OFF"', ' >> Turn on: power1="ON"'],
-        card: [
-          'Light (On/Off) >> Turn off: power1="OFF"',
-          'Light (On/Off) >> Turn on: power1="ON"',
-        ],
-        page: [
-          'Light (On/Off) | Controls | On >> On: power1="OFF"',
-          'Light (On/Off) | Controls | Off >> Off: power1="ON"',
-        ],
       },
     },
     core: {
       "light on two modules": {
-        orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
         lightHelpers: [
           "isAnyLightOn -> true when on, false when off",
           'turnOnLights -> z2mRelay.state="ON"',
@@ -119,7 +43,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         ],
       },
       "light on two identical modules": {
-        orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
         lightHelpers: [
           "isAnyLightOn -> true when on, false when off",
           'turnOnLights -> z2mRelay.state="ON"',
@@ -128,11 +51,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         ],
       },
       "dimmable light on two modules": {
-        orders: [
-          "brightness=64 -> z2mDimmer.brightness=64",
-          'state="OFF" -> z2mDimmer.state="OFF"',
-          'state="ON" -> z2mDimmer.state="ON"',
-        ],
         zoneOrders: [
           'allLightsOn -> z2mDimmer.state="ON" and legrandDimmer.on="ON"',
           'allLightsOff -> z2mDimmer.state="OFF" and legrandDimmer.on="OFF"',
@@ -146,7 +64,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         ],
       },
       "light on both channels of a relay": {
-        orders: ['state="ON" -> z2mTwoRelays.state_l1="ON"'],
         lightHelpers: [
           "isAnyLightOn -> false when on, false when off",
           'turnOnLights -> z2mTwoRelays.state_l1="ON"',
@@ -155,7 +72,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         ],
       },
       "light on a Tasmota channel, created by the API": {
-        orders: ['power1="ON" -> tasmotaFourRelays.power1="ON"'],
         lightHelpers: [
           "isAnyLightOn -> false when on, false when off",
           'turnOnLights -> tasmotaFourRelays.power1="ON"',

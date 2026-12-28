@@ -6,6 +6,7 @@ import {
   findOrderByCategory,
   readingBehind,
 } from "../equipments/bindingUtils";
+import { lightIsOn, sendAll, switchSends } from "../../lib/light-modules";
 import { isCycleMachine } from "../../lib/cycle-machine-contract";
 import { gateNeedsConfirm } from "./gate-confirm";
 import { needsDetailSheet, tileOpensPanel } from "./widget-utils";
@@ -149,9 +150,8 @@ function clickActionOf(
         ? findDataByCategory(equipment.dataBindings, ["solar_state"])
         : (findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]) ??
           readingBehind(stateBinding, equipment.dataBindings));
-      const isOn = dataBinding
-        ? dataBinding.value === true || dataBinding.value === "ON" || dataBinding.value === 1
-        : false;
+      const reading = dataBinding?.value;
+      const isOn = lightIsOn(equipment) ?? (reading === true || reading === "ON" || reading === 1);
       return {
         kind: "toggle",
         run: () => {
@@ -159,7 +159,10 @@ function clickActionOf(
           const offVal = stateBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
           // As the tile: that unnamed order takes a yes/no when it is one.
           const value = unnamed?.type === "boolean" ? !isOn : isOn ? offVal : onVal;
-          void onExecuteOrder(equipment.id, stateBinding.alias, value);
+          void sendAll(
+            switchSends(equipment, { alias: stateBinding.alias, value }, !isOn),
+            (alias, sent) => onExecuteOrder(equipment.id, alias, sent),
+          );
         },
       };
     }

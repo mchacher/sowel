@@ -17,6 +17,7 @@ import type {
 } from "../../types";
 import { executeZoneOrder, executeEquipmentOrder } from "../../api";
 import {
+  countsAsLit,
   findDataByCategory,
   findOrderByCategory,
   relayStateBinding,
@@ -244,11 +245,7 @@ function ZoneLightsWidget({
     const brightnessValues: number[] = [];
 
     for (const eq of filteredEquipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.category === "on_off_state");
-      if (stateBinding) {
-        const val = stateBinding.value;
-        if (val === true || val === "ON" || val === 1) on++;
-      }
+      if (countsAsLit(eq)) on++;
       if (eq.type === "light_dimmable" || eq.type === "light_color") {
         dimmableCount++;
         const brightnessBinding = findDataByCategory(eq.dataBindings, ["light_brightness"]);

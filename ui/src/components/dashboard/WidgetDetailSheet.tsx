@@ -31,6 +31,7 @@ import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
 import {
   brightnessBindingOf,
+  countsAsLit,
   coverPositionBinding,
   findDataByCategory,
   findOrderByCategory,
@@ -88,6 +89,7 @@ import {
   flattenZonesWithPath,
   zoneChainMap,
 } from "../../lib/zone-path";
+import { dimmerSends, sendAll, switchSends } from "../../lib/light-modules";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { applianceShownState } from "../../lib/appliance";
 import { ForecastDetailContent } from "./ForecastDetailContent";
@@ -915,11 +917,7 @@ function ZoneLightsDetail({
     let dimmableCount = 0;
     const brightnessValues: number[] = [];
     for (const eq of equipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.category === "on_off_state");
-      if (stateBinding) {
-        const val = stateBinding.value;
-        if (val === true || val === "ON" || val === 1) on++;
-      }
+      if (countsAsLit(eq)) on++;
       if (eq.type === "light_dimmable" || eq.type === "light_color") {
         dimmableCount++;
         const bb = findDataByCategory(eq.dataBindings, ["light_brightness"]);
@@ -1543,7 +1541,7 @@ function LightDetailContent({
       const offVal = toggleBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
       const value =
         toggleBinding.type === "boolean" && alias !== "state" ? !isOn : isOn ? offVal : onVal;
-      await onExecuteOrder(alias, value);
+      await sendAll(switchSends(equipment, { alias, value }, !isOn), onExecuteOrder);
     } finally {
       setExecuting(false);
     }
@@ -1551,7 +1549,12 @@ function LightDetailContent({
 
   const handleBrightnessCommit = () => {
     if (!brightnessOrderBinding) return;
-    slider.onCommit((v) => onExecuteOrder(brightnessOrderBinding.alias, v));
+    slider.onCommit((v) =>
+      sendAll(
+        dimmerSends(equipment, { alias: brightnessOrderBinding.alias, value: v }),
+        onExecuteOrder,
+      ),
+    );
   };
 
   return (

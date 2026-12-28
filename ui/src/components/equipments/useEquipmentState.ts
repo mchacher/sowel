@@ -1,4 +1,5 @@
 import type { EquipmentWithDetails } from "../../types";
+import { lightIsOn } from "../../lib/light-modules";
 import { isCycleMachine } from "../../lib/cycle-machine-contract";
 import { TYPE_ICONS } from "./equipment-type-meta";
 import { ShutterIcon } from "../icons/ShutterIcons";
@@ -81,9 +82,7 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
     ? powerBinding?.value === true
     : isPoolHeatPump
       ? typeof modeBinding?.value === "string" && modeBinding.value.toUpperCase() !== "OFF"
-      : stateBinding
-        ? stateBinding.value === true || stateBinding.value === "ON"
-        : false;
+      : (lightIsOn(equipment) ?? (stateBinding?.value === true || stateBinding?.value === "ON"));
 
   // Shutter family (shutter + awning)
   const shutterPositionBinding = isShutterFamily

@@ -86,6 +86,7 @@ import {
   formatWithUnit,
 } from "../../lib/format";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
+import { dimmerSends, sendAll, switchSends } from "../../lib/light-modules";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import {
   applianceIsOn,
@@ -489,9 +490,8 @@ function LightEquipmentWidget({
 
   const isDimmable = equipment.type === "light_dimmable" || equipment.type === "light_color";
 
-  const toggleBinding = equipment.orderBindings.find(
-    (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
-  );
+  // Category first, as the page: the first yes/no may be a setting (spec 266).
+  const toggleBinding = findMainOnOffOrder(equipment.orderBindings);
   const hasToggle = !!toggleBinding;
 
   const handleToggle = async () => {
@@ -503,14 +503,19 @@ function LightEquipmentWidget({
       const offVal = toggleBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
       const value =
         toggleBinding.type === "boolean" && alias !== "state" ? !isOn : isOn ? offVal : onVal;
-      await onExecuteOrder(alias, value);
+      await sendAll(switchSends(equipment, { alias, value }, !isOn), onExecuteOrder);
     } finally {
       setExecuting(false);
     }
   };
 
   const handleBrightnessCommit = () =>
-    slider.onCommit((v) => onExecuteOrder(brightnessOrder?.alias ?? "brightness", v));
+    slider.onCommit((v) =>
+      sendAll(
+        dimmerSends(equipment, { alias: brightnessOrder?.alias ?? "brightness", value: v }),
+        onExecuteOrder,
+      ),
+    );
 
   const canToggle = hasToggle && equipment.enabled;
 

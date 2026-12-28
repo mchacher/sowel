@@ -71,8 +71,10 @@ export function expectedCommands(name: string): string[] {
   for (const surfaces of Object.values(expectedSurfaces(name))) {
     for (const line of Object.values(surfaces)) {
       for (const control of line.split(" >> ")[1]?.split("; ") ?? []) {
-        const command = /: (\w+=.*)$/.exec(control)?.[1];
-        if (command && !/^all[A-Z]/.test(command)) commands.add(command);
+        // `state="ON" and state_2="ON"`: one press, an order to each module.
+        for (const command of /: (\w+=.*)$/.exec(control)?.[1].split(" and ") ?? []) {
+          if (!/^all[A-Z]/.test(command)) commands.add(command);
+        }
       }
     }
   }

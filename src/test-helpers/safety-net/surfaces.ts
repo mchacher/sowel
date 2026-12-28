@@ -169,6 +169,26 @@ export const SURFACES: Record<string, SurfaceTable> = {
     ],
   },
   "light on two modules": {
+    page: [
+      'Light (On/Off) | Controls | On >> On: state_2="OFF" and state="OFF"',
+      'Light (On/Off) | Controls | Off >> Off: state="ON" and state_2="ON"',
+    ],
+    card: [
+      'Light (On/Off) >> Turn off: state_2="OFF" and state="OFF"',
+      'Light (On/Off) >> Turn on: state="ON" and state_2="ON"',
+    ],
+    row: [
+      ' >> Turn off: state_2="OFF" and state="OFF"',
+      ' >> Turn on: state="ON" and state_2="ON"',
+    ],
+    phone: [
+      'On | , toggle >> tap: state_2="OFF" and state="OFF"',
+      'Off | , toggle >> tap: state="ON" and state_2="ON"',
+    ],
+    tile: [
+      'On >> Turn off: state_2="OFF" and state="OFF"',
+      'Off >> Turn on: state="ON" and state_2="ON"',
+    ],
     zone: [
       "Room | 1 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
       "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
@@ -179,7 +199,29 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
     ],
   },
-  "light on two identical modules": { like: "light on two modules" },
+  "light on two identical modules": {
+    page: [
+      'Light (On/Off) | Controls | On >> On: state_2="OFF" and state="OFF"',
+      'Light (On/Off) | Controls | Off >> Off: state="ON" and state_2="ON"',
+    ],
+    card: [
+      'Light (On/Off) >> Turn off: state_2="OFF" and state="OFF"',
+      'Light (On/Off) >> Turn on: state="ON" and state_2="ON"',
+    ],
+    row: [
+      ' >> Turn off: state_2="OFF" and state="OFF"',
+      ' >> Turn on: state="ON" and state_2="ON"',
+    ],
+    phone: [
+      'On | , toggle >> tap: state_2="OFF" and state="OFF"',
+      'Off | , toggle >> tap: state="ON" and state_2="ON"',
+    ],
+    tile: [
+      'On >> Turn off: state_2="OFF" and state="OFF"',
+      'Off >> Turn on: state="ON" and state_2="ON"',
+    ],
+    like: "light on two modules",
+  },
   // A plug that meters is no module of the light (spec 266): each surface keeps its first point.
   "smart bulb beside its metering plug": {
     tile: [
@@ -253,6 +295,26 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
   },
   "dimmable light on two modules": {
+    page: [
+      'Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state_2="OFF" and state="OFF"; slider: brightness=64 and brightness_2=25',
+      'Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state="ON" and state_2="ON"; slider: brightness=64 and brightness_2=25',
+    ],
+    card: [
+      'Light (Dimmable) | [127] | 50% >> slider: brightness=64 and brightness_2=25; Turn off: state_2="OFF" and state="OFF"',
+      'Light (Dimmable) | [127] | 50% >> slider: brightness=64 and brightness_2=25; Turn on: state="ON" and state_2="ON"',
+    ],
+    row: [
+      '[127] | 50% >> slider: brightness=64 and brightness_2=25; Turn off: state_2="OFF" and state="OFF"',
+      '[127] | 50% >> slider: brightness=64 and brightness_2=25; Turn on: state="ON" and state_2="ON"',
+    ],
+    sheet: [
+      '[127] | 50% | On | Open the page | › >> slider: brightness=64 and brightness_2=25; On: state_2="OFF" and state="OFF"',
+      '[127] | 50% | Off | Open the page | › >> slider: brightness=64 and brightness_2=25; Off: state="ON" and state_2="ON"',
+    ],
+    tile: [
+      '[127] | 50 | % >> slider: brightness=64 and brightness_2=25; Turn off: state_2="OFF" and state="OFF"',
+      '[127] | 50 | % >> slider: brightness=64 and brightness_2=25; Turn on: state="ON" and state_2="ON"',
+    ],
     zone: "Room | [127] | 50 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
     zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
     zoneSheet: [
@@ -1454,7 +1516,26 @@ export const SURFACES: Record<string, SurfaceTable> = {
     row: ['21.5° >> Turn off: state="OFF"', '19.0° >> Turn on: state="ON"'],
   },
   "submeter on a clamp and a plug": { like: "submeter without an energy counter" },
-  "light on two modules, created by the API": { like: "light on two modules" },
+  "light on two modules, created by the API": {
+    page: [
+      'Light (On/Off) | Controls | On >> On: state="OFF" and power1="OFF"',
+      'Light (On/Off) | Controls | Off >> Off: power1="ON" and state="ON"',
+    ],
+    card: [
+      'Light (On/Off) >> Turn off: state="OFF" and power1="OFF"',
+      'Light (On/Off) >> Turn on: power1="ON" and state="ON"',
+    ],
+    row: [' >> Turn off: state="OFF" and power1="OFF"', ' >> Turn on: power1="ON" and state="ON"'],
+    phone: [
+      'On | , toggle >> tap: state="OFF" and power1="OFF"',
+      'Off | , toggle >> tap: power1="ON" and state="ON"',
+    ],
+    tile: [
+      'On >> Turn off: state="OFF" and power1="OFF"',
+      'Off >> Turn on: power1="ON" and state="ON"',
+    ],
+    like: "light on two modules",
+  },
   "dimmable ESPHome light, created by the API": {
     like: "dimmable ESPHome light",
     tile: [
@@ -1663,6 +1744,68 @@ export const SURFACES: Record<string, SurfaceTable> = {
     tile: [
       '80 | % >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
       'Closed >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
+  },
+  "light on both channels of a relay": {
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zone: [
+      "Room | 1 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+    page: [
+      'Light (On/Off) | Controls | On >> On: state_2="OFF" and state="OFF"',
+      'Light (On/Off) | Controls | Off >> Off: state="ON" and state_2="ON"',
+    ],
+    card: [
+      'Light (On/Off) >> Turn off: state_2="OFF" and state="OFF"',
+      'Light (On/Off) >> Turn on: state="ON" and state_2="ON"',
+    ],
+    row: [
+      ' >> Turn off: state_2="OFF" and state="OFF"',
+      ' >> Turn on: state="ON" and state_2="ON"',
+    ],
+    phone: [
+      'On | , toggle >> tap: state_2="OFF" and state="OFF"',
+      'Off | , toggle >> tap: state="ON" and state_2="ON"',
+    ],
+    tile: [
+      'On >> Turn off: state_2="OFF" and state="OFF"',
+      'Off >> Turn on: state="ON" and state_2="ON"',
+    ],
+  },
+  "light on a Tasmota channel, created by the API": {
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zone: [
+      "Room | 1 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+    page: [
+      'Light (On/Off) | Controls | On >> On: power2="OFF" and power3="OFF" and power1="OFF"',
+      'Light (On/Off) | Controls | Off >> Off: power1="ON" and power2="ON" and power3="ON"',
+    ],
+    card: [
+      'Light (On/Off) >> Turn off: power2="OFF" and power3="OFF" and power1="OFF"',
+      'Light (On/Off) >> Turn on: power1="ON" and power2="ON" and power3="ON"',
+    ],
+    row: [
+      ' >> Turn off: power2="OFF" and power3="OFF" and power1="OFF"',
+      ' >> Turn on: power1="ON" and power2="ON" and power3="ON"',
+    ],
+    phone: [
+      'On | , toggle >> tap: power2="OFF" and power3="OFF" and power1="OFF"',
+      'Off | , toggle >> tap: power1="ON" and power2="ON" and power3="ON"',
+    ],
+    tile: [
+      'On >> Turn off: power2="OFF" and power3="OFF" and power1="OFF"',
+      'Off >> Turn on: power1="ON" and power2="ON" and power3="ON"',
     ],
   },
 };

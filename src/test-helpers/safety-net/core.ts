@@ -255,6 +255,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light on two modules": {
+    orders: [
+      'state="OFF" -> z2mRelay.state="OFF"',
+      'state="ON" -> z2mRelay.state="ON"',
+      'state_2="OFF" -> tasmotaRelay.power1="OFF"',
+      'state_2="ON" -> tasmotaRelay.power1="ON"',
+    ],
     zoneOrders: [
       'allLightsOn -> z2mRelay.state="ON" and tasmotaRelay.power1="ON"',
       'allLightsOff -> z2mRelay.state="OFF" and tasmotaRelay.power1="OFF"',
@@ -269,6 +275,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light on two identical modules": {
+    orders: [
+      'state="OFF" -> z2mRelay.state="OFF"',
+      'state="ON" -> z2mRelay.state="ON"',
+      'state_2="OFF" -> z2mRelay#2.state="OFF"',
+      'state_2="ON" -> z2mRelay#2.state="ON"',
+    ],
     zoneOrders: [
       'allLightsOn -> z2mRelay.state="ON" and z2mRelay#2.state="ON"',
       'allLightsOff -> z2mRelay.state="OFF" and z2mRelay#2.state="OFF"',
@@ -378,6 +390,14 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "dimmable light on two modules": {
+    orders: [
+      "brightness=64 -> z2mDimmer.brightness=64",
+      "brightness_2=25 -> legrandDimmer.brightness=25",
+      'state="OFF" -> z2mDimmer.state="OFF"',
+      'state="ON" -> z2mDimmer.state="ON"',
+      'state_2="OFF" -> legrandDimmer.on="OFF"',
+      'state_2="ON" -> legrandDimmer.on="ON"',
+    ],
     intents: [
       'turn_on -> z2mDimmer.state="ON" and legrandDimmer.on=true',
       'turn_off -> z2mDimmer.state="OFF" and legrandDimmer.on=false',
@@ -1366,6 +1386,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 850 W, no energy derived",
   },
   "light on both channels of a relay": {
+    orders: [
+      'state="OFF" -> z2mTwoRelays.state_l1="OFF"',
+      'state="ON" -> z2mTwoRelays.state_l1="ON"',
+      'state_2="OFF" -> z2mTwoRelays.state_l2="OFF"',
+      'state_2="ON" -> z2mTwoRelays.state_l2="ON"',
+    ],
     zoneOrders: [
       'allLightsOn -> z2mTwoRelays.state_l1="ON" and z2mTwoRelays.state_l2="ON"',
       'allLightsOff -> z2mTwoRelays.state_l1="OFF" and z2mTwoRelays.state_l2="OFF"',
@@ -1426,6 +1452,14 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 2100 W, 35 Wh derived in a minute",
   },
   "light on a Tasmota channel, created by the API": {
+    orders: [
+      'power1="OFF" -> tasmotaFourRelays.power1="OFF"',
+      'power1="ON" -> tasmotaFourRelays.power1="ON"',
+      'power2="OFF" -> tasmotaFourRelays.power2="OFF"',
+      'power2="ON" -> tasmotaFourRelays.power2="ON"',
+      'power3="OFF" -> tasmotaFourRelays.power3="OFF"',
+      'power3="ON" -> tasmotaFourRelays.power3="ON"',
+    ],
     zoneOrders: [
       'allLightsOn -> tasmotaFourRelays.power1="ON" and tasmotaFourRelays.power2="ON" and tasmotaFourRelays.power3="ON"',
       'allLightsOff -> tasmotaFourRelays.power1="OFF" and tasmotaFourRelays.power2="OFF" and tasmotaFourRelays.power3="OFF"',
