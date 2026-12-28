@@ -135,12 +135,12 @@ describe("a silent battery", () => {
     expect(screen.getByText("confirming")).toBeTruthy();
   });
 
-  it("is said to be contradicted, not silent, with the likely cause", () => {
+  it("is said to be contradicted, not silent, with what to compare", () => {
     show({ ...BATTERY, fresh: false, contradicted: true }, { state: "degraded" });
     expect(batteryRow()).toBe("2ZendureReading ignored–––");
     expect(
       screen.getByText(
-        "The meters contradict the battery, whose direction may be reversed: the arbiter is paused.",
+        "The meters contradict the battery: the arbiter is paused. Compare its power with the battery's own app first.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/No reading/)).toBeNull();

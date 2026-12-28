@@ -55,6 +55,9 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
           {words.outdated && (
             <div className="text-caption text-text-tertiary">{words.outdated}</div>
           )}
+          {battery.contradicted && (
+            <div className="text-caption text-text-tertiary">{t("homeBattery.contradicted")}</div>
+          )}
           {meter && (
             <div className="text-caption text-text-tertiary">
               {t("homeBattery.readFrom", { name: meter })}

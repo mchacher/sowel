@@ -184,3 +184,68 @@ export function upsMarginOf(r: UpsReadings): UpsMargin {
   if (r.chargePct !== null && r.chargePct < 50) return "tight";
   return "comfortable";
 }
+
+/**
+ * What a drawn battery needs to follow its UPS (spec 260): how full, and
+ * whether it is filling or feeding the load. Shared by the computer tile and
+ * the phone card so the two never draw the same battery differently.
+ *
+ * Discharge wins over charge: when the load is on the battery, a `charging`
+ * flag left over from an integration is not what the battery is doing.
+ * `on` is there for any other drawing picked for a UPS, which lights up
+ * while the battery works.
+ */
+export type UpsIconState = {
+  /** Named apart from the `level` of covers and thermostats, so no other drawing reads it. */
+  chargePct: number | null;
+  charging: boolean;
+  discharging: boolean;
+  severity: UpsSeverity;
+  on: boolean;
+  /** Battery current in A, + charging, − discharging (optional reading `battery_current`). */
+  currentA: number | null;
+  /** Rated current in the direction of the flow, for the arrow's scale. */
+  ratedCurrentA: number;
+};
+
+/** Below this battery current, either way, the battery is resting. */
+const BATTERY_CURRENT_DEADBAND_A = 0.1;
+/** Scale of the flow arrow when the battery reports no rated current. */
+const DEFAULT_RATED_CURRENT_A = 100;
+
+export function upsIconState(equipment: EquipmentWithDetails): UpsIconState {
+  const bindings = equipment.dataBindings;
+  const readings = readUpsBindings(bindings);
+  const { status } = upsStatusOf(equipment);
+  // Read by alias: the `current` category alone does not say whether it is the
+  // battery's current or the output's.
+  const currentA = num(byAlias(bindings, "battery_current"));
+  const onBattery = isOnBattery(status);
+
+  // The current's sign, when there is one, beats the `charging` flag: a home
+  // battery feeding the house on mains discharges with its status `online`.
+  // It also beats the status: on battery, solar behind the inverter can still
+  // charge it.
+  let discharging: boolean;
+  let charging: boolean;
+  if (currentA !== null) {
+    discharging = currentA <= -BATTERY_CURRENT_DEADBAND_A;
+    charging = currentA >= BATTERY_CURRENT_DEADBAND_A;
+  } else {
+    discharging = onBattery;
+    charging = readings.charging && !discharging;
+  }
+
+  const rating = num(
+    byAlias(bindings, discharging ? "max_discharge_current" : "max_charge_current"),
+  );
+  return {
+    chargePct: readings.chargePct,
+    charging,
+    discharging,
+    severity: upsSeverityOf(status),
+    on: charging || discharging,
+    currentA,
+    ratedCurrentA: rating !== null && rating > 0 ? rating : DEFAULT_RATED_CURRENT_A,
+  };
+}

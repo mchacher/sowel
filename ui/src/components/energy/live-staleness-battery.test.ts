@@ -75,6 +75,21 @@ describe("detectLiveStaleness with a home battery", () => {
     ]);
   });
 
+  it("judges the device that gives the power, not the whole equipment", () => {
+    const lost = battery(1900, 5_000);
+    lost.status = "degraded";
+    lost.statusReason = { offlineSince: ago(MIN) } as never;
+    expect(judge(lost)).toEqual([]);
+    lost.dataBindings[0].deviceOffline = true;
+    expect(judge(lost)).toEqual([{ source: "battery", mode: "offline", since: ago(MIN) }]);
+  });
+
+  it("says that the meters contradict it, not that it is late", () => {
+    const lying = battery(1900, 5_000);
+    lying.dataBindings[0].contradicted = true;
+    expect(judge(lying)).toEqual([{ source: "battery", mode: "contradicted", since: ago(5_000) }]);
+  });
+
   it("keeps the order of the pages: grid, battery, sun", () => {
     const late = 30 * MIN;
     const entries = detectLiveStaleness(
