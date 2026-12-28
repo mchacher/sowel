@@ -39,7 +39,11 @@ import { DeviceSelector } from "../components/equipments/DeviceSelector";
 import { TYPE_LABELS } from "../components/equipments/equipment-type-meta";
 import { useEquipmentState } from "../components/equipments/useEquipmentState";
 import { isSubmeterEquipment } from "../lib/metering";
-import { computeMissingBindings, fetchDevices } from "../components/equipments/bindingUtils";
+import {
+  computeMissingBindings,
+  fetchDevices,
+  readingsOfOthers,
+} from "../components/equipments/bindingUtils";
 import { NOTHING_TO_BIND } from "../lib/binding-plan";
 import { MissingBindingsModal } from "../components/equipments/MissingBindingsModal";
 import { GateControl } from "../components/equipments/GateControl";
@@ -187,7 +191,13 @@ export function EquipmentDetailPage() {
       .then((devices) => {
         if (cancelled) return;
         setMissingBindingCount(
-          computeMissingBindings(devices, type, dataBindings, orderBindings).length,
+          computeMissingBindings(
+            devices,
+            type,
+            dataBindings,
+            orderBindings,
+            readingsOfOthers(useEquipments.getState().equipments, equipment.id),
+          ).length,
         );
       })
       .catch(() => {

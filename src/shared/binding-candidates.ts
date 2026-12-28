@@ -273,6 +273,22 @@ export function onOffOfBrightness(key: string, onOffKeys: readonly string[]): st
 }
 
 /**
+ * Specs 129 and 271: what a relay measures goes with the equipment it switches,
+ * when it has one channel. With several, nothing says which one draws it.
+ */
+function withWhatGoesThrough(
+  candidates: BindingCandidate[],
+  deviceData: readonly CandidateData[],
+): BindingCandidate[] {
+  if (candidates.length !== 1) return candidates;
+  const { dataKeys } = candidates[0];
+  for (const { key, category } of deviceData) {
+    if (METERING_CATEGORIES.has(category) && !dataKeys.includes(key)) dataKeys.push(key);
+  }
+  return candidates;
+}
+
+/**
  * Build binding candidates for an equipment type against a device's data/orders.
  */
 export function computeBindingCandidates(
@@ -300,19 +316,7 @@ export function computeBindingCandidates(
           orderKeys: [o.key],
         });
       }
-      // Metering plug (spec 129): a single-channel switch also captures its
-      // power/energy/voltage/current so it can surface live power + feed the
-      // energy history. A bare relay (no metering data) is unchanged. Multi-gang
-      // plugs (>1 on/off channel) are left as basic switches — per-channel
-      // metering attribution is out of scope.
-      if (candidates.length === 1) {
-        const meteringKeys = deviceData
-          .filter((d) => METERING_CATEGORIES.has(d.category))
-          .map((d) => d.key)
-          .filter((k) => !candidates[0].dataKeys.includes(k));
-        candidates[0].dataKeys.push(...meteringKeys);
-      }
-      return candidates;
+      return withWhatGoesThrough(candidates, deviceData);
     }
 
     case "vmc": {
@@ -332,7 +336,8 @@ export function computeBindingCandidates(
       const dataKeys = orderKeys
         .map((k) => deviceData.find((d) => d.key === k)?.key)
         .filter((k): k is string => k !== undefined);
-      return [{ id: "vmc", label: "Ventilation", dataKeys, orderKeys }];
+      const vmc = [{ id: "vmc", label: "Ventilation", dataKeys, orderKeys }];
+      return onOff.length > 2 ? vmc : withWhatGoesThrough(vmc, deviceData);
     }
 
     case "pool_pump":
@@ -355,7 +360,7 @@ export function computeBindingCandidates(
           orderKeys: [o.key],
         });
       }
-      return candidates;
+      return withWhatGoesThrough(candidates, deviceData);
     }
 
     case "pool_cover":
@@ -429,6 +434,10 @@ export function computeBindingCandidates(
           orderKeys: entry.orderKeys,
         });
       }
+      const battery = deviceData.find((d) => d.category === "battery");
+      if ((equipmentType === "shutter" || equipmentType === "awning") && candidates.length === 1) {
+        if (battery) candidates[0].dataKeys.push(battery.key);
+      }
       return candidates;
     }
 
@@ -466,10 +475,15 @@ export function computeBindingCandidates(
         if (equipmentType === "light_color") {
           for (const ct of colorTempOrders) orderKeys.push(ct.key);
           for (const c of colorOrders) orderKeys.push(c.key);
+          for (const d of deviceData) {
+            if (d.category === "light_color_temp" || d.category === "light_color") {
+              dataKeys.push(d.key);
+            }
+          }
         }
         candidates.push({ id: o.key, label: o.key, dataKeys, orderKeys });
       }
-      return candidates;
+      return withWhatGoesThrough(candidates, deviceData);
     }
 
     case "solar_panel": {

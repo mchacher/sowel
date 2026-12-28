@@ -13,6 +13,7 @@ import {
   isRelevantData,
   isRelevantOrder,
   ORDER_CATEGORY_ALIASES,
+  readingsOfOthers,
   resolveAlias,
   type PlannedBinding,
 } from "../../lib/binding-plan";
@@ -30,6 +31,7 @@ export {
   isRelevantData,
   isRelevantOrder,
   ORDER_CATEGORY_ALIASES,
+  readingsOfOthers,
   resolveAlias,
   type PlannedBinding,
 };

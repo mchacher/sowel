@@ -4,6 +4,7 @@ import { deviceView, equipmentView } from "../test-helpers/safety-net/view.js";
 import {
   computeBindingPlan,
   computeMissingBindings,
+  readingsOfOthers,
   type PlannableDevice,
 } from "./binding-plan.js";
 import type { DeviceData, DeviceOrder, EquipmentType } from "./types.js";
@@ -172,5 +173,82 @@ describe("the reading beside an on/off order, without a category", () => {
 
   it("is never the state of a gate", () => {
     expect(readings("gate", device(relay))).toEqual([]);
+  });
+});
+
+// Spec 271: what the equipment draws.
+describe("a relay that measures", () => {
+  const relay = (...channels: string[]): PlannableDevice => {
+    const readings = [
+      ...channels.map((key) => [key, "on_off_state"]),
+      ...["power", "energy", "voltage", "current"].map((key) => [key, key]),
+    ];
+    return {
+      id: "module",
+      name: "Module",
+      data: readings.map(([key, category]) => ({
+        id: `data/${key}`,
+        key,
+        category,
+        type: category === "on_off_state" ? "boolean" : "number",
+      })) as unknown as DeviceData[],
+      orders: channels.map((key) => ({
+        id: `order/${key}`,
+        key,
+        category: "toggle_power",
+        type: "boolean",
+      })) as unknown as DeviceOrder[],
+    };
+  };
+  const FOUR = ["power", "energy", "voltage", "current"];
+  const measures = (type: EquipmentType, d: PlannableDevice, readElsewhere?: ReadonlySet<string>) =>
+    computeBindingPlan([d], type, { candidateByDevice: { module: d.orders[0].key }, readElsewhere })
+      .map((p) => p.alias)
+      .filter((alias) => FOUR.includes(alias));
+  const DRAWING = [
+    "light_onoff",
+    "vmc",
+    "pool_pump",
+    "water_valve",
+    "heater",
+  ] as const satisfies readonly EquipmentType[];
+
+  it.each(DRAWING)("gives a %s its four measures", (type) => {
+    expect(measures(type, relay("state"))).toEqual(FOUR);
+  });
+
+  it.each(DRAWING)("keeps them from a %s when another equipment reads them", (type) => {
+    const others = readingsOfOthers([
+      { id: "mine", dataBindings: [{ deviceDataId: "data/voltage" }] },
+      { id: "other", dataBindings: [{ deviceDataId: "data/power" }] },
+    ]);
+    expect(measures(type, relay("state"), others)).toEqual(["energy", "current"]);
+    const mine = readingsOfOthers(
+      [{ id: "mine", dataBindings: [{ deviceDataId: "data/voltage" }] }],
+      "mine",
+    );
+    expect(measures(type, relay("state"), mine)).toEqual(FOUR);
+  });
+
+  it.each(["light_onoff", "pool_pump", "water_valve", "heater"] as const)(
+    "gives a %s none of them on one channel of several",
+    (type) => {
+      expect(measures(type, relay("left", "right"))).toEqual([]);
+    },
+  );
+
+  it("gives a ventilation the measures of its two speeds, not of four relays", () => {
+    const all = (d: PlannableDevice) =>
+      computeBindingPlan([d], "vmc", { candidateByDevice: { module: "vmc" } })
+        .map((p) => p.alias)
+        .filter((alias) => FOUR.includes(alias));
+    expect(all(relay("low", "high"))).toEqual(FOUR);
+    expect(all(relay("a", "b", "c", "d"))).toEqual([]);
+  });
+
+  it("still gives them to a plug and a meter that share it", () => {
+    const others = new Set(["data/power", "data/energy", "data/voltage", "data/current"]);
+    expect(measures("switch", relay("state"), others)).toEqual(FOUR);
+    expect(measures("energy_meter", relay("state"), others)).toEqual(FOUR);
   });
 });

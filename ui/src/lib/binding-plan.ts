@@ -6,6 +6,7 @@ export {
   isRelevantOrder,
   NOTHING_TO_BIND,
   ORDER_CATEGORY_ALIASES,
+  readingsOfOthers,
   resolveAlias,
   type PlannedBinding,
 } from "../../../src/shared/binding-plan";

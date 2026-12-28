@@ -22,6 +22,7 @@ import {
   contractData,
   contractNames,
   contractOrders,
+  isOwnUse,
 } from "./equipment-contracts.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
 import { resolveHistorize } from "./history-defaults.js";
@@ -164,7 +165,11 @@ export function isRelevantOrder(
 ): boolean {
   // Spec 177: one appliance, with no channel to protect. It binds every order.
   if (EQUIPMENT_CONTRACTS[equipmentType as EquipmentType]?.extras === "all") return true;
-  if (ORDER_KEYS[equipmentType as EquipmentType]?.includes(key)) return true;
+  // A key speaks for an order without a category, or for an on/off. The `state` of a
+  // shutter's module is no command of a heater.
+  if (!category || category === "toggle_power") {
+    if (ORDER_KEYS[equipmentType as EquipmentType]?.includes(key)) return true;
+  }
   if (!category || (category === "toggle_power" && ONE_ON_OFF_TYPES.has(equipmentType))) {
     return false;
   }
@@ -188,6 +193,16 @@ export function isRelevantOrder(
 /** The refusal of a change of devices that would leave an equipment with nothing (spec 267). */
 export const NOTHING_TO_BIND =
   "The chosen devices give nothing this equipment can use, so nothing was changed. Choose another device.";
+
+/** The readings of the other equipments, for `readElsewhere`. */
+export function readingsOfOthers(
+  equipments: readonly { id: string; dataBindings: readonly { deviceDataId: string }[] }[],
+  exceptId?: string,
+): ReadonlySet<string> {
+  return new Set(
+    equipments.flatMap((e) => (e.id === exceptId ? [] : e.dataBindings.map((b) => b.deviceDataId))),
+  );
+}
 
 /** What the plan reads of a device: the core's and the interface's types both have it. */
 export interface PlannableDevice {
@@ -228,6 +243,8 @@ interface PlanOptions {
    * offered as `temperature_2` for no reason the owner can see.
    */
   skipSourceIds?: ReadonlySet<string>;
+  /** Readings another equipment has: what they draw is not counted here again (spec 271). */
+  readElsewhere?: ReadonlySet<string>;
 }
 
 /**
@@ -264,6 +281,7 @@ export function computeBindingPlan(
 
   const pushData = (device: PlannableDevice, data: DeviceData, base: string) => {
     if (skip?.has(data.id)) return;
+    if (options.readElsewhere?.has(data.id) && isOwnUse(equipmentType, data.category)) return;
     const alias = uniqueAlias(base, usedDataAliases);
     usedDataAliases.add(alias);
     plan.push({
@@ -389,11 +407,14 @@ export function computeBindingPlan(
     // Spec 217 — a pilot-wire heater binds its mode and metering only.
     const pilot =
       equipmentType === "heater" ? pilotWireBindingKeys(device.data, device.orders) : null;
+    const onOffOrders = device.orders.filter((o) => o.category === "toggle_power");
     for (const data of contractFirst(device.data)) {
       const relevant = pilot
         ? pilot.dataKeys.includes(data.key)
         : isRelevantData(data.category, equipmentType);
       if (!relevant) continue;
+      // What a relay with several channels measures belongs to none of them.
+      if (!pilot && onOffOrders.length > 1 && isOwnUse(equipmentType, data.category)) continue;
       // Spec 264 — not the relay of the plug that meters it.
       if (data.category === "on_off_state" && !bindsOnOffOf(equipmentType, device, devices)) {
         continue;
@@ -406,7 +427,6 @@ export function computeBindingPlan(
     }
     // Spec 267 — a heater or a valve on a relay takes its on/off order whatever
     // its key (Tasmota's `power1`). With several, nothing says which one.
-    const onOffOrders = device.orders.filter((o) => o.category === "toggle_power");
     const takesOnlyOnOff = ONE_ON_OFF_TYPES.has(equipmentType) && onOffOrders.length === 1;
     for (const order of contractFirst(device.orders)) {
       const relevant = pilot
@@ -444,6 +464,7 @@ export function computeMissingBindings(
   equipmentType: string,
   dataBindings: DataBindingWithValue[],
   orderBindings: OrderBindingWithDetails[],
+  readElsewhere?: ReadonlySet<string>,
 ): PlannedBinding[] {
   const boundData = new Set(dataBindings.map((b) => b.deviceDataId));
   const boundOrders = new Set(orderBindings.map((b) => b.deviceOrderId));
@@ -484,6 +505,7 @@ export function computeMissingBindings(
     usedDataAliases: dataBindings.map((b) => b.alias),
     usedOrderAliases: orderBindings.map((b) => b.alias),
     skipSourceIds: new Set([...boundData, ...boundOrders]),
+    readElsewhere,
   });
 }
 

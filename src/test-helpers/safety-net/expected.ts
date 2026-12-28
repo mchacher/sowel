@@ -4,10 +4,18 @@
 // The correct lines and the known defects, put together for the tests.
 // ============================================================
 
+import {
+  ADDED,
+  ADDED_CORE,
+  ADDED_SHOWN,
+  ADDED_TO_OFFER,
+  incompleteName,
+  withAdded,
+} from "./added.js";
 import { CASES, EQUIPMENTS, OFFERED_BINDINGS } from "./cases.js";
 import { CORE, type CoreTable } from "./core.js";
 import { API_PLANS, KNOWN_DEFECTS } from "./known-defects.js";
-import { SURFACES, type Surface, type SurfaceTable } from "./surfaces.js";
+import { SURFACES, type Shown, type Surface, type SurfaceTable } from "./surfaces.js";
 import type { Bindings, State } from "./view.js";
 
 const NOTHING: Bindings = { data: [], orders: [] };
@@ -35,7 +43,25 @@ function correctSurfaces(name: string): SurfaceTable {
   return like === undefined ? own : { ...correctSurfaces(like), ...own };
 }
 
-export function expectedSurfaces(name: string): Record<State, Partial<Record<Surface, string>>> {
+type Lines = Record<State, Partial<Record<Surface, string>>>;
+
+/** The controls and what they send stay those of the existing equipment. */
+function withShown({ on, off }: Lines, shown: Partial<Record<Surface, Shown>> = {}): Lines {
+  const more = (lines: Lines[State], rank: 0 | 1): Lines[State] =>
+    Object.fromEntries(
+      Object.entries(lines).map(([surface, line]) => {
+        const added = shown[surface as Surface];
+        const [, ...controls] = line.split(" >> ");
+        const text = typeof added === "object" ? added[rank] : added;
+        return [surface, text === undefined ? line : [text, ...controls].join(" >> ")];
+      }),
+    );
+  return { on: more(on, 0), off: more(off, 1) };
+}
+
+export function expectedSurfaces(name: string): Lines {
+  const incomplete = incompleteName(name);
+  if (incomplete) return withShown(expectedSurfaces(incomplete), ADDED_SHOWN[incomplete]);
   const table = withDefects(
     name,
     correctSurfaces(name),
@@ -53,6 +79,8 @@ export function expectedSurfaces(name: string): Record<State, Partial<Record<Sur
 }
 
 export function expectedCore(name: string): CoreTable {
+  const incomplete = incompleteName(name);
+  if (incomplete) return { ...expectedCore(incomplete), ...ADDED_CORE[incomplete] };
   return withDefects(
     name,
     CORE[name] ?? {},
@@ -85,15 +113,22 @@ const caseOf = (name: string) => CASES.find((c) => c.name === name)!;
 
 export function expectedUiPlan(name: string): Bindings {
   const wrong = KNOWN_DEFECTS.find((d) => d.uiPlans?.[name])?.uiPlans?.[name];
-  return wrong ?? caseOf(name).bindings;
+  return withAdded(wrong ?? caseOf(name).bindings, ADDED[name]);
 }
 
-export const expectedApiPlan = (name: string): Bindings => API_PLANS[name] ?? expectedUiPlan(name);
+export const expectedApiPlan = (name: string): Bindings =>
+  API_PLANS[name] ? withAdded(API_PLANS[name], ADDED[name]) : expectedUiPlan(name);
 
-export const expectedOffer = (name: string): Bindings =>
-  OFFERED_BINDINGS[name] ??
-  KNOWN_DEFECTS.find((d) => d.offered?.[name])?.offered?.[name] ??
-  NOTHING;
+export function expectedOffer(name: string): Bindings {
+  const incomplete = incompleteName(name);
+  if (incomplete) return { ...expectedOffer(incomplete), data: [] };
+  return withAdded(
+    OFFERED_BINDINGS[name] ??
+      KNOWN_DEFECTS.find((d) => d.offered?.[name])?.offered?.[name] ??
+      NOTHING,
+    ADDED_TO_OFFER[name] ?? ADDED[name],
+  );
+}
 
 /** Every equipment the tables name, to find a name that no equipment bears. */
 export function namesWithoutEquipment(): string[] {
@@ -103,6 +138,8 @@ export function namesWithoutEquipment(): string[] {
     ...Object.keys(CORE),
     ...Object.keys(API_PLANS),
     ...Object.keys(OFFERED_BINDINGS),
+    ...Object.keys(ADDED),
+    ...Object.keys(ADDED_TO_OFFER),
     ...KNOWN_DEFECTS.flatMap((d) =>
       [d.uiPlans, d.offered, d.surfaces, d.core].flatMap((lines) => Object.keys(lines ?? {})),
     ),
