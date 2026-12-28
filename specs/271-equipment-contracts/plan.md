@@ -28,13 +28,15 @@ Four pull requests in Sowel, in this order, each one releasable alone. The other
 
 ## Trials before asking for a release
 
-- [ ] Real 1.109.0, database filled, update to the branch, comparison before and after (AC3), then back to 1.109.0 (AC11)
-- [ ] The same on a local copy of a real database, never sent anywhere
-- [ ] The published packages of the registry, unchanged (AC4), and a published Solite box (AC9)
+- [x] Real 1.109.0, database filled, update to the branch, comparison before and after (AC3), then back to 1.109.0 (AC11)
+- [x] The same on a local copy of a real database, never sent anywhere
+- [x] The published packages of the registry, unchanged (AC4), and a published Solite box (AC9)
 
 ## After the release
 
-- [ ] Plugins and recipes of the architecture's table, one pull request each, then the registry
+- [x] Plugins and recipes of the architecture's table, one pull request each, merged and not released (Miele: offered to its owner)
+- [ ] Release them, then the registry
+- [ ] Cleanup of the former names, prepared as a draft (#1680), once its conditions are met
 - [ ] Solite: snapshot and former names first, new names in the release after, since a box can go back one version
 
 ## Test Plan

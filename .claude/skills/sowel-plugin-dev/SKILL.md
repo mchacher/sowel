@@ -24,7 +24,7 @@ All conventions are in `CLAUDE.md`. For the full UI touchpoint checklist, see [r
 | ------------------------------------------ | ---------------------------------------------------- |
 | `CLAUDE.md`                                | Project conventions and rules (entry point)          |
 | `docs/technical/plugin-development.md`     | Full plugin development guide (end-to-end)           |
-| `docs/technical/architecture.md`           | Plugin architecture V2 section                       |
+| `docs/technical/architecture/plugins.md`   | How plugins and packages work                        |
 | `src/shared/types.ts`                      | EquipmentType union, IntegrationPlugin, etc          |
 | `src/shared/plugin-api.ts`                 | PluginDeps interface, PluginFactory type             |
 | `src/packages/package-manager.ts`          | Package lifecycle (install from GitHub, update, etc) |

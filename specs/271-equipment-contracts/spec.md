@@ -118,17 +118,17 @@ The rule: **the update renames categories, never a role, and never adds or remov
 
 ## Acceptance Criteria
 
-- [ ] AC1. The 34 types have a contract; removing one breaks the build.
-- [ ] AC2. With the table alone (first lot), the safety net gives exactly the same bindings, screens and orders as before.
-- [ ] AC3. After the update of a copy of a real database: same bindings, same roles, same values, same orders sent; only the categories of FR3 and FR4 differ.
-- [ ] AC4. Every published plugin and recipe of the registry works unchanged on the new version.
-- [ ] AC5. A new pool pump, light or ventilation on a metering relay keeps its four measures.
-- [ ] AC6. A pool heat pump is suggested first, with the published plugin and with the new one.
-- [ ] AC7. No former name is left in `src/` or `ui/src/` outside the translation file.
-- [ ] AC8. "Close the shutters" never reaches a pool cover, and an on/off never reaches the solar channel.
-- [ ] AC9. A published Solite box, mirrored, keeps its equipments, values and orders.
-- [ ] AC10. A chart over the update shows one continuous curve.
-- [ ] AC11. The previous version starts on the updated database and shows the same equipments.
+- [x] AC1. The 34 types have a contract; removing one breaks the build.
+- [x] AC2. With the table alone (first lot), the safety net gives exactly the same bindings, screens and orders as before.
+- [x] AC3. After the update of a copy of a real database: same bindings, same roles, same values, same orders sent; only the categories of FR3 and FR4 differ. Two differences of the third lot come on top: readings that now have a category are recorded in the history, and a silent voltage or current no longer marks a meter as stale.
+- [x] AC4. Every published plugin and recipe of the registry works unchanged on the new version.
+- [x] AC5. A new pool pump, light or ventilation on a metering relay keeps its four measures.
+- [x] AC6. A pool heat pump is suggested first, with the published plugin and with the new one.
+- [x] AC7. No former name is left in `src/` or `ui/src/` outside the translation file.
+- [x] AC8. "Close the shutters" never reaches a pool cover, and an on/off never reaches the solar channel.
+- [x] AC9. A published Solite box, mirrored, keeps its equipments, values and orders.
+- [x] AC10. A chart over the update shows one continuous curve.
+- [x] AC11. The previous version starts on the updated database and shows the same equipments.
 
 ## Docs Delta
 
