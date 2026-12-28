@@ -25,6 +25,9 @@ export interface ManualInstall {
 /** What `{{sowel.url}}` becomes when nobody knows where Sowel answers: the admin fills it in. */
 export const SOWEL_URL_TO_FILL = "<sowel-url>";
 
+/** What `{{sowel.token}}` becomes: Sowel makes no token for what it does not run (spec 269). */
+export const SOWEL_TOKEN_TO_FILL = "<assistant token: POST /api/v1/me/tokens, scope assistant>";
+
 /** `$` starts a variable in a compose file; doubled, it is itself. */
 const quote = (text: string): string => JSON.stringify(text.replaceAll("$", "$$$$"));
 
@@ -53,6 +56,7 @@ export function buildManualInstall(
     (port) => `${name}:${port}`,
     manifest,
     sowelUrl,
+    SOWEL_TOKEN_TO_FILL,
   );
   const files = buildFiles(manifest, values).map((file) => ({
     target: file.path,

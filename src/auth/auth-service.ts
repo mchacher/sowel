@@ -357,6 +357,22 @@ export class AuthService {
     return this.createApiToken(userId, name, null, "assistant");
   }
 
+  /** Spec 269 — whether a token still works as an assistant token. Does not mark it used. */
+  holdsAssistantToken(token: string): boolean {
+    const row = this.stmts.getApiTokenByHash.get(sha256(token)) as ApiTokenRow | undefined;
+    return row?.scope === "assistant" && this.userManager.getById(row.user_id)?.enabled === true;
+  }
+
+  /**
+   * Spec 269 — who owns the token Sowel makes for a service: the user who asked, or, when
+   * nobody did (restore, startup), the first active administrator.
+   */
+  assistantTokenOwner(preferred: string | null): string | null {
+    if (preferred && this.userManager.getById(preferred)?.enabled) return preferred;
+    const admin = this.userManager.getAll().find((u) => u.enabled && u.role === "admin");
+    return admin?.id ?? null;
+  }
+
   verifyApiToken(token: string): JwtPayload | null {
     const hash = sha256(token);
     const row = this.stmts.getApiTokenByHash.get(hash) as ApiTokenRow | undefined;

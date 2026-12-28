@@ -20,7 +20,12 @@ import type { EngineEvent, ServiceCatalogEntry } from "../shared/types.js";
 import type { DockerHost } from "./docker-host.js";
 import { OperationLock } from "./operation-lock.js";
 import type { ServiceCatalog } from "./service-catalog.js";
-import { ServiceManager } from "./service-manager.js";
+import { LogRingBuffer } from "../core/log-buffer.js";
+import { ServiceManager, type ServiceManagerDeps } from "./service-manager.js";
+import { buildManualInstall, SOWEL_TOKEN_TO_FILL } from "./manual-install.js";
+import { AuthService } from "../auth/auth-service.js";
+import { MfaService } from "../auth/mfa-service.js";
+import { UserManager } from "../auth/user-manager.js";
 import { deriveState } from "./service-state.js";
 
 const logger = createLogger("silent").logger;
@@ -37,7 +42,7 @@ describe("ServiceManager", () => {
   let entries: ServiceCatalogEntry[];
   let snapshotDir: string;
 
-  const make = (over: { shadowMode?: boolean; sowelId?: string } = {}) =>
+  const make = (over: Partial<ServiceManagerDeps> = {}) =>
     new ServiceManager({
       db,
       docker: docker as unknown as DockerHost,
@@ -1455,6 +1460,254 @@ describe("ServiceManager", () => {
       manifest.env = { SOWEL_URL: "{{sowel.url}}" };
       await installBroker().catch(() => {});
       expect(docker.containers.has("sowel-mosquitto")).toBe(false);
+    });
+  });
+
+  describe("the API token of a service (spec 269)", () => {
+    let users: UserManager;
+    let auth: AuthService;
+    let admin: string;
+    let other: string;
+    let logs: LogRingBuffer;
+
+    beforeEach(async () => {
+      logs = new LogRingBuffer(500);
+      const traced = createLogger("silent", logs).logger;
+      users = new UserManager(db, logger);
+      auth = new AuthService(
+        db,
+        users,
+        new MfaService(db, users, logger),
+        { secret: "s", accessTtl: 60, refreshTtl: 60 },
+        traced,
+      );
+      const add = async (username: string) =>
+        (
+          await users.createUser({
+            username,
+            displayName: username,
+            password: "password-1234",
+            role: "admin",
+          })
+        ).id;
+      admin = await add("first");
+      other = await add("second");
+      manager = make({ tokens: auth, logger: traced });
+      asks("{{sowel.token}}");
+    });
+    const asks = (template?: string) => {
+      const { manifest } = entries.find((e) => e.id === "mosquitto")!;
+      manifest.sowelApi = template !== undefined;
+      manifest.env = template ? { TOKEN: template } : {};
+    };
+    const install = async (userId?: string) => {
+      const op = await manager.install({ serviceId: "mosquitto", name: "M" }, userId);
+      await op.done;
+      return op.instance.id;
+    };
+    const tokens = () =>
+      db.prepare("SELECT id, user_id, name, scope FROM api_tokens").all() as Array<
+        Record<string, string>
+      >;
+    const given = () => envOf("sowel-mosquitto")[0].slice("TOKEN=".length);
+    const failNextStart = () => {
+      const works = docker.onStart;
+      docker.onStart = () => {
+        docker.onStart = works;
+        throw new Error("does not start");
+      };
+    };
+
+    it("an entry without the flag gets none", async () => {
+      asks();
+      await install(other);
+      expect(tokens()).toEqual([]);
+    });
+
+    it("an entry with the flag but no placeholder gets none", async () => {
+      asks("{{instance.name}}");
+      await install(other);
+      expect(tokens()).toEqual([]);
+    });
+
+    it("makes one assistant token, owned by who installs, and keeps it", async () => {
+      const id = await install(other);
+      const token = given();
+      expect(tokens()).toMatchObject([{ user_id: other, name: "service: M", scope: "assistant" }]);
+      expect(auth.verifyApiToken(token)?.scope).toBe("assistant");
+
+      await (
+        await manager.recreate(id, {}, admin)
+      ).done;
+      await (
+        await manager.reconfigure(id, { name: "N" }, admin)
+      ).done;
+      const { manifest } = entries.find((e) => e.id === "mosquitto")!;
+      const entry = entries.find((e) => e.id === "mosquitto")!;
+      entry.version = "99.0.0";
+      manifest.env = { TOKEN: "{{sowel.token}}" };
+      await (
+        await manager.update(id, {}, admin)
+      ).done;
+      expect(manager.get(id).version).toBe("99.0.0");
+      expect(given()).toBe(token);
+      expect(tokens()).toHaveLength(1);
+    });
+
+    it("falls back to the first active administrator when nobody asked", async () => {
+      await install();
+      expect(tokens()).toMatchObject([{ user_id: admin }]);
+    });
+
+    it.each(["deleted", "owner disabled", "wrong scope"])(
+      "replaces a token that is %s, leaving only the new one",
+      async (why) => {
+        const id = await install(other);
+        const [old] = tokens();
+        const first = given();
+        if (why === "deleted") auth.deleteApiToken(old.id, other);
+        if (why === "wrong scope") db.prepare("UPDATE api_tokens SET scope = NULL").run();
+        if (why === "owner disabled") {
+          users.updateUser(other, { displayName: "second", role: "admin", enabled: false });
+        }
+        await (
+          await manager.recreate(id, {}, admin)
+        ).done;
+        expect(given()).not.toBe(first);
+        expect(tokens()).toMatchObject([{ user_id: admin, scope: "assistant" }]);
+        expect(tokens()).toHaveLength(1);
+      },
+    );
+
+    it("keeps the one live token through an update that is undone", async () => {
+      const id = await install(other);
+      const token = given();
+      entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
+      failNextStart();
+      await (
+        await manager.update(id, {}, admin)
+      ).done;
+      expect(manager.get(id).version).not.toBe("99.0.0");
+      expect(given()).toBe(token);
+      expect(tokens()).toHaveLength(1);
+    });
+
+    it("has one live token, the one given, when an update replacing a deleted one is undone", async () => {
+      const id = await install(other);
+      const first = given();
+      auth.deleteApiToken(tokens()[0].id, other);
+      entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
+      failNextStart();
+      await (
+        await manager.update(id, {}, admin)
+      ).done;
+      expect(manager.get(id).version).not.toBe("99.0.0");
+      expect(tokens()).toHaveLength(1);
+      expect(given()).not.toBe(first);
+      expect(auth.verifyApiToken(given())?.userId).toBe(admin);
+    });
+
+    it("keeps the current token when restored in the middle of an update", async () => {
+      const id = await install(other);
+      const token = given();
+      entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
+      docker.createContainer = async () => {
+        throw new Error("refused");
+      };
+      await (
+        await manager.update(id, {}, admin)
+      ).done;
+      expect(manager.get(id).state).toBe("error");
+      const { rollback } = db.prepare("SELECT rollback FROM managed_service_instances").get() as {
+        rollback: string;
+      };
+      expect(rollback).not.toContain("$sowel");
+
+      const saved = join(snapshotDir, "export");
+      await manager.exportData(saved);
+      cpSync(saved, join(snapshotDir, "restore"), { recursive: true });
+      docker = new FakeDocker();
+      manager.stop();
+      manager = make({ tokens: auth });
+      await manager.start();
+
+      expect(manager.get(id)).toMatchObject({ state: "running", pendingUpdate: null });
+      expect(given()).toBe(token);
+      expect(tokens()).toHaveLength(1);
+    });
+
+    it("a token made again by a restart belongs to who restarts, not to an earlier admin", async () => {
+      const third = (
+        await users.createUser({
+          username: "third",
+          displayName: "third",
+          password: "password-1234",
+          role: "admin",
+        })
+      ).id;
+      const op = await manager.install(
+        { serviceId: "mosquitto", name: "M", inputs: { lan: true } },
+        admin,
+      );
+      await op.done;
+      const id = op.instance.id;
+      await (
+        await manager.reconfigure(id, { name: "N" }, other)
+      ).done;
+      docker.portsTaken = true;
+      await expect(manager.restartInstance(id)).rejects.toMatchObject({ code: "port_taken" });
+      docker.portsTaken = false;
+      auth.deleteApiToken(tokens()[0].id, admin);
+
+      await manager.restartInstance(id, third);
+      expect(tokens()).toMatchObject([{ user_id: third }]);
+    });
+
+    it("revokes it when the new version asks for none", async () => {
+      const id = await install(other);
+      entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
+      asks();
+      await (
+        await manager.update(id, {}, admin)
+      ).done;
+      expect(tokens()).toEqual([]);
+    });
+
+    it("revokes it at uninstall", async () => {
+      const id = await install(other);
+      await (
+        await manager.uninstall(id)
+      ).done;
+      expect(tokens()).toEqual([]);
+    });
+
+    it("revokes it after a failed install", async () => {
+      failNextStart();
+      await install(other);
+      expect(manager.list()).toEqual([]);
+      expect(tokens()).toEqual([]);
+    });
+
+    it("shows it nowhere: views, list, revealed secrets, events, logs", async () => {
+      const id = await install(other);
+      const token = given();
+      const shown = JSON.stringify([
+        manager.get(id),
+        manager.list(),
+        manager.revealSecrets(id),
+        events,
+        logs.query({}),
+      ]);
+      expect(shown).toContain("API token created");
+      expect(shown).not.toContain(token);
+      expect(shown).not.toContain("$sowel");
+    });
+
+    it("marks its place in a manual install, and makes none", () => {
+      const entry = entries.find((e) => e.id === "mosquitto")!;
+      const { compose } = buildManualInstall(entry, {}, {});
+      expect(compose).toContain(SOWEL_TOKEN_TO_FILL);
+      expect(tokens()).toEqual([]);
     });
   });
 

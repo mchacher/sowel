@@ -85,7 +85,7 @@ describe("setup routes (spec 243)", () => {
     };
     const res = await call(["POST", SETUP, payload]);
     expect(res.statusCode).toBe(202);
-    expect(built.setupRunner.start).toHaveBeenCalledWith("acme", payload);
+    expect(built.setupRunner.start).toHaveBeenCalledWith("acme", payload, "u1");
     expect(JSON.stringify(built.auditLogger.log.mock.calls)).not.toContain("hush");
   });
 

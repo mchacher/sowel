@@ -414,6 +414,7 @@ Specs are grouped by theme and annotated with status:
 | 266 | One way to find a reading; lights on several modules     | 🟡     | One shared rule finds an equipment's reading or order (`binding-lookup.ts`), the row order is explicit, and a light on several modules is shown and driven whole (#1623, #1626). Unreleased.                                                                    |
 | 267 | One binding plan, held by the server                     | 🟡     | Creating an equipment or changing its devices is one transaction on the server, with the form's plan for the API too (`binding-plan.ts`); stored bindings are never renamed; a gate whose command is a setting shows a notice (#1624, #1642). Unreleased.       |
 | 268 | One table of categories, and a check of declarations     | 🟡     | One table says the type, unit, direction and values of each category (`category-table.ts`); discovery logs what a plugin declares outside it, converts and refuses nothing; the docs reference is written from it (#1625). Unreleased.                          |
+| 269 | An assistant token for a service that calls Sowel        | 🟡     | A `sowelApi` catalog service gets `{{sowel.token}}`: an assistant token made at install, kept across updates, revoked at uninstall                                                                                                                              |
 
 ---
 

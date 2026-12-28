@@ -393,6 +393,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 266 | Une façon de trouver une mesure ; lampes à modules                | 🟡     | Une règle partagée trouve la mesure ou l'ordre d'un équipement (`binding-lookup.ts`), l'ordre des lignes est écrit, une lampe à plusieurs modules est montrée et pilotée entière (#1623, #1626). Unreleased.                                                   |
 | 267 | Un seul plan de liaisons, tenu par le serveur                     | 🟡     | Créer un équipement ou changer ses appareils est une seule transaction côté serveur, API comprise (`binding-plan.ts`) ; aucune liaison existante n'est renommée ; un portail dont la commande est un réglage est signalé (#1624, #1642). Unreleased.           |
 | 268 | Une table des catégories, et un contrôle des déclarations         | 🟡     | Une table donne le type, l'unité, le sens et les valeurs de chaque catégorie (`category-table.ts`) ; à la découverte, Sowel écrit dans les logs ce qui en sort, sans rien refuser ni convertir ; la doc en est tirée (#1625). Unreleased.                      |
+| 269 | Un jeton assistant pour un service qui appelle Sowel              | 🟡     | Un service du catalogue avec `sowelApi` reçoit `{{sowel.token}}` : un jeton assistant créé à l'installation, conservé aux mises à jour, révoqué à la désinstallation                                                                                           |
 
 ---
 

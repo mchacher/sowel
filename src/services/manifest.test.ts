@@ -148,12 +148,19 @@ describe("sowelApi (spec 240)", () => {
     expect(validateManifest(withEnv(false)).join()).toMatch(/sowel\.url/);
   });
 
-  it("has no token placeholder", () => {
-    const token = changed((m) => {
+  it("allows the token to the same entries, never in provides", () => {
+    const token = (sowelApi: boolean) =>
+      changed((m) => {
+        m.sowelApi = sowelApi;
+        m.env = { ...m.env, T: "{{sowel.token}}" };
+      });
+    expect(validateManifest(token(true))).toEqual([]);
+    expect(validateManifest(token(false)).join()).toMatch(/unknown placeholder \{\{sowel\.token/);
+    const provided = changed((m) => {
       m.sowelApi = true;
-      m.env = { ...m.env, T: "{{sowel.token}}" };
+      m.provides = [{ capability: "mqtt-broker", values: { url: "{{sowel.token}}" } }];
     });
-    expect(validateManifest(token).join()).toMatch(/unknown placeholder \{\{sowel\.token\}\}/);
+    expect(validateManifest(provided).join()).toMatch(/not for provides/);
   });
 
   it("allows it in files, never in provides", () => {

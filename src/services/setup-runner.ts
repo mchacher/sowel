@@ -118,6 +118,9 @@ export class SetupRunner {
    */
   private made = new Map<string, Map<string, Made>>();
 
+  /** Who asked for the current job: owns the token a service of it gets (spec 269). */
+  private userId: string | undefined;
+
   constructor(private deps: SetupRunnerDeps) {
     this.logger = deps.logger.child({ module: "setup-runner" });
   }
@@ -145,8 +148,9 @@ export class SetupRunner {
 
   // ── Starting ──────────────────────────────────────────────
 
-  start(integrationId: string, request: SetupRequest): Promise<SetupJob> {
+  start(integrationId: string, request: SetupRequest, userId?: string): Promise<SetupJob> {
     return this.exclusive(
+      userId,
       integrationId,
       () => this.planSetup(integrationId, request),
       () => this.withoutSecrets(integrationId, request),
@@ -173,8 +177,8 @@ export class SetupRunner {
   }
 
   /** New values for a service elsewhere, given to all who use it. */
-  changeExternal(key: string, typed: Record<string, string>): Promise<SetupJob> {
-    return this.exclusive(null, async () => {
+  changeExternal(key: string, typed: Record<string, string>, userId?: string): Promise<SetupJob> {
+    return this.exclusive(userId, null, async () => {
       const { capability, integrations, instances } = this.deps.wiring.externalValues(key);
       // Read now: the key changes with the first user moved. Each keeps its own
       // password when none is typed.
@@ -202,6 +206,7 @@ export class SetupRunner {
   }
 
   private async exclusive(
+    userId: string | undefined,
     integrationId: string | null,
     plan: () => Promise<Task[]>,
     asked: () => SetupRequest | null = () => null,
@@ -212,6 +217,7 @@ export class SetupRunner {
       });
     }
     this.checking = { integrationId };
+    this.userId = userId;
     try {
       const tasks = await plan();
       this.asked = asked();
@@ -351,15 +357,18 @@ export class SetupRunner {
       const install: Task = {
         step: { kind: "service", serviceId: entry.id, status: "pending" },
         run: async (step) => {
-          const operation = await this.deps.serviceManager.install({
-            serviceId: entry.id,
-            name: this.freeName(choice.name ?? entry.name),
-            inputs: choice.inputs ?? {},
-            requires: Object.fromEntries(
-              entry.manifest.requires.map((r) => [r.capability, sourceOf(r.capability)]),
-            ),
-            ...(choice.keptData ? { keptData: choice.keptData } : {}),
-          });
+          const operation = await this.deps.serviceManager.install(
+            {
+              serviceId: entry.id,
+              name: this.freeName(choice.name ?? entry.name),
+              inputs: choice.inputs ?? {},
+              requires: Object.fromEntries(
+                entry.manifest.requires.map((r) => [r.capability, sourceOf(r.capability)]),
+              ),
+              ...(choice.keptData ? { keptData: choice.keptData } : {}),
+            },
+            this.userId,
+          );
           step.instanceId = operation.instance.id;
           this.emit();
           await this.finish(operation);
@@ -417,7 +426,11 @@ export class SetupRunner {
                   }
                 : undefined;
             await this.finish(
-              await this.deps.serviceManager.reconfigure(instanceId, { inputs, requires }),
+              await this.deps.serviceManager.reconfigure(
+                instanceId,
+                { inputs, requires },
+                this.userId,
+              ),
             );
           },
         });
@@ -428,8 +441,11 @@ export class SetupRunner {
           run: async () => {
             if (!this.isDown(instanceId)) return;
             if (this.instance(instanceId)?.state === "stopped")
-              await this.deps.serviceManager.startInstance(instanceId);
-            else await this.finish(await this.deps.serviceManager.recreate(instanceId));
+              await this.deps.serviceManager.startInstance(instanceId, this.userId);
+            else
+              await this.finish(
+                await this.deps.serviceManager.recreate(instanceId, {}, this.userId),
+              );
           },
         });
       }
@@ -826,7 +842,9 @@ export class SetupRunner {
       step: { kind: "move", instanceId, capability, status: "pending" },
       run: async () => {
         const requires = { ...this.deps.wiring.sourcesOf(instanceId), [capability]: source() };
-        await this.finish(await this.deps.serviceManager.reconfigure(instanceId, { requires }));
+        await this.finish(
+          await this.deps.serviceManager.reconfigure(instanceId, { requires }, this.userId),
+        );
       },
     };
   }

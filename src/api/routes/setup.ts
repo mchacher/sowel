@@ -127,7 +127,7 @@ export function registerSetupRoutes(app: FastifyInstance, deps: SetupRoutesDeps)
     { ...options, schema: { body: setupSchema } },
     async (request, reply) => {
       const { settings, sources, alsoFor } = request.body;
-      const job = await setupRunner.start(request.params.id, request.body);
+      const job = await setupRunner.start(request.params.id, request.body, request.auth?.userId);
       if (job.steps.some((s) => s.kind === "package")) {
         audit(request, "plugin.install", request.params.id, { type: "integration" });
       }
@@ -150,7 +150,11 @@ export function registerSetupRoutes(app: FastifyInstance, deps: SetupRoutesDeps)
     { ...options, schema: { body: externalSchema } },
     async (request, reply) => {
       const { capability } = serviceWiring.externalValues(request.params.key);
-      const job = await setupRunner.changeExternal(request.params.key, request.body.values);
+      const job = await setupRunner.changeExternal(
+        request.params.key,
+        request.body.values,
+        request.auth?.userId,
+      );
       audit(request, "service.external.update", request.params.key, {
         capability,
         fields: Object.keys(request.body.values),
