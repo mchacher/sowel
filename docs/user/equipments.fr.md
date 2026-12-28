@@ -20,7 +20,8 @@ Allez dans **Administration > Équipements** et cliquez sur **Ajouter un équipe
 | Description | Non         | Une note pour vous-même                                                                 |
 
 !!! info "Le type ne peut pas être modifié après création"
-Choisissez le type avec soin, il détermine quels devices sont compatibles et comment l'équipement est affiché. Seule exception : un volet, un store banne, une porte et une fenêtre peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement, car ils se lient de la même façon (voir [Porte](#acces)).
+
+    Choisissez le type avec soin, il détermine quels devices sont compatibles et comment l'équipement est affiché. Seule exception : un volet, un store banne, une porte et une fenêtre peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement, car ils se lient de la même façon (voir [Porte](#acces)).
 
 ### Étape 2 : Sélectionner les devices
 
@@ -32,7 +33,8 @@ Cliquez sur **Suivant : Sélectionner les devices** pour voir la liste des devic
 **C'est tout.** Sowel lie les valeurs et les commandes utiles à ce type d'équipement (température, humidité, batterie...), et elles y sont aussitôt disponibles. En cas de problème, aucun équipement n'est créé et le formulaire dit pourquoi.
 
 !!! tip "Vous pouvez ignorer la sélection de device"
-Vous pouvez créer un équipement sans device et en lier un plus tard depuis la page de détail.
+
+    Vous pouvez créer un équipement sans device et en lier un plus tard depuis la page de détail.
 
 ### Liaison multi-devices
 
@@ -177,7 +179,8 @@ Portail, portail coulissant, ou porte de garage.
 - **Données attendues :** état du portail (ouvert, fermé ; « État inconnu » sans capteur)
 
 !!! tip "Icône sur l'Accueil"
-Vous pouvez choisir une icône spécifique pour les portails sur l'Accueil : portail standard, portail coulissant, ou porte de garage.
+
+    Vous pouvez choisir une icône spécifique pour les portails sur l'Accueil : portail standard, portail coulissant, ou porte de garage.
 
 Un portail peut être piloté par n'importe quel relais on/off : un module contact sec Zigbee (par ex. SONOFF MINI-ZBD), un canal de relais LoRa, ou une télécommande Somfy RTS. Le bouton de commande agit en impulsion ; configurez le comportement d'impulsion (inching / auto-off) sur le module lui-même. Si la page du portail indique **Cette commande ne fait pas bouger le portail**, vérifiez d'abord les modes, les recettes et les boutons qui l'utilisent, car ils le feront bouger une fois réparé. Appuyez ensuite sur **Changer d'appareil** et choisissez de nouveau le même appareil. Si l'un d'eux fait bouger le portail aujourd'hui avec l'ordre `state`, remplacez-le ensuite par `command` : la réparation retire `state`. Associez un capteur d'ouverture (par ex. SONOFF SNZB-04P) au même équipement pour obtenir l'état ouvert/fermé ; sans capteur, l'état s'affiche comme inconnu.
 
@@ -195,7 +198,8 @@ Elle se lie comme un volet sans en être un : elle a son propre groupe « Portes
 La pastille lit d'abord le mot de la porte (Ouverte, Fermée, En mouvement, Défaut), et sa position quand elle n'envoie pas de mot. Dans le comptage de zone, une porte est ouverte tant qu'elle n'est pas prouvée fermée : en mouvement ou en défaut, elle compte comme ouverte ; un état inconnu ne compte pas.
 
 !!! tip "Passer un volet en porte ou en fenêtre"
-Un volet, un store banne, une porte et une fenêtre peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement : le sélecteur de type propose ces quatre-là. L'équipement garde ses liaisons, son historique, ses recettes et ses tuiles. Pour tout autre type, le sélecteur reste verrouillé. Une recette dont l'emplacement n'accepte que des volets continue de tourner, mais son sélecteur ne propose plus l'équipement la prochaine fois que vous la modifiez.
+
+    Un volet, un store banne, une porte et une fenêtre peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement : le sélecteur de type propose ces quatre-là. L'équipement garde ses liaisons, son historique, ses recettes et ses tuiles. Pour tout autre type, le sélecteur reste verrouillé. Une recette dont l'emplacement n'accepte que des volets continue de tourner, mais son sélecteur ne propose plus l'équipement la prochaine fois que vous la modifiez.
 
 ---
 
@@ -377,7 +381,8 @@ La tuile et la page de l'équipement affichent l'état, puis la phase, la progre
 **État de marche depuis une prise mesurée.** Une machine qui ne fournit pas son état (un lave-linge derrière une prise mesurée) peut en recevoir un d'une recette qui lit sa puissance et publie l'état sur l'équipement, par exemple `off` / `ready` / `running` / `finished`. La carte, le panneau et l'historique l'affichent alors comme un état venu de la machine. Avec une prise, la carte montre la machine allumée dès 1 W, même sans état.
 
 !!! tip "Notification de fin de cycle"
-Utilisez une recette de surveillance d'état sur l'état de marche, avec la valeur `finished`. Un lave-linge SmartThings la fournit à partir de la version 2.2.0 de son plugin ; une alarme déjà réglée sur `ready` continue de fonctionner.
+
+    Utilisez une recette de surveillance d'état sur l'état de marche, avec la valeur `finished`. Un lave-linge SmartThings la fournit à partir de la version 2.2.0 de son plugin ; une alarme déjà réglée sur `ready` continue de fonctionner.
 
 ---
 
@@ -412,7 +417,8 @@ Type générique, indépendant du fabricant : tout plugin caméra qui remonte le
 - **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, détection par la caméra, mode du spot, dernière détection, positions mémorisées
 
 !!! tip "Chaque fonctionnalité est activée à la carte, par caméra"
-Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte des détections dépend uniquement des données/ordres que vous liez — le même mécanisme de liaison que pour tous les autres types d'équipement. Créer une caméra à partir d'un device détecté lie automatiquement l'aperçu, le flux en direct et la bascule de surveillance ; le spot, la sirène et les détections restent à activer manuellement depuis la page de détail ("Ajouter une liaison") si vous le souhaitez. Une fonctionnalité non liée reste inaccessible même via l'API, pas seulement masquée dans l'interface — c'est un choix de confidentialité délibéré, pas qu'une préférence d'affichage.
+
+    Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte des détections dépend uniquement des données/ordres que vous liez — le même mécanisme de liaison que pour tous les autres types d'équipement. Créer une caméra à partir d'un device détecté lie automatiquement l'aperçu, le flux en direct et la bascule de surveillance ; le spot, la sirène et les détections restent à activer manuellement depuis la page de détail ("Ajouter une liaison") si vous le souhaitez. Une fonctionnalité non liée reste inaccessible même via l'API, pas seulement masquée dans l'interface — c'est un choix de confidentialité délibéré, pas qu'une préférence d'affichage.
 
 L'aperçu et le flux en direct passent par le backend de Sowel — votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
 
@@ -502,10 +508,11 @@ Depuis la page de détail, cliquez sur **Changer d'appareil** pour relier l'équ
 Sur un device à plusieurs voies, choisissez celle que vous voulez. Sinon, Sowel prend la première qui a encore une commande libre. Sur un variateur à deux voies, choisissez-la toujours : une lampe qui ne fait qu'allumer la voie 1 laisse sa luminosité libre, et Sowel peut reprendre la voie 1.
 
 !!! warning
-Les liaisons sont reconstruites de zéro : les alias personnalisés et les
-réglages d'historisation par liaison sont perdus. Pour récupérer de
-nouvelles valeurs sans les perdre, utilisez **Ajouter les liaisons
-manquantes** ci-dessous.
+
+    Les liaisons sont reconstruites de zéro : les alias personnalisés et les
+    réglages d'historisation par liaison sont perdus. Pour récupérer de
+    nouvelles valeurs sans les perdre, utilisez **Ajouter les liaisons
+    manquantes** ci-dessous.
 
 ### Quand un device est renommé ou disparaît { #device-gone }
 
@@ -569,7 +576,8 @@ Ce dernier appui n'est volontairement pas la même chose qu'annuler : annuler en
 De deux à six paliers, du plus court au plus long. Le premier est la durée, donc le sélecteur de durée le suit au lieu d'annoncer une valeur à lui. Modifier les paliers pendant qu'un créneau court ne le dérange pas : le créneau garde sa propre échéance et l'appui suivant repart du palier le plus proche.
 
 !!! warning "Un contact qui ne certifie qu'un seul sens"
-Le contact d'un portail prouve en général qu'il est fermé et ne fait que suggérer qu'il est ouvert. Si vous fermez le portail à la main sans que le contact le voie, le créneau continue de courir et rouvrira le portail à l'échéance. Terminez le créneau depuis Sowel plutôt qu'à la main quand cela compte.
+
+    Le contact d'un portail prouve en général qu'il est fermé et ne fait que suggérer qu'il est ouvert. Si vous fermez le portail à la main sans que le contact le voie, le créneau continue de courir et rouvrira le portail à l'échéance. Terminez le créneau depuis Sowel plutôt qu'à la main quand cela compte.
 
 ### Résultat d'un ordre { #order-outcome }
 
@@ -634,4 +642,5 @@ Un équipement désactivé :
 **Supprimer l'équipement** se trouve au pied de la carte **Configuration** de la page de détail. La suppression retire l'équipement de Sowel. Les devices sous-jacents ne sont **pas** affectés, ils restent disponibles pour de nouveaux équipements.
 
 !!! warning
-Supprimer un équipement supprime également toutes les instances de recettes et impacts de mode qui le référencent.
+
+    Supprimer un équipement supprime également toutes les instances de recettes et impacts de mode qui le référencent.

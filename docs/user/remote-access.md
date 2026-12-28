@@ -138,8 +138,8 @@ sudo cloudflared service uninstall
 
 Manage your tunnel from the Cloudflare web interface:
 
-- **Zero Trust dashboard**: [https://one.dash.cloudflare.com](https://one.dash.cloudflare.com) -- tunnel status, access policies
-- **DNS management**: Cloudflare dashboard > your domain > DNS -- verify records
+- **Zero Trust dashboard**: [https://one.dash.cloudflare.com](https://one.dash.cloudflare.com): tunnel status, access policies
+- **DNS management**: Cloudflare dashboard > your domain > DNS: verify records
 
 ## UI static files
 
@@ -154,7 +154,8 @@ cd ui && npm run build && cp -r dist ../ui-dist
 ```
 
 !!! info
-This is only needed when UI code changes. In local development, use `localhost:5173` (Vite dev server) for hot reload. The remote URL always serves the built version from `ui-dist/`.
+
+    This is only needed when UI code changes. In local development, use `localhost:5173` (Vite dev server) for hot reload. The remote URL always serves the built version from `ui-dist/`.
 
 ## Local vs remote access
 
@@ -201,7 +202,8 @@ reinstall the phone appears as a new device: remove the old one.
 ## Security considerations
 
 !!! warning
-Make sure you use strong passwords for your Sowel admin account. Anyone with the remote URL can reach your login page.
+
+    Make sure you use strong passwords for your Sowel admin account. Anyone with the remote URL can reach your login page.
 
 - All remote traffic is encrypted (HTTPS via Cloudflare)
 - Sowel's built-in JWT authentication protects all API endpoints

@@ -99,7 +99,8 @@ Pour ajouter un déclencheur d'événement :
 5. Réglez la valeur de déclenchement (par ex. "toggle" ou "single press")
 
 !!! tip
-Un seul bouton peut déclencher différents modes pour différentes actions. Par exemple : appui simple pour "Nuit", double appui pour "Absence".
+
+    Un seul bouton peut déclencher différents modes pour différentes actions. Par exemple : appui simple pour "Nuit", double appui pour "Absence".
 
 ### Planification calendaire
 
@@ -153,7 +154,8 @@ Allez dans **Administration > Calendrier** :
 Les créneaux du profil actif s'exécutent automatiquement. Quand un créneau horaire est atteint, le mode spécifié est activé.
 
 !!! info
-L'activation manuelle d'un mode est toujours prioritaire. Si vous activez un mode manuellement, il reste actif jusqu'au prochain créneau du calendrier ou jusqu'à ce que vous le changiez à la main.
+
+    L'activation manuelle d'un mode est toujours prioritaire. Si vous activez un mode manuellement, il reste actif jusqu'au prochain créneau du calendrier ou jusqu'à ce que vous le changiez à la main.
 
 ## Astuces
 

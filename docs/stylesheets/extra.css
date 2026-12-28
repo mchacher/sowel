@@ -1,144 +1,184 @@
 /*
- * Sowel manual theme. Same identity as the showcase site (sowel.org):
- * ocean blue ink, one mid-blue accent, ocean-tinted neutrals, a night header.
- * Tokens are a copy of the site's tokens.css, expressed as Material variables.
+ * Sowel documentation theme, on top of Material for MkDocs.
+ *
+ * The tokens are those of design-system/tokens.md: ocean blue ink, ocean-tinted
+ * neutrals, one colour per meaning. Amber means "on or running now" in Sowel, so
+ * nothing here is amber: a warning is orange, a danger is red.
+ *
+ * Contents: fonts, tokens, page frame, header, sidebars, text, links and buttons,
+ * cards, tables, code, admonitions, diagrams, footer, phone.
  */
 
-:root {
-  --sowel-mid: #7fb8d4;
-  --sowel-mark: #2b7299;
-  --sowel-night: #0b1419;
-  --sowel-radius: 10px;
+/* ---------- Fonts, served by the site itself ---------- */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* ---------- Light scheme ---------- */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("../assets/fonts/jetbrains-mono-latin-600-normal.woff2") format("woff2");
+}
+
+/* ---------- Tokens ---------- */
+:root {
+  --md-text-font: "Inter";
+  --md-code-font: "JetBrains Mono";
+  --sowel-mid: #7fb8d4;
+  --sowel-radius-sm: 6px;
+  --sowel-radius: 10px;
+  --sowel-radius-lg: 16px;
+}
+
 [data-md-color-scheme="default"] {
+  --sowel-page: #f6fafc;
+  --sowel-surface: #ffffff;
+  --sowel-well: #ecf2f7;
+  --sowel-line: rgba(17, 23, 27, 0.09);
+  --sowel-line-2: rgba(17, 23, 27, 0.16);
+  --sowel-title: #11171b;
+  --sowel-text: #21282d;
+  --sowel-text-2: #394249;
+  --sowel-text-3: #626c73;
+  --sowel-ink: #1a4f6e;
+  --sowel-ink-hover: #144159;
+  --sowel-tint: #eef5f8;
+  --sowel-tint-2: #d9e7ef;
+  --sowel-fill: #1a4f6e;
+  --sowel-fill-hover: #144159;
+  --sowel-info: #1d6a9a;
+  --sowel-ok: #13794a;
+  --sowel-warn: #a85500;
+  --sowel-error: #b42318;
+  --sowel-violet: #6a4ba6;
+  --sowel-shadow: 0 1px 2px rgba(17, 23, 27, 0.05), 0 6px 20px -12px rgba(17, 23, 27, 0.18);
+  --sowel-shadow-hover: 0 2px 4px rgba(17, 23, 27, 0.06), 0 14px 30px -14px rgba(26, 79, 110, 0.38);
+
   --md-primary-fg-color: #0b1419;
   --md-primary-fg-color--light: #1a2a33;
   --md-primary-fg-color--dark: #0b1419;
-  --md-primary-bg-color: #f3f7fa;
-  --md-primary-bg-color--light: #a9c3d3;
-  --md-accent-fg-color: #2b7299;
-  --md-accent-fg-color--transparent: rgba(43, 114, 153, 0.1);
-  --md-default-bg-color: #f6fafc;
-  --md-default-fg-color: #46535c;
-  --md-default-fg-color--light: #46535c;
-  --md-default-fg-color--lighter: #6b7880;
-  --md-default-fg-color--lightest: #dde5eb;
-  --md-typeset-color: #21282d;
-  --md-typeset-a-color: #1a4f6e;
-  --md-code-bg-color: #ecf2f7;
-  --md-code-fg-color: #11171b;
-  --md-typeset-table-color: #dde5eb;
   --md-footer-bg-color: #0b1419;
   --md-footer-bg-color--dark: #0b1419;
-  --sowel-heading: #11171b;
-  --sowel-band: #ecf2f7;
-  --sowel-surface: #ffffff;
-  --sowel-border: #dde5eb;
-  --sowel-btn: #1a4f6e;
-  --sowel-btn-hover: #144159;
+  --md-code-bg-color: #ecf2f7;
+  --md-code-hl-color: rgba(26, 79, 110, 0.12);
+  --md-code-hl-number-color: #6a4ba6;
+  --md-code-hl-special-color: #6a4ba6;
+  --md-code-hl-function-color: #1d6a9a;
+  --md-code-hl-constant-color: #6a4ba6;
+  --md-code-hl-keyword-color: #1a4f6e;
+  --md-code-hl-string-color: #1d6b3a;
 }
 
-/* ---------- Dark scheme (site dark tokens) ---------- */
 [data-md-color-scheme="slate"] {
   --md-hue: 200;
+  --sowel-page: #0e191f;
+  --sowel-surface: #17232b;
+  --sowel-well: #212d35;
+  --sowel-line: rgba(255, 255, 255, 0.08);
+  --sowel-line-2: rgba(255, 255, 255, 0.16);
+  --sowel-title: #f1f4f6;
+  --sowel-text: #e4e8eb;
+  --sowel-text-2: #c9cfd3;
+  --sowel-text-3: #939da4;
+  --sowel-ink: #7cc0e3;
+  --sowel-ink-hover: #a8cee6;
+  --sowel-tint: #1d303d;
+  --sowel-tint-2: #243b4e;
+  --sowel-fill: #2b7299;
+  --sowel-fill-hover: #276b8f;
+  --sowel-info: #5da8f0;
+  --sowel-ok: #3ddb89;
+  --sowel-warn: #f99549;
+  --sowel-error: #f97066;
+  --sowel-violet: #bea6eb;
+  --sowel-shadow: none;
+  --sowel-shadow-hover: none;
+
   --md-primary-fg-color: #050c11;
   --md-primary-fg-color--light: #0e1f29;
   --md-primary-fg-color--dark: #050c11;
-  --md-primary-bg-color: #f3f7fa;
-  --md-primary-bg-color--light: #a9c3d3;
-  --md-accent-fg-color: #7fb8d4;
-  --md-accent-fg-color--transparent: rgba(127, 184, 212, 0.12);
-  --md-default-bg-color: #0e191f;
-  --md-default-bg-color--light: #111e25;
-  --md-default-fg-color: #c2c9ce;
-  --md-default-fg-color--light: #c2c9ce;
-  --md-default-fg-color--lighter: #939da4;
-  --md-default-fg-color--lightest: #212d35;
-  --md-typeset-color: #e4e8eb;
-  --md-typeset-a-color: #7fb8d4;
-  --md-code-bg-color: #08121a;
-  --md-code-fg-color: #e4eef4;
-  --md-typeset-table-color: #212d35;
   --md-footer-bg-color: #050c11;
   --md-footer-bg-color--dark: #050c11;
+  --md-default-bg-color--light: #111e25;
+  --md-code-bg-color: #17232b;
+  --md-code-hl-color: rgba(124, 192, 227, 0.16);
+  --md-code-hl-number-color: #bea6eb;
+  --md-code-hl-special-color: #bea6eb;
+  --md-code-hl-function-color: #7cc0e3;
+  --md-code-hl-constant-color: #bea6eb;
+  --md-code-hl-keyword-color: #82bcdd;
+  --md-code-hl-string-color: #74c77f;
   --md-shadow-z1: none;
   --md-shadow-z2: none;
-  --sowel-heading: #f1f4f6;
-  --sowel-band: #111e25;
-  --sowel-surface: #17232b;
-  --sowel-border: #212d35;
-  --sowel-btn: #2b7299;
-  --sowel-btn-hover: #3381ab;
 }
 
-[data-md-color-scheme="slate"] .md-typeset img {
-  filter: brightness(0.94);
+[data-md-color-scheme] {
+  --md-primary-bg-color: #f3f7fa;
+  --md-primary-bg-color--light: #a9c3d3;
+  --md-accent-fg-color: var(--sowel-ink);
+  --md-accent-fg-color--transparent: color-mix(in srgb, var(--sowel-ink) 7%, transparent);
+  --md-default-bg-color: var(--sowel-page);
+  --md-default-fg-color: var(--sowel-text);
+  --md-default-fg-color--light: var(--sowel-text-3);
+  --md-default-fg-color--lighter: var(--sowel-line-2);
+  --md-default-fg-color--lightest: var(--sowel-line);
+  --md-typeset-color: var(--sowel-text);
+  --md-typeset-a-color: var(--sowel-ink);
+  --md-typeset-table-color: var(--sowel-line);
+  --md-code-fg-color: var(--sowel-title);
+  --md-code-hl-name-color: var(--sowel-title);
+  --md-code-hl-variable-color: var(--sowel-title);
+  --md-code-hl-operator-color: var(--sowel-text-3);
+  --md-code-hl-punctuation-color: var(--sowel-text-3);
+  --md-code-hl-comment-color: var(--sowel-text-3);
+  --md-code-hl-generic-color: var(--sowel-text-3);
 }
 
-/* ---------- Base type ---------- */
-.md-typeset {
-  font-size: 0.76rem;
-  line-height: 1.65;
-  font-feature-settings: "cv11", "ss01";
+/* ---------- Page frame ---------- */
+/* Wider than Material's 61rem: the reference tables need the room. */
+.md-grid {
+  max-width: 72rem;
 }
 
-.md-typeset h1,
-.md-typeset h2,
-.md-typeset h3,
-.md-typeset h4 {
-  color: var(--sowel-heading);
-  letter-spacing: -0.015em;
+.md-content__inner {
+  padding-top: 0.4rem;
 }
 
-.md-typeset h1 {
-  font-size: 1.85em;
-  font-weight: 700;
-  line-height: 1.15;
-  margin: 0 0 1em;
+/* Running text keeps a comfortable measure; tables, code and diagrams take the full column. */
+.md-content__inner.md-typeset
+  > :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, .admonition, details) {
+  max-width: 41rem;
 }
 
-.md-typeset h2 {
-  font-size: 1.4em;
-  font-weight: 700;
-  line-height: 1.25;
-  margin: 2.2em 0 0.7em;
-}
-
-.md-typeset h3 {
-  font-size: 1.12em;
-  font-weight: 600;
-  margin: 1.8em 0 0.6em;
-}
-
-.md-typeset h4 {
-  font-size: 1em;
-  font-weight: 600;
-  margin: 1.5em 0 0.5em;
-}
-
-.md-typeset strong {
-  color: var(--sowel-heading);
-}
-
-.md-typeset a {
-  text-underline-offset: 2px;
-}
-
-.md-typeset hr {
-  border-bottom: 1px solid var(--sowel-border);
-}
-
-.md-typeset img {
-  border-radius: 6px;
-}
-
-.md-typeset .headerlink {
-  color: var(--md-default-fg-color--lighter);
-}
-
-/* ---------- Header and tabs: the night stage ---------- */
+/* ---------- Header and tabs ---------- */
 .md-header,
 .md-tabs {
   background: var(--md-primary-fg-color);
@@ -147,7 +187,7 @@
 
 .md-header {
   box-shadow: none;
-  border-bottom: 1px solid rgba(169, 195, 211, 0.1);
+  border-bottom: 1px solid rgba(169, 195, 211, 0.12);
 }
 
 .md-header__title {
@@ -174,6 +214,10 @@
   color: #ffffff;
 }
 
+.md-tabs__item--active {
+  box-shadow: inset 0 -2px 0 var(--sowel-mid);
+}
+
 /* Links back to the showcase site, pushed to the right end of the tab bar. */
 .md-tabs__list {
   display: flex;
@@ -183,277 +227,705 @@
   margin-left: auto;
 }
 
-.md-search__form {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-}
+@media screen and (min-width: 60em) {
+  .md-search__form {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+  }
 
-.md-search__form:hover {
-  background: rgba(255, 255, 255, 0.14);
+  .md-search__form:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }
 
 .md-search__output {
-  color: var(--md-typeset-color);
+  color: var(--sowel-text);
 }
 
 /* ---------- Sidebars ---------- */
 .md-nav {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
 }
 
 .md-nav__title {
-  font-weight: 600;
-  color: var(--sowel-heading);
-}
-
-.md-nav__link:is(:hover, :focus),
-.md-nav__item .md-nav__link--active {
-  color: var(--md-typeset-a-color);
-}
-
-.md-nav__item .md-nav__link--active {
+  color: var(--sowel-title);
   font-weight: 600;
 }
 
-.md-nav--primary > .md-nav__list > .md-nav__item--section > .md-nav__link {
-  font-weight: 600;
-  color: var(--sowel-heading);
+.md-nav__link {
+  color: var(--sowel-text-2);
 }
 
-/* ---------- Buttons (pill) ---------- */
-.md-typeset .md-button {
+.md-nav__link:is(:hover, :focus) {
+  color: var(--sowel-ink);
+}
+
+@media screen and (min-width: 76.25em) {
+  /* The left menu reads like the sidebar of the app: rounded rows, the current one tinted. */
+  .md-sidebar--primary .md-nav__link {
+    margin-top: 0.1rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: var(--sowel-radius-sm);
+  }
+
+  .md-sidebar--primary .md-nav__link[href]:hover {
+    background: var(--sowel-tint);
+  }
+
+  .md-sidebar--primary .md-nav__link--active,
+  .md-sidebar--primary .md-nav__link--active:hover {
+    background: var(--sowel-tint-2);
+    color: var(--sowel-ink-hover);
+    font-weight: 600;
+  }
+
+  .md-sidebar--primary .md-nav__container {
+    padding: 0;
+  }
+
+  .md-sidebar--primary .md-nav__container > .md-nav__link {
+    flex: 1;
+    margin-top: 0;
+  }
+
+  /* A group of pages: its name in small text, the pages below. */
+  .md-sidebar--primary
+    .md-nav--lifted
+    > .md-nav__list
+    > .md-nav__item--active
+    > .md-nav
+    > .md-nav__list
+    > .md-nav__item--section {
+    margin: 1rem 0 0;
+  }
+
+  .md-sidebar--primary .md-nav__item--section .md-nav__item--section > .md-nav__link {
+    background: none;
+    color: var(--sowel-text-3);
+    font-size: 0.62rem;
+    font-weight: 600;
+  }
+
+  .md-nav--lifted > .md-nav__list > .md-nav__item--active > .md-nav__container > .md-nav__link {
+    padding-inline: 0.6rem;
+    color: var(--sowel-title);
+    background: none;
+    box-shadow: none;
+  }
+}
+
+/* Page contents, on the right: a rail, and the section being read. */
+@media screen and (min-width: 60em) {
+  .md-nav--secondary .md-nav__list {
+    padding-bottom: 0;
+  }
+
+  .md-nav--secondary > .md-nav__list {
+    margin-left: 0;
+    padding: 0;
+    border-left: 1px solid var(--sowel-line-2);
+  }
+
+  .md-nav--secondary .md-nav {
+    margin-bottom: 0;
+  }
+
+  .md-nav--secondary .md-nav > .md-nav__list {
+    padding-left: 0;
+  }
+
+  .md-nav--secondary .md-nav__link {
+    margin: 0;
+    padding: 0.2rem 0 0.2rem 0.7rem;
+    color: var(--sowel-text-3);
+    font-size: 0.64rem;
+    line-height: 1.35;
+  }
+
+  .md-nav--secondary .md-nav .md-nav__link {
+    padding-left: 1.3rem;
+  }
+
+  .md-nav--secondary .md-nav__link:hover {
+    color: var(--sowel-ink);
+  }
+
+  .md-nav--secondary .md-nav__link--active {
+    color: var(--sowel-ink);
+    font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--sowel-ink);
+    margin-left: -1px;
+  }
+
+  .md-nav--secondary .md-nav__title {
+    margin-bottom: 0.4rem;
+    background: var(--sowel-page);
+    box-shadow: none;
+  }
+}
+
+/* Breadcrumb above the title */
+.md-path {
+  font-size: 0.62rem;
+  color: var(--sowel-text-3);
+}
+
+.md-path__link {
+  color: var(--sowel-text-3);
+}
+
+/* ---------- Text ---------- */
+.md-typeset {
+  font-size: 0.76rem;
+  line-height: 1.65;
+  font-feature-settings: "cv11", "ss01";
+}
+
+.md-typeset :is(h1, h2, h3, h4, h5) {
+  color: var(--sowel-title);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.md-typeset h1 {
+  margin: 0 0 0.8em;
+  font-size: 2em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.md-typeset h2 {
+  margin: 2.6em 0 0.7em;
+  font-size: 1.45em;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.md-typeset h3 {
+  margin: 2em 0 0.5em;
+  font-size: 1.15em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.md-typeset h4 {
+  margin: 1.7em 0 0.4em;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+/* The sentence under the title says what the page is for. */
+.md-typeset .sowel-lead {
+  margin-top: -0.4em;
+  color: var(--sowel-text-2);
+  font-size: 1.12em;
+  line-height: 1.55;
+}
+
+.md-typeset strong {
+  color: var(--sowel-title);
+  font-weight: 600;
+}
+
+.md-typeset hr {
+  margin: 2.5em 0;
+  border-bottom: 1px solid var(--sowel-line);
+}
+
+/* A rule right before a heading says the same thing as the heading. */
+.md-typeset hr:has(+ :is(h2, h3)) {
+  display: none;
+}
+
+.md-typeset :is(ul, ol) li {
+  margin-bottom: 0.4em;
+}
+
+.md-typeset ul li::marker {
+  color: var(--sowel-text-3);
+}
+
+.md-typeset img {
+  border-radius: var(--sowel-radius);
+}
+
+[data-md-color-scheme="slate"] .md-typeset img {
+  filter: brightness(0.94);
+}
+
+.md-typeset blockquote {
+  color: var(--sowel-text-2);
+  border-left: 3px solid var(--sowel-mid);
+}
+
+.md-typeset .headerlink {
+  color: var(--sowel-text-3);
+}
+
+/* The design document a section comes from: useful to a few, so it stays small. */
+.md-typeset .sowel-spec {
+  display: inline-block;
+  margin-left: 0.55em;
+  padding: 0.18em 0.6em;
   border-radius: 999px;
-  padding: 0.5em 1.4em;
-  font-weight: 600;
-  color: var(--md-typeset-a-color);
-  border: 1px solid var(--sowel-border);
+  background: var(--sowel-well);
+  color: var(--sowel-text-3);
+  font-size: 0.55rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.5;
+  vertical-align: 0.18em;
+  white-space: nowrap;
+}
+
+/* ---------- Links and buttons ---------- */
+.md-typeset a {
+  text-decoration-color: color-mix(in srgb, var(--sowel-ink) 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.md-typeset :is(p, li, td, dd) > a:not(.md-button, .headerlink, .footnote-ref) {
+  text-decoration-line: underline;
+}
+
+.md-typeset a:is(:hover, :focus) {
+  color: var(--sowel-ink-hover);
+  text-decoration-color: currentcolor;
+}
+
+.md-typeset .md-content__button {
+  color: var(--sowel-text-3);
+  text-decoration: none;
+}
+
+.md-typeset .md-button {
+  padding: 0.5em 1.2em;
+  border: 1px solid var(--sowel-line-2);
+  border-radius: var(--sowel-radius-sm);
   background: var(--sowel-surface);
+  color: var(--sowel-ink);
+  font-weight: 600;
 }
 
 .md-typeset .md-button:is(:hover, :focus) {
-  color: var(--md-typeset-a-color);
-  border-color: var(--sowel-mark);
-  background: var(--sowel-surface);
+  border-color: var(--sowel-ink);
+  background: var(--sowel-tint);
+  color: var(--sowel-ink-hover);
 }
 
-.md-typeset .md-button--primary,
-.md-typeset .md-button--primary:is(:hover, :focus) {
+.md-typeset .md-button--primary {
+  border-color: var(--sowel-fill);
+  background: var(--sowel-fill);
   color: #ffffff;
-  background: var(--sowel-btn);
-  border-color: var(--sowel-btn);
 }
 
 .md-typeset .md-button--primary:is(:hover, :focus) {
-  background: var(--sowel-btn-hover);
-  border-color: var(--sowel-btn-hover);
+  border-color: var(--sowel-fill-hover);
+  background: var(--sowel-fill-hover);
+  color: #ffffff;
 }
 
-/* ---------- Grid cards ---------- */
+/* ---------- Cards ---------- */
+.md-typeset .grid.cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.8rem;
+  margin: 1.4em 0;
+}
+
 .md-typeset .grid.cards > ul > li {
-  background: var(--sowel-surface);
-  border: 1px solid var(--sowel-border);
+  position: relative;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border: 0;
   border-radius: var(--sowel-radius);
-  padding: 0.5rem 1rem;
-  box-shadow: none;
-  transition: border-color 0.15s ease;
+  background: var(--sowel-surface);
+  box-shadow: var(--sowel-shadow);
+  transition: box-shadow 0.15s ease;
 }
 
-.md-typeset .grid.cards > ul > li:hover {
-  border-color: var(--sowel-mark);
-  box-shadow: none;
+.md-typeset .grid.cards > ul > li:is(:hover, :focus-within) {
+  border: 0;
+  box-shadow:
+    var(--sowel-shadow-hover),
+    inset 0 0 0 1px color-mix(in srgb, var(--sowel-ink) 40%, transparent);
+}
+
+.md-typeset .grid.cards > ul > li > p {
+  margin: 0;
+  color: var(--sowel-text-2);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.md-typeset .grid.cards > ul > li > p + :is(p, ul) {
+  margin-top: 0.4rem;
+}
+
+.md-typeset .grid.cards > ul > li > ul {
+  margin-bottom: 0;
+  font-size: 0.7rem;
 }
 
 .md-typeset .grid.cards > ul > li > p:first-child {
-  font-size: 1.05em;
-}
-
-/* Four secondary cards share one row on a wide page instead of leaving one alone. */
-.md-typeset .grid.cards:not(.sowel-primary) {
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-}
-
-/* The two entry points of the manual, set above the rest: a soft blue card with the icon medallion of the
-   showcase site's section names. */
-.md-typeset .grid.cards.sowel-primary {
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-}
-
-.md-typeset .grid.cards.sowel-primary > ul > li {
-  background: color-mix(in srgb, var(--sowel-mark) 9%, var(--sowel-surface));
-  border: 1px solid color-mix(in srgb, var(--sowel-mark) 26%, transparent);
-  padding: 1rem 1.2rem;
-}
-
-.md-typeset .grid.cards.sowel-primary > ul > li:hover {
-  border-color: var(--sowel-mark);
-  box-shadow: 0 12px 28px -16px color-mix(in srgb, var(--sowel-btn) 60%, transparent);
-}
-
-.md-typeset .grid.cards.sowel-primary > ul > li > p:first-child {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  margin: 0 0 0.55rem;
-  font-size: 1.15em;
-  font-weight: 650;
+  gap: 0.6rem;
+  color: var(--sowel-title);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
-.md-typeset .grid.cards.sowel-primary > ul > li > p:first-child .twemoji {
+.md-typeset .grid.cards > ul > li > p:first-child a {
+  text-decoration: none;
+}
+
+/* One link in a card: the whole card is its target. */
+.md-typeset .grid.cards:not(.sowel-links) > ul > li > p:first-child a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.md-typeset .grid.cards > ul > li > p:first-child .twemoji {
   display: grid;
-  place-items: center;
   flex: none;
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 0.7rem;
-  background: linear-gradient(145deg, var(--sowel-mark), var(--sowel-btn));
-  color: #fff;
-  box-shadow: 0 6px 12px -6px color-mix(in srgb, var(--sowel-btn) 60%, transparent);
+  width: 1.7rem;
+  height: 1.7rem;
+  place-items: center;
+  border-radius: var(--sowel-radius-sm);
+  background: var(--sowel-tint);
+  color: var(--sowel-ink);
 }
 
-.md-typeset .grid.cards.sowel-primary > ul > li > p:first-child .twemoji svg {
-  width: 1.3rem;
-  height: 1.3rem;
+.md-typeset .grid.cards > ul > li > p:first-child .twemoji svg {
+  width: 1rem;
+  height: 1rem;
   fill: currentcolor;
 }
 
-/* ---------- Tables ---------- */
-.md-typeset table:not([class]) {
-  font-size: 0.72rem;
-  background: var(--sowel-surface);
-  border: 1px solid var(--sowel-border);
+/* The two entry points of the manual, set above the rest. */
+.md-typeset .grid.cards.sowel-primary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.md-typeset .grid.cards.sowel-primary > ul > li {
+  padding: 1.3rem 1.4rem;
+}
+
+.md-typeset .grid.cards.sowel-primary > ul > li > p:first-child {
+  font-size: 0.95rem;
+}
+
+.md-typeset .grid.cards.sowel-primary > ul > li > p:first-child .twemoji {
+  width: 2.3rem;
+  height: 2.3rem;
   border-radius: var(--sowel-radius);
-  border-collapse: separate;
-  border-spacing: 0;
-  box-shadow: none;
+  background: var(--sowel-fill);
+  color: #ffffff;
+}
+
+.md-typeset .grid.cards.sowel-primary > ul > li > p:first-child .twemoji svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* ---------- Tables ---------- */
+.md-typeset .md-typeset__scrollwrap {
+  margin: 1.2em 0;
+}
+
+.md-typeset .md-typeset__table {
+  min-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.md-typeset table:not([class]) {
+  display: table;
+  width: 100%;
+  border: 0;
+  border-radius: var(--sowel-radius);
+  background: var(--sowel-surface);
+  box-shadow: inset 0 0 0 1px var(--sowel-line);
+  font-size: 0.68rem;
+  line-height: 1.5;
 }
 
 .md-typeset table:not([class]) th {
-  background: var(--sowel-band);
-  color: var(--sowel-heading);
-  font-size: 0.64rem;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  background: none;
+  color: var(--sowel-text-3);
+  font-size: 0.56rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  padding: 0.7em 1em;
+  white-space: nowrap;
+}
+
+.md-typeset table:not([class]) th code {
+  text-transform: none;
 }
 
 .md-typeset table:not([class]) td {
-  padding: 0.65em 1em;
-  border-top: 1px solid var(--sowel-border);
+  padding: 0.5rem 0.7rem;
+  border-top: 1px solid var(--sowel-line);
   vertical-align: top;
+}
+
+.md-typeset table:not([class]) td:first-child {
+  color: var(--sowel-title);
+}
+
+.md-typeset table:not([class]) tbody tr {
+  transition: none;
 }
 
 .md-typeset table:not([class]) tbody tr:hover {
   background: var(--md-accent-fg-color--transparent);
-}
-
-/* ---------- Admonitions ---------- */
-.md-typeset .admonition,
-.md-typeset details {
-  font-size: 0.72rem;
-  background: var(--sowel-surface);
-  border: 1px solid var(--sowel-border);
-  border-left: 4px solid var(--sowel-mark);
-  border-radius: var(--sowel-radius);
   box-shadow: none;
 }
 
-.md-typeset .admonition-title,
-.md-typeset summary {
-  background: var(--sowel-band);
+/* Names stay whole in a table; only long ones may break. */
+.md-typeset table td > code:not(.sowel-long) {
+  white-space: nowrap;
+}
+
+.md-typeset table td > code.sowel-long {
+  overflow-wrap: anywhere;
+}
+
+/* HTTP methods, coloured by what they do. */
+.md-typeset .sowel-method {
+  display: inline-block;
+  min-width: 3.9em;
+  padding: 0.15em 0.5em;
+  border: 0;
+  border-radius: var(--sowel-radius-sm);
+  background: color-mix(in srgb, var(--method) 12%, transparent);
+  color: var(--method);
+  font-size: 0.58rem;
   font-weight: 600;
-  color: var(--sowel-heading);
+  text-align: center;
 }
 
-.md-typeset .admonition-title::before,
-.md-typeset summary::before {
-  background-color: var(--sowel-mark);
+.sowel-method[data-method="GET"] {
+  --method: var(--sowel-info);
 }
 
-.md-typeset :is(.admonition, details):is(.warning, .caution) {
-  border-left-color: #f2c035;
+.sowel-method[data-method="POST"] {
+  --method: var(--sowel-ok);
 }
 
-.md-typeset :is(.warning, .caution) > :is(.admonition-title, summary)::before {
-  background-color: #b88a00;
+.sowel-method:is([data-method="PUT"], [data-method="PATCH"]) {
+  --method: var(--sowel-violet);
 }
 
-.md-typeset :is(.admonition, details):is(.danger, .failure) {
-  border-left-color: #c0392b;
-}
-
-.md-typeset :is(.danger, .failure) > :is(.admonition-title, summary)::before {
-  background-color: #c0392b;
-}
-
-.md-typeset :is(.admonition, details):is(.success, .tip) {
-  border-left-color: #2e8b57;
-}
-
-.md-typeset :is(.success, .tip) > :is(.admonition-title, summary)::before {
-  background-color: #2e8b57;
+.sowel-method[data-method="DELETE"] {
+  --method: var(--sowel-error);
 }
 
 /* ---------- Code ---------- */
 .md-typeset :not(pre) > code {
-  font-size: 0.85em;
-  padding: 0.1em 0.4em;
-  border-radius: 6px;
-  background: var(--sowel-band);
-  color: var(--sowel-heading);
-  border: 1px solid var(--sowel-border);
+  padding: 0.12em 0.36em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sowel-ink) 8%, transparent);
+  color: var(--sowel-title);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset a > code {
+  color: inherit;
 }
 
 .md-typeset pre > code {
+  padding: 0.9em 1.1em;
+  border-radius: var(--sowel-radius);
+  font-size: 0.66rem;
+  line-height: 1.65;
+}
+
+.md-typeset .highlight .c1,
+.md-typeset .highlight .cm {
+  font-style: normal;
+}
+
+.md-clipboard {
+  color: var(--sowel-text-3);
+}
+
+/* ---------- Admonitions ---------- */
+html .md-typeset :is(.admonition, details) {
+  --tone: var(--sowel-info);
+  margin: 1.4em 0;
+  padding: 0.75rem 1rem;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--sowel-radius);
+  background: color-mix(in srgb, var(--tone) 8%, var(--sowel-page));
+  box-shadow: none;
   font-size: 0.7rem;
-  line-height: 1.6;
 }
 
-.md-typeset .highlight pre,
-.md-typeset .highlight code {
+html .md-typeset :is(.admonition, details):is(.tip, .success, .example) {
+  --tone: var(--sowel-ok);
+}
+
+html .md-typeset :is(.admonition, details):is(.warning, .caution, .attention) {
+  --tone: var(--sowel-warn);
+}
+
+html .md-typeset :is(.admonition, details):is(.danger, .failure, .bug, .error) {
+  --tone: var(--sowel-error);
+}
+
+html .md-typeset :is(.admonition, details) > :is(.admonition-title, summary) {
+  margin: 0;
+  padding: 0 0 0 1.5rem;
+  background: none;
+  color: var(--sowel-title);
+  font-weight: 600;
+}
+
+html .md-typeset details > summary:last-of-type {
+  padding-right: 1.5rem;
+}
+
+[dir] .md-typeset :is(.admonition, details) > :is(.admonition-title, summary)::before {
+  top: 0.08em;
+  left: 0;
+  width: 1rem;
+  height: 1rem;
+  background-color: var(--tone);
+}
+
+[dir] .md-typeset details > summary::after {
+  top: 0.1em;
+  right: 0;
+  color: var(--sowel-text-3);
+}
+
+html .md-typeset :is(.admonition, details) > :nth-child(2) {
+  margin-top: 0.4em;
+}
+
+html .md-typeset :is(.admonition, details) > :last-child {
+  margin-bottom: 0;
+}
+
+/* Material frames a focused admonition in its own colour. */
+.md-typeset :is(.admonition, details):focus-within {
+  box-shadow: none;
+}
+
+/* ---------- Diagrams (docs/javascripts/diagrams.js draws them) ---------- */
+.md-typeset .sowel-diagram {
+  --mermaid-background: var(--sowel-surface);
+  --mermaid-lineColor: var(--sowel-text-3);
+  --mermaid-mainBkg: var(--sowel-tint);
+  --mermaid-nodeBorder: color-mix(in srgb, var(--sowel-ink) 40%, transparent);
+  margin: 1.4em 0;
+  padding: 1.1rem;
+  overflow-x: auto;
   border-radius: var(--sowel-radius);
+  background: var(--sowel-surface);
+  box-shadow: inset 0 0 0 1px var(--sowel-line);
+  color: var(--sowel-text);
 }
 
-/* A code block is a soft blue-grey panel in light, a deep one in dark: never black on a light page. */
-[data-md-color-scheme="default"] .md-typeset .highlight {
-  --md-code-bg-color: #eaf1f6;
-  --md-code-fg-color: #11171b;
-  --md-code-hl-color: rgba(43, 114, 153, 0.14);
-  --md-code-hl-number-color: #9a5b00;
-  --md-code-hl-special-color: #9a5b00;
-  --md-code-hl-function-color: #1a4f6e;
-  --md-code-hl-constant-color: #5b46b0;
-  --md-code-hl-keyword-color: #144159;
-  --md-code-hl-string-color: #1d6b3a;
-  --md-code-hl-name-color: #11171b;
-  --md-code-hl-operator-color: #46535c;
-  --md-code-hl-punctuation-color: #46535c;
-  --md-code-hl-comment-color: #66767f;
-  --md-code-hl-generic-color: #46535c;
-  --md-code-hl-variable-color: #11171b;
+.sowel-diagram:not([data-ready]) {
+  min-height: 12rem;
+  font-size: 0;
 }
 
-[data-md-color-scheme="default"] .md-typeset .highlight pre {
-  border: 1px solid var(--sowel-border);
-  border-radius: var(--sowel-radius);
+/* The drawing failed: its source is still a readable description. */
+.sowel-diagram[data-ready="failed"] {
+  font-family: var(--md-code-font-family);
+  font-size: 0.62rem;
+  white-space: pre;
 }
 
-[data-md-color-scheme="default"] .md-typeset .highlight .md-clipboard {
-  color: #46535c;
+.sowel-diagram svg {
+  display: block;
+  margin: 0 auto;
+  height: auto;
 }
 
-/* ---------- Tabs, quotes, footer ---------- */
-.md-typeset .tabbed-set > .tabbed-labels > label:hover {
-  color: var(--md-typeset-a-color);
+/* Mermaid 13 reads the --mermaid-* properties above; the classes a diagram gives its
+   nodes add the rest. A label's first line is a name, the next ones say what it does. */
+.sowel-diagram .node :is(rect, polygon, path, circle) {
+  rx: 8px;
 }
 
-.md-typeset blockquote {
-  border-left: 3px solid var(--sowel-mid);
+.sowel-diagram .node text {
+  fill: var(--sowel-title);
+  font-weight: 600;
 }
 
+.sowel-diagram .node text > tspan:not(:first-child) {
+  fill: var(--sowel-text-2);
+  font-size: 0.88em;
+  font-weight: 400;
+}
+
+.sowel-diagram .node.outside :is(rect, polygon, path, circle) {
+  fill: var(--sowel-page);
+  stroke: var(--sowel-text-3);
+  stroke-dasharray: 4 3;
+}
+
+.sowel-diagram .node.quiet :is(rect, polygon, path, circle) {
+  fill: var(--sowel-well);
+  stroke: var(--sowel-line-2);
+}
+
+.sowel-diagram .node.key :is(rect, polygon, path, circle) {
+  fill: var(--sowel-fill);
+  stroke: var(--sowel-fill);
+}
+
+.sowel-diagram .node.key text,
+.sowel-diagram .node.key text > tspan:not(:first-child) {
+  fill: #ffffff;
+}
+
+.sowel-diagram .edgeLabel rect {
+  fill: var(--sowel-surface);
+  stroke: none;
+}
+
+.sowel-diagram .edgeLabel text {
+  fill: var(--sowel-text-2);
+  font-size: 12px;
+}
+
+.sowel-diagram .cluster rect {
+  fill: color-mix(in srgb, var(--sowel-well) 50%, transparent);
+  stroke: none;
+  rx: 10px;
+}
+
+.sowel-diagram .cluster text {
+  fill: var(--sowel-text-3);
+  font-weight: 600;
+}
+
+/* ---------- Tabs of content ---------- */
+.md-typeset .tabbed-labels > label:hover {
+  color: var(--sowel-ink);
+}
+
+/* ---------- Footer ---------- */
 .md-footer,
 .md-footer-meta {
   background: var(--md-footer-bg-color);
+}
+
+.md-footer__title {
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .md-footer-meta__inner a,
@@ -462,19 +934,115 @@
 }
 
 .md-top {
+  border: 1px solid var(--sowel-line-2);
   border-radius: 999px;
   background: var(--sowel-surface);
-  color: var(--md-typeset-a-color);
+  color: var(--sowel-ink);
   box-shadow: none;
-  border: 1px solid var(--sowel-border);
 }
 
+/* ---------- Phone ---------- */
 @media screen and (max-width: 44.9375em) {
   .md-typeset {
     font-size: 0.8rem;
   }
 
   .md-typeset h1 {
-    font-size: 1.6em;
+    font-size: 1.65em;
   }
+
+  .md-content__inner {
+    margin-inline: 0.8rem;
+  }
+
+  .md-typeset .sowel-diagram {
+    padding: 0.8rem 0.5rem;
+  }
+
+  /* Three columns and more do not fit: each row becomes a block, each cell says its column. */
+  .md-typeset .md-typeset__scrollwrap:has(table[data-stack]) {
+    margin-inline: 0;
+    overflow: visible;
+  }
+
+  .md-typeset .md-typeset__table:has(table[data-stack]) {
+    display: block;
+    padding: 0;
+  }
+
+  .md-typeset table[data-stack]:not([class]) {
+    display: block;
+    background: none;
+    box-shadow: none;
+    font-size: 0.72rem;
+  }
+
+  .md-typeset table[data-stack] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .md-typeset table[data-stack] tbody {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .md-typeset table[data-stack] tbody tr {
+    display: block;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--sowel-radius);
+    background: var(--sowel-surface);
+    box-shadow: inset 0 0 0 1px var(--sowel-line);
+  }
+
+  .md-typeset table[data-stack]:not([class]) td {
+    display: block;
+    min-width: 0;
+    padding: 0.2rem 0;
+    border: 0;
+  }
+
+  .md-typeset table[data-stack] td:empty {
+    display: none;
+  }
+
+  .md-typeset table[data-stack] td:not(:first-child)[data-label]::before {
+    display: block;
+    color: var(--sowel-text-3);
+    font-size: 0.6rem;
+    font-weight: 500;
+    content: attr(data-label);
+  }
+
+  /* A route reads as one line, `GET /api/v1/...`, then what it does. */
+  .md-typeset table[data-stack] tr:has(> td[data-bare]:first-child) > td::before {
+    display: none !important;
+  }
+
+  .md-typeset table[data-stack] tr:has(> td[data-bare]:first-child) > td:nth-child(-n + 2) {
+    display: inline;
+    margin-right: 0.4rem;
+  }
+
+  .md-typeset table[data-stack] tr:has(> td[data-bare]:first-child) > td:nth-child(3) {
+    margin-top: 0.4rem;
+  }
+
+  .md-typeset table td > code:not(.sowel-long) {
+    white-space: normal;
+  }
+}
+
+/* The permalink of the title wrapped alone on a second line when the title
+   filled the first one. The page's own address is the same link. */
+.md-typeset h1 .headerlink {
+  display: none;
+}
+
+/* The "zero or more" ring of a relation is filled with white by Mermaid. */
+.md-typeset .sowel-diagram .marker circle {
+  fill: var(--sowel-surface);
 }

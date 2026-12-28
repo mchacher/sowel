@@ -1,27 +1,9 @@
 # Guide de développement de plugins Sowel
 
 Ce guide explique comment créer un plugin tiers pour Sowel. Un plugin est une intégration autonome qui peut être installée, activée, désactivée et supprimée au runtime sans redémarrer le moteur Sowel.
+{ .sowel-lead }
 
 Le plugin `sowel-plugin-weather-forecast` est utilisé comme exemple de référence tout au long de ce document.
-
----
-
-## Sommaire
-
-1. [Vue d'ensemble](#vue-densemble)
-2. [Structure d'un plugin](#structure-dun-plugin)
-3. [Schéma du manifest](#schema-du-manifest)
-4. [Référence de l'API PluginDeps](#reference-de-lapi-plugindeps)
-5. [Interface IntegrationPlugin](#interface-integrationplugin)
-6. [Créer un plugin pas à pas](#creer-un-plugin-pas-a-pas)
-7. [Découverte de devices](#decouverte-de-devices)
-8. [Mises à jour de données device](#mises-a-jour-de-donnees-device)
-9. [Exécution d'ordres](#execution-dordres)
-10. [Réglages](#reglages)
-11. [Publication et versioning](#publication-et-versioning)
-12. [Dépannage](#depannage)
-
----
 
 ## Vue d'ensemble
 
@@ -37,8 +19,6 @@ Les plugins vivent dans le répertoire `plugins/` à la racine de Sowel. Chaque 
 4. Sowel enregistre le plugin auprès de l'`IntegrationRegistry`
 5. Si le plugin est configuré (`isConfigured()` renvoie true), Sowel appelle `plugin.start()`
 6. À la désactivation/désinstallation, Sowel appelle `plugin.stop()` et le retire du registre
-
----
 
 ## Structure d'un plugin
 
@@ -62,8 +42,6 @@ sowel-plugin-my-device/
 - Définissez `"module": "NodeNext"` et `"moduleResolution": "NodeNext"` dans `tsconfig.json`
 - Le répertoire `src/` est pour le développement uniquement, Sowel ne le lit jamais
 - Les `node_modules/` propres au plugin sont isolés des dépendances de Sowel
-
----
 
 ## Schéma du manifest
 
@@ -172,8 +150,6 @@ Les textes demandent `en` et `fr`. Un champ mal formé est ignoré.
 
 **Champs qui n'existent PAS dans le manifest :** `entry`, `integrationId`, `license`, `repository`. Ne les incluez pas.
 
----
-
 ## Référence de l'API PluginDeps
 
 Quand Sowel charge un plugin, il passe un objet `PluginDeps` à la fonction usine `createPlugin`. C'est la porte d'entrée du plugin vers tous les services centraux Sowel.
@@ -248,10 +224,10 @@ deps.settingsManager.set("integration.weather-forecast.last_poll", Date.now().to
 
 Gère les devices découverts par votre plugin. Deux méthodes principales sont utilisées :
 
-| Méthode               | Signature                                                                                                             | Description                                                                                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `upsertFromDiscovery` | `(integrationId: string, source: string, discovered: DiscoveredDevice) => void`                                       | Crée ou met à jour un device depuis la découverte                                                                                                              |
-| `updateDeviceData`    | `(integrationId: string, sourceDeviceId: string, payload: Record<string, unknown>, sourceTimestamp?: number) => void` | Pousse de nouvelles valeurs de données pour un device. `sourceTimestamp` (epoch en **secondes**) quand la valeur ne vaut pas pour maintenant — voir ci-dessous |
+| Méthode               | Signature                                                                                                             | Description                                                                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upsertFromDiscovery` | `(integrationId: string, source: string, discovered: DiscoveredDevice) => void`                                       | Crée ou met à jour un device depuis la découverte                                                                                                             |
+| `updateDeviceData`    | `(integrationId: string, sourceDeviceId: string, payload: Record<string, unknown>, sourceTimestamp?: number) => void` | Pousse de nouvelles valeurs de données pour un device. `sourceTimestamp` (epoch en **secondes**) quand la valeur ne vaut pas pour maintenant, voir ci-dessous |
 
 Voir [Découverte de devices](#decouverte-de-devices) et [Mises à jour de données device](#mises-a-jour-de-donnees-device) pour l'usage détaillé.
 
@@ -289,11 +265,12 @@ Sowel additionne la série horaire `rain` des 24 dernières heures dans `rain_24
 n'est que la pluie depuis le début de l'heure : publiez une vraie heure glissante si votre source en a une.
 
 !!! warning "Une nouvelle donnée n'atteint pas toute seule les équipements existants"
-Ajouter une clé dans `DiscoveredDevice.data` crée bien la ligne `device_data`
-à la découverte suivante, mais la liaison automatique ne tourne qu'à la
-**création d'un équipement** ou à son changement d'appareil. Tout équipement déjà lié à ce device conserve
-les liaisons qu'il avait : la nouvelle valeur est vivante côté device et
-invisible côté équipement.
+
+    Ajouter une clé dans `DiscoveredDevice.data` crée bien la ligne `device_data`
+    à la découverte suivante, mais la liaison automatique ne tourne qu'à la
+    **création d'un équipement** ou à son changement d'appareil. Tout équipement déjà lié à ce device conserve
+    les liaisons qu'il avait : la nouvelle valeur est vivante côté device et
+    invisible côté équipement.
 
     C'est volontaire : reconstruire les liaisons automatiquement remettrait
     celles que le propriétaire a supprimées exprès, et modifierait en silence la
@@ -322,7 +299,7 @@ const cachePath = resolve(deps.pluginDir, "cache.json");
 ### `sharedAccess` (spec 181, optionnel)
 
 Présent sur un moteur doté des accès partagés, lié à l'identifiant de votre plugin. Il permet à un
-plugin — typiquement le connecteur d'un système de réservation — de créer des clés pour les
+plugin, typiquement le connecteur d'un système de réservation, de créer des clés pour les
 personnes qu'il connaît, **sans jamais choisir ce qu'elles ouvrent** : le propriétaire écrit des
 **profils** (portails, dates, heures, code ou non) et accorde chacun à un plugin. Testez sa présence
 avant usage, et attendez-vous à `SharedAccessDisabledError` tant que le propriétaire n'a pas activé
@@ -350,7 +327,7 @@ interface SharedAccessApi {
 - `from` / `until` sont une date **et** une heure sur l'horloge de la maison (`"2026-10-03T16:00"`)
   ou de l'ISO. `until` est obligatoire (`NoEndError`) : un plugin ne peut pas créer une clé sans fin.
   Le cœur la termine seul, que votre plugin tourne ou non.
-- Sans `profileId`, c'est le **profil par défaut** — à condition que le propriétaire l'ait accordé à
+- Sans `profileId`, c'est le **profil par défaut** : à condition que le propriétaire l'ait accordé à
   votre plugin (`UnknownProfileError` sinon). Tant que ce profil ne liste aucun portail,
   `ProfileIncompleteError` et rien n'est créé : réessayez au passage suivant et dites-le sur la page
   de votre plugin.
@@ -384,8 +361,6 @@ if (deps.sharedAccess) {
   // envoyer invitation.code et invitation.invitationUrl par votre propre canal
 }
 ```
-
----
 
 ## Scoping des plugins (spec 111)
 
@@ -466,8 +441,6 @@ Pour transparence totale, l'isolation soft ne bloque pas :
 
 Ces protections nécessiteraient une hard isolation via worker threads (une future spec Sowel). Pour l'instant, les auteurs de plugins doivent suivre l'esprit du contrat : n'accéder qu'à vos propres settings, n'émettre que vos propres events, ne muter que vos propres devices.
 
----
-
 ## Interface IntegrationPlugin
 
 La fonction usine `createPlugin` doit retourner un objet qui implémente l'interface `IntegrationPlugin` :
@@ -516,9 +489,8 @@ type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "erro
 | `getStatusDetail()`   | Non     | Une phrase courte qui dit pourquoi le plugin n'est pas connecté et quoi vérifier. Affichée sous le statut.         |
 
 !!! tip "`pairing` : ajouter un appareil depuis Sowel"
-Avec lui, **Ajouter un appareil** sur la page de l'intégration lance lui-même la recherche. Sans lui, la page renvoie à l'interface du service qui appaire. `open()` est appelé avec 254 secondes au plus et échoue avec la raison quand rien n'a été ouvert. `close()` est appelé à la fermeture du panneau, même si `open()` n'a pas encore répondu. `state()` est lu toutes les deux secondes et doit répondre de mémoire : `joining` compte les appareils vus mais pas encore décrits, et `networks` liste les réseaux entre lesquels choisir quand il y en a plusieurs, celui par défaut en premier. Un appareil qui a rejoint le réseau s'annonce par `upsertFromDiscovery()`, comme les autres. L'entrée du plugin dans le registre porte `connection.kind: "pairing"`.
 
----
+    Avec lui, **Ajouter un appareil** sur la page de l'intégration lance lui-même la recherche. Sans lui, la page renvoie à l'interface du service qui appaire. `open()` est appelé avec 254 secondes au plus et échoue avec la raison quand rien n'a été ouvert. `close()` est appelé à la fermeture du panneau, même si `open()` n'a pas encore répondu. `state()` est lu toutes les deux secondes et doit répondre de mémoire : `joining` compte les appareils vus mais pas encore décrits, et `networks` liste les réseaux entre lesquels choisir quand il y en a plusieurs, celui par défaut en premier. Un appareil qui a rejoint le réseau s'annonce par `upsertFromDiscovery()`, comme les autres. L'entrée du plugin dans le registre porte `connection.kind: "pairing"`.
 
 ## Créer un plugin pas à pas
 
@@ -899,8 +871,6 @@ Démarrez Sowel, il va détecter et charger le plugin automatiquement. Vérifiez
 [info] plugin:my-device -- Plugin started
 ```
 
----
-
 ## Découverte de devices
 
 Quand votre plugin détecte des devices (depuis une API, MQTT, ou un scan local), enregistrez-les avec `deviceManager.upsertFromDiscovery()`.
@@ -1035,8 +1005,6 @@ this.deviceManager.upsertFromDiscovery(PLUGIN_ID, SOURCE_DEVICE_ID, WEATHER_DISC
 - `ieeeAddress` sous la forme `0x` + 16 chiffres hexadécimaux (une adresse Zigbee) est l'identité du device : annoncé sous un nouveau `friendlyName` avec la même adresse et le même `model`, alors que l'ancien nom est absent de `removeStaleDevices()`, il garde son id, ses données et ses équipements (spec 265). N'employez cette forme que pour une adresse propre à ce seul device. Deux devices qui partagent une adresse doivent différer par leur `model`. Toute autre forme (une MAC, un numéro de série, un topic) est seulement affichée.
 - `removeStaleDevices()` et `markRemoved()` ne suppriment un device que si aucun équipement ne s'en sert. Sinon il reste `offline`, et `updateDeviceData()` et `updateDeviceStatus()` ne font rien pour lui tant que `upsertFromDiscovery()` ne l'a pas annoncé à nouveau.
 
----
-
 ## Mises à jour de données device
 
 Après la découverte de devices, poussez les mises à jour de données quand de nouvelles valeurs arrivent. Utilisez `deviceManager.updateDeviceData()`.
@@ -1079,8 +1047,6 @@ Cela déclenche le pipeline réactif :
 5. Les triggers de scénarios sont vérifiés
 6. L'UI reçoit un push WebSocket
 
----
-
 ## Exécution d'ordres
 
 Quand un utilisateur ou un scénario envoie une commande à un device géré par votre plugin, Sowel appelle `executeOrder()` sur l'instance de votre plugin.
@@ -1118,7 +1084,7 @@ async executeOrder(device: Device, orderKey: string, value: unknown): Promise<vo
 5. Le plugin envoie la commande au device physique
 6. Au prochain poll (ou refresh immédiat), le nouvel état est reflété
 
-**Important — plugins basés sur MQTT** : résolvez le topic complet au runtime dans `executeOrder()`, à partir de la clé d'ordre et du réglage `base_topic` courant. Rien n'est persisté par ordre, donc un changement de base topic ne laisse pas de topics périmés derrière lui.
+**Important : plugins basés sur MQTT** : résolvez le topic complet au runtime dans `executeOrder()`, à partir de la clé d'ordre et du réglage `base_topic` courant. Rien n'est persisté par ordre, donc un changement de base topic ne laisse pas de topics périmés derrière lui.
 
 Si votre plugin ne supporte pas les ordres (par ex. un plugin météo en lecture seule), levez une erreur :
 
@@ -1127,8 +1093,6 @@ async executeOrder(): Promise<void> {
   throw new Error("Weather Forecast plugin does not support orders");
 }
 ```
-
----
 
 ## Réglages
 
@@ -1208,8 +1172,6 @@ this.settingsManager.set(`${SETTINGS_PREFIX}last_token_refresh`, Date.now().toSt
 - Le `defaultValue` du schéma de réglages est uniquement pour l'affichage UI, gérez toujours undefined dans le code
 - Utilisez le type `"password"` pour les secrets, l'UI masque ces valeurs
 - Il n'y a pas de types `"select"`, `"string"` ou `"secret"`. Les types valides sont : `"text"`, `"password"`, `"number"`, `"boolean"`
-
----
 
 ## Publication et versioning
 
@@ -1333,7 +1295,8 @@ Depuis la spec 136, un troisième niveau de confiance existe à côté d'officie
 **Modèle de confiance (TOFU, Trust On First Use) :** il n'existe pas de hash central pour une source personnelle, donc Sowel télécharge le tarball, calcule son SHA256 et l'affiche dans un modal de confirmation avec la version de la release. Une fois confirmé, le hash est épinglé en base. Tout changement de contenu, y compris une nouvelle release, déclenche une nouvelle confirmation montrant la nouvelle empreinte ; les restaurations de backup revérifient les téléchargements contre le hash épinglé. Retirer une source laisse les plugins installés en fonctionnement mais bloque installations et mises à jour futures depuis cette source.
 
 !!! warning "Les plugins personnels exécutent du code non revu"
-Personne n'a relu le code d'un plugin personnel. Il s'exécute avec tous les privilèges du processus serveur Sowel (le scoping de la spec 111 est une frontière souple, pas un bac à sable). N'ajoutez que des dépôts que vous possédez ou en qui vous avez pleinement confiance.
+
+    Personne n'a relu le code d'un plugin personnel. Il s'exécute avec tous les privilèges du processus serveur Sowel (le scoping de la spec 111 est une frontière souple, pas un bac à sable). N'ajoutez que des dépôts que vous possédez ou en qui vous avez pleinement confiance.
 
 Quand votre plugin est prêt à être partagé, le niveau communautaire est la voie de promotion : ouvrez une PR sur le registre comme décrit ci-dessus.
 
@@ -1357,8 +1320,6 @@ Il y a **deux endroits** où la version compte, et ils ont des objectifs différ
 - Tag git : `v0.2.0` (SemVer avec préfixe `v`)
 - Asset tarball : `sowel-plugin-<id>-<version>.tar.gz`
 - La `version` dans le `manifest.json` du tarball doit correspondre au tag de release
-
----
 
 ## Dépannage
 
@@ -1396,8 +1357,6 @@ Il y a **deux endroits** où la version compte, et ils ont des objectifs différ
 - Vérifiez que votre plugin implémente `executeOrder()` avec la bonne signature : `(device: Device, orderKey: string, value: unknown)`
 - Vérifiez que le tableau `orders` du device déclare bien la clé d'ordre
 - Cherchez les événements de dispatch d'ordre dans les logs
-
----
 
 ## Référence
 

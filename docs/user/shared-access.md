@@ -9,8 +9,9 @@ It is narrower than a Sowel account (which opens everything) and safer than a re
 cannot take back).
 
 !!! note "Off by default"
-Until you turn it on, Sowel shows no page, no panel and no public address for it, and nothing
-in its behaviour changes. Only an **admin** can manage accesses.
+
+    Until you turn it on, Sowel shows no page, no panel and no public address for it, and nothing
+    in its behaviour changes. Only an **admin** can manage accesses.
 
 ## Turning it on
 
@@ -30,8 +31,9 @@ to its centre and resized to the sizes iOS and Android ask for. A phone that alr
 keeps the old icon until it installs the page again.
 
 !!! warning "Put a reverse proxy in front"
-The visitor's page is the one part of Sowel that answers without an account. Serve it over
-HTTPS only, and let your reverse proxy apply its own request quota (below).
+
+    The visitor's page is the one part of Sowel that answers without an account. Serve it over
+    HTTPS only, and let your reverse proxy apply its own request quota (below).
 
 ### A request quota at the reverse proxy { #reverse-proxy-quota }
 

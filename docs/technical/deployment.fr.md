@@ -1,8 +1,7 @@
 # Guide de déploiement
 
 Ce guide couvre le déploiement, la mise à jour, la sauvegarde et le dépannage de Sowel en production.
-
----
+{ .sowel-lead }
 
 ## Déploiement initial
 
@@ -10,11 +9,11 @@ Sowel est livré sous forme d'image Docker à `ghcr.io/mchacher/sowel:latest`. U
 
 ### Prérequis
 
-- Hôte Linux ou macOS avec Docker Engine 20.10+ et `docker compose` v2 (images multi-arch : `linux/amd64` et `linux/arm64` — Raspberry Pi 4/5 supportés en natif)
+- Hôte Linux ou macOS avec Docker Engine 20.10+ et `docker compose` v2 (images multi-arch : `linux/amd64` et `linux/arm64` : Raspberry Pi 4/5 supportés en natif)
 - Au moins 2 Go de RAM, 10 Go de disque (les données InfluxDB grossissent avec le temps)
 - Accès réseau à `ghcr.io` pour les pulls d'image et `api.github.com` pour les vérifications de version
 
-### Option A — Installation en une commande (recommandée)
+### Option A : Installation en une commande (recommandée)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mchacher/sowel/main/scripts/install.sh | sh
@@ -31,9 +30,9 @@ Ce que ça fait :
 
 Override du port d'hôte : `SOWEL_PORT=8080 curl -fsSL ... | sh`.
 
-Si une installation existe déjà à `$SOWEL_DIR`, le script refuse d'écraser — choisissez un autre dossier ou supprimez l'existant d'abord.
+Si une installation existe déjà à `$SOWEL_DIR`, le script refuse d'écraser : choisissez un autre dossier ou supprimez l'existant d'abord.
 
-### Option B — Déploiement manuel
+### Option B : Déploiement manuel
 
 Pour un contrôle complet sur chaque étape :
 
@@ -124,8 +123,6 @@ services:
 
 Sowel répond alors directement sur le port 3000 de l'hôte, et un broker sur l'hôte est `localhost`. Sans l'`INFLUX_URL` et le port d'InfluxDB, Sowel perd son historique et ses écritures d'énergie. Le réseau de l'hôte n'atteint le multicast du LAN que sous Linux : Docker Desktop (macOS, Windows) fait tourner les conteneurs dans une VM qui ne le voit pas. Une socket mDNS qui ne s'ouvre pas donne une ligne `warn` dans les journaux, jamais un arrêt.
 
----
-
 ## Exploitation
 
 ### Vérifier le statut
@@ -165,8 +162,6 @@ docker compose start
 docker compose up -d --force-recreate sowel
 ```
 
----
-
 ## Mises à jour
 
 Sowel prend en charge **deux chemins** : auto-update depuis l'UI (facile) et mise à jour manuelle via compose (fallback).
@@ -204,8 +199,6 @@ Sowel redémarre, les migrations s'exécutent automatiquement, les plugins sont 
 - Mise à jour à travers une version qui contient elle-même un bug d'auto-update (par ex. depuis v1.0.6, qui avait la race condition corrigée en v1.0.7)
 - Vous voulez épingler une version spécifique. Modifiez `docker-compose.yml` en `ghcr.io/mchacher/sowel:1.0.7` avant le `pull`
 
----
-
 ## Services gérés (spec 238)
 
 Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Connexions** ([guide utilisateur](../user/services.md)). Sowel crée leurs conteneurs par le socket Docker, à côté de son propre projet compose.
@@ -221,8 +214,6 @@ Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Co
 - **Les services en réseau host** (`"network": "host"`, spec 240) n'ont pas de nom de conteneur dans le DNS de Docker : Sowel les joint sur la passerelle de son réseau, ou sur `127.0.0.1` quand il tourne sur le réseau host ou hors de Docker. Leur interface doit écouter sur toutes les adresses pour être joignable par la passerelle : elle est donc aussi ouverte au réseau local, sans l'authentification du proxy. Une telle entrée doit donc définir `ui.tokenSecret`. Un pare-feu d'hôte qui bloque l'entrant par défaut (UFW, firewalld) peut demander une règle laissant le pont Docker joindre ce port. `{{instance.address.<port>}}` entre un service en réseau bridge et un service en réseau host, dans un sens comme dans l'autre, n'est pas couvert.
 - **Les services qui appellent Sowel** (`"sowelApi": true` dans le manifeste, spec 240) peuvent utiliser `{{sowel.url}}` dans `env` et `files` (pas dans `provides`) : `http://127.0.0.1:<port>` pour un service en réseau host (le port publié de Sowel, ou le sien sur le réseau host ou hors de Docker), `http://<conteneur Sowel>:<port>` pour un service en réseau bridge. L'installation est refusée (`sowel_unreachable`) quand Sowel n'est pas joignable ainsi : son port n'est pas publié sur la boucle locale (ou sur une seule adresse), ou un service bridge alors que Sowel tourne sur le réseau host ou hors de Docker. `{{sowel.token}}` (spec 269), lui aussi dans `env` et `files` seulement, est un jeton d'API assistant (équipements, zones et intentions, rien d'autre) nommé `service: <nom>`, au nom de l'administrateur qui installe (le premier actif quand personne ne l'a demandé, à une restauration). Il est conservé à travers recréation, reconfiguration et mise à jour ; s'il a été supprimé ou son propriétaire désactivé, redémarrez le service pour lui en donner un nouveau. Après la restauration d'une sauvegarde plus ancienne, Sowel le remplace de lui-même. La désinstallation le révoque. Gardez-le dans `env` ou un fichier géré : un fichier `seed` n'est écrit qu'une fois et garderait un ancien jeton. En installation manuelle, `{{sowel.url}}` devient l'adresse par laquelle vous avez joint Sowel, et `{{sowel.token}}` un repère à remplacer par un jeton assistant que vous créez (`POST /api/v1/me/tokens` avec `"scope": "assistant"` ; la page Profil ne propose pas encore cette portée).
 - **Les instances shadow** listent les services et n'y touchent jamais.
-
----
 
 ## Backup et restauration
 
@@ -294,9 +285,7 @@ Une instance démarrée avec `SOWEL_SHADOW_MODE=1` est par construction une copi
 
 ### Contenu de l'archive
 
-Voir la section "Backup et restauration" dans [architecture.md](architecture.md) pour le format complet.
-
----
+Voir [Sauvegarde et restauration](architecture/operations.md#backup-restore) pour le format complet.
 
 ## Accès aux logs
 
@@ -388,8 +377,6 @@ curl -s -X PUT http://<host>:3000/api/v1/logs/level \
 
 Cela n'affecte que le ring buffer (toujours à debug par défaut). Le transport fichier est au niveau racine défini via la variable d'env `LOG_LEVEL`.
 
----
-
 ## Vérification de version
 
 ```bash
@@ -421,8 +408,6 @@ curl -s -X POST http://<host>:3000/api/v1/system/version/check \
   -H "Authorization: Bearer $TOKEN" | jq
 ```
 
----
-
 ## Dépannage
 
 ### Le conteneur redémarre en boucle
@@ -450,7 +435,7 @@ Symptômes : vous cliquez sur "Update", l'overlay s'affiche, et la page ne recha
 Le moteur surveille le conteneur helper qu'il a lancé. Un helper qui réussit
 recrée Sowel, donc ce processus meurt en premier ; si le helper se termine alors
 que Sowel tourne encore, c'est que le swap n'a pas eu lieu. L'overlay est alors
-remplacé par **Échec de la mise à jour**, citant la dernière sortie du helper —
+remplacé par **Échec de la mise à jour**, citant la dernière sortie du helper,
 le plus souvent un registre injoignable (`dial tcp ...:443: i/o timeout`). Seul
 un administrateur voit ce texte : la couche WebSocket masque les chaînes libres
 du serveur pour les autres rôles, qui ne voient donc que le résultat. Sowel
@@ -509,9 +494,7 @@ Si vous restaurez sur une machine fraîche, InfluxDB peut ne pas encore avoir de
 
 ### Logique horaire cassée (volets à la mauvaise heure, HP/HC erroné)
 
-Le conteneur démarre par défaut en UTC. Définissez `TZ=Europe/Paris` (ou votre fuseau) dans `docker-compose.yml` puis redémarrez. Voir [architecture.md § Gestion des fuseaux horaires](architecture.md#timezone-handling) et la spec 061 sur [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
-
----
+Le conteneur démarre par défaut en UTC. Définissez `TZ=Europe/Paris` (ou votre fuseau) dans `docker-compose.yml` puis redémarrez. Voir [Fuseau horaire](architecture/operations.md#timezone-handling) et la spec 061 sur [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
 
 ## Exemple de déploiement de référence
 
@@ -525,7 +508,7 @@ Un déploiement domestique typique sur un seul hôte ressemble à ceci :
 - **Version actuelle** : `docker logs sowel | grep "Sowel engine started"`
 - **Backups** : locaux dans `data/backups/` (auto), plus des téléchargements manuels conservés hors de l'hôte
 - **MQTT** : `mosquitto`, [géré par Sowel](#services-geres-spec-238) ou lancé à la main sur le même hôte, utilisé par les plugins `zigbee2mqtt` et `lora2mqtt`
-- **Zigbee2MQTT** : géré par Sowel, ou daemon lancé à la main sur le même hôte. Une instance par coordinateur Zigbee — plusieurs instances partagent le broker, chacune avec son base topic et son répertoire de données, et le plugin `zigbee2mqtt` les dessert toutes. Voir [Plusieurs coordinateurs Zigbee](../user/host-setup.md#plusieurs-coordinateurs-zigbee).
+- **Zigbee2MQTT** : géré par Sowel, ou daemon lancé à la main sur le même hôte. Une instance par coordinateur Zigbee : plusieurs instances partagent le broker, chacune avec son base topic et son répertoire de données, et le plugin `zigbee2mqtt` les dessert toutes. Voir [Plusieurs coordinateurs Zigbee](../user/host-setup.md#plusieurs-coordinateurs-zigbee).
 
 Le graphe de connectivité :
 

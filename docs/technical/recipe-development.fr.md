@@ -1,6 +1,7 @@
 # Guide de développement de recettes
 
 Comment créer une nouvelle recette pour Sowel.
+{ .sowel-lead }
 
 ## Architecture
 
@@ -274,17 +275,17 @@ Publiez la valeur de repos de la `stateKey` d'une action `cycle` dès le début 
 
 ### Un clic sur la tuile déclenche son bouton (spec 171)
 
-Quand une tuile n'affiche **qu'un seul** bouton, un clic n'importe où sur la carte le déclenche — même cycle, même valeur suivante que la pastille, qui reste en place pour qui préfère viser. Avec deux boutons la carte reste inerte : elle devrait deviner lequel vous vouliez. Idem pour une tuile sans aucun bouton, une instance désactivée, et un tableau de bord en mode édition.
+Quand une tuile n'affiche **qu'un seul** bouton, un clic n'importe où sur la carte le déclenche, même cycle, même valeur suivante que la pastille, qui reste en place pour qui préfère viser. Avec deux boutons la carte reste inerte : elle devrait deviner lequel vous vouliez. Idem pour une tuile sans aucun bouton, une instance désactivée, et un tableau de bord en mode édition.
 
-`confirm: true` déclare que déclencher cette tuile **actionne quelque chose de physique** — un portail, une porte, une pompe. La carte demande alors avant d'agir, en nommant la position vers laquelle elle s'apprête à basculer : un panneau « glisser pour confirmer » sur un écran tactile, une boîte de dialogue à deux boutons à la souris (spec 196 ; jusque-là le clic sur ordinateur agissait directement). La pastille, elle, n'est jamais protégée : une cible de 10 px est déjà une visée.
+`confirm: true` déclare que déclencher cette tuile **actionne quelque chose de physique** : un portail, une porte, une pompe. La carte demande alors avant d'agir, en nommant la position vers laquelle elle s'apprête à basculer : un panneau « glisser pour confirmer » sur un écran tactile, une boîte de dialogue à deux boutons à la souris (spec 196 ; jusque-là le clic sur ordinateur agissait directement). La pastille, elle, n'est jamais protégée : une cible de 10 px est déjà une visée.
 
-`confirmParam` désigne l'un de vos **slots `boolean`** et confie ce choix à l'utilisateur — l'équivalent, pour une recette, de la case « confirmation avant action » que porte un équipement de type portail. Ce que répond l'instance l'emporte ; `confirm` n'est que la valeur par défaut pour une instance à qui on n'a jamais posé la question, si bien qu'ajouter le slot à une recette existante ne retire jamais la protection en silence aux instances déjà en service.
+`confirmParam` désigne l'un de vos **slots `boolean`** et confie ce choix à l'utilisateur : l'équivalent, pour une recette, de la case « confirmation avant action » que porte un équipement de type portail. Ce que répond l'instance l'emporte ; `confirm` n'est que la valeur par défaut pour une instance à qui on n'a jamais posé la question, si bien qu'ajouter le slot à une recette existante ne retire jamais la protection en silence aux instances déjà en service.
 
-**`confirmFrom` est celui vers lequel se tourner en premier.** Il désigne l'un de vos **slots `equipment`** — celui que le bouton unique de la tuile actionne. Quand ce slot se résout, **c'est la « Confirmation avant action » (spec 146) de cet équipement qui décide, et `confirm` comme `confirmParam` ne sont pas consultés du tout.**
+**`confirmFrom` est celui vers lequel se tourner en premier.** Il désigne l'un de vos **slots `equipment`** : celui que le bouton unique de la tuile actionne. Quand ce slot se résout, **c'est la « Confirmation avant action » (spec 146) de cet équipement qui décide, et `confirm` comme `confirmParam` ne sont pas consultés du tout.**
 
 Ce n'est pas un détail de priorité, c'est tout l'intérêt : sans lui, un même portail physique se voit poser la question à trois endroits, et deux d'entre eux peuvent se contredire. Quelqu'un active la protection sur son équipement Portail et obtient quand même une tuile de recette qui agit sur une tape. Avec `confirmFrom`, la réponse est donnée **une fois, sur l'équipement**, et toutes les surfaces qui l'actionnent posent la même question.
 
-Seule votre recette sait si une telle dérivation a un sens — une action qui touche plusieurs équipements, aucun directement, ou qui fait plus que l'ordre de l'équipement, ne peut rien dériver — c'est pourquoi il s'agit d'une déclaration et non de quelque chose que le cœur devine. Si vous ne désignez aucun slot, ou si le slot ne se résout pas (l'utilisateur l'a laissé vide, l'équipement a été supprimé), `confirmParam` puis `confirm` décident comme avant. Un slot qui ne se résout pas n'est **jamais** lu comme « ne pas demander ».
+Seule votre recette sait si une telle dérivation a un sens (une action qui touche plusieurs équipements, aucun directement, ou qui fait plus que l'ordre de l'équipement, ne peut rien dériver) : c'est pourquoi il s'agit d'une déclaration et non de quelque chose que le cœur devine. Si vous ne désignez aucun slot, ou si le slot ne se résout pas (l'utilisateur l'a laissé vide, l'équipement a été supprimé), `confirmParam` puis `confirm` décident comme avant. Un slot qui ne se résout pas n'est **jamais** lu comme « ne pas demander ».
 
 ```typescript
 // Un slot que l'utilisateur peut décocher, et une tuile qui le lit.
@@ -313,7 +314,7 @@ Déclarez `confirm` sur une tuile qui ouvre quelque chose, laissez les trois de 
 
 ### Règles à connaître
 
-- La tuile suit l'instance en direct via l'événement `recipe.instance.state.changed` — rien à déclarer, aucun polling.
+- La tuile suit l'instance en direct via l'événement `recipe.instance.state.changed` : rien à déclarer, aucun polling.
 - Une **instance désactivée** s'affiche grisée, sans ses boutons. Elle n'est pas masquée : celui qui a désactivé une recette doit voir pourquoi la tuile s'est tue.
 - Retirer `tile` dans une version ultérieure **ne supprime pas** le widget de l'utilisateur : il s'affiche comme indisponible. Le retrait est donc un changement visible, qui mérite une note de version.
 - La tuile montre un état ; elle ne configure rien. Les paramètres restent sur la page de zone.
@@ -444,7 +445,7 @@ Ces helpers rendent la main tout de suite, avant de connaître le résultat des 
 
 `getSunlight(): { sunrise, sunset, isDaylight }` retourne les heures de soleil courantes (`"HH:MM"`, offsets spec 023 appliqués). À coupler avec l'événement `sunlight.changed` pour se resynchroniser d'un jour à l'autre ; les champs sont `null` tant que les heures ne sont pas calculées ou sans coordonnées maison.
 
-### `getTariff()` — heures creuses, lecture seule
+### `getTariff()` : heures creuses, lecture seule
 
 `getTariff(): { configured, offPeakToday, isOffPeakNow }` retourne le planning HP/HC configuré dans **Administration → Contrat**, pour qu'une recette de délestage (chauffe-eau, pompe de piscine, recharge VE) n'ait pas à redemander des heures que l'instance connaît déjà.
 
@@ -467,7 +468,7 @@ Trois propriétés sur lesquelles s'appuyer :
 
 `offPeakToday` reflète le jour de semaine local courant, et la saison du jour quand l'utilisateur a saisi un planning d'été et un d'hiver (spec 204) : un planning qui ne couvre que les jours ouvrés donne une liste vide le dimanche. Relire la valeur plutôt que la mettre en cache au démarrage.
 
-### `energy` — demandes de capacité sur le surplus (spec 140)
+### `energy` : demandes de capacité sur le surplus (spec 140)
 
 Une recette ne lit jamais le compteur réseau pour décider de consommer : un
 arbitre unique dans le core est le seul lecteur du compteur, tient les comptes
@@ -558,7 +559,7 @@ Règles pour les auteurs (spec 140, tenues par convention et auditées par le co
    `invalid-modulation`. Une baisse que la charge ne suit pas est journalisée
    `budget-not-honored`.
 
-### `history` — lire l'historique (spec 211)
+### `history` : lire l'historique (spec 211)
 
 `ctx.helpers.history.query({ equipmentId, alias, from, to?, aggregation })` lit les agrégats horaires ou journaliers que Sowel garde déjà dans InfluxDB, en lecture seule. Préférez-le à un échantillonnage maison : ce sont les chiffres que montrent les graphiques.
 
@@ -579,7 +580,7 @@ if (ctx.helpers.history) {
 - **Jours.** `1d` coupe la pluie à minuit heure locale, l'énergie et les mesures continues (température…) à minuit UTC. Pour l'énergie par jour local, lisez `1h` et gardez les heures voulues. Pour les extrêmes du jour, lisez `<alias>_min_today` / `_max_today` : l'historique `1d` ne contient que des jours complets.
 - **Creux.** Une période sans échantillon n'a pas de point ; rien n'est complété par des zéros. Les mesures continues portent aussi `min` et `max`.
 - **Bornes.** La fenêtre est ramenée aux 7 derniers jours. `alias` doit être un binding de données ou une donnée calculée de l'équipement ; un binding booléen ou énuméré, un alias inconnu ou une fenêtre invalide répondent `{ points: [], ok: true }` sans requête.
-- **`ok: false`** signifie qu'InfluxDB n'est pas configuré, injoignable ou en échec, ou que la limite de débit est atteinte — pas qu'il n'y a rien à lire. Un résultat partiel n'est jamais renvoyé.
+- **`ok: false`** signifie qu'InfluxDB n'est pas configuré, injoignable ou en échec, ou que la limite de débit est atteinte, pas qu'il n'y a rien à lire. Un résultat partiel n'est jamais renvoyé.
 - **Limite de débit.** Au plus 10 appels atteignant InfluxDB par minute glissante et par instance ; au-delà, l'appel répond `{ points: [], ok: false }` (il n'est jamais rejeté). Un appel par série et par heure close reste très loin de la limite. Sur `ok: false`, gardez ce que vous avez déjà lu et reprenez au tick suivant.
 
 ## Événements de l'Event Bus
