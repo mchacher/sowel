@@ -41,7 +41,8 @@ interface Binding {
   lastUpdated: string | null;
   freshnessBudgetMs?: number;
   deviceOffline?: true;
-  contradicted?: true;
+  contradicted?: boolean;
+  suspect?: boolean;
 }
 
 class Home {

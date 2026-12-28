@@ -404,6 +404,21 @@ describe("the stored series with a battery", () => {
     within(house.stored(BATTERY, "discharged"), truth.discharged * BATTERY_GAIN, 0.2);
   });
 
+  it.each([8, 9, 12])(
+    "a true charge at its limit is stored whole when the panels' meter is stuck from %s:00",
+    (fromH) => {
+      const house = sim({
+        solarW: clearDay(5000),
+        battery: { capacityWh: 40_000, soc: 0.1, maxChargeW: 2000 },
+        settings: { "energy.arbiter.enabled": "false" },
+        meters: { solar: { frozen: [{ fromH, toH: 15 }] } },
+      });
+      house.runUntil(24).stop();
+      const truth = house.truthTotal(hours(fromH + 1.1, 24)).charged * BATTERY_GAIN;
+      within(sum(house.series(BATTERY, "charged"), hours(fromH + 1.1, 24)), truth, 0.5);
+    },
+  );
+
   it.each(["true", "false"])("a charge frozen at noon, arbiter on: %s", (enabled) => {
     const house = sim({
       solarW: clearDay(5000),

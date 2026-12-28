@@ -417,12 +417,13 @@ A client that works out the house's consumption must leave the battery out when 
 
 The bindings of a `home_battery` say why, on every equipment route, and only then:
 
-| Field                 | Meaning                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `deviceOffline: true` | The device this reading comes from is offline.                                                                                             |
-| `contradicted: true`  | On the power: the other meters say that it is false (`HomeBatteryWatch`), whether the surplus arbiter is on or off. It counts for nothing. |
+| Field                 | Meaning                                                                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deviceOffline: true` | The device this reading comes from is offline.                                                                                                                                                    |
+| `contradicted: true`  | On the power: the other meters say that it is false (`HomeBatteryWatch`), whether the surplus arbiter is on or off. It counts for nothing.                                                        |
+| `suspect: true`       | On the power: it has not moved for an hour while a production meter is silent or stuck, so nothing proves it false. Only the surplus arbiter does without it: `powerReadingCurrent` stays `true`. |
 
-The WebSocket event `equipment.home_battery.changed` (`equipmentId`) says that one of the two has changed: read the equipment again.
+The WebSocket event `equipment.home_battery.changed` (`equipmentId`) says that one of the first two has changed: read the equipment again.
 
 The rule is `readHomeBattery` in `src/shared/home-battery-contract.ts`, read by the Live page, the surplus arbiter and the stored energy too. The last two differ on one point: they keep the last power of an offline device for two minutes at most.
 

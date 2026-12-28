@@ -558,7 +558,7 @@ export class CapacityArbiter {
     const b = this.battery;
     if (!b) return;
     const equipment = this.equipments.getByIdWithDetails(b.equipmentId);
-    b.reading = readHomeBattery(equipment, now, HOME_BATTERY_OFFLINE_GRACE_MS);
+    b.reading = readHomeBattery(equipment, now, HOME_BATTERY_OFFLINE_GRACE_MS, true);
   }
 
   /**

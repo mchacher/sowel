@@ -6,6 +6,10 @@
  * puts it on the battery's power binding. The arbiter, the stored energy, the
  * API and the screens then read it with `readHomeBattery`. It needs neither the
  * arbiter nor a timer, and reads nothing in a house without a battery.
+ *
+ * A power counts until it is proved false. With panels that cannot be read there
+ * is no proof, only a doubt, which stops the arbiter alone: a load it starts by
+ * mistake empties the battery, while energy left out is lost for good.
  */
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
@@ -24,7 +28,11 @@ import {
   parseReadingTime,
 } from "../shared/reading-freshness.js";
 import type { DataBindingWithValue, EngineEvent, Equipment } from "../shared/types.js";
-import { BatteryPlausibility, isImpossibleBatteryPower } from "./battery-plausibility.js";
+import {
+  BatteryPlausibility,
+  isFrozenBatteryPower,
+  isImpossibleBatteryPower,
+} from "./battery-plausibility.js";
 import { findArbiterMeter, findHomeBattery } from "./household-inputs.js";
 
 const ARBITER_SETTINGS = "energy.arbiter.";
@@ -41,15 +49,16 @@ interface SolarMeter {
 
 export class HomeBatteryWatch {
   private readonly logger: Logger;
-  private battery: { id: string; inverted: boolean; alias: string | null } | null = null;
-  private plausibility = new BatteryPlausibility();
+  private battery: { id: string; alias: string | null } | null = null;
+  /** What the verdict is about: the battery's power and the grid meter that judges it. */
+  private judged = "";
+  private proof = new BatteryPlausibility();
+  private doubt = new BatteryPlausibility();
   /** Which of the battery's readings come from an offline device. */
   private offline = "";
-  private gridMeter: { id: string; alias: string } | null = null;
-  private grid: { watts: number; at: number } | null = null;
+  private gridMeter: { id: string; alias: string | null } | null = null;
   private solarMeters: SolarMeter[] = [];
-  /** The flexible loads: what their power is called, and their last draw. */
-  private loads = new Map<string, { alias: string; watts: number; at: number }>();
+  private flexibleLoads: string[] = [];
   private unsubscribe: (() => void) | null = null;
 
   constructor(
@@ -85,19 +94,9 @@ export class HomeBatteryWatch {
     }
     if (!this.battery) return;
     if (event.type === "equipment.data.changed") {
-      const { equipmentId, alias, value } = event;
-      if (equipmentId === this.gridMeter?.id && alias === this.gridMeter.alias) {
-        if (typeof value !== "number" || !Number.isFinite(value)) return;
-        this.grid = { watts: value, at: Date.now() };
-        this.check();
-      } else if (equipmentId === this.battery.id && alias === this.battery.alias) {
-        this.check();
-      } else {
-        const load = this.loads.get(equipmentId);
-        if (alias !== load?.alias || typeof value !== "number" || !Number.isFinite(value)) return;
-        load.watts = value;
-        load.at = Date.now();
-      }
+      const reports = (of: { id: string; alias: string | null } | null) =>
+        event.equipmentId === of?.id && event.alias === of.alias;
+      if (reports(this.battery) || reports(this.gridMeter)) this.check();
     } else if (event.type === "device.status_changed") {
       const offline = offlineReadings(this.equipments.getDataBindingsWithValues(this.battery.id));
       if (offline === this.offline) return;
@@ -110,30 +109,24 @@ export class HomeBatteryWatch {
     }
   }
 
-  /** The battery and the meters that judge it. Another battery, or another direction: no verdict. */
+  /** The battery and the meters that judge it. */
   private resolve(): void {
     const all = this.equipments.getAll();
     const found = findHomeBattery(all);
-    const inverted = found?.invertDirection === true;
-    if (found?.id !== this.battery?.id || inverted !== (this.battery?.inverted ?? false)) {
-      this.plausibility = new BatteryPlausibility();
-      this.equipments.setContradictedHomeBattery(null);
-    }
     if (!found) {
       this.battery = null;
+      this.judge("");
       return;
     }
     const bindings = this.equipments.getDataBindingsWithValues(found.id);
     const power = bindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
-    this.battery = { id: found.id, inverted, alias: power?.alias ?? null };
+    this.battery = { id: found.id, alias: power?.alias ?? null };
     this.offline = offlineReadings(bindings);
-
     const meter = findArbiterMeter(this.equipments, this.settings);
-    if (meter?.id !== this.gridMeter?.id) this.grid = null;
-    this.gridMeter = meter && {
-      id: meter.id,
-      alias: this.powerOf(meter.id)?.alias ?? "power",
-    };
+    this.gridMeter = meter && { id: meter.id, alias: this.powerOf(meter.id)?.alias ?? null };
+    this.judge(
+      [found.id, found.invertDirection, power?.id, power?.deviceDataId, meter?.id].join("|"),
+    );
     this.solarMeters = all.flatMap((equipment): SolarMeter[] => {
       if (!equipment.enabled) return [];
       if (equipment.type === "energy_production_meter")
@@ -143,13 +136,18 @@ export class HomeBatteryWatch {
         ? [{ equipment, behindSubmeter: true }]
         : [];
     });
-    const known = this.loads;
-    this.loads = new Map(
-      all.flatMap(({ id, energyProfile }) => {
-        const alias = energyProfile && this.powerOf(id)?.alias;
-        return alias ? [[id, { watts: 0, at: 0, ...known.get(id), alias }] as const] : [];
-      }),
-    );
+    this.flexibleLoads = all.filter((e) => e.energyProfile).map((e) => e.id);
+  }
+
+  /** A verdict on another power, or given by another grid meter, says nothing of this one. */
+  private judge(judged: string): void {
+    if (judged === this.judged) return;
+    this.judged = judged;
+    const { refused } = this.proof;
+    this.proof = new BatteryPlausibility();
+    this.doubt = new BatteryPlausibility();
+    this.equipments.setHomeBatteryVerdict(this.battery?.id ?? "", {});
+    if (refused && this.battery) this.announce(this.battery.id);
   }
 
   private check(): void {
@@ -163,8 +161,9 @@ export class HomeBatteryWatch {
     );
     const staleAfterS = Number(this.settings.get(`${ARBITER_SETTINGS}staleAfterS`) ?? NaN);
     const gridStaleMs = (Number.isFinite(staleAfterS) ? staleAfterS : GRID_STALE_S) * 1000;
-    const { grid } = this;
-    // A refused power is judged too: that is how it is trusted again.
+    const grid = this.gridMeter && this.drawOf(this.gridMeter.id);
+    // A refused power is judged too: that is how it is trusted again. A silent grid
+    // meter judges nothing: the verdict stands until it is heard again.
     if (
       !(fresh || contradicted) ||
       powerW === null ||
@@ -172,32 +171,48 @@ export class HomeBatteryWatch {
       !grid ||
       now - grid.at > gridStaleMs
     ) {
-      this.plausibility.pause();
+      this.proof.pause();
+      this.doubt.pause();
       return;
     }
     const solar = this.solarReading(now);
+    const unreadPanels = solar.watts === null && this.solarMeters.length > 0;
+    const wasRefused = this.proof.refused;
+    // Given while a meter of the panels was already stuck, a proof is worth nothing.
+    if (solar.stuckSince !== null && (this.proof.refusedAt ?? 0) > solar.stuckSince) {
+      this.proof = new BatteryPlausibility();
+    }
     const readings = {
       batteryW: powerW,
       gridW: grid.watts,
-      solarW: solar?.watts ?? null,
+      solarW: solar.watts,
       loadW: this.largestDraw(now),
       unchangedMs: changedAt === null ? null : now - changedAt,
     };
-    const changed = this.plausibility.update(isImpossibleBatteryPower(readings), {
+    const at = {
       now,
-      oldestReportAt: Math.min(reportedAt, grid.at, solar?.reportedAt ?? Infinity),
+      oldestReportAt: Math.min(reportedAt, grid.at, solar.reportedAt),
       changedAt,
-    });
-    if (!changed) return;
-    const { refused } = this.plausibility;
+    };
+    const impossible = !unreadPanels && isImpossibleBatteryPower(readings);
+    this.proof.update(impossible, at);
+    const doubtChanged = this.doubt.update(
+      unreadPanels ? isFrozenBatteryPower(readings) : impossible,
+      at,
+    );
+    const proofChanged = this.proof.refused !== wasRefused;
+    if (!proofChanged && !doubtChanged) return;
+    const verdict = { contradicted: this.proof.refused, suspect: this.doubt.refused };
     const context = { equipmentId: id, ...readings };
-    if (refused) {
+    if (verdict.contradicted) {
       this.logger.warn(context, "Home battery power contradicts the other meters, ignored");
+    } else if (verdict.suspect) {
+      this.logger.warn(context, "Home battery power frozen, panels unread: arbiter paused");
     } else {
       this.logger.info(context, "Home battery power agrees with the other meters again");
     }
-    this.equipments.setContradictedHomeBattery(refused ? id : null);
-    this.announce(id);
+    this.equipments.setHomeBatteryVerdict(id, verdict);
+    if (proofChanged) this.announce(id);
   }
 
   private announce(equipmentId: string): void {
@@ -208,14 +223,27 @@ export class HomeBatteryWatch {
     return livePowerBindingOf(this.equipments.getDataBindingsWithValues(id));
   }
 
+  private drawOf(id: string): { watts: number; at: number } | null {
+    const power = this.powerOf(id);
+    const at = parseReadingTime(power?.lastUpdated);
+    const watts = power?.value;
+    if (typeof watts !== "number" || !Number.isFinite(watts) || at === null) return null;
+    return { watts, at };
+  }
+
   /**
-   * The sun as the meters read it now, or null when one of them does not: silent,
+   * The sun as the meters read it now. No watts when one of them does not: silent,
    * or stuck on one value for an hour, as when a battery and its panels go through
-   * the same maker's cloud.
+   * the same maker's cloud. None either without a production meter.
    */
-  private solarReading(now: number): { watts: number; reportedAt: number } | null {
+  private solarReading(now: number): {
+    watts: number | null;
+    reportedAt: number;
+    stuckSince: number | null;
+  } {
     let watts = 0;
     let oldest = Infinity;
+    const unknown = { watts: null, reportedAt: Infinity, stuckSince: null };
     for (const { equipment, behindSubmeter } of this.solarMeters) {
       const power = this.powerOf(equipment.id);
       const reportedAt = parseReadingTime(power?.lastUpdated);
@@ -228,19 +256,23 @@ export class HomeBatteryWatch {
         budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
         now,
       });
-      if (verdict !== "current" || reportedAt === null) return null;
+      if (verdict === "frozen") {
+        return { ...unknown, stuckSince: parseReadingTime(power?.lastChanged) };
+      }
+      if (verdict !== "current" || reportedAt === null) return unknown;
       const value = power?.value as number;
       watts += behindSubmeter ? Math.max(0, -value) : value;
       oldest = Math.min(oldest, reportedAt);
     }
-    return oldest === Infinity ? null : { watts, reportedAt: oldest };
+    return oldest === Infinity ? unknown : { watts, reportedAt: oldest, stuckSince: null };
   }
 
   /** One load only: two flexible loads may share a meter. */
   private largestDraw(now: number): number {
     let max = 0;
-    for (const { watts, at } of this.loads.values()) {
-      if (now - at <= LOAD_FRESH_MS) max = Math.max(max, watts);
+    for (const id of this.flexibleLoads) {
+      const draw = this.drawOf(id);
+      if (draw && now - draw.at <= LOAD_FRESH_MS) max = Math.max(max, draw.watts);
     }
     return max;
   }

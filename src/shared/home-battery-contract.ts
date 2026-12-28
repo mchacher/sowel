@@ -145,6 +145,14 @@ export function homeBatteryActivity(watts: number): HomeBatteryActivity {
   return watts > 0 ? "charging" : "discharging";
 }
 
+/** What the other meters say of the battery's power, on its binding. */
+export interface HomeBatteryVerdict {
+  /** It is false: it counts nowhere. */
+  contradicted?: boolean;
+  /** It may be, without a proof: only the arbiter does without it. */
+  suspect?: boolean;
+}
+
 /** What an equipment says of its battery now. */
 export interface HomeBatteryReading {
   /** Alias of the power binding, null until the battery has one. */
@@ -165,11 +173,14 @@ export interface HomeBatteryReading {
   fresh: boolean;
 }
 
-/** Read a home battery from its bindings: one reading for the engine and the screens. */
+/**
+ * Read a home battery from its bindings: one reading for the engine and the screens.
+ * The arbiter alone is `cautious`: a suspect power is a false one for it.
+ */
 export function readHomeBattery(
   equipment: {
     status?: string;
-    dataBindings: readonly {
+    dataBindings: readonly ({
       alias: string;
       category: string;
       value: unknown;
@@ -177,11 +188,11 @@ export function readHomeBattery(
       lastChanged?: string | null;
       freshnessBudgetMs?: number;
       deviceOffline?: boolean;
-      contradicted?: boolean;
-    }[];
+    } & HomeBatteryVerdict)[];
   } | null,
   now: number,
   offlineGraceMs = 0,
+  cautious = false,
 ): HomeBatteryReading {
   const of = (category: string) => equipment?.dataBindings.find((b) => b.category === category);
   const power = of(HOME_BATTERY_POWER_CATEGORY);
@@ -200,7 +211,8 @@ export function readHomeBattery(
     offline,
     offlineGraceMs,
   });
-  const contradicted = recent && power?.contradicted === true;
+  const refused = power?.contradicted || (cautious && power?.suspect);
+  const contradicted = recent && refused === true;
   return {
     alias: power?.alias ?? null,
     powerW,

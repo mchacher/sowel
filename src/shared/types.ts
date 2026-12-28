@@ -705,6 +705,9 @@ export interface DataBindingWithValue extends DataBinding {
   deviceOffline?: true;
   /** Spec 258: a home battery's power that the other meters contradict: it counts nowhere. */
   contradicted?: true;
+  /** Spec 258: that power may be an old one, and unread panels leave no proof: only
+   *  the arbiter does without it. */
+  suspect?: true;
 }
 
 export interface OrderBindingWithDetails extends OrderBinding {

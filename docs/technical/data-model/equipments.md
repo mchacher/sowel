@@ -432,7 +432,7 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 - One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.
 - An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.
 - A reading older than its freshness budget is silence, 0 W included: nothing tells a battery at rest from a plugin that stopped (`isHomeBatteryReadingFresh`).
-- Two flags on its bindings, absent otherwise: `deviceOffline` when the device of that reading is offline, `contradicted` on a power that the other meters say is false. `readHomeBattery` turns them into `fresh`, for every reader.
+- Flags on its bindings, absent otherwise: `deviceOffline` when the device of that reading is offline, `contradicted` on a power that the other meters prove false, `suspect` on a frozen power that unread panels leave without a proof, which only the arbiter ignores. `readHomeBattery` turns them into `fresh`, for every reader.
 
 `splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares measured energy or power between the sun, the battery, the grid and the house.
 

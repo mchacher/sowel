@@ -10,6 +10,7 @@ import type { SurplusSample } from "./arbiter-surplus-store.js";
 import { CapacityArbiter } from "./capacity-arbiter.js";
 import { HomeBatteryWatch } from "./home-battery-watch.js";
 import { EventBus } from "../core/event-bus.js";
+import type { HomeBatteryVerdict } from "../shared/home-battery-contract.js";
 import type {
   ArbiterDecision,
   CapacityClaimHandle,
@@ -44,7 +45,8 @@ interface Binding {
   lastChanged: string | null;
   freshnessBudgetMs?: number;
   deviceOffline?: true;
-  contradicted?: true;
+  contradicted?: boolean;
+  suspect?: boolean;
 }
 
 interface HouseOptions {
@@ -125,9 +127,9 @@ function makeHouse(o: HouseOptions = {}) {
       const eq = equipments.get(id);
       return eq ? { ...eq, dataBindings: bindings.get(id) ?? [], orderBindings: [] } : null;
     },
-    setContradictedHomeBattery: (id: string | null) => {
-      const power = bindings.get("battery")?.[0];
-      if (power) power.contradicted = id === "battery" ? true : undefined;
+    setHomeBatteryVerdict: (id: string, verdict: HomeBatteryVerdict) => {
+      const power = bindings.get(id)?.[0];
+      if (power) Object.assign(power, { contradicted: false, suspect: false }, verdict);
     },
     setEnergyProfileLearned: () => {},
   } as never;

@@ -19,7 +19,7 @@ const CONFIRM_MS = 120_000;
 export interface HouseReadings {
   batteryW: number;
   gridW: number;
-  /** Null when the sun is not known: no production meter, or one is silent. */
+  /** Null in a house without a production meter. */
   solarW: number | null;
   /** The largest draw measured on a single load. */
   loadW: number;
@@ -28,16 +28,22 @@ export interface HouseReadings {
 }
 
 /**
+ * The power has not moved by a watt for an hour. A doubt, not a proof: a battery
+ * at its limit, or charged from the grid, repeats one value for hours. 0 W is
+ * exempt, a true rest.
+ */
+export function isFrozenBatteryPower(r: Pick<HouseReadings, "batteryW" | "unchangedMs">): boolean {
+  return r.batteryW !== 0 && r.unchangedMs !== null && r.unchangedMs > FROZEN_READING_MS;
+}
+
+/**
  * The charge exceeds the sun and the import, or a load runs at night on nothing.
  *
- * When the sun is not known, it could be what is missing: the power must also not
- * have moved by a watt for an hour. That alone proves nothing, since a battery at
- * its limit, or charged from the grid, repeats one value for hours. 0 W is exempt,
- * a true rest.
+ * Without a production meter, a sun that nobody measures could be what is missing:
+ * the power must also be frozen.
  */
 export function isImpossibleBatteryPower(r: HouseReadings): boolean {
-  const frozen = r.batteryW !== 0 && r.unchangedMs !== null && r.unchangedMs > FROZEN_READING_MS;
-  if (r.solarW === null && !frozen) return false;
+  if (r.solarW === null && !isFrozenBatteryPower(r)) return false;
   const solarW = Math.max(0, r.solarW ?? 0);
   const supplyW = solarW + Math.max(0, r.gridW) + Math.max(0, -r.batteryW);
   const useW = Math.max(0, r.batteryW) + (solarW < NIGHT_SOLAR_W ? r.loadW : 0);
@@ -52,7 +58,7 @@ export function isImpossibleBatteryPower(r: HouseReadings): boolean {
  * and would start then stop the same load all day.
  */
 export class BatteryPlausibility {
-  private refusedAt: number | null = null;
+  refusedAt: number | null = null;
   /** Since when the readings contradict the current verdict. */
   private against: number | null = null;
 

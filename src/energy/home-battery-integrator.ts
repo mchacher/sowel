@@ -114,7 +114,7 @@ export class HomeBatteryIntegrator {
           event.type === "equipment.home_battery.changed" &&
           event.equipmentId === this.battery?.id
         ) {
-          this.refreshBinding();
+          this.refreshBattery();
         }
       } catch (err) {
         this.logger.error({ err }, "Error in home battery integrator event handler");

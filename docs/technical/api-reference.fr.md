@@ -356,12 +356,13 @@ Un client qui calcule la consommation de la maison doit laisser la batterie de c
 
 Les liaisons d'un `home_battery` disent pourquoi, sur toutes les routes équipements, et seulement dans ce cas :
 
-| Champ                 | Signification                                                                                                                                                              |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `deviceOffline: true` | L'appareil d'où vient cette mesure est hors-ligne.                                                                                                                         |
-| `contradicted: true`  | Sur la puissance : les autres compteurs disent qu'elle est fausse (`HomeBatteryWatch`), que l'arbitre de surplus soit activé ou non. Elle ne compte alors plus nulle part. |
+| Champ                 | Signification                                                                                                                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deviceOffline: true` | L'appareil d'où vient cette mesure est hors-ligne.                                                                                                                                                                           |
+| `contradicted: true`  | Sur la puissance : les autres compteurs disent qu'elle est fausse (`HomeBatteryWatch`), que l'arbitre de surplus soit activé ou non. Elle ne compte alors plus nulle part.                                                   |
+| `suspect: true`       | Sur la puissance : elle n'a pas bougé depuis une heure et un compteur de production est muet ou bloqué, donc rien ne prouve qu'elle est fausse. Seul l'arbitre de surplus s'en passe : `powerReadingCurrent` reste à `true`. |
 
-L'événement WebSocket `equipment.home_battery.changed` (`equipmentId`) dit que l'un des deux a changé : relisez l'équipement.
+L'événement WebSocket `equipment.home_battery.changed` (`equipmentId`) dit que l'un des deux premiers a changé : relisez l'équipement.
 
 La règle est `readHomeBattery` dans `src/shared/home-battery-contract.ts`, lue aussi par la page Live, l'arbitre de surplus et l'énergie enregistrée. Ces deux derniers diffèrent sur un point : ils gardent la dernière puissance d'un appareil hors-ligne deux minutes au plus.
 

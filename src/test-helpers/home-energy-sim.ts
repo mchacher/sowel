@@ -23,6 +23,7 @@ import { HomeBatteryIntegrator } from "../energy/home-battery-integrator.js";
 import { SelfConsumptionWriter } from "../energy/self-consumption-writer.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import { HistoryWriter } from "../history/history-writer.js";
+import type { HomeBatteryVerdict } from "../shared/home-battery-contract.js";
 import type {
   ArbiterDecision,
   CapacityClaimHandle,
@@ -164,7 +165,8 @@ interface SimBinding {
   lastChanged: string | null;
   freshnessBudgetMs: number | undefined;
   deviceOffline?: true;
-  contradicted?: true;
+  contradicted?: boolean;
+  suspect?: boolean;
   historize: null;
 }
 
@@ -278,11 +280,9 @@ export class HomeEnergySim {
         const eq = this.equipments.get(id);
         return eq ? { ...eq, dataBindings: this.bindings.get(id) ?? [], orderBindings: [] } : null;
       },
-      setContradictedHomeBattery: (id: string | null) => {
-        for (const [equipmentId, bindings] of this.bindings) {
-          const power = bindings.find((b) => b.category === "battery_power");
-          if (power) power.contradicted = equipmentId === id ? true : undefined;
-        }
+      setHomeBatteryVerdict: (id: string, verdict: HomeBatteryVerdict) => {
+        const power = this.bindings.get(id)?.find((b) => b.category === "battery_power");
+        if (power) Object.assign(power, { contradicted: false, suspect: false }, verdict);
       },
       setEnergyProfileLearned: (id: string, learned: EnergyLoadProfile["learned"]) => {
         const eq = this.equipments.get(id);

@@ -81,6 +81,7 @@ import {
   homeBatteryValue,
   isHomeBatteryPower,
   meterReadings,
+  type HomeBatteryVerdict,
 } from "../shared/home-battery-contract.js";
 import { findHomeBattery } from "../shared/home-battery-rank.js";
 import type { Device, EngineEvent } from "../shared/types.js";
@@ -254,7 +255,7 @@ export class EquipmentManager {
   private timedActionProvider: TimedActionProvider | null = null;
   /** Spec 230 (FR11) — where an order on an annex's equipment goes; null until set at start. */
   private annexOrders: AnnexOrderDispatcher | null = null;
-  private contradictedHomeBattery: string | null = null;
+  private homeBatteryVerdict: { equipmentId: string } & HomeBatteryVerdict = { equipmentId: "" };
 
   /** Gate equipments with a pending command — state is "unknown" until next sensor update */
   private pendingToggles = new Set<string>();
@@ -313,9 +314,9 @@ export class EquipmentManager {
     this.annexOrders = dispatcher;
   }
 
-  /** Spec 258: the battery whose power the other meters contradict (`HomeBatteryWatch`). */
-  setContradictedHomeBattery(equipmentId: string | null): void {
-    this.contradictedHomeBattery = equipmentId;
+  /** Spec 258: what the other meters say of the battery's power (`HomeBatteryWatch`). */
+  setHomeBatteryVerdict(equipmentId: string, verdict: HomeBatteryVerdict): void {
+    this.homeBatteryVerdict = { equipmentId, ...verdict };
   }
 
   /** Register a provider that supplies computed data entries for equipments. */
@@ -1267,11 +1268,13 @@ export class EquipmentManager {
       binding.value = homeBatteryValue(equipment, binding.category, binding.value);
       if (equipment?.type === "home_battery") {
         if (row.device_status === "offline") binding.deviceOffline = true;
+        const verdict = this.homeBatteryVerdict;
         if (
           binding.category === HOME_BATTERY_POWER_CATEGORY &&
-          this.contradictedHomeBattery === equipmentId
+          verdict.equipmentId === equipmentId
         ) {
-          binding.contradicted = true;
+          if (verdict.contradicted) binding.contradicted = true;
+          if (verdict.suspect) binding.suspect = true;
         }
       }
       return binding;

@@ -33,6 +33,11 @@ let changes: number;
 function add(type: EquipmentType, parts: Record<string, Record<string, string>>): string {
   const zoneId = db.prepare("SELECT id FROM zones WHERE name = 'Cellar'").pluck().get() as string;
   const id = equipments.create({ name: type, type, zoneId } as never).id;
+  bind(id, parts);
+  return id;
+}
+
+function bind(id: string, parts: Record<string, Record<string, string>>): void {
   for (const [name, data] of Object.entries(parts)) {
     db.prepare(
       `INSERT INTO devices (id, mqtt_base_topic, mqtt_name, name, source, status, integration_id, source_device_id)
@@ -45,7 +50,6 @@ function add(type: EquipmentType, parts: Record<string, Record<string, string>>)
       equipments.addDataBinding(id, `${name}:${key}`, key);
     }
   }
-  return id;
 }
 
 const report = (device: string, payload: Record<string, number>) =>
@@ -134,6 +138,8 @@ function start(arbiterIs: "on" | "off" | "absent") {
     arbiter: () => arbiter?.getPublicState().battery ?? null,
     current: async () => (await listed()).powerReadingCurrent,
     listed,
+    chargedWhSince: (at: number) =>
+      [...charged].reduce((sum, [m, wh]) => (m * 1000 >= at ? sum + wh : sum), 0),
     storedSince: (at: number) => [...charged.keys()].filter((m) => m * 1000 >= at).length,
   };
 }
@@ -187,6 +193,122 @@ describe.each(["on", "off", "absent"] as const)("a false power, the arbiter %s",
     run(300, () => night(2000));
     expect(await h.current()).toBe(false);
     expect(h.storedSince(back)).toBe(0);
+  });
+});
+
+describe("what the verdict rests on", () => {
+  let battery: string;
+  beforeEach(() => {
+    battery = add("home_battery", { victron: { P: "battery_power", SOC: "home_battery_level" } });
+  });
+  const lying = () => night(2000);
+  const byType = (type: EquipmentType) => equipments.getAll().find((e) => e.type === type)!.id;
+
+  it.each(["repeats one value", "is silent"])(
+    "refuses nothing without a proof when the panels' meter %s: only the arbiter waits",
+    async (failure) => {
+      const h = start("on");
+      run(60, () => report("panels", { power: 3000 }));
+      const from = Date.now();
+      run(2 * 3600, () => {
+        if (failure !== "is silent") report("panels", { power: 3000 });
+        report("clamp", { power: -900 });
+        report("victron", { P: 2000, SOC: 62 }); // at its limit
+      });
+      expect(await h.current()).toBe(true);
+      expect(h.storedSince(from)).toBeGreaterThan(117);
+      expect(h.arbiter()).toMatchObject({ fresh: false, contradicted: true });
+      expect(changes).toBe(0);
+    },
+  );
+
+  it("drops a proof given while the panels' meter was stuck, not one given before", async () => {
+    const h = start("off");
+    const stuckLow = () => {
+      report("panels", { power: 800 });
+      report("clamp", { power: -900 });
+      report("victron", { P: 2000, SOC: 62 });
+    };
+    run(600, stuckLow);
+    expect(await h.current()).toBe(false);
+    run(3600, stuckLow);
+    expect(await h.current()).toBe(true);
+    expect(changes).toBe(2);
+  });
+
+  it("keeps its proof when the panels' meter goes quiet for the night", async () => {
+    const h = start("off");
+    run(200, lying);
+    run(2 * 3600, () => {
+      report("clamp", { power: 0 });
+      report("victron", { P: 2000, SOC: 62 });
+    });
+    expect(await h.current()).toBe(false);
+  });
+
+  it("starts over with another source of the power, at rest and steady", async () => {
+    const h = start("off");
+    run(200, lying);
+    expect(await h.current()).toBe(false);
+    const old = equipments.getDataBindingsWithValues(battery).find((b) => b.alias === "P")!;
+    equipments.removeDataBinding(battery, old.id);
+    bind(battery, { cable: { P: "battery_power" } });
+    report("cable", { P: 0 });
+    expect(await h.current()).toBe(true);
+    const from = Date.now();
+    run(600, () => {
+      report("panels", { power: 0 });
+      report("clamp", { power: 300 });
+      report("cable", { P: 0 });
+    });
+    expect(await h.current()).toBe(true);
+    expect(h.storedSince(from)).toBeGreaterThan(8);
+  });
+
+  it("ends with the grid meter that gave it, and tells the pages", async () => {
+    const h = start("off");
+    run(200, lying);
+    expect(changes).toBe(1);
+    equipments.delete(byType("main_energy_meter"));
+    expect(changes).toBe(2);
+    expect(await h.current()).toBe(true);
+    const from = Date.now();
+    run(300, () => report("victron", { P: 2000, SOC: 62 }));
+    expect(h.storedSince(from)).toBeGreaterThan(2);
+  });
+
+  it("ends when the settings choose another grid meter", async () => {
+    const other = add("energy_meter", { garage: { power: "power" } });
+    let chosen: string | undefined;
+    const settings = {
+      get: (k: string) => (k.endsWith("meterEquipmentId") ? chosen : undefined),
+    } as never;
+    const watch = new HomeBatteryWatch(bus, settings, equipments, logger);
+    watch.start();
+    stops.push(() => watch.stop());
+    run(200, lying);
+    expect(changes).toBe(1);
+    chosen = other;
+    bus.emit({ type: "settings.changed", keys: ["energy.arbiter.meterEquipmentId"] });
+    expect(changes).toBe(2);
+    expect(equipments.getDataBindingsWithValues(battery)[0]).not.toHaveProperty("contradicted");
+  });
+
+  it("stands while the grid meter is only silent", async () => {
+    const h = start("off");
+    run(200, lying);
+    run(3 * 3600, () => report("victron", { P: 2000, SOC: 62 }));
+    expect(await h.current()).toBe(false);
+  });
+
+  it("starts the stored energy on the right side once the owner turns the direction", async () => {
+    const h = start("off");
+    run(200, lying);
+    equipments.update(battery, { invertDirection: true } as never);
+    expect(await h.current()).toBe(true);
+    const from = Date.now();
+    run(300, () => night(2000));
+    expect(h.chargedWhSince(from)).toBe(0);
   });
 });
 
