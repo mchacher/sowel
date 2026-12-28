@@ -151,6 +151,7 @@ describe("MobileWidgetCard", () => {
       })) as unknown as EquipmentWithDetails["dataBindings"],
     });
     render(<MobileWidgetCard widget={widget} equipment={sensor} />);
+    // The whole line: a dash beside the reading would not match.
     expect(screen.getByText(shown)).toBeTruthy();
   });
 

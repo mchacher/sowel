@@ -93,7 +93,7 @@ Dans la vue **Maison**, chaque zone affiche un **bandeau d'état** avec les donn
 - Pastille **Humidité** (par ex. "45 %")
 - Pastille **Mouvement** avec durée ("Mouvement" ou "Calme 15 min")
 - Pastille de comptage **Lumières** (par ex. "2/5") ; une lumière à plusieurs canaux compte une seule fois, allumée dès qu'un de ses canaux l'est
-- Pastille de comptage **Volets** (par ex. "1/3")
+- Pastille de comptage **Volets** (par ex. "1/3") ; un volet à deux moteurs compte une seule fois, ouvert dès qu'un des deux l'est
 - Pastille de comptage **Portes** pour les portes motorisées (par ex. "1/2"), distincte de l'alerte des capteurs d'ouverture
 - Pastille de comptage **Fenêtres** pour les fenêtres motorisées (par ex. "1/5"), distincte de l'alerte des capteurs d'ouverture de fenêtre
 - Pastilles **Alerte** pour portes/fenêtres ouvertes, fuites d'eau, fumée

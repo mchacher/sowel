@@ -86,6 +86,22 @@ describe.each(["tile", "sheet"] as const)("the brightness of a zone, on its %s",
     ]);
   });
 
+  it("reads a light whose device is gone on its own scale", () => {
+    const gone = light("b", 40, 100);
+    gone.orderBindings[0].missing = "device";
+    SURFACES[surface]([light("a", 40, 100), gone]);
+    expect([slider().max, slider().value]).toEqual(["100", "40"]);
+  });
+
+  it("does not turn off a light on a coarse scale at a low level", async () => {
+    SURFACES[surface]([light("a", 5, 10), light("b", 100, 100)]);
+    await slideTo(4);
+    expect(vi.mocked(api.executeEquipmentOrder).mock.calls).toEqual([
+      ["a", "brightness", 1],
+      ["b", "brightness", 4],
+    ]);
+  });
+
   it("sends to the other lights when one refuses", async () => {
     vi.mocked(api.executeEquipmentOrder).mockRejectedValueOnce(new Error("502"));
     SURFACES[surface]([light("a", 127, undefined), light("b", 100, 100)]);

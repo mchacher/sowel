@@ -64,7 +64,7 @@ interface ZoneAggregatedData {
   lightsTotal: number; // COUNT(all light equipments)
   shuttersOpen: number; // COUNT(open), category=shutter_position, type=shutter ONLY
   shuttersTotal: number; // COUNT(all shutter equipments), type=shutter ONLY; one with two motors counts once, open when one motor is
-  averageShutterPosition: number | null; // AVG of shutter_position (%) on shutters only, one value per shutter (the mean of its motors)
+  averageShutterPosition: number | null; // AVG of shutter_position (%) on shutters only, one value per motor
   // Awnings (type=awning) and pool covers (type=pool_cover) share the
   // shutter_position category but are intentionally NOT aggregated at the
   // zone level — their dashboard widgets compute their own counts locally.

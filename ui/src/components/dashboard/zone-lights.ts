@@ -7,7 +7,7 @@ import {
 } from "../../lib/brightness";
 import { dimmerSends, sendAll } from "../../lib/light-modules";
 import type { EquipmentWithDetails } from "../../types";
-import { countsAsLit, findDataByCategory } from "../equipments/bindingUtils";
+import { countsAsLit, findDataByCategory, findOrderByCategory } from "../equipments/bindingUtils";
 import { zoneOrderBinding } from "./zone-orders";
 
 const PERCENT: BrightnessScale = { min: 0, max: 100 };
@@ -23,8 +23,9 @@ export interface ZoneLights {
   avgBrightness: number | null;
 }
 
+/** Of its first dimmer, gone or not: its last reading is on that scale. */
 const scaleOf = (light: EquipmentWithDetails): BrightnessScale =>
-  brightnessScale(zoneOrderBinding(light, "set_brightness"));
+  brightnessScale(findOrderByCategory(light.orderBindings, ["set_brightness"]));
 
 /** How a zone's lights read on its tile and in its sheet (#1642). */
 export function zoneLights(lights: readonly EquipmentWithDetails[]): ZoneLights {
@@ -66,7 +67,10 @@ export async function dimZone(
     lights.map(async (light) => {
       const order = light.enabled ? zoneOrderBinding(light, "set_brightness") : undefined;
       if (!order) return;
-      const level = brightnessRaw(value, brightnessScale(order));
+      const scale = brightnessScale(order);
+      const raw = brightnessRaw(value, scale);
+      // As `dimmerSends`: a dimmed light does not go out.
+      const level = value > 0 ? Math.max(scale.min + 1, raw) : raw;
       await sendAll(dimmerSends(light, { alias: order.alias, value: level }), (alias, v) =>
         executeEquipmentOrder(light.id, alias, v),
       );

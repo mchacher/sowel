@@ -825,9 +825,9 @@ export class ZoneAggregator {
     let hasLightState = false;
     let lightOn = false;
     // #1642 — a shutter counts once too: one with two motors is one shutter, open
-    // when one of them is, at the mean of their positions.
+    // when one of them is. The mean position stays per motor, as the history's.
     let hasShutter = false;
-    const motorPositions: number[] = [];
+    let shutterOpen = false;
     for (const binding of bindings) {
       const category: DataCategory = binding.category;
       const value = binding.value;
@@ -906,7 +906,11 @@ export class ZoneAggregator {
           // type=shutter only.
           if (equipmentType === "shutter") {
             hasShutter = true;
-            if (typeof value === "number") motorPositions.push(value);
+            if (typeof value === "number") {
+              acc.shutterPositionSum += value;
+              acc.shutterPositionCount += 1;
+              if (value > 0) shutterOpen = true;
+            }
           }
           break;
       }
@@ -915,11 +919,9 @@ export class ZoneAggregator {
       acc.lightsTotal += 1;
       if (lightOn) acc.lightsOn += 1;
     }
-    if (hasShutter) acc.shuttersTotal += 1;
-    if (motorPositions.length > 0) {
-      acc.shutterPositionSum += motorPositions.reduce((a, b) => a + b, 0) / motorPositions.length;
-      acc.shutterPositionCount += 1;
-      if (motorPositions.some((position) => position > 0)) acc.shuttersOpen += 1;
+    if (hasShutter) {
+      acc.shuttersTotal += 1;
+      if (shutterOpen) acc.shuttersOpen += 1;
     }
   }
 }

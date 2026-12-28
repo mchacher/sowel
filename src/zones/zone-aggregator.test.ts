@@ -521,7 +521,7 @@ describe("ZoneAggregator", () => {
       expect(data?.averageShutterPosition).toBe(43); // round((80+0+50)/3) = 43
     });
 
-    it("counts a shutter with two motors once, at the mean of its positions (#1642)", () => {
+    it("counts a shutter with two motors once (#1642)", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const shutter = (name: string, positions: string[]) => {
         const device = seedDevice(db, {
@@ -547,7 +547,7 @@ describe("ZoneAggregator", () => {
       const data = aggregator.getByZoneId(zone.id);
       expect(data?.shuttersTotal).toBe(3);
       expect(data?.shuttersOpen).toBe(2);
-      expect(data?.averageShutterPosition).toBe(42); // round((25+100+0)/3)
+      expect(data?.averageShutterPosition).toBe(30); // per motor: round((0+50+100+0+0)/5)
     });
 
     it("ignores awnings and pool covers in shutter zone aggregates (shutter type only)", () => {
