@@ -513,7 +513,7 @@ describe("capacity arbiter", () => {
     h.run(-800, 150); // pump granted
     expect(h.grantedEvents()[0].equipmentId).toBe("pump");
     h.claim("pacI", { equipmentId: "pac" }); // outranks pump, needs 2100
-    h.run(-1600, 100); // headroom 1600 < 2100, shortfall 500 ≤ pump 600
+    h.run(-1600, 130); // headroom 1600 < 2100, shortfall 500 ≤ pump 600, for the engage hold
     const revs = h.revokedEvents();
     expect(revs).toHaveLength(1);
     expect(revs[0].equipmentId).toBe("pump");
@@ -1906,7 +1906,7 @@ describe("capacity arbiter — review hardening", () => {
     // Simulate them consuming: export collapses to ~100 W. pac (need 1000)
     // arrives; shortfall 900 needs BOTH 600 W victims.
     h.claim("pacI", { equipmentId: "pac" });
-    h.run(-100, 100);
+    h.run(-100, 130); // the shortfall is coverable for the engage hold
     const preempts = h.revokedEvents().filter((e) => e.reason === "priority-preempted");
     expect(preempts).toHaveLength(2);
     expect(preempts.map((e) => e.equipmentId).sort()).toEqual(["heater", "pump"]);

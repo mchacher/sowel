@@ -390,6 +390,14 @@ between declared flexible loads. Key invariants:
   figures are the export, and nothing changes.
 - **User-owned priority**: one ordered list (settings) read top-down to grant,
   bottom-up to revoke. Claims may self-demote (`slack`) but can never step up.
+- **Handover** (spec 270): a pending claim short of surplus may have loads ranked
+  below it stopped, once what they free has covered its shortfall for
+  `engageHoldS`. The fewest needed are stopped, once. The freed watts are then
+  kept: no claim served after it is granted, and no budget raised, until it starts, or until the
+  stopped loads' `releaseDelayS` plus `releaseHoldS`. A handover that ends
+  without a start blocks the next one for that load for 30 minutes. One
+  handover at a time, in memory only; a claim ranked above the one served takes
+  it over.
 - **Modulating claims** (spec 185): a claim may declare a range
   (`minW`, `maxW`, `stepW`). It engages and releases at `minW`; once granted,
   a budget pass after the grant pass assigns it a budget that follows the

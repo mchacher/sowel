@@ -67,6 +67,10 @@ export interface SimLoadOptions {
   id: string;
   type?: EquipmentType;
   watts: number;
+  /** What it really draws once on. `watts` by default. */
+  drawsW?: number;
+  /** No power reading of its own: only its on/off state. */
+  unmetered?: boolean;
   profile?: Partial<EnergyLoadProfile>;
   /** Energy it asks for, then it stops claiming. Infinite by default. */
   needWh?: number;
@@ -414,7 +418,7 @@ export class HomeEnergySim {
       opts.id,
       opts.type ?? "switch",
       [
-        ["power", "power"],
+        ...(opts.unmetered ? [] : [["power", "power"] as [string, string]]),
         ["state", "on_off_state", "boolean"],
       ],
       {
@@ -582,7 +586,11 @@ export class HomeEnergySim {
 
   private updateLoad(load: LoadState, dt: number): void {
     const running = load.granted || (load.stopAtS !== null && this.nowS < load.stopAtS);
-    const target = running ? (load.opts.modulation ? load.budgetW : load.opts.watts) : 0;
+    const target = running
+      ? load.opts.modulation
+        ? load.budgetW
+        : (load.opts.drawsW ?? load.opts.watts)
+      : 0;
     // A modulating load reaches its budget in about ten seconds.
     load.drawW = load.opts.modulation
       ? load.drawW + (target - load.drawW) * Math.min(1, dt / 10)

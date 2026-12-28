@@ -527,6 +527,25 @@ describe("ArbitrationSurface need and gap columns (#807)", () => {
     expect(screen.queryByText("waiting for surplus")).toBeNull();
   });
 
+  it("says a load gives way while the surplus is kept for a higher one (spec 270)", () => {
+    seed({
+      loads: [
+        load({
+          equipmentId: "pump",
+          equipmentName: "Pompe",
+          state: "pending",
+          watts: 600,
+          needW: 700,
+          shortfallW: 0,
+          reasonWaiting: "handover",
+        }),
+      ],
+    });
+    render(<ArbitrationSurface />);
+
+    expect(screen.getByText("giving way")).toBeTruthy();
+  });
+
   it("falls back to the confirming window for an unrecognised waiting reason", () => {
     seed({
       loads: [

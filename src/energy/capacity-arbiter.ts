@@ -116,6 +116,11 @@ const DRAW_CONFIRM_MS = 300_000;
 // reporting once a minute has time for the second reading `restartConfirmed`
 // asks for.
 const DRAW_START_CONFIRM_MS = 75_000;
+// Spec 270: a load that others were stopped for and that did not start has
+// nothing stopped for it again before this long.
+const HANDOVER_BACKOFF_MS = 30 * 60_000;
+// Spec 270: the slowest usual reporting of a grid meter.
+const METER_REPORT_S = 60;
 
 interface ArbiterConfig {
   enabled: boolean;
@@ -148,6 +153,9 @@ interface ClaimRecord {
   deniedReason?: CapacityDenyReason;
   grantedAt: number | null;
   engageSince: number | null;
+  /** Spec 270: since when the surplus covers this claim, alone or with what the
+   *  loads under it would free. Null when it does not. */
+  coverableSince: number | null;
   divergenceJournaled: boolean;
   onGranted: () => void;
   onRevoked: (reason: CapacityRevokeReason) => void;
@@ -184,6 +192,18 @@ interface BatteryState {
   /** Smoothed power, null while there is no fresh reading. */
   emaW: number | null;
   emaAt: number;
+}
+
+/** Spec 270: loads were stopped for a claim that has not started yet. */
+interface Handover {
+  claimId: string;
+  equipmentId: string;
+  /** The stopped loads, and what they drew. */
+  stopped: string[];
+  freedW: number;
+  balanceAtStop: number;
+  /** The freed watts are kept for the claim until then. */
+  until: number;
 }
 
 interface RevokeWatchdog {
@@ -327,6 +347,10 @@ export class CapacityArbiter {
    *  battery every load is "above". */
   private deficitSince: Record<BatterySide, number | null> = { above: null, below: null };
   private watchdogs: RevokeWatchdog[] = [];
+  /** Spec 270: one at a time in the whole house. */
+  private handover: Handover | null = null;
+  /** Spec 270: by load, until when nothing is stopped for it. */
+  private handoverBackoffUntil = new Map<string, number>();
   private lastStatus: {
     state: ArbiterRunState;
     availableSurplusW: number | null;
@@ -490,6 +514,7 @@ export class CapacityArbiter {
     this.resolveBattery();
     if (wasEnabled && !this.config.enabled) {
       this.revokeAll("disabled");
+      this.resetHolds();
       // The battery is no longer followed: its average is void.
       if (this.battery) this.battery.emaW = null;
       this.emitStatus();
@@ -595,8 +620,11 @@ export class CapacityArbiter {
     // does. Left armed, the roster froze at 0:00 for the whole outage and
     // the first sample back granted at once on a pre-outage surplus.
     for (const c of this.claims.values()) {
-      if (c.status === "pending") c.engageSince = null;
+      if (c.status !== "pending") continue;
+      c.engageSince = null;
+      c.coverableSince = null;
     }
+    this.endHandover("readings lost");
     this.clearEngageTimer();
   }
 
@@ -781,6 +809,7 @@ export class CapacityArbiter {
       // unclaimed-run (FR-9, author rule 5): a recipe runs a profiled load
       // with no grant — legitimate must-run fallback, journaled once.
       if (isOnLike(value) && !this.grantedClaimFor(equipmentId)) {
+        this.onTakenBack(equipmentId);
         if (!this.unclaimedRunning.has(equipmentId)) {
           this.unclaimedRunning.add(equipmentId);
           this.journal({
@@ -985,6 +1014,7 @@ export class CapacityArbiter {
     this.divergenceSince.delete(equipmentId);
     this.wallOnSuspendedWhile.delete(equipmentId);
     this.recentComfortRevoke.delete(equipmentId);
+    this.handoverBackoffUntil.delete(equipmentId);
     this.clearDrawState(equipmentId);
   }
 
@@ -1039,6 +1069,7 @@ export class CapacityArbiter {
       status: "pending",
       grantedAt: null,
       engageSince: null,
+      coverableSince: null,
       divergenceJournaled: false,
       onGranted: req.onGranted,
       onRevoked: req.onRevoked,
@@ -1455,6 +1486,7 @@ export class CapacityArbiter {
       }
       const revokedAt = this.lastRevokedAt.get(eq);
       if (revokedAt !== undefined && now - revokedAt < this.minOffMs(eq)) continue;
+      if (this.isBehindHandover(claim)) continue;
       if (shortfallW <= 0) takeFrom(running, Math.max(0, claim.watts - ownDrawW));
     }
     return out;
@@ -1660,6 +1692,9 @@ export class CapacityArbiter {
     for (const [eq, until] of this.budgetExcuseUntil) {
       if (until <= now) this.budgetExcuseUntil.delete(eq);
     }
+    for (const [eq, until] of this.handoverBackoffUntil) {
+      if (until <= now) this.handoverBackoffUntil.delete(eq);
+    }
 
     this.sampleBattery(now);
 
@@ -1676,6 +1711,7 @@ export class CapacityArbiter {
     this.checkStateDivergence(now);
     this.checkWatchdogs(now);
     this.checkGrantDraw(now);
+    this.checkHandover(now);
 
     const balance = this.accounting();
     const { balanceW } = balance;
@@ -1735,7 +1771,10 @@ export class CapacityArbiter {
     // (architecture) — the hold stays armed and the pass retries each
     // tick until a grant ages out of its minimum-on window. Both sides: the
     // meters still show what this pass freed, and it must not be paid twice.
-    if (revokedAny) this.deficitSince = { above: null, below: null };
+    if (revokedAny) {
+      this.deficitSince = { above: null, below: null };
+      this.resetCoverable();
+    }
 
     // ── Grant pass (top-down, slack "none" first), then preemption. ──
     const headroom: Headroom = { aboveW: balance.aboveW, belowW: balance.belowW };
@@ -1743,20 +1782,21 @@ export class CapacityArbiter {
     // Spec 258: an offline battery is lent its last power for a moment. Enough to
     // keep what runs, not to start or raise anything on it.
     const batteryOffline = this.battery?.reading.offline ?? false;
+    let grantedAny = false;
     for (const claim of pendingOrdered) {
       if (claim.status !== "pending") continue; // a callback released/denied it mid-loop
       const eq = claim.equipmentId;
-      if (batteryOffline) {
-        claim.engageSince = null;
-        continue;
-      }
-      if (this.isSuspended(eq) || this.unresponsiveUntil.has(eq)) {
-        claim.engageSince = null;
-        continue;
-      }
       const revokedAt = this.lastRevokedAt.get(eq);
-      if (revokedAt !== undefined && now - revokedAt < this.minOffMs(eq)) {
+      if (
+        batteryOffline ||
+        this.isSuspended(eq) ||
+        this.unresponsiveUntil.has(eq) ||
+        (revokedAt !== undefined && now - revokedAt < this.minOffMs(eq)) ||
+        // Spec 270: the surplus is kept for the claim loads were stopped for.
+        this.isBehindHandover(claim)
+      ) {
         claim.engageSince = null;
+        claim.coverableSince = null;
         continue;
       }
       const ownDrawW = this.freshLiveDraw(eq) ?? 0;
@@ -1771,6 +1811,7 @@ export class CapacityArbiter {
       const yieldableW = this.yieldableBelow(eq);
       if (availableAt(side, headroom) + ownDrawW + yieldableW >= needW) {
         claim.engageSince ??= now;
+        claim.coverableSince ??= now;
         if (now - claim.engageSince >= this.config.engageHoldS * 1000) {
           const missingW = needW - availableAt(side, headroom) - ownDrawW;
           if (missingW > 0) {
@@ -1798,38 +1839,23 @@ export class CapacityArbiter {
             this.grant(claim);
             takeFrom(headroom, Math.max(0, claim.watts - ownDrawW));
           }
+          grantedAny = true;
         }
       } else {
         claim.engageSince = null;
         // Preemption: a pending "none"-slack claim that outranks granted loads
-        // may revoke bottom-up until its shortfall is covered; it is then
-        // served on a later pass, once the freed watts show up in the export.
+        // may have some stopped; it is then served on a later pass, once the
+        // freed watts show up in the export (spec 270).
         // Spec 258: not between two loads below the battery, which would absorb
         // the freed watts first. The claim would still not start.
         if (claim.slack === "none" && side === "above") {
-          const myRank = this.priorityRank(eq);
-          const below = this.grantedBottomUp().filter(
-            (g) => this.priorityRank(g.equipmentId) > myRank,
-          );
           const shortfallW = needW - availableAt(side, headroom) - ownDrawW - yieldableW;
-          const revocable = below.filter(
-            (g) =>
-              !(g.grantedAt !== null && now - g.grantedAt < this.minOnMs(g.equipmentId)) &&
-              !this.unresponsiveUntil.has(g.equipmentId),
-          );
-          const achievable = revocable.reduce((s, g) => s + this.effectiveWatts(g), 0);
-          if (shortfallW > 0 && achievable >= shortfallW) {
-            let freed = 0;
-            for (const g of revocable) {
-              if (freed >= shortfallW) break;
-              if (g.status !== "granted") continue;
-              freed += this.effectiveWatts(g);
-              this.revoke(g, "priority-preempted");
-            }
-          }
+          this.makeRoomFor(claim, shortfallW, balanceW, now);
         }
       }
     }
+    // The meters do not show yet what these grants will draw.
+    if (grantedAny) this.resetCoverable();
 
     // Spec 185 — budgets of the granted modulating claims, priority order.
     this.budgetPass(headroom, balanceW, now);
@@ -1940,6 +1966,128 @@ export class CapacityArbiter {
     return new Date(claim.engageSince + this.config.engageHoldS * 1000).toISOString();
   }
 
+  // ── Handover (spec 270) ─────────────────────────────────────
+
+  /**
+   * Stop loads ranked below `claim` once what they free has been enough for the
+   * engage hold, then keep those watts for it. `shortfallW` is what it misses
+   * now. A claim ranked above the one being served takes its place, and counts
+   * what the loads already stopped have not given yet.
+   */
+  private makeRoomFor(claim: ClaimRecord, shortfallW: number, balanceW: number, now: number): void {
+    const running = this.handover;
+    if (running?.claimId === claim.id) return; // its watts are on their way
+    const inFlightW = running
+      ? Math.min(running.freedW, Math.max(0, running.freedW - (balanceW - running.balanceAtStop)))
+      : 0;
+    const victims = this.loadsToStop(claim.equipmentId, shortfallW - inFlightW, now);
+    if (victims === null) {
+      claim.coverableSince = null;
+      return;
+    }
+    claim.coverableSince ??= now;
+    if (now - claim.coverableSince < this.config.engageHoldS * 1000) return;
+    if (this.handoverBackoffUntil.has(claim.equipmentId)) return;
+
+    if (running) this.endHandover("a load above took its place");
+    const stopped = victims.map((v) => v.equipmentId);
+    const delayS = Math.max(0, ...stopped.map((id) => this.profileOf(id)?.releaseDelayS ?? 0));
+    this.handover = {
+      claimId: claim.id,
+      equipmentId: claim.equipmentId,
+      stopped: [...(running?.stopped ?? []), ...stopped],
+      freedW: inFlightW + victims.reduce((s, v) => s + this.effectiveWatts(v), 0),
+      balanceAtStop: balanceW,
+      until: Math.max(running?.until ?? 0, now + delayS * 1000 + this.handoverWaitMs()),
+    };
+    claim.coverableSince = null;
+    this.logger.info({ equipmentId: claim.equipmentId, stopped }, "Arbiter handover started");
+    for (const v of victims) this.revoke(v, "priority-preempted");
+  }
+
+  /**
+   * The granted loads ranked below `equipmentId` to stop to free `missingW`: the
+   * lowest one that is enough alone, else several from the bottom of the list,
+   * less those the others make useless. Null when all of them would not do.
+   */
+  private loadsToStop(equipmentId: string, missingW: number, now: number): ClaimRecord[] | null {
+    if (missingW <= 0) return [];
+    const rank = this.priorityRank(equipmentId);
+    const loads = this.grantedBottomUp()
+      .filter(
+        (g) =>
+          this.priorityRank(g.equipmentId) > rank &&
+          !(g.grantedAt !== null && now - g.grantedAt < this.minOnMs(g.equipmentId)) &&
+          !this.unresponsiveUntil.has(g.equipmentId),
+      )
+      .map((claim) => ({ claim, watts: this.effectiveWatts(claim) - this.yieldableOf(claim) }));
+    const alone = loads.find((l) => l.watts >= missingW);
+    if (alone) return [alone.claim];
+    let sum = loads.reduce((s, l) => s + l.watts, 0);
+    if (sum < missingW) return null;
+    // Spare what is not needed, the highest ranks first.
+    const kept = [...loads].reverse().filter((l) => {
+      if (sum - l.watts < missingW) return true;
+      sum -= l.watts;
+      return false;
+    });
+    return kept.reverse().map((l) => l.claim);
+  }
+
+  /** How long the freed watts are kept once the loads have stopped: the release
+   *  hold, which a passing cloud fits in, and never less than they take to reach
+   *  the smoothed meter. */
+  private handoverWaitMs(): number {
+    return Math.max(this.config.releaseHoldS, 3 * this.config.smoothingS + METER_REPORT_S) * 1000;
+  }
+
+  /** End a handover whose claim is gone or blocked, or whose time is over. */
+  private checkHandover(now: number): void {
+    const h = this.handover;
+    if (!h) return;
+    const claim = this.claims.get(h.claimId);
+    if (
+      claim?.status !== "pending" ||
+      this.isSuspended(h.equipmentId) ||
+      this.sideOf(h.equipmentId) === "below"
+    ) {
+      this.endHandover("the load no longer asks");
+      return;
+    }
+    // They have stopped for sure: no need to wait for their declared delay.
+    if (h.stopped.every((id) => this.notDrawing(id))) {
+      h.until = Math.min(h.until, now + this.handoverWaitMs());
+    }
+    // Not while the surplus covers the claim: its hold is running.
+    if (now >= h.until && claim.engageSince === null) this.endHandover("the surplus did not come");
+  }
+
+  /** The load did not start: nothing is stopped for it again for a while. */
+  private endHandover(why: string): void {
+    const h = this.handover;
+    if (!h) return;
+    this.handover = null;
+    this.handoverBackoffUntil.set(h.equipmentId, Date.now() + HANDOVER_BACKOFF_MS);
+    this.logger.info({ equipmentId: h.equipmentId, why }, "Arbiter handover ended without a start");
+  }
+
+  /** A load stopped for another one is started again outside arbitration: its
+   *  watts will not come. */
+  private onTakenBack(equipmentId: string): void {
+    if (this.handover?.stopped.includes(equipmentId)) this.endHandover("a stopped load runs again");
+  }
+
+  /** Whether the grant pass serves `claim` after the one loads were stopped for. */
+  private isBehindHandover(claim: ClaimRecord): boolean {
+    const owner = this.handover && this.claims.get(this.handover.claimId);
+    return !!owner && owner.id !== claim.id && this.compareClaims(owner, claim) <= 0;
+  }
+
+  /** What a claim could count on has just changed, before the meters show it. */
+  private resetCoverable(): void {
+    for (const c of this.claims.values()) c.coverableSince = null;
+  }
+
   // ── Accounting helpers ──────────────────────────────────────
 
   private accounting(): ArbiterBalance {
@@ -2031,6 +2179,8 @@ export class CapacityArbiter {
     claim.status = "granted";
     claim.grantedAt = Date.now();
     claim.engageSince = null;
+    claim.coverableSince = null;
+    if (this.handover?.claimId === claim.id) this.handover = null;
     claim.divergenceJournaled = false;
     const mod = claim.mod;
     const watts = mod ? (initialBudgetW ?? mod.range.minW) : claim.watts;
@@ -2075,6 +2225,7 @@ export class CapacityArbiter {
     claim.status = "pending";
     claim.grantedAt = null;
     claim.engageSince = null;
+    claim.coverableSince = null;
     this.resetModulation(claim);
     this.clearDrawState(claim.equipmentId);
     this.lastRevokedAt.set(claim.equipmentId, Date.now());
@@ -2175,6 +2326,7 @@ export class CapacityArbiter {
     if (observedOn === true) this.wallOnSuspendedWhile.set(equipmentId, true);
     const until = Date.now() + this.config.overrideTtlS * 1000;
     this.overridesUntil.set(equipmentId, until);
+    if (running === true) this.onTakenBack(equipmentId);
     const granted = this.grantedClaimFor(equipmentId);
     if (granted) this.revoke(granted, "manual-override");
     // `running` reaches the journal so the timeline can tell an OFF-triggered
@@ -2230,12 +2382,18 @@ export class CapacityArbiter {
     for (const g of this.grantedClaims()) {
       if (!g.mod || g.equipmentId === equipmentId) continue;
       if (this.priorityRank(g.equipmentId) <= rank) continue;
-      // What it really holds: a load drawing less than its budget (a car
-      // tapering) cannot give back what the export already shows (review).
-      const holds = Math.min(g.mod.budgetW, this.freshLiveDraw(g.equipmentId) ?? g.mod.budgetW);
-      sum += Math.max(0, holds - g.mod.range.minW);
+      sum += this.yieldableOf(g);
     }
     return sum;
+  }
+
+  /** What a granted load gives without stopping, 0 for a binary one. */
+  private yieldableOf(g: ClaimRecord): number {
+    if (!g.mod) return 0;
+    // What it really holds: a load drawing less than its budget (a car
+    // tapering) cannot give back what the export already shows (review).
+    const holds = Math.min(g.mod.budgetW, this.freshLiveDraw(g.equipmentId) ?? g.mod.budgetW);
+    return Math.max(0, holds - g.mod.range.minW);
   }
 
   /** FR9 — lower modulating grants ranked below `equipmentId`, lowest first,
@@ -2308,7 +2466,9 @@ export class CapacityArbiter {
         // The hold only counts once the previous change has settled: counted
         // during it, the meter EMA still shows part of the last step as
         // surplus, and the raise overshot and came back (review).
-        if (settling || this.battery?.reading.offline) mod.raiseSince = null;
+        // Spec 270: nor with the watts kept for the claim loads were stopped
+        // for, whatever this one's rank: they are not a surplus.
+        if (settling || this.handover || this.battery?.reading.offline) mod.raiseSince = null;
         else {
           mod.raiseSince ??= now;
           if (now - mod.raiseSince >= holdMs) next = budgetOnGrid(mod.range, ideal);
@@ -2752,14 +2912,18 @@ export class CapacityArbiter {
   }
 
   private pendingOrdered(): ClaimRecord[] {
-    const slackRank: Record<CapacitySlack, number> = { none: 0, some: 1, high: 2 };
     return [...this.claims.values()]
       .filter((c) => c.status === "pending")
-      .sort(
-        (a, b) =>
-          slackRank[a.slack] - slackRank[b.slack] ||
-          this.priorityRank(a.equipmentId) - this.priorityRank(b.equipmentId),
-      );
+      .sort((a, b) => this.compareClaims(a, b));
+  }
+
+  /** The order the grant pass serves claims in: slack, then the list. */
+  private compareClaims(a: ClaimRecord, b: ClaimRecord): number {
+    const slackRank: Record<CapacitySlack, number> = { none: 0, some: 1, high: 2 };
+    return (
+      slackRank[a.slack] - slackRank[b.slack] ||
+      this.priorityRank(a.equipmentId) - this.priorityRank(b.equipmentId)
+    );
   }
 
   private minOnMs(equipmentId: string): number {
@@ -2802,6 +2966,7 @@ export class CapacityArbiter {
     if (revokedAt !== undefined && Date.now() - revokedAt < this.minOffMs(claim.equipmentId)) {
       return "min-off-cooldown";
     }
+    if (this.isBehindHandover(claim)) return "handover";
     const availableW = availableAt(this.sideOf(claim.equipmentId), balance);
     return `insufficient-surplus:${Math.max(0, Math.round(availableW))}`;
   }

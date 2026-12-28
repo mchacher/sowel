@@ -51,7 +51,7 @@ Trois points de contact, par ordre croissant de « vous n'en aurez probablement 
 
 ## Partie 2 : Comment ça marche, précisément
 
-_Cette section documente l'algorithme réel et chaque réglage, avec les décisions de conception et leurs raisons. Historique de la fonctionnalité : specs 140 (arbitre), 148 (frise), 158 (métriques de référence), 164 (accordée mais inactive), 165 (modèle d'état unique), 166 (besoin déclaré par la recette), 258 (batterie domestique) dans l'[index des specs](../specs-index.md)._
+_Cette section documente l'algorithme réel et chaque réglage, avec les décisions de conception et leurs raisons. Historique de la fonctionnalité : specs 140 (arbitre), 148 (frise), 158 (métriques de référence), 164 (accordée mais inactive), 165 (modèle d'état unique), 166 (besoin déclaré par la recette), 258 (batterie domestique), 270 (passage de relais) dans l'[index des specs](../specs-index.md)._
 
 ### Architecture
 
@@ -110,20 +110,31 @@ Les règles qui en découlent :
 
 **Les charges qui suivent un budget** (spec 185) : une borne de recharge peut tirer n'importe quel courant entre 6 et 16 A. Sa recette déclare cette plage plutôt qu'une puissance : elle démarre au minimum, puis l'arbitre monte son budget quand un surplus supplémentaire a tenu une minute et le baisse aussitôt que le surplus chute, et la recette règle le courant de charge en conséquence. Son _import toléré_ ne sert qu'à démarrer et à tenir à son minimum au passage d'un nuage ; au-delà du minimum, elle ne prend que le vrai surplus, jamais le réseau. En cas de déficit, une telle charge est baissée avant que quoi que ce soit ne soit éteint, et une charge placée au-dessus d'elle peut prendre ce qu'elle tient au-delà de son minimum.
 
+**Quand une charge prend la place d'une autre** (spec 270). Une grosse charge qui attend en haut de la liste ne retient pas une petite : la petite utilise le surplus en attendant. Dès que le surplus, avec ce que des charges plus basses libéreraient, a suffi à la grosse pendant la _tenue avant octroi_, l'arbitre passe le relais :
+
+- Il n'arrête que le nécessaire, une seule fois : la charge la plus basse qui suffit à elle seule, sinon plusieurs en partant du bas de la liste. Une charge dans sa _marche mini_ n'est pas touchée.
+- Il garde les watts libérés pour la charge qui attend. Tant qu'elle n'a pas démarré, aucune charge servie après elle ne démarre, et le tableau affiche _laisse la place_. Une charge servie avant elle peut toujours démarrer. L'ordre est celui de votre liste, sauf pour une automatisation qui demande avec moins d'urgence, comme la filtration de la piscine : elle est servie après les autres, même en haut de la liste, et attend donc aussi. Aucun budget n'augmente pendant ce temps, où que soit placée la charge.
+- Il attend le _délai d'extinction_ des charges arrêtées plus la _tenue avant retrait_. Il n'attend plus ce délai dès que leur propre mesure de puissance montre qu'elles sont arrêtées.
+- Si la charge qui attend n'a toujours pas démarré, ou ne demande plus rien, les watts reviennent aux autres, et rien n'est plus arrêté pour elle pendant 30 minutes.
+
+Un chauffe-eau qui consomme encore 20 minutes après son arrêt retarde donc la grosse charge de ces 20 minutes, mais ne redémarre plus avant elle.
+
+**Une telle charge a besoin de son _délai d'extinction_ quand elle n'a pas de mesure de puissance.** L'arbitre ne peut pas savoir qu'elle consomme encore : il la croit arrêtée, renonce après la tenue avant retrait, et la redémarre. La petite charge s'arrête et repart alors toutes les 40 minutes environ, et la grosse ne démarre jamais. Avec le délai renseigné, tout fonctionne. Avec une mesure de puissance, le délai reste utile : l'arbitre attend le temps qu'il faut, et pas seulement la tenue avant retrait.
+
 La priorité est stricte et vôtre : la liste de la page Installation solaire, le haut d'abord pour les octrois, le bas d'abord pour les délestages. Deux classes de charge précisent ce qu'un octroi veut dire : une charge **reportable** (pompe de piscine, chauffe-eau) est allumée et éteinte franchement ; une charge **confort** (une PAC qui tourne déjà pour le foyer) n'est jamais éteinte par l'arbitre : un octroi ne fait que la _booster_, et un retrait la ramène à sa consigne normale.
 
 ### Chaque réglage, documenté
 
 **Par charge** (fiche équipement › Pilotage énergie) :
 
-| Réglage                  | Défaut | Ce qu'il fait                                                                                                                                                                                                                                    |
-| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Charge pilotable         | off    | Enrôle l'équipement. L'activer ne change rien tant que l'arbitre lui-même est éteint.                                                                                                                                                            |
-| Puissance nominale (W)   | aucune | Le budget utilisé tant qu'il n'y a pas assez de marches pour apprendre la consommation réelle. Obligatoire.                                                                                                                                      |
-| Import toléré (W)        | 0      | L'import réseau que cette charge peut encaisser avant que l'horloge du déficit démarre. Non nul pour les charges dont le cycle plonge (compresseurs de PAC) ou qui doivent finir ce qu'elles ont commencé (une pompe de piscine et sa lampe UV). |
-| Marche mini (min)        | 0      | Une fois accordée, la charge tourne au moins cette durée. Plancher anti-cycles-courts ; c'est aussi la molette qui garantit une marche utile minimale (une pompe qui doit filtrer 45 min pour valoir son démarrage).                             |
-| Arrêt mini (min)         | 0      | Une fois retirée, la charge se repose au moins cette durée avant le prochain octroi.                                                                                                                                                             |
-| Délai d'extinction (min) | global | Le temps que la charge met à réellement s'arrêter après un retrait, par exemple la tempo de 30 minutes d'un chauffe-eau thermodynamique. L'arbitre continue de budgéter cette puissance au lieu de l'allouer deux fois.                          |
+| Réglage                  | Défaut | Ce qu'il fait                                                                                                                                                                                                                                                                          |
+| ------------------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Charge pilotable         | off    | Enrôle l'équipement. L'activer ne change rien tant que l'arbitre lui-même est éteint.                                                                                                                                                                                                  |
+| Puissance nominale (W)   | aucune | Le budget utilisé tant qu'il n'y a pas assez de marches pour apprendre la consommation réelle. Obligatoire.                                                                                                                                                                            |
+| Import toléré (W)        | 0      | L'import réseau que cette charge peut encaisser avant que l'horloge du déficit démarre. Non nul pour les charges dont le cycle plonge (compresseurs de PAC) ou qui doivent finir ce qu'elles ont commencé (une pompe de piscine et sa lampe UV).                                       |
+| Marche mini (min)        | 0      | Une fois accordée, la charge tourne au moins cette durée. Plancher anti-cycles-courts ; c'est aussi la molette qui garantit une marche utile minimale (une pompe qui doit filtrer 45 min pour valoir son démarrage).                                                                   |
+| Arrêt mini (min)         | 0      | Une fois retirée, la charge se repose au moins cette durée avant le prochain octroi.                                                                                                                                                                                                   |
+| Délai d'extinction (min) | global | Le temps que la charge met à réellement s'arrêter après un retrait, par exemple la tempo de 30 minutes d'un chauffe-eau thermodynamique. L'arbitre continue de budgéter cette puissance au lieu de l'allouer deux fois, et l'attend quand une autre charge prend la place de celle-ci. |
 
 **Globaux** (Administration › Installation solaire › Arbitre de surplus › Seuils avancés) :
 
