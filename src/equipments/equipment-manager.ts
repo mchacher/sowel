@@ -47,7 +47,12 @@ import {
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
 import { currentCategory, currentOrderCategory, FORMER_TOGGLES } from "../shared/legacy-on-off.js";
-import { LAMP_ORDERS, markPlugOrders, withoutPlugRelay } from "../shared/own-on-off.js";
+import {
+  LAMP_ORDERS,
+  markPlugOrders,
+  ownOnOffFirst,
+  withoutPlugRelay,
+} from "../shared/own-on-off.js";
 import { dimmerSends } from "../shared/light-modules.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
@@ -376,6 +381,14 @@ export class EquipmentManager {
          JOIN equipments e ON e.id = ob.equipment_id
          WHERE do2.device_id = ? ORDER BY e.name`,
       ),
+      // Spec 266 — the equipments that read whether a device is on.
+      onOffUsersOfDevice: this.db
+        .prepare(
+          `SELECT DISTINCT db.equipment_id FROM data_bindings db
+           JOIN device_data dd ON dd.id = db.device_data_id
+           WHERE dd.device_id = ? AND dd.category = 'on_off_state'`,
+        )
+        .pluck(),
       // Spec 267 — what the other equipments hold of a device.
       dataKeysOfOthers: this.db.prepare(
         `SELECT DISTINCT dd.key FROM data_bindings db
@@ -504,7 +517,7 @@ export class EquipmentManager {
                 COALESCE(db.user_category, db.category_override, dd.category) as category,
                 COALESCE(db.category_override, dd.category) as default_category, db.user_category,
                 dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed,
-                d.missing_since, dd.announcement
+                d.missing_since, d.measures_only, dd.announcement
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
          JOIN devices d ON dd.device_id = d.id
@@ -569,12 +582,14 @@ export class EquipmentManager {
          ORDER BY ob.device_order_id, ob.rowid`,
       ),
 
-      // Raw data bindings with device_data values (for gate state derivation — no recursion)
+      // Raw data bindings with device_data values (for gate state derivation — no recursion).
+      // A device that is gone says nothing (spec 265), as in the zones.
       getRawDataBindingsForEquipment: this.db.prepare(
         `SELECT db.alias, dd.key, dd.category, dd.value
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
-         WHERE db.equipment_id = ?
+         JOIN devices d ON dd.device_id = d.id
+         WHERE db.equipment_id = ? AND d.missing_since IS NULL
          ORDER BY db.alias, db.rowid`,
       ),
 
@@ -1325,7 +1340,7 @@ export class EquipmentManager {
   /** `equipment` null: the bindings of an equipment that is gone. */
   private dataBindingsOf(equipmentId: string, equipment: Equipment | null): DataBindingWithValue[] {
     const rows = this.stmts.getDataBindingsWithValues.all(equipmentId) as DataBindingJoinRow[];
-    const bindings = rows.map((row) => {
+    const read = rows.map((row) => {
       const binding = rowToDataBindingWithValue(row);
       binding.value = homeBatteryValue(equipment, binding.category, binding.value);
       if (equipment?.type === "home_battery") {
@@ -1341,6 +1356,15 @@ export class EquipmentManager {
       }
       return binding;
     });
+    const measuresOnly = new Set(rows.filter((r) => r.measures_only).map((r) => r.device_id));
+    const bindings: DataBindingWithValue[] = equipment
+      ? ownOnOffFirst(
+          equipment.type,
+          read,
+          (deviceId) => measuresOnly.has(deviceId),
+          () => this.ordersOf(equipment, read),
+        )
+      : read;
 
     // Inject virtual gate state binding
     if (equipment?.type === "gate") {
@@ -1708,7 +1732,11 @@ export class EquipmentManager {
       { deviceId, measuresOnly: on, unboundFrom: users.map((u) => u.id) },
       "Device measures only changed",
     );
-    for (const user of users) this.emitEquipmentUpdated(user.id);
+    // Its on/off reading changes rank too, on an equipment that had none of its commands.
+    const readers = this.stmts.onOffUsersOfDevice.all(deviceId) as string[];
+    for (const id of new Set([...users.map((u) => u.id), ...readers])) {
+      this.emitEquipmentUpdated(id);
+    }
     return [];
   }
 
@@ -3201,6 +3229,7 @@ interface DataBindingJoinRow {
   last_updated: string | null;
   last_changed: string | null;
   missing_since: string | null;
+  measures_only: number;
   announcement: string | null;
 }
 

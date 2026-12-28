@@ -163,7 +163,7 @@ const lightOnOff: Resolver = (eq) => {
     () =>
       lightIsOn(eq) ??
       // eslint-disable-next-line no-restricted-syntax -- any of them, below two modules
-      eq.dataBindings.some((d) => d.category === "on_off_state" && isOn(d.value)),
+      eq.dataBindings.some((d) => d.category === "on_off_state" && !d.ofMeter && isOn(d.value)),
   );
 };
 

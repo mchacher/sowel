@@ -96,6 +96,16 @@ describe("selectZoneHistoryBindings", () => {
     expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
   });
 
+  it("leaves out the on/off of a light's plug in measures only (spec 266)", () => {
+    const eqs = [
+      equipment("Lampe", "light_onoff", [
+        binding("state_2", "on_off_state", "boolean"),
+        binding("state", "on_off_state", "boolean", { ofMeter: true }),
+      ]),
+    ];
+    expect(names(selectZoneHistoryBindings(eqs, new Set([ZONE])))).toEqual(["Lampe.state_2"]);
+  });
+
   it("keeps a pilot-wire heater's mode and leaves out its on/off state", () => {
     const eqs = [
       equipment("NodOn", "heater", [

@@ -341,6 +341,8 @@ The field is absent the rest of the time.
 
 An entry of a light's `orderBindings[]` carries `ofPlug: true` when it is the relay of a plug that meters the light: a device that measures and neither dims nor colours, beside one that dims or colours, or beside a relay that measures nothing. The interface and the recipe helpers do not count it as a module. When it is the light's first `toggle_power` order, they send that order alone, as for a light with one device. Zone orders and intents drive it in every case. The field is absent the rest of the time.
 
+An entry of `dataBindings[]` of category `on_off_state` carries `ofMeter: true`, and comes after the others, when its device is in measures only (spec 263) and another device switches the equipment and says whether it is on: it is not the state of the equipment. The alias does not change. To read whether an equipment is on, take the first entry of that category, not the one named `state`. The field is absent the rest of the time.
+
 `allLightsBrightness` takes its value on the scale of each light's first dimmer. The light's other dimmers get the same proportion of their own.
 
 ### Equipment status (spec 116)

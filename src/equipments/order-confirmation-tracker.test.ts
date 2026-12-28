@@ -12,6 +12,7 @@ import type { EquipmentManager } from "./equipment-manager.js";
 import type { DeviceManager } from "../devices/device-manager.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";
 import type { EngineEvent } from "../shared/types.js";
+import { House } from "../test-helpers/safety-net/house.js";
 
 const logger = createLogger("silent").logger;
 
@@ -1338,6 +1339,59 @@ describe("OrderConfirmationTracker, a light on two modules (spec 266)", () => {
       expect(executeOrder.mock.calls.map((call: unknown[]) => call.slice(0, 3))).toEqual(replayed);
     } finally {
       tracker.destroy();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("OrderConfirmationTracker, a bulb behind a plug in measures only (spec 266)", () => {
+  // Created with the plug first: the bulb's order and the plug's reading are both named `state`.
+  it("asks the bulb whether it obeyed, never the plug", () => {
+    vi.useFakeTimers();
+    const house = House.of(["z2mPlugAlwaysOn", "z2mDimmer"]);
+    const tracker = new OrderConfirmationTracker(
+      house.bus,
+      house.equipments,
+      house.devices,
+      {
+        noteUnreachable: () => {},
+        getById: () => ({ getStatus: () => "connected", getPollingInfo: () => null }),
+      } as unknown as IntegrationRegistry,
+      logger,
+    );
+    const alarms: string[] = [];
+    house.bus.on((e) => {
+      if (e.type.startsWith("system.alarm.")) alarms.push(e.type);
+    });
+    try {
+      house.equipments.setDeviceMeasuresOnly(house.deviceId("z2mPlugAlwaysOn"), true);
+      const { id } = house.equipments.createWithAutoBindings({
+        name: "Lamp",
+        type: "light_dimmable",
+        zoneId: house.zoneId,
+        deviceIds: ["z2mPlugAlwaysOn", "z2mDimmer"].map((name) => house.deviceId(name)),
+      });
+      house.play("on");
+      tracker.init();
+      const turnOff = () =>
+        house.bus.emit({
+          type: "equipment.order.executed",
+          equipmentId: id,
+          orderAlias: "state",
+          value: "OFF",
+        });
+      turnOff();
+      house.play("off");
+      vi.advanceTimersByTime(300_000);
+      expect(alarms).toEqual([]);
+
+      house.play("on");
+      turnOff();
+      vi.advanceTimersByTime(300_000);
+      expect(alarms).toEqual(["system.alarm.raised"]);
+    } finally {
+      tracker.destroy();
+      house.close();
       vi.useRealTimers();
     }
   });

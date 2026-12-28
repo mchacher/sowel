@@ -54,9 +54,9 @@ describe("what the form binds", () => {
 });
 
 describe("what « New bindings available » offers", () => {
-  it.each(EQUIPMENTS)("$name", async ({ name, type, bindings }) => {
-    const equipment = equipmentView({ name, type }, bindings, "on");
-    expect(await boundByOffer(equipment)).toEqual(expectedOffer(name));
+  it.each(EQUIPMENTS)("$name", async (equipment) => {
+    const view = equipmentView(equipment, equipment.bindings, "on");
+    expect(await boundByOffer(view, equipment.measuresOnly)).toEqual(expectedOffer(equipment.name));
   });
 });
 
@@ -84,10 +84,11 @@ describe("what each surface shows and sends", () => {
     vi.restoreAllMocks();
   });
 
-  it.each(EQUIPMENTS)("$name", async ({ name, type, bindings, derived }) => {
+  it.each(EQUIPMENTS)("$name", async (equipment) => {
+    const { name, bindings, derived } = equipment;
     const look = (state: State, reading?: string | null) => {
       vi.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
-      return surfacesOf(equipmentView({ name, type }, bindings, state, reading));
+      return surfacesOf(equipmentView(equipment, bindings, state, reading));
     };
     expect({ on: await look("on", derived?.[0]), off: await look("off", derived?.[1]) }).toEqual(
       expectedSurfaces(name),

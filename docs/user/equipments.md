@@ -52,7 +52,7 @@ A **plug that meters** bound with a bulb is not one of its modules, or every pre
 - When a bulb is bound as `state`, the button drives the bulbs and leaves the plug alone. With two bulbs, it drives both.
 - The zone's _All lights off_ switches the plug and the bulbs in both cases.
 
-A plug that **measures nothing** counts as a module, like a wall lamp on its own relay beside a dimmed ceiling lamp. If such a plug only feeds a smart bulb, turn on [Measures only](devices.md#measures-only) on the plug's page, or do not bind it.
+A plug that **measures nothing** counts as a module, like a wall lamp on its own relay beside a dimmed ceiling lamp. If such a plug only feeds a smart bulb, turn on [Measures only](devices.md#measures-only) on the plug's page, or do not bind it. The button then drives the bulb, and the light shows on or off as the bulb does.
 
 ---
 
