@@ -136,13 +136,18 @@ export class House {
   }
 
   /** `POST /equipments` with the devices, and what it bound. */
-  async createByApi(name: string, type: EquipmentType): Promise<Bindings> {
+  async createByApi(
+    name: string,
+    type: EquipmentType,
+    channels?: Record<string, string>,
+  ): Promise<Bindings> {
     const deviceIds = this.names.map((device) => this.deviceId(device));
     const { status, body } = await this.request("POST", "/equipments", {
       name,
       type,
       zoneId: this.zoneId,
       deviceIds,
+      ...(channels && { channels }),
     });
     if (status !== 201) throw new Error(body.error);
     return this.bindingsOf(body);
@@ -162,6 +167,17 @@ export class House {
       deviceIds,
       channels: Object.fromEntries(deviceIds.filter(has).map((id) => [id, pick])),
     };
+  }
+
+  /** The first channel of each device. */
+  firstChannels(type: EquipmentType): Record<string, string> {
+    return Object.fromEntries(
+      this.names.flatMap((name) => {
+        const { id, data, orders } = this.devices.getByIdWithDetails(this.deviceId(name))!;
+        const [first] = computeBindingCandidates(type, data, orders);
+        return first ? [[id, first.id]] : [];
+      }),
+    );
   }
 
   /** An equipment as it stands in an installation: created bare, then bound line by line. */

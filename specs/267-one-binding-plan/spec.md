@@ -25,7 +25,7 @@ Creating an equipment means choosing which readings and orders of its devices it
 
 The plan of the form. The maintainer approved this for spec 266 (D4: "new ones get the right names with #1624"). Two things soften it for a client written before this version:
 
-- **No device is lost.** When the plan takes nothing from a device, its points are bound as today, under its own names. The same for the orders of a heater, a valve or a charger of which the plan takes none. Without this, an API client would lose the clamp of a water heater, or both motors of a Zigbee module.
+- **No device is lost.** When the plan takes nothing from a device, its points are bound as today, under its own names. The same for the orders of a heater, a valve or a charger of which the plan takes none, and for the consumption of the plug that switches it. Without this, an API client would lose the clamp of a water heater, or both motors of a Zigbee module.
 - **The channel can be named.** `channels: { "<deviceId>": "<channel>" }`, new and optional, takes the choice the form offers (`power2`, `shutter1`, `ch2`). Without it: the first channel no other equipment uses, else the first. A client that sends `channels`, even empty, gets the plan of the form and nothing more: this is what the form sends.
 
 ### The 58 differences

@@ -1580,13 +1580,10 @@ describe("EquipmentManager", () => {
       expect(data.temperature).toBe("charger_temperature");
       expect(data.status).toBe("status");
       // The vendor point named `vehicle` cannot take the alias from the
-      // contract point; its own key is that alias, so it is left unbound.
-      expect(data.vehicle).toBeUndefined();
-      expect(orders).toEqual({
-        charge: "state",
-        current: "charge_current",
-        plugInAction: "plugInAction",
-      });
+      // contract point: it is numbered, as the form does (spec 267).
+      expect(data.vehicle).toBe("vehicle_2");
+      // A setting of the charger is no longer bound, as in the form.
+      expect(orders).toEqual({ charge: "state", current: "charge_current" });
     });
 
     it.each([true, false])(
@@ -1848,8 +1845,8 @@ describe("EquipmentManager", () => {
         socTarget: "charge_limit",
         fuelAutonomy: "fuelAutonomy",
       });
-      // The maker point named `range` could not take the alias from the contract.
-      expect(data.range).toBeUndefined();
+      // The maker point named `range` cannot take the alias from the contract.
+      expect(data.range).toBe("range_2");
       // `charge_limit` is both a data and an order alias: separate tables.
       expect(orders).toEqual({
         lights: "wake",

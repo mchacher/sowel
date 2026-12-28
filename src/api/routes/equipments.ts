@@ -51,6 +51,12 @@ const intentBodySchema = {
   },
 };
 
+// Spec 267 — a device id to the channel wanted of it.
+const channelsSchema = {
+  type: "object",
+  additionalProperties: { type: "string", minLength: 1 },
+};
+
 // Input schemas (issue #452). They encode the same rules the handlers checked
 // by hand: name required and non-blank (<=100), type/zoneId required,
 // description <=500, and the energy-profile bounds. Unknown fields stay
@@ -69,14 +75,10 @@ const createEquipmentBodySchema = {
     // only rejected an over-long non-empty string.
     description: { type: ["string", "null"], maxLength: 500 },
     invertDirection: { type: "boolean" },
+    channels: channelsSchema,
   },
 };
 
-// Spec 267 — a device id to the channel wanted of it.
-const channelsSchema = {
-  type: "object",
-  additionalProperties: { type: "string", minLength: 1 },
-};
 const replaceDevicesBodySchema = {
   type: "object",
   required: ["deviceIds"],
@@ -379,13 +381,15 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
       icon?: string;
       description?: string;
       deviceIds?: string[];
+      channels?: Record<string, string>;
       invertDirection?: boolean;
     };
   }>(
     "/api/v1/equipments",
     { schema: { body: createEquipmentBodySchema } },
     async (request, reply) => {
-      const { name, type, zoneId, icon, description, deviceIds, invertDirection } = request.body;
+      const { name, type, zoneId, icon, description, deviceIds, channels, invertDirection } =
+        request.body;
 
       try {
         if (deviceIds && deviceIds.length > 0) {
@@ -396,6 +400,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             icon,
             description,
             deviceIds,
+            channels,
             invertDirection,
           });
           return reply

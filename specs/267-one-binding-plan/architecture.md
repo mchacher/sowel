@@ -36,7 +36,7 @@ Both go through three private steps:
 
 `create` is split the same way (`insertEquipment`, then its event). Its behaviour does not change.
 
-**Leftovers** (`leftovers(devices, type, plan)`, in the core only): every point of a device absent from the plan; for `heater`, `water_valve` and `ev_charger`, the orders of a device that has none in the plan. Each under its own key, numbered if taken. It runs after the plan, so it never takes a name from it. It respects measures only, `bindsOnOffOf`, and the types that bind no order (cycle machines, home battery). On a gate, the only order of a device that has no trigger is named `command`, if the name is free: a gate on an unknown module keeps working. Several unknown orders: own keys, never `command`.
+**Leftovers** (`src/equipments/leftover-bindings.ts`, in the core only): every point of a device absent from the plan; for `heater`, `water_valve` and `ev_charger`, the orders of a device that has none in the plan, and what the plug that switches it measures (`power`, `energy`, `voltage`, `current`), which the form does not take for a heater or a valve. Each under its own key, numbered if taken. It runs after the plan, so it never takes a name from it. It respects measures only, `bindsOnOffOf`, and the types that bind no order (cycle machines, home battery). On a gate, the only order of a device that has no trigger is named `command`, if the name is free: a gate on an unknown module keeps working. Several unknown orders: own keys, never `command`.
 
 The contracts (charger, vehicle, machines, media player, ventilation) need no code of their own in the core any more: the 28 creations that agree today show that the plan carries them.
 

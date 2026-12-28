@@ -132,9 +132,23 @@ describe("the interface's tests get what the core returns", () => {
 });
 
 describe("what the API binds when it is given devices", () => {
-  it.each(CASES)("$name", async ({ name, type, devices }) => {
+  it.each(CASES)("$name", async ({ name, type, devices, pick }) => {
     house = House.of(devices);
-    expect(await house.createByApi(name, type)).toEqual(expectedApiPlan(name));
+    const first = house.firstChannels(type);
+    // Nobody names the channel the form picked: it is the first one.
+    const expected =
+      pick && !Object.values(first).includes(pick)
+        ? await House.of(devices).createByApi(name, type, first)
+        : expectedApiPlan(name);
+    expect(await house.createByApi(name, type)).toEqual(expected);
+  });
+});
+
+describe("what the API binds when it is given devices and channels", () => {
+  it.each(CASES)("$name", async ({ name, type, devices, pick }) => {
+    house = House.of(devices);
+    const { channels } = house.choice(type, pick);
+    expect(await house.createByApi(name, type, channels)).toEqual(expectedUiPlan(name));
   });
 });
 

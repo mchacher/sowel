@@ -279,9 +279,7 @@ describe("one event instead of one per binding leaves every listener in the same
     );
   });
 
-  // A type its devices give nothing cannot be changed to them.
-  const changeable = CASES.filter((c) => !c.devices.includes("z2mTwoShutters"));
-  it.each(changeable)("change of devices: $name", async ({ name, type, devices }: NetCase) => {
+  it.each(CASES)("change of devices: $name", async ({ name, type, devices }: NetCase) => {
     const replace = (house: House) =>
       void house.equipments.replaceDevices(first(house), {
         deviceIds: house.devices.getAll().map((d) => d.id),
