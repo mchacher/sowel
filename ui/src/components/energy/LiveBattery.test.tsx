@@ -167,9 +167,7 @@ describe("Live with a home battery", () => {
       "Grid import900WNo reading from the battery: the house's consumption is unknown.",
     );
     expect(within(node("focal")).queryByTestId("flow-share-bar")).toBeNull();
-    expect(spoken()).toMatch(
-      /^Consumption –\. Grid: import 900.W\. Solar production 300.W\./,
-    );
+    expect(spoken()).toMatch(/^Consumption –\. Grid: import 900.W\. Solar production 300.W\./);
     expect(node("bottom").textContent).toMatch(/^Battery–.*ago, 64%$/);
     expect(within(node("bottom")).getByTestId("flow-share-bar")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(banner);
