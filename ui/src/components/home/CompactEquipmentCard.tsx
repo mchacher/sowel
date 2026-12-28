@@ -680,7 +680,9 @@ function CompactMediaPlayer({ equipment }: { equipment: EquipmentWithDetails }) 
 
   return (
     <div className="flex items-center gap-2 flex-shrink-0">
-      {source && <span className="text-caption text-text-secondary font-medium">{source}</span>}
+      <span className="text-caption text-text-secondary font-medium">
+        {source || t("controls.on")}
+      </span>
     </div>
   );
 }

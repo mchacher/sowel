@@ -440,12 +440,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
       },
     },
   },
-  {
-    issue: "#1642",
-    today: "The zone page's row of a television that is on and names no source shows nothing.",
-    expected: "On, as on every other surface.",
-    surfaces: { "television that only switches": { row: ["", "Off"] } },
-  },
 ];
 
 /**

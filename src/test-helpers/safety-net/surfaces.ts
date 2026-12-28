@@ -1348,6 +1348,7 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Media Player | Controls | On >> Turn off: state=false",
       "Media Player | Controls | Off >> Turn on: state=true",
     ],
+    row: ["On", "Off"],
   },
   "laundry dryer": {
     tile: ["On", "Off"],
