@@ -19,7 +19,12 @@ import {
   expectedSurfaces,
   expectedUiPlan,
 } from "../../../src/test-helpers/safety-net/expected";
-import { equipmentView, formatLine, parseLine } from "../../../src/test-helpers/safety-net/view";
+import {
+  type State,
+  equipmentView,
+  formatLine,
+  parseLine,
+} from "../../../src/test-helpers/safety-net/view";
 import { boundByForm, boundByOffer } from "./binding";
 import { answerApi, surfacesOf } from "./surfaces";
 
@@ -67,7 +72,7 @@ describe("what each surface shows and sends", () => {
     // Charts wait for an answer that never comes.
     vi.stubGlobal("fetch", () => new Promise(() => {}));
     vi.stubGlobal("confirm", () => true);
-    vi.useFakeTimers({ now: new Date(2026, 11, 28, 10, 0, 0) });
+    vi.useFakeTimers();
     await i18n.changeLanguage("en");
     answerApi();
   });
@@ -78,10 +83,12 @@ describe("what each surface shows and sends", () => {
   });
 
   it.each(EQUIPMENTS)("$name", async ({ name, type, bindings, derived }) => {
-    const [on, off] = derived ?? [];
-    expect({
-      on: await surfacesOf(equipmentView({ name, type }, bindings, "on", on)),
-      off: await surfacesOf(equipmentView({ name, type }, bindings, "off", off)),
-    }).toEqual(expectedSurfaces(name));
+    const look = (state: State, reading?: string | null) => {
+      vi.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+      return surfacesOf(equipmentView({ name, type }, bindings, state, reading));
+    };
+    expect({ on: await look("on", derived?.[0]), off: await look("off", derived?.[1]) }).toEqual(
+      expectedSurfaces(name),
+    );
   });
 });
