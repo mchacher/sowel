@@ -78,7 +78,7 @@ import {
   type HomeBatteryVerdict,
 } from "../shared/home-battery-contract.js";
 import { findHomeBattery } from "../shared/home-battery-rank.js";
-import { computeBindingPlan, NOTHING_TO_BIND } from "../shared/binding-plan.js";
+import { computeBindingPlan, isCountedElsewhere, NOTHING_TO_BIND } from "../shared/binding-plan.js";
 import { isOwnUse } from "../shared/equipment-contracts.js";
 import { leftoverBindings, type NewBinding } from "./leftover-bindings.js";
 import type { Device, DeviceWithDetails, EngineEvent } from "../shared/types.js";
@@ -766,10 +766,9 @@ export class EquipmentManager {
       });
     }
     if (choice.channels) return plan;
-    for (const { data } of devices) {
-      for (const d of data) {
-        if (readElsewhere.has(d.id) && isOwnUse(type, d.category)) refusedIds.add(d.id);
-      }
+    for (const device of devices) {
+      if (!isCountedElsewhere(device, readElsewhere)) continue;
+      for (const d of device.data) if (isOwnUse(type, d.category)) refusedIds.add(d.id);
     }
     return [...plan, ...leftoverBindings(type, devices, plan, refusedIds)];
   }

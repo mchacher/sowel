@@ -456,7 +456,7 @@ Open **Configuration > Bindings** on the detail page. When something is missing,
 
 Nothing is added until you confirm, so a value you removed on purpose only comes back if you ask for it. On a multi-channel device, only the channel this equipment already uses is offered.
 
-**What an equipment draws.** A light, a pump, a ventilation, a valve or a radiator created on a relay that measures also takes its power, energy, voltage and current, when the relay switches one thing and no other equipment already counts them. An equipment created before Sowel 1.110.0 is not changed: add them here if you want its consumption on its page and in the energy breakdown. The same goes for the battery of a shutter and for the humidity of a thermostat, which then counts in the average of its room.
+**What an equipment draws.** A light, a pump, a ventilation or a valve created on a relay that measures also takes its power, energy, voltage and current, when the relay switches one thing and no other equipment already counts them. You no longer need an energy meter on the same relay: if you create one, declare it with [Already counted by](energy.md#when-one-meter-is-fed-from-another), or the consumption counts twice. An equipment created before Sowel 1.110.0 is not changed: add them here if you want its consumption on its page and in the energy breakdown. The same goes for the battery of a shutter and for the humidity of a thermostat, which then counts in the average of its room.
 
 If you never want the commands of a device, a metering plug for example, turn on [Measures only](devices.md#measures-only) on its page: they are no longer suggested.
 

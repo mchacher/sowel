@@ -37,8 +37,8 @@ export interface ContractRole {
   naming?: "always" | "device";
   /**
    * What the equipment draws, beside its own job. Bound only from a device that
-   * switches one thing, and that no other equipment reads: two of them would
-   * count the same consumption twice.
+   * switches one thing, and whose consumption no other equipment has: two of them
+   * would count it twice.
    */
   ownUse?: true;
 }
@@ -283,6 +283,8 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
     roles: [
       role("state", ["on_off_state"], ["toggle_power"], "required"),
       always("pilot_wire_mode", ["pilot_wire_mode"], ["set_pilot_wire_mode"], "required"),
+      // From a pilot-wire module, which feeds the radiator. A relay only drives the
+      // wire: what it measures is not what the radiator draws.
       ...OWN_USE,
     ],
     extras: "readings",

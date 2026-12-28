@@ -1053,7 +1053,7 @@ describe("heater bindings (spec 217)", () => {
     expect(missing.map((p) => [p.kind, p.key, p.alias])).toEqual(expected);
   });
 
-  it("gives a relay heater what its relay measures (spec 271)", () => {
+  it("leaves a relay heater as before", () => {
     const relay = {
       ...module,
       data: module.data.filter((d) => d.key !== "order_wire"),
@@ -1062,7 +1062,6 @@ describe("heater bindings (spec 217)", () => {
     const plan = computeBindingPlan([relay], "heater");
     expect(plan.map((p) => [p.kind, p.key, p.alias])).toEqual([
       ["data", "state", "state"],
-      ["data", "power", "power"],
       ["data", "power_on_behavior", "power_on_behavior"],
       ["order", "state", "state"],
     ]);

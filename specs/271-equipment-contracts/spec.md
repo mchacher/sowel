@@ -47,9 +47,9 @@ Two points that measure the same thing share a category, unless one of these hol
 | `weather`                                                                         | `co2`                                                                 |
 | `light_color`                                                                     | `light_color_temp` and `light_color`, whose orders were already bound |
 
-The four measures of a type whose job is not to measure are bound only from a device that switches one thing (or, for a ventilation, its two speeds; for a pilot-wire heater, its module), and only if no other equipment reads them. A battery goes with a shutter or an awning when its module has one motor.
+The four measures of a type whose job is not to measure are bound only from a device that switches one thing (or, for a ventilation, its two speeds), and only if no other equipment has its power or its energy. A heater takes them from a pilot-wire module or a clamp, not from a relay: the relay only drives the wire, and would say 0 W while the radiator heats. A meter's voltage and current say nothing of its health, since many meters report them on change only. A battery goes with a shutter or an awning when its module has one motor.
 
-An order that has a category is bound by it, never by its key: a heater made on a shutter's module no longer takes the motor's `state`.
+An order that has a category is bound by it, never by its key: a heater made on a shutter's module no longer takes the motor's `state`, from the form or from the API.
 
 ### FR3: Categories merged
 
@@ -111,7 +111,8 @@ The rule: **the update renames categories, never a role, and never adds or remov
 
 - A pool heat pump without a mode, or whose plugin declares `appliance_state`: same result.
 - A heating thermostat with a water temperature and a room temperature stays a thermostat.
-- One metering relay for two equipments: each new binding would count the same consumption. The second equipment does not get the measures by default.
+- One metering relay for two equipments: each new binding would count the same consumption. The second equipment does not get the measures by default. A meter or a plug created second still takes them, as it always did: the owner declares it "Already counted by".
+- A light on two metering relays shows the consumption of the first one only, as a plug and its bulb do.
 - A recipe that declares no minimum version gets the former names.
 - A gate whose relay publishes a boolean `gate_state` (LoRa): the computed state is read, whatever the order of the bindings.
 

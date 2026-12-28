@@ -210,27 +210,34 @@ describe("a relay that measures", () => {
     "vmc",
     "pool_pump",
     "water_valve",
-    "heater",
   ] as const satisfies readonly EquipmentType[];
 
   it.each(DRAWING)("gives a %s its four measures", (type) => {
     expect(measures(type, relay("state"))).toEqual(FOUR);
   });
 
-  it.each(DRAWING)("keeps them from a %s when another equipment reads them", (type) => {
-    const others = readingsOfOthers([
-      { id: "mine", dataBindings: [{ deviceDataId: "data/voltage" }] },
-      { id: "other", dataBindings: [{ deviceDataId: "data/power" }] },
-    ]);
-    expect(measures(type, relay("state"), others)).toEqual(["energy", "current"]);
+  it.each(DRAWING)("keeps them all from a %s when another equipment counts them", (type) => {
+    const reads = (id: string, key: string) => ({ id, dataBindings: [{ deviceDataId: key }] });
+    // One of the two is enough: Sowel derives the energy from the power.
+    for (const key of ["data/power", "data/energy"]) {
+      const others = readingsOfOthers([reads("mine", "data/state"), reads("other", key)], "mine");
+      expect(measures(type, relay("state"), others)).toEqual([]);
+    }
+    // A voltage is counted nowhere, and what the equipment has itself is its own.
     const mine = readingsOfOthers(
-      [{ id: "mine", dataBindings: [{ deviceDataId: "data/voltage" }] }],
-      "mine",
+      [reads("other", "data/voltage"), reads("me", "data/power")],
+      "me",
     );
     expect(measures(type, relay("state"), mine)).toEqual(FOUR);
   });
 
-  it.each(["light_onoff", "pool_pump", "water_valve", "heater"] as const)(
+  it("leaves a radiator what its relay measures: it only drives the pilot wire", () => {
+    expect(measures("heater", relay("state"))).toEqual([]);
+    const clamp = computeBindingPlan([relay()], "heater").map((p) => p.alias);
+    expect(clamp).toEqual(FOUR);
+  });
+
+  it.each(["light_onoff", "pool_pump", "water_valve"] as const)(
     "gives a %s none of them on one channel of several",
     (type) => {
       expect(measures(type, relay("left", "right"))).toEqual([]);
@@ -246,7 +253,24 @@ describe("a relay that measures", () => {
     expect(all(relay("a", "b", "c", "d"))).toEqual([]);
   });
 
-  it("still gives them to a plug and a meter that share it", () => {
+  it("does not offer the relay of a module read only for its consumption", () => {
+    const view = (sourceIds: string[]) =>
+      sourceIds.map((id) => ({
+        id,
+        deviceId: "module",
+        deviceDataId: `data/${id}`,
+        key: id,
+        alias: id,
+      })) as unknown as Parameters<typeof computeMissingBindings>[2];
+    for (const type of ["light_onoff", "pool_pump"] as const) {
+      expect(computeMissingBindings([relay("state")], type, view(["power"]), [])).toEqual([]);
+      expect(
+        computeMissingBindings([relay("state")], type, view(["state"]), []).map((p) => p.key),
+      ).toEqual([...FOUR, "state"]);
+    }
+  });
+
+  it("always gives them to a plug and a meter, whose job they are", () => {
     const others = new Set(["data/power", "data/energy", "data/voltage", "data/current"]);
     expect(measures("switch", relay("state"), others)).toEqual(FOUR);
     expect(measures("energy_meter", relay("state"), others)).toEqual(FOUR);

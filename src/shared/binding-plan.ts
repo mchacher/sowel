@@ -194,6 +194,16 @@ export function isRelevantOrder(
 export const NOTHING_TO_BIND =
   "The chosen devices give nothing this equipment can use, so nothing was changed. Choose another device.";
 
+/** Whether another equipment has the consumption this device measures (spec 271). */
+export function isCountedElsewhere(
+  device: Pick<PlannableDevice, "data">,
+  readElsewhere: ReadonlySet<string> | undefined,
+): boolean {
+  return device.data.some(
+    (d) => (d.category === "power" || d.category === "energy") && !!readElsewhere?.has(d.id),
+  );
+}
+
 /** The readings of the other equipments, for `readElsewhere`. */
 export function readingsOfOthers(
   equipments: readonly { id: string; dataBindings: readonly { deviceDataId: string }[] }[],
@@ -243,7 +253,7 @@ interface PlanOptions {
    * offered as `temperature_2` for no reason the owner can see.
    */
   skipSourceIds?: ReadonlySet<string>;
-  /** Readings another equipment has: what they draw is not counted here again (spec 271). */
+  /** Readings the other equipments have: a consumption is not counted twice (spec 271). */
   readElsewhere?: ReadonlySet<string>;
 }
 
@@ -281,7 +291,12 @@ export function computeBindingPlan(
 
   const pushData = (device: PlannableDevice, data: DeviceData, base: string) => {
     if (skip?.has(data.id)) return;
-    if (options.readElsewhere?.has(data.id) && isOwnUse(equipmentType, data.category)) return;
+    if (
+      isOwnUse(equipmentType, data.category) &&
+      isCountedElsewhere(device, options.readElsewhere)
+    ) {
+      return;
+    }
     const alias = uniqueAlias(base, usedDataAliases);
     usedDataAliases.add(alias);
     plan.push({
@@ -413,8 +428,10 @@ export function computeBindingPlan(
         ? pilot.dataKeys.includes(data.key)
         : isRelevantData(data.category, equipmentType);
       if (!relevant) continue;
-      // What a relay with several channels measures belongs to none of them.
-      if (!pilot && onOffOrders.length > 1 && isOwnUse(equipmentType, data.category)) continue;
+      // What a relay with several channels measures belongs to none of them, and
+      // what a pilot wire's relay measures is not the radiator. A clamp is.
+      const notItsOwn = !pilot && onOffOrders.length > (equipmentType === "heater" ? 0 : 1);
+      if (notItsOwn && isOwnUse(equipmentType, data.category)) continue;
       // Spec 264 — not the relay of the plug that meters it.
       if (data.category === "on_off_state" && !bindsOnOffOf(equipmentType, device, devices)) {
         continue;
@@ -486,8 +503,15 @@ export function computeMissingBindings(
       boundKeys.set(b.deviceId, keys);
     }
     planned = devices.filter((device) => {
-      const keys = boundKeys.get(device.id);
-      if (!keys || keys.size === 0) return false;
+      const keys = new Set(boundKeys.get(device.id));
+      // Spec 271 — a power or a battery added by hand from another module does not make
+      // its relay this equipment's: only the channel's own points do.
+      for (const { key, category } of device.data) {
+        if (isOwnUse(equipmentType, category) || isCoverBattery(equipmentType, category)) {
+          keys.delete(key);
+        }
+      }
+      if (keys.size === 0) return false;
       const candidates = computeBindingCandidates(
         equipmentType as EquipmentType,
         device.data,
@@ -530,6 +554,10 @@ function ownedCandidate(
   }
   return owned;
 }
+
+/** The battery of the module that moves a shutter: beside its job, like `ownUse`. */
+const isCoverBattery = (type: string, category: string): boolean =>
+  category === "battery" && (type === "shutter" || type === "awning");
 
 /** Return a unique alias: "battery", "battery_2", "battery_3", etc. */
 function uniqueAlias(base: string, used: Set<string>): string {
