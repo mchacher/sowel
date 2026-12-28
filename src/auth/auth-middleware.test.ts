@@ -302,6 +302,7 @@ describe("auth-middleware", () => {
     it("denies config mutations, including near-misses of the orders rule", () => {
       expect(isStandardWriteAllowed("POST", "/api/v1/equipments")).toBe(false);
       expect(isStandardWriteAllowed("PUT", "/api/v1/equipments/abc")).toBe(false);
+      expect(isStandardWriteAllowed("PUT", "/api/v1/equipments/abc/devices")).toBe(false);
       expect(isStandardWriteAllowed("DELETE", "/api/v1/equipments/abc")).toBe(false);
       expect(isStandardWriteAllowed("POST", "/api/v1/equipments/abc/order-bindings")).toBe(false);
       expect(isStandardWriteAllowed("POST", "/api/v1/recipe-instances/r1/enable")).toBe(false);

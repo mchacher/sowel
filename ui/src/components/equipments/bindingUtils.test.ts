@@ -5,9 +5,38 @@ import {
   resolveAlias,
   ORDER_CATEGORY_ALIASES,
 } from "./bindingUtils";
-import { findDataByCategory, findOrderByCategory } from "./bindingUtils";
+import {
+  coverPositionBinding,
+  findDataByCategory,
+  findOrderByCategory,
+  namedPositionBinding,
+} from "./bindingUtils";
 import { computeBindingPlan, computeMissingBindings } from "./bindingUtils";
 import type { DataBindingWithValue, DeviceWithDetails, OrderBindingWithDetails } from "../../types";
+
+describe("a cover's position (#1623)", () => {
+  const reading = (alias: string, category: "shutter_position" | "generic") => ({
+    alias,
+    category,
+  });
+  const former = reading("shutter1_position", "generic");
+  const known = reading("shutter_position", "shutter_position");
+  const named = reading("position", "generic");
+
+  it("is found by its name when nothing has the category", () => {
+    for (const find of [coverPositionBinding, namedPositionBinding]) {
+      expect(find([former])).toBe(former);
+      expect(find([former, known])).toBe(known);
+      expect(find([former, named])).toBe(named);
+      expect(find([reading("other_position", "generic")])).toBeUndefined();
+    }
+  });
+
+  it("stays the one each surface picked when both exist", () => {
+    expect(coverPositionBinding([named, known])).toBe(known);
+    expect(namedPositionBinding([named, known])).toBe(named);
+  });
+});
 
 describe("findOrderByCategory", () => {
   it("matches the first binding by category", () => {
@@ -1317,5 +1346,56 @@ describe("computeBindingPlan — media player (spec 256)", () => {
       "order:mute",
       "order:key",
     ]);
+  });
+});
+
+describe("a device in measures only (spec 263)", () => {
+  const plug = {
+    id: "plug",
+    name: "Plug",
+    data: [
+      { id: "p1", key: "state", category: "on_off_state", type: "boolean" },
+      { id: "p2", key: "power", category: "power", type: "number" },
+    ],
+    orders: [{ id: "c1", key: "state", category: "toggle_power", type: "boolean" }],
+  } as unknown as DeviceWithDetails;
+  const measured = { ...plug, measuresOnly: true };
+  const kinds = (plan: { kind: string; key: string }[]) => plan.map((p) => `${p.kind}:${p.key}`);
+
+  it.each(["switch", "heater", "media_player", "energy_meter", "sensor"])(
+    "plans no command for a %s",
+    (type) => {
+      const plan = computeBindingPlan([measured], type);
+      expect(plan.filter((p) => p.kind === "order")).toEqual([]);
+    },
+  );
+
+  it("still binds its readings on a type that needs a command", () => {
+    expect(kinds(computeBindingPlan([measured], "switch"))).toEqual(["data:state", "data:power"]);
+    const state = { deviceDataId: "p1", deviceId: "plug", key: "state", alias: "state" } as never;
+    expect(kinds(computeMissingBindings([measured], "switch", [state], []))).toEqual([
+      "data:power",
+    ]);
+  });
+
+  it("no longer counts the command as missing, and offers it again once off", () => {
+    const bound = plug.data.map(
+      (d) => ({ deviceDataId: d.id, deviceId: "plug", key: d.key, alias: d.key }) as never,
+    );
+    expect(computeMissingBindings([measured], "switch", bound, [])).toEqual([]);
+    expect(kinds(computeMissingBindings([plug], "switch", bound, []))).toEqual(["order:state"]);
+    expect(computeMissingBindings([measured], "heater", bound, [])).toEqual([]);
+    expect(kinds(computeMissingBindings([plug], "heater", bound, []))).toEqual(["order:state"]);
+  });
+
+  it("keeps the readings of a pilot-wire module and their names", () => {
+    const module = {
+      ...plug,
+      orders: [{ id: "c2", key: "wire", category: "set_pilot_wire_mode", type: "enum" }],
+    } as unknown as DeviceWithDetails;
+    const readings = (d: DeviceWithDetails) =>
+      computeBindingPlan([d], "heater").filter((p) => p.kind === "data");
+    expect(readings(module).map((p) => p.key)).toEqual(["power"]);
+    expect(readings({ ...module, measuresOnly: true })).toEqual(readings(module));
   });
 });

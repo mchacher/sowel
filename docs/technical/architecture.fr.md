@@ -87,7 +87,7 @@ Le bus d'événements est un `EventEmitter` typé qui utilise les unions discrim
 
 | Event                             | Payload                                                        | Quand                                        |
 | --------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
-| `device.discovered`               | `device: Device`                                               | Nouveau device trouvé                        |
+| `device.discovered`               | `device: Device`                                               | Nouveau device, ou device renommé (spec 265) |
 | `device.removed`                  | `deviceId, deviceName`                                         | Device supprimé                              |
 | `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                               |
 | `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Changement de propriété                      |

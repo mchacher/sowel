@@ -39,7 +39,6 @@ vi.mock("../../api", async (orig) => ({
   getSettings: vi.fn(),
   createEquipment: vi.fn(),
   addDataBinding: vi.fn(),
-  addOrderBinding: vi.fn(),
   updateDevice: vi.fn(),
   reconfigureService: vi.fn(),
   refreshIntegration: vi.fn(),
@@ -191,11 +190,10 @@ describe("A device that is paired (spec 243, FR9)", () => {
       name: "Fridge",
       type: "sensor",
       zoneId: "kitchen",
+      deviceIds: ["probe"],
+      channels: {},
     });
-    expect(api.addDataBinding).toHaveBeenCalledWith("e-probe", {
-      deviceDataId: "probe-t",
-      alias: "temperature",
-    });
+    expect(api.addDataBinding).not.toHaveBeenCalled();
     const link = await screen.findByRole("link", { name: "See the equipment" });
     expect(link.getAttribute("href")).toBe("/equipments/e-probe");
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("second");
@@ -239,11 +237,9 @@ describe("A device that is paired (spec 243, FR9)", () => {
         name: "clamp",
         type: "home_battery",
         zoneId: "den",
+        deviceIds: ["clamp"],
+        channels: { clamp: "power" },
         invertDirection: true,
-      });
-      expect(api.addDataBinding).toHaveBeenCalledWith("e-clamp", {
-        deviceDataId: "clamp-power",
-        alias: "battery_power",
       });
     });
 
@@ -306,25 +302,20 @@ describe("A device that is paired (spec 243, FR9)", () => {
     });
   });
 
-  it("does not make the same equipment twice when its connection is refused", async () => {
+  it("makes no half equipment: refused, it says why and can be tried again", async () => {
     vi.mocked(api.getZones).mockResolvedValue([zone("den", "Den")]);
-    vi.mocked(api.addDataBinding).mockRejectedValueOnce(new api.ApiError(429, "Too many"));
-    // Without a binding, nothing in the list says that it is this device's.
-    vi.mocked(api.createEquipment).mockImplementation(
-      async ({ name, zoneId }) =>
-        ({ id: "bare", name, zoneId, dataBindings: [], orderBindings: [] }) as never,
-    );
+    vi.mocked(api.createEquipment).mockRejectedValueOnce(new api.ApiError(409, "Already there"));
     show(zigbee());
     await screen.findByText("3:20 left");
     arrives(deviceOf("probe", "zigbee2mqtt"));
     await waitFor(() => expect(screen.getByText(/21\.4/)).toBeTruthy());
     await click("Create the equipment");
-    expect(await screen.findByText(/some of its readings are missing/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Create the equipment" })).toBeNull();
-    await click("Retry");
-    await waitFor(() => expect(screen.queryByText(/some of its readings are missing/)).toBeNull());
-    expect(api.createEquipment).toHaveBeenCalledOnce();
-    expect(api.addDataBinding).toHaveBeenCalledTimes(2);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Already there/);
+    expect(screen.queryByRole("link", { name: "See the equipment" })).toBeNull();
+    await click("Create the equipment");
+    expect(await screen.findByRole("link", { name: "See the equipment" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(api.createEquipment).toHaveBeenCalledTimes(2);
   });
 
   it("reads a device again after a failure, and forgets it", async () => {

@@ -557,8 +557,8 @@ export class CapacityArbiter {
   private readBattery(now: number): void {
     const b = this.battery;
     if (!b) return;
-    const equipment = this.equipments.getByIdWithDetails(b.equipmentId);
-    b.reading = readHomeBattery(equipment, now, HOME_BATTERY_OFFLINE_GRACE_MS, true);
+    const dataBindings = this.equipments.getDataBindingsWithValues(b.equipmentId);
+    b.reading = readHomeBattery({ dataBindings }, now, HOME_BATTERY_OFFLINE_GRACE_MS, true);
   }
 
   /**
@@ -2715,6 +2715,7 @@ export class CapacityArbiter {
     const stateBinding =
       // A charger's or a machine's own state, not the relay of a plug beside it.
       bindings.find((b) => b.alias === "state" && b.category === "appliance_state") ??
+      // eslint-disable-next-line no-restricted-syntax -- whichever of the two comes first, on purpose
       bindings.find((b) => b.category === "appliance_state" || b.category === "on_off_state") ??
       bindings.find((b) => b.alias === "state") ??
       bindings.find((b) => b.alias === "power" && isBooleanState(b.value));

@@ -4,7 +4,13 @@ import { Power } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { useShownOffline } from "./useShownOffline";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
-import { findOrderByCategory, findMainOnOffOrder, relayStateOn } from "./bindingUtils";
+import {
+  brightnessBindingOf,
+  findOrderByCategory,
+  findMainOnOffOrder,
+  isSwitchedOn,
+} from "./bindingUtils";
+import { dimmerSends, sendAll, switchSends } from "../../lib/light-modules";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { formatPercent } from "../../lib/format";
 
@@ -26,11 +32,9 @@ export function LightControl({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const brightnessBinding = equipment.dataBindings.find(
-    (db) => db.alias === "brightness" || db.category === "light_brightness",
-  );
+  const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
 
-  const isOn = relayStateOn(equipment.dataBindings);
+  const isOn = isSwitchedOn(equipment);
   // #1578: offline, the last state is not current: grey, and the button names its action.
   const offline = useShownOffline(equipment);
 
@@ -68,7 +72,7 @@ export function LightControl({
       const offVal = toggleBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
       const value =
         toggleBinding.type === "boolean" && alias !== "state" ? !isOn : isOn ? offVal : onVal;
-      await onExecuteOrder(alias, value);
+      await sendAll(switchSends(equipment, { alias, value }, !isOn), onExecuteOrder);
     } finally {
       setExecuting(false);
     }
@@ -76,7 +80,12 @@ export function LightControl({
 
   const handleBrightnessCommit = () => {
     if (!brightnessOrderBinding) return;
-    slider.onCommit((v) => onExecuteOrder(brightnessOrderBinding.alias, v));
+    slider.onCommit((v) =>
+      sendAll(
+        dimmerSends(equipment, { alias: brightnessOrderBinding.alias, value: v }),
+        onExecuteOrder,
+      ),
+    );
   };
 
   if (compact) {

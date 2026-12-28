@@ -221,6 +221,7 @@ Equipment "Spots Cuisine"                                         |
 
 - `UNIQUE(equipment_id, alias)` -- each alias is unique per Equipment.
 - When `DeviceData.value` changes, the bound alias reflects the new value immediately and `equipment.data.changed` is emitted.
+- `src/shared/binding-plan.ts` decides what a device gives an equipment and under which alias. The creation form, "New bindings available", `POST /equipments` and `PUT /equipments/:id/devices` all use it (spec 267).
 - The alias is used in zone aggregation (looked up by `category`), recipe slots, MQTT publisher mappings, notification mappings, history queries, and chart series.
 
 ### 4 Historization control
@@ -243,6 +244,8 @@ CREATE TABLE data_bindings (
 ```
 
 A binding's effective category is `COALESCE(user_category, category_override, device_data.category)`. When the owner chose one, `defaultCategory` carries the category without that choice.
+
+A binding read with its value also carries `missing: "device" | "key"` when its device, or the value it is bound to, is no longer announced (spec 265), and `ofMeter: true` when it is the on/off of a device in measures only beside the device that switches the equipment (spec 266).
 
 ---
 
@@ -270,6 +273,8 @@ interface OrderBindingWithDetails extends OrderBinding {
   max?: number;
   enumValues?: string[];
   unit?: string;
+  missing?: "device" | "key"; // what is no longer announced (spec 265); absent otherwise
+  ofPlug?: true; // the relay of the plug that meters this light (spec 266); absent otherwise
 }
 ```
 
@@ -340,7 +345,7 @@ A `thermostat` equipment has a declared **core**, in `src/shared/thermostat-cont
 
 **Extras.** A thermostat auto-binds every order and every data point its device exposes: the core resolves to the aliases above, everything else binds under its own key. Those bindings are **extras**: they stay usable, vary per equipment, and define nothing — no core code path, no recipe contract and no card layout keys off them. The card renders them generically from the order's type (enum → buttons, boolean with a data mirror → toggle, boolean without → one-shot action, number → stepper; data without an order → read-only chip).
 
-Until issue #922 makes the plugins publish canonical names, `STANDARD_ALIASES.thermostat` in `bindingUtils.ts` still maps `targetTemperature → setpoint` and `insideTemperature → temperature`; it is the compatibility layer, not the contract.
+Until issue #922 makes the plugins publish canonical names, `STANDARD_ALIASES.thermostat` in `binding-plan.ts` still maps `targetTemperature → setpoint` and `insideTemperature → temperature`; it is the compatibility layer, not the contract.
 
 ### 2e EV charger contract (spec 182)
 

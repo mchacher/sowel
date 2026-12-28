@@ -845,7 +845,11 @@ describe("the owners' guard (FR9)", () => {
       logger: silentLogger,
     });
     registerEquipmentRoutes(app, { equipmentManager: equipments, logger: silentLogger });
-    registerDeviceRoutes(app, { deviceManager: devices, logger: silentLogger });
+    registerDeviceRoutes(app, {
+      deviceManager: devices,
+      equipmentManager: equipments,
+      logger: silentLogger,
+    });
     registerDashboardRoutes(app, {
       db,
       recipeManager: { getRecipeById: () => undefined } as never,
@@ -872,6 +876,7 @@ describe("the owners' guard (FR9)", () => {
         ],
         ["DELETE", `/api/v1/equipments/${lamp}/data-bindings/${binding}`],
         ["PUT", `/api/v1/devices/${plug}`, { name: "X" }],
+        ["PUT", `/api/v1/devices/${plug}`, { measuresOnly: true }],
         ["DELETE", `/api/v1/devices/${plug}`],
       ];
       for (const [method, url, payload] of calls) {

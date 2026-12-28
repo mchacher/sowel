@@ -165,6 +165,210 @@ describe("EquipmentManager", () => {
   // Freshness budget on the payload (spec 175)
   // ============================================================
 
+  describe("a device in measures only (spec 263)", () => {
+    const seedTv = () =>
+      seedDevice(db, {
+        name: "TV",
+        dataKeys: [{ key: "volume", type: "number" }],
+        orderKeys: [{ key: "mute", category: "toggle_mute" }],
+      });
+    const seedPlug = () =>
+      seedDevice(db, {
+        name: "Plug",
+        dataKeys: [
+          { key: "state", category: "on_off_state" },
+          { key: "power", type: "number", category: "power" },
+        ],
+        orderKeys: [{ key: "state", category: "toggle_power" }],
+      });
+    const zoneId = () => zoneManager.create({ name: "Salon" }).id;
+    const createTv = (deviceIds: string[]) =>
+      manager.createWithAutoBindings({
+        name: "TV",
+        type: "media_player",
+        zoneId: zoneId(),
+        deviceIds,
+      });
+
+    it.each([false, true])("gives a TV its readings and no command (plug first: %s)", (first) => {
+      const tv = seedTv();
+      const plug = seedPlug();
+      manager.setDeviceMeasuresOnly(plug.deviceId, true);
+      const eq = createTv(first ? [plug.deviceId, tv.deviceId] : [tv.deviceId, plug.deviceId]);
+      // Not the plug's `state`: a TV reads its own on/off (spec 264).
+      expect(eq.dataBindings.map((b) => b.key).sort()).toEqual(["power", "volume"]);
+      expect(eq.orderBindings.map((b) => b.key)).toEqual(["mute"]);
+    });
+
+    it("binds the command as before while it is off", () => {
+      const eq = createTv([seedTv().deviceId, seedPlug().deviceId]);
+      expect(eq.orderBindings.map((b) => b.key).sort()).toEqual(["mute", "state"]);
+    });
+
+    it("refuses a command bound by hand, until it is turned off", () => {
+      const plug = seedPlug();
+      const eq = manager.create({ name: "Plug", type: "switch", zoneId: zoneId() });
+      manager.setDeviceMeasuresOnly(plug.deviceId, true);
+      expect(() => manager.addOrderBinding(eq.id, plug.orderIds[0]!, "state")).toThrow(
+        expect.objectContaining({ status: 409 }),
+      );
+      manager.setDeviceMeasuresOnly(plug.deviceId, false);
+      expect(manager.addOrderBinding(eq.id, plug.orderIds[0]!, "state").alias).toBe("state");
+    });
+
+    it("names the equipments using its commands, and removes them only once confirmed", () => {
+      const tv = seedTv();
+      const plug = seedPlug();
+      const eq = createTv([tv.deviceId, plug.deviceId]);
+      const other = manager.create({ name: "Freezer", type: "switch", zoneId: eq.zoneId });
+      manager.addOrderBinding(other.id, plug.orderIds[0]!, "state");
+      const orders = (id: string) => manager.getOrderBindingsWithDetails(id).map((b) => b.key);
+      events.length = 0;
+
+      expect(manager.setDeviceMeasuresOnly(plug.deviceId, true)).toEqual([
+        { id: other.id, name: "Freezer" },
+        { id: eq.id, name: "TV" },
+      ]);
+      expect(orders(other.id)).toEqual(["state"]);
+      expect(deviceManager.getById(plug.deviceId)!.measuresOnly).toBeUndefined();
+      expect(events).toEqual([]);
+
+      expect(manager.setDeviceMeasuresOnly(plug.deviceId, true, true)).toEqual([]);
+      expect(orders(other.id)).toEqual([]);
+      expect(orders(eq.id)).toEqual(["mute"]);
+      expect(manager.getByIdWithDetails(eq.id)!.dataBindings).toHaveLength(2);
+      expect(deviceManager.getById(plug.deviceId)!.measuresOnly).toBe(true);
+      expect(events.map((e) => e.type)).toEqual(["equipment.updated", "equipment.updated"]);
+    });
+
+    // Its readings say nothing (`generic`): only its commands tell the TV from the plug.
+    it.each([
+      ["before the TV is created", true],
+      ["afterwards", false],
+    ])("never takes the plug's relay for the TV's on/off: set %s", (_, before) => {
+      const tv = seedDevice(db, {
+        name: "TV",
+        dataKeys: [{ key: "onoff", category: "generic" }],
+        orderKeys: [
+          { key: "switch", category: "toggle_power" },
+          { key: "mute", category: "toggle_mute" },
+        ],
+      });
+      const plug = seedPlug();
+      if (before) manager.setDeviceMeasuresOnly(tv.deviceId, true);
+      const eq = createTv([tv.deviceId, plug.deviceId]);
+      if (!eq.dataBindings.some((b) => b.deviceId === tv.deviceId)) {
+        manager.addDataBinding(eq.id, tv.dataIds[0]!, "tv");
+      }
+      if (!before) manager.setDeviceMeasuresOnly(tv.deviceId, true, true);
+
+      const orders = manager.getByIdWithDetails(eq.id)!.orderBindings;
+      expect(orders.map((o) => o.deviceId)).toEqual([plug.deviceId]);
+      expect(orders[0]!.category).toBeUndefined();
+
+      // A TV that is only a plug is still switched by it.
+      const lone = createTv([plug.deviceId]);
+      expect(lone.orderBindings.map((o) => o.category)).toEqual(["toggle_power"]);
+    });
+
+    describe("the state of what another device switches", () => {
+      const seedRelay = (name: string, value: string, category = "on_off_state") =>
+        seedDevice(db, {
+          name,
+          dataKeys: [
+            { key: "state", category, value },
+            { key: "power", type: "number", category: "power" },
+          ],
+          orderKeys: [{ key: "state", category: "toggle_power" }],
+        });
+      const readings = (id: string) =>
+        manager
+          .getDataBindingsWithValues(id)
+          .filter((b) => b.key === "state")
+          .map((b) => `${b.alias} ${b.deviceName}${b.ofMeter ? " (meter)" : ""}`);
+      const bound = (type: EquipmentType, ...deviceIds: string[]) =>
+        manager.createWithAutoBindings({ name: "Lamp", type, zoneId: zoneId(), deviceIds }).id;
+
+      it.each<EquipmentType>([
+        "light_onoff",
+        "light_dimmable",
+        "switch",
+        "heater",
+        "water_heater",
+        "water_valve",
+      ])("a %s reads the device that switches it first", (type) => {
+        const plug = seedRelay("Plug", "true");
+        const relay = seedRelay("Relay", "false");
+        const id = bound(type, plug.deviceId, relay.deviceId);
+        expect(readings(id)).toEqual(["state Plug", "state_2 Relay"]);
+        manager.setDeviceMeasuresOnly(plug.deviceId, true, true);
+        expect(readings(id)).toEqual(["state_2 Relay", "state Plug (meter)"]);
+        manager.setDeviceMeasuresOnly(plug.deviceId, false);
+        expect(readings(id)).toEqual(["state Plug", "state_2 Relay"]);
+      });
+
+      it("changes nothing when no other device says whether it is on", () => {
+        const plug = seedRelay("Plug", "true");
+        const blind = seedRelay("Relay", "false", "generic");
+        const id = bound("light_onoff", plug.deviceId);
+        manager.setDeviceMeasuresOnly(plug.deviceId, true, true);
+        expect(readings(id)).toEqual(["state Plug"]);
+        manager.addOrderBinding(id, blind.orderIds[0]!, "state");
+        expect(readings(id)).toEqual(["state Plug"]);
+      });
+
+      // The order left is the plug's: the player, and the machine, still speak for themselves.
+      it.each<EquipmentType>(["media_player", "washing_machine"])(
+        "changes nothing for a %s in measures only, on its plug",
+        (type) => {
+          const own = seedDevice(db, {
+            name: "Own",
+            dataKeys: [
+              { key: "state", category: "on_off_state" },
+              {
+                key: "program",
+                category: type === "media_player" ? "media_input" : "cycle_program",
+              },
+            ],
+          });
+          const plug = seedRelay("Plug", "true");
+          const id = manager.create({ name: "TV", type, zoneId: zoneId() }).id;
+          own.dataIds.forEach((dataId, i) => manager.addDataBinding(id, dataId, `own${i}`));
+          manager.addDataBinding(id, plug.dataIds[0]!, "state");
+          manager.addOrderBinding(id, plug.orderIds[0]!, "state");
+          manager.setDeviceMeasuresOnly(own.deviceId, true);
+          expect(readings(id)).toEqual(["own0 Own", "state Plug"]);
+        },
+      );
+
+      it("changes nothing for a command taken off by hand", () => {
+        const id = bound(
+          "light_onoff",
+          seedRelay("Plug", "true").deviceId,
+          seedRelay("Relay", "false").deviceId,
+        );
+        const [first] = manager.getOrderBindingsWithDetails(id);
+        manager.removeOrderBinding(id, first!.id);
+        expect(readings(id)).toEqual(["state Plug", "state_2 Relay"]);
+      });
+
+      it("tells the screens when the setting changes and no command was bound", () => {
+        const plug = seedRelay("Plug", "true");
+        manager.setDeviceMeasuresOnly(plug.deviceId, true);
+        bound("light_onoff", plug.deviceId, seedRelay("Relay", "false").deviceId);
+        events.length = 0;
+        manager.setDeviceMeasuresOnly(plug.deviceId, false);
+        expect(events.map((e) => e.type)).toEqual(["equipment.updated"]);
+      });
+    });
+
+    it("answers 404 for a device that does not exist", () => {
+      expect(() => manager.setDeviceMeasuresOnly("nope", true)).toThrow(
+        expect.objectContaining({ status: 404 }),
+      );
+    });
+  });
+
   describe("freshness budget on the payload (spec 175)", () => {
     function seedMeter(): { equipmentId: string; dataId: string } {
       const { dataIds } = seedDevice(db, {
@@ -1467,13 +1671,10 @@ describe("EquipmentManager", () => {
       expect(data.temperature).toBe("charger_temperature");
       expect(data.status).toBe("status");
       // The vendor point named `vehicle` cannot take the alias from the
-      // contract point; its own key is that alias, so it is left unbound.
-      expect(data.vehicle).toBeUndefined();
-      expect(orders).toEqual({
-        charge: "state",
-        current: "charge_current",
-        plugInAction: "plugInAction",
-      });
+      // contract point: it is numbered, as the form does (spec 267).
+      expect(data.vehicle).toBe("vehicle_2");
+      // A setting of the charger is no longer bound, as in the form.
+      expect(orders).toEqual({ charge: "state", current: "charge_current" });
     });
 
     it.each([true, false])(
@@ -1735,8 +1936,8 @@ describe("EquipmentManager", () => {
         socTarget: "charge_limit",
         fuelAutonomy: "fuelAutonomy",
       });
-      // The maker point named `range` could not take the alias from the contract.
-      expect(data.range).toBeUndefined();
+      // The maker point named `range` cannot take the alias from the contract.
+      expect(data.range).toBe("range_2");
       // `charge_limit` is both a data and an order alias: separate tables.
       expect(orders).toEqual({
         lights: "wake",
@@ -1961,9 +2162,75 @@ describe("EquipmentManager", () => {
 
       // Nor by a type change.
       const sensor = manager.create({ name: "Capteur", type: "sensor", zoneId: zone.id });
-      expect(() => manager.update(sensor.id, { type: "home_battery" })).toThrow(EquipmentError);
+      const pack = seedDevice(db, {
+        dataKeys: [{ key: "p", type: "number", category: "battery_power" }],
+      });
+      manager.addDataBinding(sensor.id, pack.dataIds[0], "p");
+      expect(() => manager.update(sensor.id, { type: "home_battery" })).toThrow(
+        "A home battery already exists: Autre",
+      );
       manager.delete(other.id);
       expect(manager.update(sensor.id, { type: "home_battery" })!.type).toBe("home_battery");
+    });
+
+    describe("a change of type that a creation would refuse (spec 267)", () => {
+      const make = (type: EquipmentType, name: string = type) =>
+        manager.create({ name, type, zoneId: zoneManager.create({ name: `Z ${name}` }).id });
+      const refusal = (id: string, type: EquipmentType): string => {
+        const before = manager.getById(id);
+        try {
+          manager.update(id, { type, name: "Autre nom" });
+        } catch (err) {
+          expect(manager.getById(id)).toEqual(before);
+          return `${(err as EquipmentError).status} ${(err as EquipmentError).message}`;
+        }
+        return "accepted";
+      };
+
+      it.each([
+        ["main_energy_meter", "409 A main energy meter already exists"],
+        ["energy_production_meter", "409 A production energy meter already exists"],
+      ] as const)("a second %s", (type, message) => {
+        const first = make(type);
+        const other = make("energy_meter");
+        expect(refusal(other.id, type)).toBe(message);
+        // Two of them already, as some installations may have: the present type is accepted.
+        db.prepare("UPDATE equipments SET type = ? WHERE id = ?").run(type, other.id);
+        expect(manager.update(other.id, { type, name: "Deux" })!.name).toBe("Deux");
+        manager.delete(other.id);
+        manager.delete(first.id);
+        expect(manager.update(make("sensor").id, { type })!.type).toBe(type);
+      });
+
+      it("a home battery without the power of one, or on a meter another equipment reads", () => {
+        const clamp = seedDevice(db, {
+          dataKeys: [{ key: "power", type: "number", category: "power" }],
+        });
+        const meter = make("energy_meter");
+        const none =
+          "400 This equipment does not read a battery's power. Create a home battery from the device that measures it instead.";
+        expect(refusal(meter.id, "home_battery")).toBe(none);
+        const binding = manager.addDataBinding(meter.id, clamp.dataIds[0], "power");
+        // Under this name it would stay a consumption.
+        expect(refusal(meter.id, "home_battery")).toBe(none);
+        manager.removeDataBinding(meter.id, binding.id);
+        manager.addDataBinding(meter.id, clamp.dataIds[0], "battery_power");
+        const other = make("switch", "Prise");
+        manager.addDataBinding(other.id, clamp.dataIds[0], "power");
+        expect(refusal(meter.id, "home_battery")).toBe(
+          "409 This meter already feeds an equipment: Prise",
+        );
+        manager.delete(other.id);
+        expect(manager.update(meter.id, { type: "home_battery" })!.type).toBe("home_battery");
+      });
+
+      it("accepts the others as before", () => {
+        make("main_energy_meter");
+        const plug = make("switch");
+        for (const type of ["electric_vehicle", "gate", "energy_meter", "sensor"] as const) {
+          expect(manager.update(plug.id, { type })!.type).toBe(type);
+        }
+      });
     });
 
     it("never keeps an energy profile on a home battery (spec 258)", () => {
@@ -2224,6 +2491,30 @@ describe("EquipmentManager", () => {
         expect(read).toBe(state);
       },
     );
+
+    it("a gate whose contact is gone is unknown, not what the contact last said", () => {
+      const eq = manager.create({
+        name: "Gate",
+        type: "gate",
+        zoneId: zoneManager.create({ name: "Garden" }).id,
+      });
+      const contacts = ["true", "false"].map((value, i) =>
+        seedDevice(db, {
+          name: `contact ${i}`,
+          dataKeys: [{ key: "contact", category: "contact_door", value }],
+        }),
+      );
+      contacts.forEach(({ dataIds }, i) => manager.addDataBinding(eq.id, dataIds[0]!, `c${i}`));
+      const state = () =>
+        manager.getDataBindingsWithValues(eq.id).find((b) => b.category === "gate_state")?.value;
+      const gone = (deviceId: string) =>
+        db.prepare("UPDATE devices SET missing_since = datetime('now') WHERE id = ?").run(deviceId);
+      expect(state()).toBe("open");
+      gone(contacts[1]!.deviceId);
+      expect(state()).toBe("closed");
+      gone(contacts[0]!.deviceId);
+      expect(state()).toBe("unknown");
+    });
 
     it("resolves null to true on a boolean binding (gate momentary command, spec 150)", async () => {
       // GateControl's single button sends null ("just trigger it"). On enum

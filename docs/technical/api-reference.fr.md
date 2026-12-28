@@ -132,15 +132,17 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 
 ## Devices
 
-| Method   | Path                             | Description                                                                                 |
-| -------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/devices`                | Liste tous les devices avec leurs données et ordres courants.                               |
-| `GET`    | `/api/v1/devices/:id`            | Récupère un device avec données et ordres.                                                  |
-| `PUT`    | `/api/v1/devices/:id`            | Met à jour un device. Body : `{ name?, zoneId? }`.                                          |
-| `DELETE` | `/api/v1/devices/:id`            | Supprime un device. Retourne 204.                                                           |
-| `GET`    | `/api/v1/devices/suggest`        | Suggère les devices compatibles avec un type d'équipement. Query : `?type=<equipmentType>`. |
-| `GET`    | `/api/v1/devices/battery-alerts` | Alertes de batterie faible actives (spec 143). Liste de `BatteryAlert`.                     |
-| `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                         |
+| Method   | Path                             | Description                                                                                                                                                                                                                                                                                               |
+| -------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/devices`                | Liste tous les devices avec leurs données et ordres courants.                                                                                                                                                                                                                                             |
+| `GET`    | `/api/v1/devices/:id`            | Récupère un device avec données et ordres.                                                                                                                                                                                                                                                                |
+| `PUT`    | `/api/v1/devices/:id`            | Met à jour un device. Body : `{ name?, zoneId?, measuresOnly?, removeOrderBindings? }`. `measuresOnly: true` (spec 263) empêche de lier ses commandes. Si certaines sont liées, répond 409 avec `equipments: [{ id, name }]` sans rien écrire, sauf si `removeOrderBindings: true` confirme leur retrait. |
+| `DELETE` | `/api/v1/devices/:id`            | Supprime un device. Retourne 204.                                                                                                                                                                                                                                                                         |
+| `GET`    | `/api/v1/devices/suggest`        | Suggère les devices compatibles avec un type d'équipement. Query : `?type=<equipmentType>`.                                                                                                                                                                                                               |
+| `GET`    | `/api/v1/devices/battery-alerts` | Alertes de batterie faible actives (spec 143). Liste de `BatteryAlert`.                                                                                                                                                                                                                                   |
+| `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                                                                                                                                                                                                                                       |
+
+Un device que son intégration n'annonce plus est gardé, `offline`, tant qu'un équipement s'en sert : il porte alors `missingSince` (ISO 8601). Une donnée ou un ordre que le device n'annonce plus depuis un jour porte `missing: true` (spec 265).
 
 ---
 
@@ -150,11 +152,28 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 | -------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/v1/equipments`                   | Liste tous les équipements avec leurs liaisons et données courantes. Paramètre optionnel `?type=<EquipmentType>` pour filtrer sur un seul type (ex. `energy_meter`). Une valeur inconnue renvoie une liste vide.                                                                                                                                    |
 | `GET`    | `/api/v1/equipments/:id`               | Récupère un équipement avec liaisons et données courantes.                                                                                                                                                                                                                                                                                          |
-| `POST`   | `/api/v1/equipments`                   | Crée un équipement. Body : `{ name, type, zoneId, icon?, description?, deviceIds?, invertDirection? }`. Si `deviceIds` est fourni, des liaisons automatiques sont créées.                                                                                                                                                                           |
+| `POST`   | `/api/v1/equipments`                   | Crée un équipement. Body : `{ name, type, zoneId, icon?, description?, deviceIds?, channels?, invertDirection? }`. Avec `deviceIds`, les appareils sont liés dans la même transaction. Voir [Appareils d'un équipement](#equipment-devices).                                                                                                        |
 | `PUT`    | `/api/v1/equipments/:id`               | Met à jour un équipement. Body : `{ name?, type?, zoneId?, icon?, description?, enabled? }`.                                                                                                                                                                                                                                                        |
+| `PUT`    | `/api/v1/equipments/:id/devices`       | Donne d'autres appareils à un équipement (administrateur). Body : `{ deviceIds, channels?, invertDirection? }`. Renvoie l'équipement. Voir [Appareils d'un équipement](#equipment-devices).                                                                                                                                                         |
 | `DELETE` | `/api/v1/equipments/:id`               | Supprime un équipement. Retourne 204.                                                                                                                                                                                                                                                                                                               |
 | `POST`   | `/api/v1/equipments/:id/orders/:alias` | Exécute un ordre d'équipement. Body : `{ value }`. Sauf pour un ordre typé `json`, `value` est une chaîne, un nombre, un booléen ou vide, ou, sur un ordre on/off (booléen ou enum), le composite minuté `{ <clé de l'ordre>: <valeur>, on_time?, off_wait_time? }` (en secondes) ; toute autre forme répond 400 et rien n'est envoyé à l'appareil. |
 | `POST`   | `/api/v1/equipments/:id/intent`        | Dit ce que vous voulez, le cœur choisit les ordres. Body : `{ intent, value? }`. Voir [Intentions](#intentions-spec-239).                                                                                                                                                                                                                           |
+
+### Appareils d'un équipement (spec 267) { #equipment-devices }
+
+`POST /api/v1/equipments` avec `deviceIds` et `PUT /api/v1/equipments/:id/devices` lient un équipement comme le formulaire de création, en une seule transaction : une erreur ne change rien. La réponse donne les liaisons créées. Lisez-y les alias : une lampe a `state`, quel que soit le nom donné par son module.
+
+`channels` indique la voie voulue d'un appareil qui en a plusieurs : `{ "<deviceId>": "power2" }`. Une voie que l'appareil n'a pas répond 400, et l'erreur donne celles qu'il a. Un type qui ne prend pas de voie (un radiateur, une vanne, un capteur) répond aussi 400. Sans voie indiquée, Sowel prend la première qui est libre, ou la première si aucune ne l'est :
+
+- Une voie est libre tant qu'une de ses commandes l'est. Sur un variateur à deux voies, une lampe qui ne fait qu'allumer la voie 1 laisse sa luminosité libre : une lampe variable créée ensuite reçoit encore la voie 1. Indiquez la voie, ou lisez-la dans la réponse.
+- Une pompe à chaleur de piscine écoute le relais de la pompe de filtration : celui qu'une `pool_pump` commande, ou le premier.
+
+- **Les réglages ne sont pas liés** (`power_on_behavior`, `child_lock`). Ajoutez-en un avec `POST /api/v1/equipments/:id/order-bindings` si vous en avez besoin.
+- **Sans `channels`**, ce que le formulaire ne sait pas utiliser est lié aussi, sous sa propre clé : une pince à côté d'un relais, un module sans catégories, les ordres et les mesures de la prise derrière un radiateur ou une vanne. Un portail sur un module de volet reçoit son ordre d'ouverture et de fermeture sous `command`. Avant la 1.109, ce pouvait être la position : un nombre envoyé à `command` ne la règle plus, envoyez-le à l'ordre qui porte la position (`position`, `shutter_position`). Un module à deux moteurs ne donne pas de `command`, car rien ne dit lequel est le portail : utilisez l'ordre du moteur. Avec `channels`, même vide, vous obtenez exactement ce que donne le formulaire.
+- `POST` ignore un appareil inconnu. `PUT` répond alors 404, 400 quand les appareils n'offrent rien d'utilisable à cet équipement, et 409 sur un équipement d'un Solite.
+- `PUT` remplace toutes les liaisons : les alias personnalisés et les choix d'historique sont perdus.
+
+Avant la 1.109, `POST` liait chaque point de chaque appareil sous la clé de l'appareil, y compris les réglages et toutes les voies. Les bornes, véhicules, machines, lecteurs multimédias et radiateurs à fil pilote avaient déjà les noms de leur contrat. Les équipements créés ainsi gardent leurs liaisons.
 
 ### Intentions (spec 239)
 
@@ -215,7 +234,7 @@ Un ordre qui a échoué parce que son intégration était coupée repart si elle
 
 400 si le corps est mal formé (intention inconnue, `value` qui n'est ni un nombre ni un texte), 404 si l'équipement est inconnu.
 
-**Allumer et éteindre** envoient toujours la valeur explicite, jamais `TOGGLE` : `toggle` envoie l'inverse de l'état connu, un état inconnu comptant comme éteint. Une lumière à plusieurs canaux est commandée comme une seule lumière.
+**Allumer et éteindre** envoient toujours la valeur explicite, jamais `TOGGLE` : `toggle` envoie l'inverse de l'état connu, un état inconnu comptant comme éteint. Une lumière à plusieurs canaux est commandée comme une seule lumière, allumée dès que l'un d'eux l'est ; un canal dont le device est hors ligne ne compte pas, sauf s'ils le sont tous (spec 266).
 
 **Un portail** mû par une seule impulsion ne la reçoit que si son état connu dit qu'elle le fait aller dans le sens demandé : il lui faut donc un capteur d'état. Après une impulsion de n'importe quelle source (tuile, recette, ordre), une autre par une intention attend 60 s. Le verrou commence avec l'ordre, tient si l'envoi échoue et survit à un redémarrage. Un portail dont la commande a ses propres valeurs d'ouverture et de fermeture les reçoit directement.
 
@@ -264,7 +283,7 @@ Les règles à connaître avant d'appeler :
 
 `PUT /api/v1/equipments/:id` accepte `cameraNotify` (spec 251, migration `056`) : `{ kinds?, throttleMs? }` pour prévenir chaque appareil abonné de ce que détecte une caméra, ou `null` pour arrêter. `kinds` se prend parmi `person`, `animal`, `vehicle`, `movement`, `throttleMs` (0 à 24 h) compte à part pour chaque type ; un champ absent prend sa valeur par défaut, tous les types que la caméra signale et cinq minutes. Refusé en `400` sur un autre type, sur une caméra qui ne signale aucune détection, ou aucun de ces types. `GET` le renvoie quand il est posé, et `cameraDetection` sur une caméra qui sait détecter : ses `kinds` et sa dernière détection `last` (`{ value, at }` ou `null`).
 
-`PUT /api/v1/equipments/:id` accepte `trackOrderOutcome` (`true` / `false`, ou `null` pour le défaut du type : actif sur `gate` et `door`, inactif sur `shutter`, `awning` et `window` ; spec 188 O10, migration `038`). Il accepte `type`. Le serveur vérifie seulement que le type existe ; le formulaire d'édition ne propose un changement qu'entre `shutter`, `awning`, `door` et `window` (specs 190 et 257), dont les liaisons restent valides. Les données agrégées de zone portent `doorsOpen` / `doorsTotal` pour les équipements `door` (spec 190) et `windowsOpen` / `windowsTotal` pour les équipements `window` (spec 257).
+`PUT /api/v1/equipments/:id` accepte `trackOrderOutcome` (`true` / `false`, ou `null` pour le défaut du type : actif sur `gate` et `door`, inactif sur `shutter`, `awning` et `window` ; spec 188 O10, migration `038`). Il accepte `type`. Le serveur vérifie que le type existe, et refuse ce que la création refuse (spec 267) : 409 pour un second compteur principal ou de production, 400 ou 409 pour une batterie domestique sans puissance ou sur un compteur déjà utilisé. Le formulaire d'édition ne propose un changement qu'entre `shutter`, `awning`, `door` et `window` (specs 190 et 257), dont les liaisons restent valides. Les données agrégées de zone portent `doorsOpen` / `doorsTotal` pour les équipements `door` (spec 190) et `windowsOpen` / `windowsTotal` pour les équipements `window` (spec 257).
 
 `PUT /api/v1/equipments/:id` accepte `timedCommand` et le valide contre les liaisons de l'équipement : une configuration qui nomme un ordre absent est refusée là où elle est écrite, pas là où elle serait déclenchée.
 
@@ -285,10 +304,10 @@ PUT /api/v1/equipments/eq-gate
 
 ### Order Bindings
 
-| Method   | Path                                               | Description                                                |
-| -------- | -------------------------------------------------- | ---------------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Ajoute un OrderBinding. Body : `{ deviceOrderId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Supprime un OrderBinding. Retourne 204.                    |
+| Method   | Path                                               | Description                                                                                                   |
+| -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Ajoute un OrderBinding. Body : `{ deviceOrderId, alias }`. 409 si le device est en mesures seules (spec 263). |
+| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Supprime un OrderBinding. Retourne 204.                                                                       |
 
 ---
 
@@ -305,6 +324,25 @@ L'adresse ne quitte jamais le serveur, quel que soit le rôle : chez certains fa
 | `GET`   | `/api/v1/equipments/:id/camera/stream/segment?u=<ref>` | Segment ou sous-manifeste. `u` est la référence opaque écrite dans le manifeste : 400 pour toute autre valeur, ou pour une référence d'avant un redémarrage de Sowel. 403 si elle ne mène pas à la même origine que `camera_stream_url`.                                                                  |
 
 `404` si l'équipement n'existe pas ou si la donnée n'y est pas liée, `400` si ce n'est pas une caméra, `409` si elle est hors ligne ou n'a pas encore d'adresse, `502` si l'image n'a pas pu être récupérée.
+
+### Les liaisons sans rien derrière (spec 265)
+
+Une entrée de `dataBindings[]` ou de `orderBindings[]` porte `missing` quand ce à quoi elle est liée n'est plus annoncé :
+
+- `"device"` : l'intégration n'annonce plus le device. Il est `offline`, et un ordre vers lui échoue avec `Device "…" is no longer announced by its integration`. Il lève l'alarme d'un device hors ligne, et n'est jamais renvoyé à son retour.
+- `"key"` : le device n'annonce plus cette valeur ou cet ordre depuis un jour, et la valeur n'est pas arrivée depuis. La liaison marche comme avant : une valeur qui arrive est prise, un ordre est envoyé.
+
+Le champ est absent le reste du temps.
+
+### Une lampe sur plusieurs modules (spec 266)
+
+`POST /equipments/:id/orders/:alias` pilote la seule liaison qu'il nomme. Pour commander en entier une lampe liée à plusieurs modules, envoyez une intention (`turn_on`, `turn_off`, `toggle`) ou un ordre de zone, ou un ordre par liaison de catégorie `toggle_power`, comme le fait l'interface.
+
+Une entrée de l'`orderBindings[]` d'une lampe porte `ofPlug: true` quand c'est le relais d'une prise qui mesure la lampe : un device qui mesure sans varier ni changer de couleur, à côté d'un autre qui varie ou change de couleur, ou d'un relais qui ne mesure rien. L'interface et les helpers de recettes ne la comptent pas comme un module. Quand c'est le premier ordre `toggle_power` de la lampe, ils envoient cet ordre seul, comme pour une lampe à un device. Les ordres de zone et les intentions la pilotent dans tous les cas. Le champ est absent le reste du temps.
+
+Une entrée de `dataBindings[]` de catégorie `on_off_state` porte `ofMeter: true`, et vient après les autres, quand son device est en mesures seules (spec 263) et qu'un autre device commande l'équipement et dit s'il est allumé : ce n'est pas l'état de l'équipement. L'alias ne change pas. Pour savoir si un équipement est allumé, prenez la première entrée de cette catégorie, pas celle nommée `state`. Le champ est absent le reste du temps.
+
+`allLightsBrightness` prend sa valeur sur l'échelle du premier variateur de chaque lampe. Les autres variateurs de la lampe reçoivent la même proportion de la leur.
 
 ### Le rôle submeter (`?role=submeter`)
 

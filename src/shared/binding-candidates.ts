@@ -129,10 +129,38 @@ const HOME_BATTERY_DATA: ReadonlySet<string> = new Set([
 const ONOFF_TOKENS = new Set(["ON", "OFF", "TOGGLE"]);
 const OPEN_CLOSE_STOP_TOKENS = new Set(["OPEN", "CLOSE", "CLOSED", "STOP"]);
 
-function isOnOffEnum(order: CandidateOrder): boolean {
-  if (order.type !== "enum") return false;
-  if (!order.enumValues || order.enumValues.length === 0) return false;
-  return order.enumValues.every((v) => typeof v === "string" && ONOFF_TOKENS.has(v.toUpperCase()));
+function isOnOffEnum(point: Pick<CandidateOrder, "enumValues"> & { type?: DataType }): boolean {
+  if (point.type !== "enum") return false;
+  if (!point.enumValues || point.enumValues.length === 0) return false;
+  return point.enumValues.every((v) => typeof v === "string" && ONOFF_TOKENS.has(v.toUpperCase()));
+}
+
+/** Types whose channel is one on/off command, and its id the key of that command. */
+const ON_OFF_CHANNEL_TYPES: ReadonlySet<string> = new Set<EquipmentType>([
+  "light_onoff",
+  "light_dimmable",
+  "light_color",
+  "switch",
+  "water_heater",
+  "pool_pump",
+]);
+
+/**
+ * Spec 267 — the state of a relay whose plugin gives it no category (ESPHome):
+ * a yes/no reading with the very key of the on/off command. A gate is not
+ * concerned, its state is worked out from its contacts.
+ */
+export function isUncategorisedOnOff(
+  data: CandidateData,
+  equipmentType: string,
+  channelId: string,
+): boolean {
+  return (
+    ON_OFF_CHANNEL_TYPES.has(equipmentType) &&
+    data.key === channelId &&
+    data.category === "generic" &&
+    (data.type === "boolean" || isOnOffEnum(data))
+  );
 }
 
 /**
@@ -197,6 +225,24 @@ function isGateTriggerOrder(order: CandidateOrder): boolean {
 }
 
 /**
+ * Whether the command of a gate writes a setting of its module and moves
+ * nothing (spec 267): `command` is not an order that can, and another order of
+ * the same module, bound to this gate, is one. Such gates were created by the
+ * API before 1.109. A gate whose only order is an unusual one is not concerned:
+ * nothing says that it does not work.
+ */
+export function gateCommandIsSetting(
+  orders: readonly (CandidateOrder & { alias: string; deviceId: string })[],
+): boolean {
+  return orders.some(
+    (command) =>
+      command.alias === "command" &&
+      !isGateTriggerOrder(command) &&
+      orders.some((o) => o.deviceId === command.deviceId && isGateTriggerOrder(o)),
+  );
+}
+
+/**
  * Gate state feedback rows worth attaching to a gate candidate: LoRa reed
  * switches (key `RS*`, deriveGateState strategy 1) and contact sensors
  * (category contact_door/contact_window, strategy 2).
@@ -208,6 +254,20 @@ function gateFeedbackKeys(deviceData: readonly CandidateData[]): string[] {
         d.key.startsWith("RS") || d.category === "contact_door" || d.category === "contact_window",
     )
     .map((d) => d.key);
+}
+
+/**
+ * The on/off command a brightness goes with, by its name: `state_l2` for
+ * `brightness_l2`, `luce_a` for `luce_a_brightness` (the longest name wins).
+ * Undefined when nothing says so: a lone `brightness` beside two channels.
+ */
+export function onOffOfBrightness(key: string, onOffKeys: readonly string[]): string | undefined {
+  const without = (word: string, k: string) => k.replace(word, "").replace(/^_|_$/g, "");
+  const twins = onOffKeys.filter(
+    (k) => k.includes("state") && without("state", k) === without("brightness", key),
+  );
+  if (twins.length === 1) return twins[0];
+  return onOffKeys.filter((k) => key.startsWith(`${k}_`)).sort((a, b) => b.length - a.length)[0];
 }
 
 /**
@@ -377,7 +437,10 @@ export function computeBindingCandidates(
       // and the Zigbee boolean toggle_power shape — same isOnOffOrder rule as
       // switch/light_onoff (a boolean-state dimmable bulb previously yielded
       // zero candidates here).
+      // Spec 267 — with several channels, a brightness goes to the one of its
+      // name only; one that belongs to nobody stays with all of them.
       const candidates: BindingCandidate[] = [];
+      const onOffKeys = deviceOrders.filter(isOnOffOrder).map((o) => o.key);
       const brightnessOrders = deviceOrders.filter((o) => o.key.includes("brightness"));
       const colorTempOrders = deviceOrders.filter(
         (o) => o.key.includes("color_temp") || o.key.includes("color_temperature"),
@@ -392,6 +455,8 @@ export function computeBindingCandidates(
         const matchingData = deviceData.find((d) => d.key === o.key);
         if (matchingData) dataKeys.push(matchingData.key);
         for (const b of brightnessOrders) {
+          const owner = onOffKeys.length > 1 ? onOffOfBrightness(b.key, onOffKeys) : undefined;
+          if (owner !== undefined && owner !== o.key) continue;
           orderKeys.push(b.key);
           const bd = deviceData.find((d) => d.key === b.key);
           if (bd) dataKeys.push(bd.key);
@@ -641,6 +706,71 @@ function singlePanelCandidate(
   });
   if (!dataKeys.some((d) => d.category === "power")) return [];
   return [{ id: "panel", label: "Panel", dataKeys: dataKeys.map((d) => d.key), orderKeys: [] }];
+}
+
+/** What a device offers to bind, with the owner's choice (spec 263). */
+export interface BindableDevice<
+  D extends CandidateData = CandidateData,
+  O extends CandidateOrder = CandidateOrder,
+> {
+  data: readonly D[];
+  orders?: readonly O[];
+  measuresOnly?: boolean;
+}
+
+/** The commands that may be bound: none on a device in measures only (spec 263). */
+export function usableOrders<O extends CandidateOrder>(
+  device: BindableDevice<CandidateData, O>,
+): readonly O[] {
+  return device.measuresOnly ? [] : (device.orders ?? []);
+}
+
+/**
+ * The candidates of a device, with the owner's choice (spec 263). In measures
+ * only it counts as a device without commands. A candidate that is recognised
+ * by a command but claims none (the filtration state of a pool heat pump) stays.
+ */
+export function bindingCandidatesOf(
+  equipmentType: EquipmentType,
+  device: BindableDevice,
+): BindingCandidate[] {
+  const all = computeBindingCandidates(equipmentType, device.data, device.orders ?? []);
+  // A panel is told from a plug by having no command: hiding them would turn every plug into one.
+  if (!device.measuresOnly || equipmentType === "solar_panel") return all;
+  const own = computeBindingCandidates(equipmentType, device.data, []);
+  const ids = new Set(own.map((c) => c.id));
+  return [...own, ...all.filter((c) => c.orderKeys.length === 0 && !ids.has(c.id))];
+}
+
+/**
+ * Keep only the candidates still free, given the keys already bound on the
+ * device by other equipments.
+ *
+ * - Order-based candidates are dropped once all their order keys are taken
+ *   (e.g. a relay already used by another equipment).
+ * - Pure-data candidates (e.g. a PV inverter channel) are dropped once their
+ *   channel-specific data keys are all taken. Keys present in EVERY candidate
+ *   are "shared" (e.g. a solar inverter's `inverter_temp`, bound by both
+ *   panels) and are excluded from that test, so the second panel still shows.
+ */
+export function freeCandidates(
+  all: BindingCandidate[],
+  boundOrders?: Set<string>,
+  boundData?: Set<string>,
+): BindingCandidate[] {
+  const sharedKeys =
+    all.length > 1 ? all[0].dataKeys.filter((k) => all.every((c) => c.dataKeys.includes(k))) : [];
+  return all.filter((c) => {
+    const orderFree =
+      c.orderKeys.length === 0 || !boundOrders || c.orderKeys.some((k) => !boundOrders.has(k));
+    const ownKeys = c.dataKeys.filter((k) => !sharedKeys.includes(k));
+    const dataFree =
+      c.orderKeys.length > 0 ||
+      !boundData ||
+      ownKeys.length === 0 ||
+      ownKeys.some((k) => !boundData.has(k));
+    return orderFree && dataFree;
+  });
 }
 
 /**

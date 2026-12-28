@@ -11,10 +11,13 @@
 export {
   CANDIDATE_BASED_TYPES,
   THERMOSTAT_STATE_ALIAS,
+  bindingCandidatesOf,
   computeBindingCandidates,
+  gateCommandIsSetting,
   hasFreeCandidates,
   inferBindingCategory,
   isDoorEndStateData,
+  usableOrders,
   type BindingCandidate,
   type CandidateData,
   type CandidateOrder,

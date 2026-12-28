@@ -193,7 +193,7 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
     `${BASE}/instances`,
     { ...options, schema: { body: installSchema } },
     async (request, reply) => {
-      const { instance } = await serviceManager.install(request.body);
+      const { instance } = await serviceManager.install(request.body, request.auth?.userId);
       audit(request, "install", instance.id, {
         service: instance.serviceId,
         name: instance.name,
@@ -207,7 +207,11 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
     `${BASE}/instances/:id`,
     { ...options, schema: { body: reconfigureSchema } },
     async (request, reply) => {
-      const { instance } = await serviceManager.reconfigure(request.params.id, request.body);
+      const { instance } = await serviceManager.reconfigure(
+        request.params.id,
+        request.body,
+        request.auth?.userId,
+      );
       // Which inputs, not their values: a source may carry a password.
       audit(request, "reconfigure", instance.id, {
         name: instance.name,
@@ -233,13 +237,13 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
   );
 
   const actions = {
-    start: (id: string) => serviceManager.startInstance(id),
+    start: (id: string, userId?: string) => serviceManager.startInstance(id, userId),
     stop: (id: string) => serviceManager.stopInstance(id),
-    restart: (id: string) => serviceManager.restartInstance(id),
+    restart: (id: string, userId?: string) => serviceManager.restartInstance(id, userId),
   };
   for (const [action, run] of Object.entries(actions)) {
     app.post<Id>(`${BASE}/instances/:id/${action}`, options, async (request) => {
-      const instance = await run(request.params.id);
+      const instance = await run(request.params.id, request.auth?.userId);
       audit(request, action, instance.id, { name: instance.name });
       return instance;
     });
@@ -250,7 +254,11 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
     { ...options, schema: { body: recreateSchema } },
     async (request, reply) => {
       const newData = request.body?.newData === true;
-      const { instance } = await serviceManager.recreate(request.params.id, { newData });
+      const { instance } = await serviceManager.recreate(
+        request.params.id,
+        { newData },
+        request.auth?.userId,
+      );
       audit(request, "recreate", instance.id, { name: instance.name, newData });
       return reply.code(202).send(instance);
     },
@@ -260,7 +268,11 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
     `${BASE}/instances/:id/update`,
     { ...options, schema: { body: updateSchema } },
     async (request, reply) => {
-      const { instance } = await serviceManager.update(request.params.id, request.body ?? {});
+      const { instance } = await serviceManager.update(
+        request.params.id,
+        request.body ?? {},
+        request.auth?.userId,
+      );
       audit(request, "update", instance.id, {
         name: instance.name,
         from: instance.version,
@@ -311,6 +323,8 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
         entry,
         (request.body.inputs ?? {}) as Record<string, unknown>,
         request.body.external ?? {},
+        // The address the admin reached Sowel by; the Host header is theirs, not a secret.
+        request.headers.host ? `${request.protocol}://${request.headers.host}` : undefined,
       );
     },
   );

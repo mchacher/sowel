@@ -32,6 +32,16 @@ describe("thermostatPowerStateBinding", () => {
     expect(thermostatPowerStateBinding(bindings)).toBeUndefined();
   });
 
+  it("does not read a plug in measures only that is named state (spec 266)", () => {
+    const own = { ...binding("state_2", false), category: "on_off_state" } as DataBindingWithValue;
+    const plug = {
+      ...binding("state", true),
+      category: "on_off_state",
+      ofMeter: true,
+    } as DataBindingWithValue;
+    expect(thermostatPowerStateBinding([own, plug])).toBe(own);
+  });
+
   it("returns undefined when nothing reports a state", () => {
     expect(thermostatPowerStateBinding([binding("temperature", 21)])).toBeUndefined();
   });

@@ -13,6 +13,7 @@ import type {
 } from "../shared/types.js";
 import { ROOT_ZONE_ID } from "../shared/constants.js";
 import { doorState, isDoorOpenForCount } from "../shared/door-state.js";
+import { stateReading } from "../shared/own-on-off.js";
 import { isSubmeterEquipment } from "../equipments/metering.js";
 import {
   LIVE_POWER_ALIASES,
@@ -656,7 +657,9 @@ export class ZoneAggregator {
         continue;
       }
 
-      const bindings = withDetails.dataBindings;
+      // Spec 265 — a device that is gone says nothing: a motion it last reported
+      // would otherwise hold the zone for good.
+      const bindings = withDetails.dataBindings.filter((b) => b.missing !== "device");
       this.accumulateEquipmentPower(acc, equipment.type, withDetails.status, bindings);
       if (equipment.type === "water_valve") {
         this.accumulateWaterValve(acc, bindings);
@@ -787,11 +790,11 @@ export class ZoneAggregator {
 
   /**
    * Accumulate a water_valve equipment: count total/open and sum flow.
-   * Uses alias-based lookup: `state` is the valve's own on/off.
+   * Uses alias-based lookup: `state` is the valve's own on/off, its meter's aside.
    */
   private accumulateWaterValve(acc: Accumulator, bindings: DataBindingWithValue[]): void {
     acc.waterValvesTotal += 1;
-    const stateBinding = bindings.find((b) => b.alias === "state");
+    const stateBinding = stateReading(bindings);
     if (stateBinding && isBooleanActive(stateBinding.value)) {
       acc.waterValvesOpen += 1;
       const flowBinding = bindings.find((b) => b.alias === "flow");
@@ -881,7 +884,7 @@ export class ZoneAggregator {
           break;
 
         case "on_off_state":
-          if (ZoneAggregator.LIGHT_EQUIPMENT_TYPES.has(equipmentType)) {
+          if (ZoneAggregator.LIGHT_EQUIPMENT_TYPES.has(equipmentType) && !binding.ofMeter) {
             hasLightState = true;
             if (isBooleanActive(value)) lightOn = true;
           }

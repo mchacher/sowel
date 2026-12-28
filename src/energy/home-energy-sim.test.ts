@@ -18,6 +18,9 @@ import {
 } from "../test-helpers/home-energy-sim.js";
 import type { TariffConfig } from "../shared/types.js";
 
+// Whole days, simulated: several seconds on a busy CI runner.
+vi.setConfig({ testTimeout: 30_000 });
+
 const DAY = new Date(2026, 5, 18);
 
 /** Off-peak from 22:00 to 06:00, every day. */

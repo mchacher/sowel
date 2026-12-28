@@ -1,5 +1,9 @@
 import type { DataCategory, DeviceData, DeviceOrder, EquipmentType } from "../../types";
-import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
+import {
+  CANDIDATE_BASED_TYPES,
+  bindingCandidatesOf,
+  usableOrders,
+} from "../../lib/binding-candidates";
 import { homeBatteryPowerDevice, isHomeBatteryDevice } from "../../lib/home-battery-contract";
 import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
@@ -15,7 +19,11 @@ import { isCycleMachine } from "../../lib/cycle-machine-contract";
 export interface Described {
   data: DeviceData[];
   orders?: DeviceOrder[];
+  measuresOnly?: boolean;
 }
+
+/** The types recognised by a reading, but pointless without a command (spec 263). */
+const COMMAND_TYPES: ReadonlySet<EquipmentType> = new Set(["heater", "water_valve", "thermostat"]);
 
 /** Maps EquipmentType to required data keys for filtering (when category alone is too broad). */
 const EQUIPMENT_TYPE_DATA_KEYS: Partial<Record<EquipmentType, string[]>> = {
@@ -52,12 +60,12 @@ export function looksLikeWaterValve(device: Pick<Described, "data">): boolean {
 
 /** Can this device make an equipment of this type? */
 export function isCompatibleDevice(type: EquipmentType, device: Described): boolean {
-  const { data, orders = [] } = device;
+  const { data } = device;
+  const orders = usableOrders(device);
   // Spec 258: a level alone is no battery: it goes with a meter, in the form.
   if (type === "home_battery" && !homeBatteryPowerDevice([device])) return false;
-  if (CANDIDATE_BASED_TYPES.has(type)) {
-    return computeBindingCandidates(type, data, orders).length > 0;
-  }
+  if (CANDIDATE_BASED_TYPES.has(type)) return bindingCandidatesOf(type, device).length > 0;
+  if (device.measuresOnly && COMMAND_TYPES.has(type)) return false;
   if (type === "thermostat") return isThermostatDevice(data, orders);
   // Spec 182 — a charger is identified by its contract categories; spec 193 —
   // or it is an energy meter, for a charger that reports nothing itself.
@@ -81,6 +89,7 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   // Spec 264 — a dryer that reports nothing but its on/off, not a relay.
   return (
     isCycleMachine(type) &&
+    // eslint-disable-next-line no-restricted-syntax -- what a device has, no point is picked
     data.some((d) => d.category === "on_off_state") &&
     bindsOnOffOf(type, device, [device])
   );
@@ -125,7 +134,10 @@ const GUESSES: [
 export function suggestedTypes(device: Described): EquipmentType[] {
   const has = (...categories: DataCategory[]) =>
     device.data.some((d) => categories.includes(d.category));
-  const guessed = GUESSES.flatMap(([types, is]) => (is(device, has) ? types : []));
+  const guessed = GUESSES.flatMap(([types, is]) => (is(device, has) ? types : [])).filter(
+    // A guess reads the readings: a plug in measures only is no plug to switch (spec 263).
+    (type) => !device.measuresOnly || isCompatibleDevice(type, device),
+  );
   const rest = (Object.keys(TYPE_LABELS) as EquipmentType[]).filter(
     (type) => !guessed.includes(type) && isCompatibleDevice(type, device),
   );

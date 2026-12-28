@@ -29,7 +29,7 @@ Cliquez sur **Suivant : Sélectionner les devices** pour voir la liste des devic
 - Sélectionnez un ou plusieurs devices
 - Cliquez sur **Créer**
 
-**C'est tout.** Sowel crée automatiquement toutes les liaisons de données et de commandes. Chaque valeur que le device expose (température, humidité, batterie...) devient immédiatement disponible sur l'équipement.
+**C'est tout.** Sowel lie les valeurs et les commandes utiles à ce type d'équipement (température, humidité, batterie...), et elles y sont aussitôt disponibles. En cas de problème, aucun équipement n'est créé et le formulaire dit pourquoi.
 
 !!! tip "Vous pouvez ignorer la sélection de device"
 Vous pouvez créer un équipement sans device et en lier un plus tard depuis la page de détail.
@@ -38,7 +38,21 @@ Vous pouvez créer un équipement sans device et en lier un plus tard depuis la 
 
 Un seul équipement peut se lier à **plusieurs devices**. C'est une des fonctionnalités les plus puissantes de Sowel.
 
-**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les variégradue tous les trois.
+**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les fait varier tous les trois.
+
+Une lampe sur plusieurs modules, ou sur plusieurs canaux d'un même module, est une seule lampe partout : sa page, sa ligne, sa tuile, le téléphone, les commandes de zone, les recettes et les assistants.
+
+- Elle est **allumée** dès qu'un module l'est. Un module hors ligne ne compte pas, sauf s'ils le sont tous.
+- Le bouton envoie le même ordre à chaque module. Si l'un ne répond pas, les autres basculent quand même, et Sowel lève pour lui son alarme « ordre non confirmé ».
+- Le curseur montre le niveau du premier variateur. Chacun des autres prend la même proportion de sa propre plage.
+
+Une **prise qui mesure**, liée avec une ampoule, n'est pas un de ses modules, sinon chaque appui couperait l'alimentation d'une ampoule connectée. Une prise est un simple relais qui mesure ; ce qui varie ou change de couleur est toujours un module, même s'il mesure aussi. Quand une lampe n'a que des relais et qu'ils mesurent tous, ce sont tous des modules.
+
+- Quand c'est la prise qui est liée sous `state`, le bouton pilote la prise seule, quel que soit le nombre d'ampoules derrière elle, et la lampe est montrée allumée quand la prise l'est.
+- Quand c'est une ampoule qui est liée sous `state`, le bouton pilote les ampoules et ne touche pas à la prise. Avec deux ampoules, il pilote les deux.
+- L'action « tout éteindre » de la zone coupe la prise et les ampoules dans les deux cas.
+
+Une prise qui **ne mesure rien** compte comme un module, comme une applique sur son propre relais à côté d'un plafonnier à variateur. Si une telle prise ne fait qu'alimenter une ampoule connectée, activez **Mesures seules** sur la page de la prise, ou ne la liez pas. Le bouton commande alors l'ampoule, et la lampe s'affiche allumée ou éteinte comme l'ampoule.
 
 ---
 
@@ -165,7 +179,7 @@ Portail, portail coulissant, ou porte de garage.
 !!! tip "Icône sur l'Accueil"
 Vous pouvez choisir une icône spécifique pour les portails sur l'Accueil : portail standard, portail coulissant, ou porte de garage.
 
-Un portail peut être piloté par n'importe quel relais on/off : un module contact sec Zigbee (par ex. SONOFF MINI-ZBD), un canal de relais LoRa, ou une télécommande Somfy RTS. Le bouton de commande agit en impulsion ; configurez le comportement d'impulsion (inching / auto-off) sur le module lui-même. Associez un capteur d'ouverture (par ex. SONOFF SNZB-04P) au même équipement pour obtenir l'état ouvert/fermé ; sans capteur, l'état s'affiche comme inconnu.
+Un portail peut être piloté par n'importe quel relais on/off : un module contact sec Zigbee (par ex. SONOFF MINI-ZBD), un canal de relais LoRa, ou une télécommande Somfy RTS. Le bouton de commande agit en impulsion ; configurez le comportement d'impulsion (inching / auto-off) sur le module lui-même. Si la page du portail indique **Cette commande ne fait pas bouger le portail**, vérifiez d'abord les modes, les recettes et les boutons qui l'utilisent, car ils le feront bouger une fois réparé. Appuyez ensuite sur **Changer d'appareil** et choisissez de nouveau le même appareil. Si l'un d'eux fait bouger le portail aujourd'hui avec l'ordre `state`, remplacez-le ensuite par `command` : la réparation retire `state`. Associez un capteur d'ouverture (par ex. SONOFF SNZB-04P) au même équipement pour obtenir l'état ouvert/fermé ; sans capteur, l'état s'affiche comme inconnu.
 
 Un administrateur peut activer la **Confirmation avant action** sur la page de l'équipement du portail. Chaque appui qui ferait bouger le portail demande alors d'abord — sur l'Accueil, dans la vue Maison, dans la liste des Équipements et sur la page de l'équipement, avec un curseur à glisser sur un écran tactile et une boîte de dialogue à la souris. **Arrêter** ne demande jamais rien : l'ordre part tout de suite. Voir [Portails qui demandent confirmation](dashboard.md#gate-confirmation).
 
@@ -332,11 +346,14 @@ La page de l'équipement et le panneau de sa [tuile sur l'Accueil](dashboard.md)
 
 Une TV configurée avant cette télécommande garde les commandes qu'elle avait. Ajoutez les données et les ordres manquants depuis sa page pour obtenir les autres.
 
-**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, retirez cette commande et gardez les mesures :
+**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, ouvrez la page de la prise dans **Administration > Appareils** et activez **Mesures seules** : Sowel retire la commande après confirmation, garde les mesures et ne propose plus la commande. Voir [Measures only](devices.md#measures-only) (en anglais).
+
+Pour retirer la commande de cette TV seulement, faites-le à la main. Sowel la proposera de nouveau dans **Liaisons** :
 
 1. Ouvrez la page de la TV et dépliez **Liaisons**.
 2. Sous **Commandes**, trouvez la ligne qui nomme la prise et cliquez sur l'icône de déliaison, à son extrémité. Elle apparaît quand la souris est sur la ligne. Les mesures de la prise, sous **Données**, restent liées.
-3. Sur une TV créée avant Sowel 1.109.0, la prise peut avoir pris l'alias `state`, et la commande de la TV est là sous le nom `state_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
+
+Dans les deux cas, sur une TV créée avant Sowel 1.109.0, la prise peut avoir pris l'alias `state`, et la commande de la TV est là sous le nom `state_2`. Retirez aussi cette dernière, sous **Commandes**, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
 
 ---
 
@@ -370,7 +387,7 @@ Utilisez une recette de surveillance d'état sur l'état de marche, avec la vale
 
 Vanne d'arrosage connectée pour le jardin. Conçue pour des devices comme la SONOFF SWV qui exposent `state`, `flow`, et les propriétés `irrigation_*`.
 
-- **Contrôles :** Bascule Marche / Arrêt, action minutée "Arroser pendant X min" qui ouvre la vanne et laisse le firmware du device la refermer automatiquement après la durée configurée
+- **Contrôles :** Bascule Marche / Arrêt, sur une vanne Zigbee, action minutée "Arroser X min" qui ouvre la vanne et laisse le firmware du device la refermer automatiquement après la durée configurée
 - **Métriques live affichées si liées :** débit (m³/h), batterie, statut device (normal / manque d'eau / fuite)
 - **Alias standards :** `state`, `flow`, `battery`, `status`, `duration`, `cycles`, `interval`, `capacity`, `autoCloseOnShortage`, seul `state` est requis, l'UI s'adapte à ce qui est lié
 - **Agrégation de zone :** compte les vannes ouvertes/totales et somme le débit live sur l'arbre des zones
@@ -469,15 +486,27 @@ que Solite est injoignable un ordre échoue tout de suite avec **Solite injoigna
 Sowel (choix d'historique, confirmation, profil énergie) restent pour l'instant à leurs valeurs
 par défaut.
 
-### Changer le device
+### Changer d'appareil
 
-Depuis la page de détail, cliquez sur **Changer de device** pour relier l'équipement à un ou plusieurs devices différents. Sowel supprime toutes les liaisons existantes et les recrée automatiquement à partir des nouveaux devices.
+Depuis la page de détail, cliquez sur **Changer d'appareil** pour relier l'équipement à un ou plusieurs devices différents. Sowel remplace toutes ses liaisons par celles des nouveaux devices. En cas d'échec, ou si les nouveaux devices n'offrent rien d'utilisable à cet équipement, rien ne change et Sowel dit pourquoi.
+
+Sur un device à plusieurs voies, choisissez celle que vous voulez. Sinon, Sowel prend la première qui a encore une commande libre. Sur un variateur à deux voies, choisissez-la toujours : une lampe qui ne fait qu'allumer la voie 1 laisse sa luminosité libre, et Sowel peut reprendre la voie 1.
 
 !!! warning
 Les liaisons sont reconstruites de zéro : les alias personnalisés et les
 réglages d'historisation par liaison sont perdus. Pour récupérer de
 nouvelles valeurs sans les perdre, utilisez **Ajouter les liaisons
 manquantes** ci-dessous.
+
+### Quand un device est renommé ou disparaît { #device-gone }
+
+**Renommé dans Zigbee2MQTT**, un device garde ses équipements, son historique et sa place dans les recettes. Il prend aussi son nouveau nom dans Sowel, sauf si vous lui en aviez donné un ici.
+
+**Désactivé, retiré ou absent de la liste** de son intégration, un device dont un équipement se sert n'est pas supprimé. Il est montré hors ligne, et son équipement aussi. À son retour, tout est comme vous l'aviez laissé. S'il a disparu pour de bon, utilisez **Changer d'appareil** sur son équipement, ou supprimez le device depuis sa page. Un device dont aucun équipement ne se sert est supprimé aussitôt.
+
+**Remplacé par un autre appareil Zigbee du même genre**, retirez l'ancien de Zigbee2MQTT, puis donnez le même nom au nouveau, avant de vous en servir dans Sowel : il reprend les équipements de l'ancien. Si l'ancien est encore dans la liste sous un autre nom, il garde les équipements, et vous devez les lier à nouveau à la main.
+
+Après une mise à jour, un device peut cesser de fournir une valeur ou une commande. Dans la section **Liaisons**, la liaison porte au bout d'un jour « N'est plus annoncé par l'appareil », et le compte à côté du titre dit combien sont sans source. Retirez la liaison, ou ajoutez la valeur qui la remplace.
 
 ### Ajouter les liaisons manquantes
 
@@ -490,6 +519,8 @@ Ouvrez **Configuration > Liaisons** sur la page de détail. Quand il manque quel
 - les valeurs qui seront enregistrées dans l'historique sont marquées, et leur nombre est indiqué avant de confirmer
 
 Rien n'est ajouté tant que vous n'avez pas confirmé : une valeur que vous aviez retirée volontairement ne revient que si vous le demandez. Sur un device multi-canal, seul le canal déjà utilisé par cet équipement est proposé.
+
+Si vous ne voulez jamais les commandes d'un appareil, une prise avec mesure par exemple, activez **Mesures seules** sur sa page, dans **Administration > Appareils** : elles ne sont plus proposées. Voir [Measures only](devices.md#measures-only) (en anglais).
 
 ### Historisation
 

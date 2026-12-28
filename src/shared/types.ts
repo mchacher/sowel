@@ -247,9 +247,16 @@ export interface Device {
   /** Spec 143 — `unknown` unless the integration declares it at discovery. */
   powerSource: PowerSource;
   lastSeen: string | null;
+  /**
+   * Spec 265 — since when its integration no longer announces this device. It is
+   * kept, offline, because an equipment uses it. Absent for every other device.
+   */
+  missingSince?: string;
   rawExpose?: unknown;
   /** Spec 230 — the annex whose box this device belongs to; absent for every other device. Read-only in Sowel. */
   annexId?: string;
+  /** Spec 263 — its readings are used, its commands are never bound; absent when off. */
+  measuresOnly?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -284,6 +291,8 @@ export interface DeviceData {
   value: unknown;
   unit?: string;
   lastUpdated: string | null;
+  /** Spec 265 — not announced by the device for a day; kept because an equipment uses it. */
+  missing?: true;
 }
 
 export interface DeviceOrder {
@@ -303,6 +312,8 @@ export interface DeviceOrder {
   // When declared, the order dispatcher maps boolean-ish values onto them.
   valueOn?: OrderWireValue;
   valueOff?: OrderWireValue;
+  /** Spec 265 — not announced by the device for a day; kept because an equipment uses it. */
+  missing?: true;
 }
 
 export type OrderWireValue = string | number | boolean;
@@ -585,6 +596,8 @@ export type EquipmentStatus = "online" | "degraded" | "offline";
 export interface EquipmentStatusReason {
   /** Names of bound devices whose status is "offline". */
   offlineDevices: string[];
+  /** Their ids: two devices may share a name (spec 266). */
+  offlineDeviceIds?: string[];
   /** Aliases of streaming bindings whose lastUpdated exceeds the timeout. */
   staleBindings: string[];
   /** Earliest lastSeen (devices) / lastUpdated (bindings) among the issues. */
@@ -715,6 +728,7 @@ export interface DataBindingWithValue extends DataBinding {
    * "no budget": a consumer falls back to `BUDGET_LEARNING_MS`.
    */
   freshnessBudgetMs?: number;
+  missing?: MissingSource;
   /** Spec 258: on a home battery, the device this reading comes from is offline. */
   deviceOffline?: true;
   /** Spec 258: a home battery's power that the other meters contradict: it counts nowhere. */
@@ -722,7 +736,16 @@ export interface DataBindingWithValue extends DataBinding {
   /** Spec 258: that power may be an old one, and unread panels leave no proof: only
    *  the arbiter does without it. */
   suspect?: true;
+  /** Spec 266: the on/off of a device used for its measures only, not the equipment's. */
+  ofMeter?: true;
 }
+
+/**
+ * Spec 265 — why nothing is behind a binding any more: the integration no longer
+ * announces the `device`, or the device has not announced the `key` for a day.
+ * Absent otherwise.
+ */
+export type MissingSource = "device" | "key";
 
 export interface OrderBindingWithDetails extends OrderBinding {
   deviceId: string;
@@ -737,6 +760,9 @@ export interface OrderBindingWithDetails extends OrderBinding {
   step?: number;
   enumValues?: string[];
   unit?: string;
+  missing?: MissingSource;
+  /** Spec 266 — an order of the plug that meters a light, not of one of its modules. */
+  ofPlug?: true;
 }
 
 /** A computed data value not backed by a device binding (e.g. energy cumuls). */
@@ -3670,6 +3696,11 @@ export interface ServiceManifest {
   backup: false | { paths: string[]; exclude: string[] };
   /** Data nobody can rebuild: deleting it asks for the instance's name. */
   preciousData?: boolean;
+  /**
+   * The service calls Sowel's API (spec 240): its env and files may use
+   * `{{sowel.url}}`. Off, the placeholder does not exist.
+   */
+  sowelApi?: boolean;
   ui?: {
     port: number;
     path: string;

@@ -9,11 +9,18 @@
  * Pure TypeScript, no backend dependency: the UI bundles it directly.
  */
 
+import { pointsOf } from "./binding-lookup.js";
 import { METERING_CATEGORIES } from "./constants.js";
 import { isCycleMachine, isCycleMachineDevice } from "./cycle-machine-contract.js";
+import { isLight } from "./light-modules.js";
 import { isMediaPlayerDevice } from "./media-player-contract.js";
 import { isThermostatDevice } from "./thermostat-contract.js";
-import type { DataCategory } from "./types.js";
+import type {
+  DataBindingWithValue,
+  DataCategory,
+  OrderBindingWithDetails,
+  OrderCategory,
+} from "./types.js";
 
 interface Point {
   category?: string | null;
@@ -71,25 +78,109 @@ const SWITCHED_BESIDE_A_PLUG: readonly string[] = ["thermostat", "media_player"]
  * category: still there, still sent by its alias, but nobody who looks for the
  * equipment's on/off finds the switch of its mains. When no device is known as
  * the equipment's own, nothing says which one is the plug: all are left as is.
+ *
+ * `unboundOrders`: the commands of a device used for its measures only (spec
+ * 263). They are not bound, and still say that this device is the TV.
  */
 export function withoutPlugRelay<O extends { category?: string; deviceId: string }>(
   type: string,
   orders: O[],
   readings: () => readonly (Point & { deviceId: string })[],
+  unboundOrders: () => readonly (Point & { deviceId: string })[] = () => [],
 ): O[] {
   if (!SWITCHED_BESIDE_A_PLUG.includes(type)) return orders;
   if (!orders.some((o) => o.category === "toggle_power")) return orders;
   const data = readings();
-  const devices = [...new Set([...orders, ...data].map((p) => p.deviceId))].map((id) => ({
+  const known = [...orders, ...unboundOrders()];
+  const devices = [...new Set([...known, ...data].map((p) => p.deviceId))].map((id) => ({
     id,
     data: data.filter((d) => d.deviceId === id),
-    orders: orders.filter((o) => o.deviceId === id),
+    orders: known.filter((o) => o.deviceId === id),
   }));
   const own = new Set(devices.filter((d) => bindsOnOffOf(type, d, devices)).map((d) => d.id));
   if (own.size === 0) return orders;
   return orders.map((o) =>
     o.category === "toggle_power" && !own.has(o.deviceId) ? { ...o, category: undefined } : o,
   );
+}
+
+/** The orders of a lamp: what takes one is a module of the light, never the plug it stands on. */
+export const LAMP_ORDERS: ReadonlySet<string> = new Set<OrderCategory>([
+  "set_brightness",
+  "set_color",
+  "set_color_temp",
+]);
+
+/**
+ * Spec 266 — the orders of a light, those of the plug it stands on marked. The
+ * plug is a bare relay that measures, beside a device that dims or colours, or
+ * beside a relay that measures nothing. Its relay stays on, and its OFF would
+ * cut a smart bulb from the mains. Relays alone that all measure, or none, are
+ * all modules of the light.
+ *
+ * `describe` is asked of the device itself: a light is bound to the switch of
+ * the plug, not to its power. Nothing else changes: the order keeps its
+ * category, and zone orders and intents send it as before.
+ */
+export function markPlugOrders<O extends { category?: string; deviceId: string }>(
+  type: string,
+  orders: O[],
+  describe: (deviceId: string) => { measures: boolean; dims: boolean },
+): (O & { ofPlug?: true })[] {
+  if (!isLight(type)) return orders;
+  const ids = [...new Set(orders.map((o) => o.deviceId))];
+  if (ids.length < 2) return orders;
+  const devices = ids.map((id) => ({ id, ...describe(id) }));
+  const relays = devices.filter((d) => !d.dims);
+  if (relays.length === devices.length && relays.every((d) => d.measures)) return orders;
+  const plugs = new Set(relays.filter((d) => d.measures).map((d) => d.id));
+  return orders.map((o) =>
+    o.category === "toggle_power" && plugs.has(o.deviceId) ? { ...o, ofPlug: true } : o,
+  );
+}
+
+type Reading = Pick<DataBindingWithValue, "alias" | "category" | "deviceId"> & { ofMeter?: true };
+
+type SwitchOrder = Pick<OrderBindingWithDetails, "alias" | "category" | "deviceId">;
+
+const isOnOff = (reading: Reading): boolean => reading.category === "on_off_state";
+
+/**
+ * Spec 266: whose on/off reading comes first. A device used for its measures
+ * only (spec 263) keeps its own, and says that its socket is live. When another
+ * device switches the equipment and says whether it is on, the reading of the
+ * first goes last, marked. Bound under any alias, it was the first one found.
+ *
+ * Without such a device, or such an order, nothing moves. Nor on a machine: it
+ * says itself that it runs, and an order beside it is a plug's.
+ */
+export function ownOnOffFirst<R extends Reading>(
+  type: string,
+  readings: R[],
+  isMeasuresOnly: (deviceId: string) => boolean,
+  orders: () => readonly SwitchOrder[],
+): (R & { ofMeter?: true })[] {
+  const ofMeter = (r: R) => isOnOff(r) && isMeasuresOnly(r.deviceId);
+  if (isCycleMachine(type) || !readings.some(ofMeter)) return readings;
+  // Beside a player or a thermostat, an order named `state` may be the plug's.
+  const aliases = SWITCHED_BESIDE_A_PLUG.includes(type) ? [] : ["state"];
+  const switches = pointsOf<OrderCategory, SwitchOrder>(orders(), {
+    categories: ["toggle_power"],
+    aliases,
+  });
+  if (!readings.some((r) => isOnOff(r) && switches.some((o) => o.deviceId === r.deviceId))) {
+    return readings;
+  }
+  return [
+    ...readings.filter((r) => !ofMeter(r)),
+    ...readings.filter(ofMeter).map((r) => ({ ...r, ofMeter: true as const })),
+  ];
+}
+
+/** The reading named `state`, or the equipment's own on/off when that one is its meter's. */
+export function stateReading<R extends Reading>(readings: readonly R[]): R | undefined {
+  const named = readings.find((r) => r.alias === "state");
+  return named?.ofMeter ? readings.find(isOnOff) : named;
 }
 
 /**

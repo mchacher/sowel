@@ -726,6 +726,8 @@ async function main() {
     shadowMode: config.shadowMode,
     snapshotDir: resolve(config.dataDir, "service-snapshots"),
     restoreDir: resolve(config.dataDir, SERVICE_RESTORE_SUBDIR),
+    sowelPort: config.api.port,
+    tokens: authService,
   });
   const capabilities = loadCapabilities(logger);
   const serviceWiring = new ServiceWiring({

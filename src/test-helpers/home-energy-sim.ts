@@ -276,10 +276,6 @@ export class HomeEnergySim {
       getById: (id: string) => this.equipments.get(id) ?? null,
       getAll: () => [...this.equipments.values()],
       getDataBindingsWithValues: (id: string) => this.bindings.get(id) ?? [],
-      getByIdWithDetails: (id: string) => {
-        const eq = this.equipments.get(id);
-        return eq ? { ...eq, dataBindings: this.bindings.get(id) ?? [], orderBindings: [] } : null;
-      },
       setHomeBatteryVerdict: (id: string, verdict: HomeBatteryVerdict) => {
         const power = this.bindings.get(id)?.find((b) => b.category === "battery_power");
         if (power) Object.assign(power, { contradicted: false, suspect: false }, verdict);

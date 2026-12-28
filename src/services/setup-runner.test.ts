@@ -22,6 +22,9 @@ import type { ServiceCatalog } from "./service-catalog.js";
 import { ServiceManager } from "./service-manager.js";
 import { ServiceWiring } from "./service-wiring.js";
 import { SetupRunner, type OfferedPackage } from "./setup-runner.js";
+import { AuthService } from "../auth/auth-service.js";
+import { MfaService } from "../auth/mfa-service.js";
+import { UserManager } from "../auth/user-manager.js";
 
 const logger = createLogger("silent").logger;
 const read = (path: string) =>
@@ -75,6 +78,7 @@ describe("SetupRunner (spec 243)", () => {
   let manager: ServiceManager;
   let wiring: ServiceWiring;
   let runner: SetupRunner;
+  let entries: ServiceCatalogEntry[];
   let manifests: PluginManifest[];
   let offered: OfferedPackage[];
   let load: Mock<(id: string) => Promise<void>>;
@@ -95,7 +99,7 @@ describe("SetupRunner (spec 243)", () => {
     events = [];
     bus.on((e) => events.push(e));
     settings = new SettingsManager(db);
-    const entries = [...structuredClone(shipped), lamp];
+    entries = [...structuredClone(shipped), lamp];
     manifests = [
       ...["zigbee2mqtt", "tasmota", "shelly_mqtt"].map((id) => registry.find((e) => e.id === id)!),
       lamps,
@@ -199,6 +203,40 @@ describe("SetupRunner (spec 243)", () => {
     expect(JSON.stringify(jobs())).not.toContain(
       manager.revealSecrets(instance("mosquitto").id).sowel,
     );
+  });
+
+  it("gives a service's API token to who asked for the setup, not the first admin", async () => {
+    const users = new UserManager(db, logger);
+    const auth = new AuthService(
+      db,
+      users,
+      new MfaService(db, users, logger),
+      { secret: "s", accessTtl: 60, refreshTtl: 60 },
+      logger,
+    );
+    const add = async (username: string) =>
+      (
+        await users.createUser({
+          username,
+          displayName: username,
+          password: "password-1234",
+          role: "admin",
+        })
+      ).id;
+    await add("first");
+    const asking = await add("second");
+    const { manifest } = entries.find((e) => e.id === "mosquitto")!;
+    manifest.sowelApi = true;
+    manifest.env = { TOKEN: "{{sowel.token}}" };
+    Object.assign(manager["deps"], { tokens: auth });
+
+    await runner.start(
+      "zigbee2mqtt",
+      { sources: { "mqtt-broker": newBroker, zigbee2mqtt: newZ2m } },
+      asking,
+    );
+    await vi.waitFor(() => expect(jobs().at(-1)?.status).toBe("done"), { interval: 2 });
+    expect(db.prepare("SELECT user_id FROM api_tokens").all()).toEqual([{ user_id: asking }]);
   });
 
   describe("an integration not installed yet", () => {

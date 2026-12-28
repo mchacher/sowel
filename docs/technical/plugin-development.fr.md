@@ -291,7 +291,7 @@ n'est que la pluie depuis le début de l'heure : publiez une vraie heure glissan
 !!! warning "Une nouvelle donnée n'atteint pas toute seule les équipements existants"
 Ajouter une clé dans `DiscoveredDevice.data` crée bien la ligne `device_data`
 à la découverte suivante, mais la liaison automatique ne tourne qu'à la
-**création d'un équipement**. Tout équipement déjà lié à ce device conserve
+**création d'un équipement** ou à son changement d'appareil. Tout équipement déjà lié à ce device conserve
 les liaisons qu'il avait : la nouvelle valeur est vivante côté device et
 invisible côté équipement.
 
@@ -919,7 +919,7 @@ deviceManager.upsertFromDiscovery(
 
 ```typescript
 interface DiscoveredDevice {
-  ieeeAddress?: string; // Optional hardware address (for Zigbee devices)
+  ieeeAddress?: string; // Optional hardware address; 0x + 16 hex digits identifies the device across a rename
   friendlyName: string; // Unique device name -- used as sourceDeviceId for data updates
   manufacturer?: string; // Device manufacturer
   model?: string; // Device model
@@ -1016,7 +1016,9 @@ this.deviceManager.upsertFromDiscovery(PLUGIN_ID, SOURCE_DEVICE_ID, WEATHER_DISC
 
 - `friendlyName` devient le `source_device_id` dans la base. Il doit correspondre à l'argument `sourceDeviceId` utilisé dans `updateDeviceData()`.
 - Appelez `upsertFromDiscovery()` à chaque cycle de poll, c'est idempotent (créé au premier appel, met à jour les métadonnées aux suivants).
-- Incluez tous les data points et ordres dans la définition `DiscoveredDevice`. Les entrées de données/ordres obsolètes qui ne sont pas dans la découverte courante sont nettoyées automatiquement.
+- Incluez tous les data points et ordres dans la définition `DiscoveredDevice`. Les entrées absentes d'une découverte suivante sont supprimées, **sauf si un équipement y est lié** : elles sont alors gardées, et montrées au bout d'un jour comme n'étant plus annoncées (spec 265), sauf si la valeur arrive encore.
+- `ieeeAddress` sous la forme `0x` + 16 chiffres hexadécimaux (une adresse Zigbee) est l'identité du device : annoncé sous un nouveau `friendlyName` avec la même adresse et le même `model`, alors que l'ancien nom est absent de `removeStaleDevices()`, il garde son id, ses données et ses équipements (spec 265). N'employez cette forme que pour une adresse propre à ce seul device. Deux devices qui partagent une adresse doivent différer par leur `model`. Toute autre forme (une MAC, un numéro de série, un topic) est seulement affichée.
+- `removeStaleDevices()` et `markRemoved()` ne suppriment un device que si aucun équipement ne s'en sert. Sinon il reste `offline`, et `updateDeviceData()` et `updateDeviceStatus()` ne font rien pour lui tant que `upsertFromDiscovery()` ne l'a pas annoncé à nouveau.
 
 ---
 

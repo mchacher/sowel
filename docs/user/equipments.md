@@ -29,7 +29,7 @@ Click **Next: Select devices** to see a list of compatible devices. Sowel filter
 - Select one or more devices
 - Click **Create**
 
-**That's it.** Sowel automatically creates all the data and command bindings. Every value the device exposes (temperature, humidity, battery...) becomes immediately available on the equipment.
+**That's it.** Sowel binds the values and commands this type of equipment uses (temperature, humidity, battery...), and they are available on it at once. If something goes wrong, no equipment is created and the form says why.
 
 !!! tip "You can skip device selection"
 You can create an equipment without a device and bind one later from the detail page.
@@ -39,6 +39,20 @@ You can create an equipment without a device and bind one later from the detail 
 A single equipment can bind to **multiple devices**. This is one of Sowel's most powerful features.
 
 **Example:** Three separate IKEA dimmer modules power the spotlights in your living room. Create one "Living Room Spots" equipment and bind all three. A single toggle turns all three on. A single slider dims all three.
+
+A light on several modules, or on several channels of one module, is one light everywhere: its page, its row, its tile, the phone, the zone commands, recipes and assistants.
+
+- It shows **on** when at least one module is on. A module that is offline does not count, unless they all are.
+- The button sends the same order to every module. If one does not answer, the others switch anyway, and Sowel raises its "order not confirmed" alarm for that one.
+- The slider shows the level of the first dimmer. Each of the others takes the same proportion of its own range.
+
+A **plug that meters** bound with a bulb is not one of its modules, or every press would cut the power of a smart bulb. A plug is a plain relay that measures; what dims or changes colour is always a module, even if it measures too. When a light has only relays and they all measure, they are all modules.
+
+- When the plug is the one bound as `state`, the button drives the plug alone, however many bulbs stand behind it, and the light shows on when the plug is.
+- When a bulb is bound as `state`, the button drives the bulbs and leaves the plug alone. With two bulbs, it drives both.
+- The zone's _All lights off_ switches the plug and the bulbs in both cases.
+
+A plug that **measures nothing** counts as a module, like a wall lamp on its own relay beside a dimmed ceiling lamp. If such a plug only feeds a smart bulb, turn on [Measures only](devices.md#measures-only) on the plug's page, or do not bind it. The button then drives the bulb, and the light shows on or off as the bulb does.
 
 ---
 
@@ -119,7 +133,7 @@ A water heater (and a switch) can also carry a dedicated **solar** on/off channe
 !!! tip "Dashboard icon"
 You can choose a specific icon for gates on the dashboard: standard gate, sliding gate, or garage door.
 
-A gate can be driven by any on/off relay — a Zigbee dry-contact module (e.g. SONOFF MINI-ZBD), a LoRa relay channel, or a Somfy RTS remote — and the command button triggers it as a momentary action. Configure the pulse behavior (inching / auto-off) on the device itself. Bind a door contact sensor (e.g. SONOFF SNZB-04P) to the same equipment to get the open/closed state; without one the state shows as unknown.
+A gate can be driven by any on/off relay — a Zigbee dry-contact module (e.g. SONOFF MINI-ZBD), a LoRa relay channel, or a Somfy RTS remote — and the command button triggers it as a momentary action. Configure the pulse behavior (inching / auto-off) on the device itself. If the gate's page says **This command does not move the gate**, first check the modes, recipes and buttons that use it, because they will move it once it is repaired. Then press **Change device** and choose the same device again. If one of them moves the gate today with the order `state`, change it to `command` afterwards: the repair removes `state`. Bind a door contact sensor (e.g. SONOFF SNZB-04P) to the same equipment to get the open/closed state; without one the state shows as unknown.
 
 An administrator can turn on **Confirmation before action** on the gate's equipment page. Every press that would move the gate then asks first — on the Dashboard, in the Home view, in the Equipments list and on the equipment page, with a slide on a touch screen and a dialog with a mouse. **Stop** never asks: it is sent at once. See [Gates that ask first](dashboard.md#gate-confirmation).
 
@@ -231,11 +245,14 @@ The page of the equipment and the panel of its [dashboard tile](dashboard.md) ho
 
 A TV that was set up before this remote control keeps the controls it had. Add the missing data and orders from its page to get the others.
 
-**A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, as `state_2`. The on/off button switches the TV, not the plug, but anything that sends `state_2` cuts the power of the TV. To rule that out, remove that command and keep the measures:
+**A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, as `state_2`. The on/off button switches the TV, not the plug, but anything that sends `state_2` cuts the power of the TV. To rule that out, open the plug's page in **Administration > Devices** and turn on [Measures only](devices.md#measures-only): Sowel removes the command after asking, keeps the measures, and no longer suggests the command.
+
+To remove the command from this TV only, do it by hand. Sowel will suggest it again under **Bindings**:
 
 1. Open the TV's page and unfold **Bindings**.
 2. Under **Commands**, find the line that names the plug and click the unlink icon at its end. It appears when the mouse is over the line. The plug's measures, under **Data**, stay bound.
-3. On a TV created before Sowel 1.109.0, the plug may have taken the alias `state`, and the TV's own command is there as `state_2`. Remove it too, then use **Add** to bind it again with the alias `state`.
+
+Either way, on a TV created before Sowel 1.109.0, the plug may have taken the alias `state`, and the TV's own command is there as `state_2`. Remove that one too, under **Commands**, then use **Add** to bind it again with the alias `state`.
 
 ### Appliances
 
@@ -255,9 +272,9 @@ Use a `state-watch` recipe on the run state, with the value `finished`. A SmartT
 
 ### Water
 
-| Type            | Controls                                                                 | Expected data                                                                    |
-| --------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| **Water Valve** | Toggle On/Off, "Water for X min" timed action (firmware-side auto-close) | state, flow rate (m³/h), battery, device status (normal / water shortage / leak) |
+| Type            | Controls                                                                                   | Expected data                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| **Water Valve** | Toggle On/Off, "Water for X min" timed action on a Zigbee valve (firmware-side auto-close) | state, flow rate (m³/h), battery, device status (normal / water shortage / leak) |
 
 Designed for devices like the SONOFF SWV. Standard aliases: `state`, `flow`, `battery`, `status`, `duration`, `cycles`, `interval`, `capacity`, `autoCloseOnShortage`. Only `state` is required — the UI adapts to whichever are bound. Zones aggregate open/total valves and sum live flow across the tree.
 
@@ -395,12 +412,24 @@ choices, confirmation, energy profile) stay at their defaults for now.
 
 ### Changing the device
 
-From the detail page, click **Change device** to rebind the equipment to different devices. Sowel removes all existing bindings and recreates them automatically from the new device(s).
+From the detail page, click **Change device** to rebind the equipment to different devices. Sowel replaces all its bindings with those of the new devices. If this fails, or if the new devices offer nothing this equipment can use, nothing changes and Sowel says why.
+
+On a device with several channels, pick the one you want. Otherwise Sowel takes the first one that still has a free command. On a two-channel dimmer, always pick it: a light that only switches channel 1 leaves its brightness free, and Sowel may take channel 1 again.
 
 !!! warning
 This rebuilds the bindings from scratch, so custom aliases and per-binding
 historization settings are lost. To pick up new values without losing them,
 use **Add missing bindings** below.
+
+### When a device is renamed or disappears { #device-gone }
+
+**Renamed in Zigbee2MQTT**, a device keeps its equipments, its history and its place in the recipes. It takes its new name in Sowel too, unless you gave it one of your own there.
+
+**Disabled, removed or no longer listed** by its integration, a device used by an equipment is not deleted. It shows offline, and so does its equipment. When it comes back, everything is as you left it. If it is gone for good, use **Change device** on its equipment, or delete the device from its page. A device no equipment uses is deleted at once.
+
+**Replaced by another Zigbee device of the same kind**, remove the old one from Zigbee2MQTT, then give the new one the same name, before you use it in Sowel: it takes over the equipments of the old one. If the old one is still listed under another name, it keeps the equipments, and you have to bind them again by hand.
+
+After an update, a device may stop providing a value or a command. In the **Bindings** section, the binding is marked « No longer announced by the device » after a day, and the count next to the title says how many are without a source. Remove the binding, or add the value that replaces it.
 
 ### Adding missing bindings
 
@@ -413,6 +442,8 @@ Open **Configuration > Bindings** on the detail page. When something is missing,
 - values that would be recorded in history are marked, and the total is shown before you confirm
 
 Nothing is added until you confirm, so a value you removed on purpose only comes back if you ask for it. On a multi-channel device, only the channel this equipment already uses is offered.
+
+If you never want the commands of a device, a metering plug for example, turn on [Measures only](devices.md#measures-only) on its page: they are no longer suggested.
 
 ### Historization
 

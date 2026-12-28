@@ -239,7 +239,6 @@
   "connections.addDevice.create": "Créer l'équipement",
   "connections.addDevice.open": "Voir l'équipement",
   "connections.addDevice.otherChannel": "Utiliser une autre voie",
-  "connections.addDevice.partial": "L'équipement est créé, mais une partie de ses mesures manque. Complétez-le sur sa page.",
   "connections.addDevice.found_one": "Un appareil trouvé",
   "connections.addDevice.found_other": "{{count}} appareils trouvés",
   "connections.addDevice.idle_one": "Un appareil déjà là, sans équipement",

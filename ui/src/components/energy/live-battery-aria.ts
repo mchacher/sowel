@@ -16,7 +16,7 @@ export interface SharePart {
  */
 export function batteryAriaLabel(
   input: {
-    /** Null when neither the grid nor the sun reports. */
+    /** Null when neither the grid nor the sun reports, or the battery does not. */
     consumptionW: number | null;
     gridW: number | null;
     /** The verdict the headline and the diagram use. */

@@ -239,7 +239,6 @@
   "connections.addDevice.create": "Create the equipment",
   "connections.addDevice.open": "See the equipment",
   "connections.addDevice.otherChannel": "Use another channel",
-  "connections.addDevice.partial": "The equipment is created, but some of its readings are missing. Complete it on its page.",
   "connections.addDevice.found_one": "One device found",
   "connections.addDevice.found_other": "{{count}} devices found",
   "connections.addDevice.idle_one": "One device already there, without an equipment",

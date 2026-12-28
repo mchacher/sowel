@@ -163,7 +163,7 @@ const CASES: [string, EquipmentType, (onOff: string) => Shape[], string, string[
     "thermostat",
     (n) => [airConditioner(n)],
     "power",
-    ["insideTemperature: temperature", "power: on_off_state", "targetTemperature: setpoint"],
+    ["setpoint: setpoint", "state: on_off_state", "temperature: temperature"],
   ],
   [
     "a TV",

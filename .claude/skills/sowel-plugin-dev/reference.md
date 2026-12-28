@@ -12,7 +12,7 @@
 | 4   | `ui/src/components/equipments/EquipmentForm.tsx`    | Add to `EQUIPMENT_TYPE_KEYS` array with label + i18n key         |
 | 5   | `ui/src/components/equipments/EquipmentCard.tsx`    | Add to `TYPE_ICONS` and `TYPE_LABELS` records                    |
 | 6   | `ui/src/components/equipments/DeviceSelector.tsx`   | Add to `EQUIPMENT_TYPE_CATEGORIES` or `EQUIPMENT_TYPE_DATA_KEYS` |
-| 7   | `ui/src/components/equipments/bindingUtils.ts`      | Add to `RELEVANT_DATA` and `RELEVANT_ORDERS`                     |
+| 7   | `src/shared/binding-plan.ts`                        | Add to `RELEVANT_DATA` and `RELEVANT_ORDERS`                     |
 | 8   | `ui/src/components/equipments/useEquipmentState.ts` | Add `isXxx` boolean flag                                         |
 | 9   | `ui/src/components/home/ZoneEquipmentsView.tsx`     | Add to `EQUIPMENT_GROUPS` (or existing group)                    |
 | 10  | `ui/src/components/home/CompactEquipmentCard.tsx`   | Add compact info card rendering for zone view                    |

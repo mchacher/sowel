@@ -293,7 +293,7 @@ only the rain since the top of the hour: publish a true rolling hour if your sou
 !!! warning "A new data point does not reach existing equipments on its own"
 Adding a key to `DiscoveredDevice.data` creates the `device_data` row at the
 next discovery, but auto-binding only ever runs when an **equipment is
-created**. Every equipment already bound to that device keeps the bindings
+created** or given another device. Every equipment already bound to that device keeps the bindings
 it had, so the new value is live on the device and invisible on the
 equipment.
 
@@ -979,7 +979,7 @@ deviceManager.upsertFromDiscovery(
 
 ```typescript
 interface DiscoveredDevice {
-  ieeeAddress?: string; // Optional hardware address (for Zigbee devices)
+  ieeeAddress?: string; // Optional hardware address; 0x + 16 hex digits identifies the device across a rename
   friendlyName: string; // Unique device name -- used as sourceDeviceId for data updates
   manufacturer?: string; // Device manufacturer
   model?: string; // Device model
@@ -1082,8 +1082,10 @@ this.deviceManager.upsertFromDiscovery(PLUGIN_ID, SOURCE_DEVICE_ID, WEATHER_DISC
 
 - `friendlyName` becomes the `source_device_id` in the database. It must match the `sourceDeviceId` argument used in `updateDeviceData()`.
 - Call `upsertFromDiscovery()` on every poll cycle -- it is idempotent (creates on first call, updates metadata on subsequent calls).
-- Include all data points and orders in the `DiscoveredDevice` definition. Entries missing from a later discovery are dropped **unless an equipment is bound to them**, which are kept so a transient discovery gap cannot silently unbind a user's equipment.
-- A data point added in a later version reaches `device_data` but **not** the equipments already bound to that device: auto-binding runs only when an equipment is created. Owners pick the new values up from the equipment's Bindings section. Say so in your release notes. Renaming a key is worse than adding one, since the old binding keeps pointing at a row nothing updates any more: add alongside and deprecate.
+- Include all data points and orders in the `DiscoveredDevice` definition. Entries missing from a later discovery are dropped **unless an equipment is bound to them**, which are kept so a transient discovery gap cannot silently unbind a user's equipment, and shown as no longer announced after a day (spec 265), unless the value still arrives.
+- `ieeeAddress` in the form `0x` + 16 hexadecimal digits (a Zigbee address) is the identity of the device: announced under a new `friendlyName` with the same address and the same `model`, while the former name is absent from `removeStaleDevices()`, it keeps its id, its data and its equipments (spec 265). Use this form only for an address that belongs to this one device. Two devices that share an address must differ by their `model`. Any other form (a MAC, a serial, a topic) is only shown.
+- `removeStaleDevices()` and `markRemoved()` delete a device only when no equipment uses it. Otherwise the device stays `offline`, and `updateDeviceData()` and `updateDeviceStatus()` do nothing for it until `upsertFromDiscovery()` announces it again.
+- A data point added in a later version reaches `device_data` but **not** the equipments already bound to that device: auto-binding runs only when an equipment is created or given another device. Owners pick the new values up from the equipment's Bindings section. Say so in your release notes. Renaming a key is worse than adding one, since the old binding keeps pointing at a row nothing updates any more: add alongside and deprecate.
 
 ---
 

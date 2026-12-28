@@ -1,12 +1,16 @@
 import { describe, it, expect } from "vitest";
 import {
   CANDIDATE_BASED_TYPES,
+  bindingCandidatesOf,
   computeBindingCandidates,
+  gateCommandIsSetting,
   hasFreeCandidates,
   inferBindingCategory,
   inferDataBindingCategory,
   type CandidateData,
 } from "./binding-candidates.js";
+import { EQUIPMENTS } from "../test-helpers/safety-net/cases.js";
+import { equipmentView } from "../test-helpers/safety-net/view.js";
 import type { DeviceData, DeviceOrder } from "./types.js";
 
 function order(
@@ -879,5 +883,73 @@ describe("home battery candidates (spec 258)", () => {
     );
     expect(inferDataBindingCategory("home_battery", "battery_power", "battery_power")).toBeNull();
     expect(inferDataBindingCategory("energy_meter", "power", "power")).toBeNull();
+  });
+});
+
+describe("bindingCandidatesOf — measures only (spec 263)", () => {
+  const plug = {
+    data: [
+      { key: "state", category: "on_off_state" as const },
+      { key: "power", category: "power" as const },
+    ],
+    orders: [{ key: "state", type: "boolean" as const, category: "toggle_power" as const }],
+  };
+  const measured = { ...plug, measuresOnly: true };
+
+  it("is no plug nor light, but still a meter", () => {
+    expect(bindingCandidatesOf("switch", plug)).toHaveLength(1);
+    expect(bindingCandidatesOf("switch", measured)).toEqual([]);
+    expect(bindingCandidatesOf("light_onoff", measured)).toEqual([]);
+    expect(bindingCandidatesOf("energy_meter", measured)).toEqual([
+      expect.objectContaining({ dataKeys: ["state", "power"], orderKeys: [] }),
+    ]);
+  });
+
+  it("keeps the contact of a gate relay, without its command", () => {
+    const gate = {
+      data: [{ key: "contact", category: "contact_door" as const }],
+      orders: plug.orders,
+      measuresOnly: true,
+    };
+    expect(bindingCandidatesOf("gate", gate)).toEqual([
+      expect.objectContaining({ id: "contact", dataKeys: ["contact"], orderKeys: [] }),
+    ]);
+  });
+
+  it("keeps the filtration state a pool heat pump only reads", () => {
+    const relay = {
+      data: [{ key: "power1", category: "generic" as const }],
+      orders: [{ key: "power1", type: "enum" as const, enumValues: ["ON", "OFF"] }],
+    };
+    expect(bindingCandidatesOf("pool_heat_pump", { ...relay, measuresOnly: true })).toEqual(
+      bindingCandidatesOf("pool_heat_pump", relay),
+    );
+  });
+});
+
+describe("a gate whose command writes a setting (spec 267)", () => {
+  const bound = (name: string) => {
+    const equipment = EQUIPMENTS.find((e) => e.name === name)!;
+    return equipmentView(equipment, equipment.bindings, "on").orderBindings;
+  };
+  const created = "gate on an ON/OFF relay, created by the API";
+
+  it("is told among every gate of the net", () => {
+    const gates = EQUIPMENTS.filter((e) => e.type === "gate").map((e) => e.name);
+    expect(gates.length).toBeGreaterThan(3);
+    expect(gates.filter((name) => gateCommandIsSetting(bound(name)))).toEqual([created]);
+  });
+
+  it("is told when `command` holds several orders, as before 1.0", () => {
+    const [setting] = bound(created).filter((o) => o.alias === "command");
+    const [relay] = bound(created).filter((o) => o.alias !== "command");
+    expect(gateCommandIsSetting([{ ...relay!, alias: "command" }, setting!])).toBe(true);
+  });
+
+  it("is not a gate made by hand on an unusual order, nor one with a relay elsewhere", () => {
+    const command = bound(created).find((o) => o.alias === "command")!;
+    const relay = bound(created).find((o) => o.alias !== "command")!;
+    expect(gateCommandIsSetting([command])).toBe(false);
+    expect(gateCommandIsSetting([command, { ...relay, deviceId: "another module" }])).toBe(false);
   });
 });

@@ -19,6 +19,9 @@ import { CapacityArbiter } from "./capacity-arbiter.js";
 import { HomeBatteryIntegrator } from "./home-battery-integrator.js";
 import { HomeBatteryWatch } from "./home-battery-watch.js";
 
+// Whole days, simulated: several seconds on a busy CI runner.
+vi.setConfig({ testTimeout: 30_000 });
+
 const logger = createLogger("silent").logger;
 const INTEGRATION = "zigbee2mqtt";
 

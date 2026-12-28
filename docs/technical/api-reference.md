@@ -164,15 +164,17 @@ All user management routes require admin role.
 
 ## Devices
 
-| Method   | Path                             | Description                                                                       |
-| -------- | -------------------------------- | --------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/devices`                | List all devices with current data and orders.                                    |
-| `GET`    | `/api/v1/devices/:id`            | Get device with data and orders.                                                  |
-| `PUT`    | `/api/v1/devices/:id`            | Update device. Body: `{ name?, zoneId? }`.                                        |
-| `DELETE` | `/api/v1/devices/:id`            | Remove device. Returns 204.                                                       |
-| `GET`    | `/api/v1/devices/suggest`        | Suggest compatible devices for an equipment type. Query: `?type=<equipmentType>`. |
-| `GET`    | `/api/v1/devices/battery-alerts` | Active low-battery alerts (spec 143). Returns a list of `BatteryAlert`.           |
-| `GET`    | `/api/v1/devices/:id/raw`        | Get raw integration expose data for a device.                                     |
+| Method   | Path                             | Description                                                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/devices`                | List all devices with current data and orders.                                                                                                                                                                                                                                                             |
+| `GET`    | `/api/v1/devices/:id`            | Get device with data and orders.                                                                                                                                                                                                                                                                           |
+| `PUT`    | `/api/v1/devices/:id`            | Update device. Body: `{ name?, zoneId?, measuresOnly?, removeOrderBindings? }`. `measuresOnly: true` (spec 263) stops its commands from being bound. While some are bound, it answers 409 with `equipments: [{ id, name }]` and writes nothing, unless `removeOrderBindings: true` confirms their removal. |
+| `DELETE` | `/api/v1/devices/:id`            | Remove device. Returns 204.                                                                                                                                                                                                                                                                                |
+| `GET`    | `/api/v1/devices/suggest`        | Suggest compatible devices for an equipment type. Query: `?type=<equipmentType>`.                                                                                                                                                                                                                          |
+| `GET`    | `/api/v1/devices/battery-alerts` | Active low-battery alerts (spec 143). Returns a list of `BatteryAlert`.                                                                                                                                                                                                                                    |
+| `GET`    | `/api/v1/devices/:id/raw`        | Get raw integration expose data for a device.                                                                                                                                                                                                                                                              |
+
+A device its integration no longer announces is kept, `offline`, while an equipment uses it: it then carries `missingSince` (ISO 8601). A data or an order the device has not announced for a day carries `missing: true` (spec 265).
 
 ---
 
@@ -182,11 +184,28 @@ All user management routes require admin role.
 | -------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/v1/equipments`                   | List all equipments with bindings, current data, and derived `status` (see [Equipment status](#equipment-status-spec-116)). Optional `?type=<EquipmentType>` narrows to a single type (e.g. `energy_meter`). Unknown values return an empty list.                                                                          |
 | `GET`    | `/api/v1/equipments/:id`               | Get equipment with bindings, current data, and derived `status`.                                                                                                                                                                                                                                                           |
-| `POST`   | `/api/v1/equipments`                   | Create equipment. Body: `{ name, type, zoneId, icon?, description?, deviceIds?, invertDirection? }`. If `deviceIds` provided, auto-bindings are created.                                                                                                                                                                   |
+| `POST`   | `/api/v1/equipments`                   | Create equipment. Body: `{ name, type, zoneId, icon?, description?, deviceIds?, channels?, invertDirection? }`. With `deviceIds`, the devices are bound in the same transaction. See [Devices of an equipment](#equipment-devices).                                                                                        |
 | `PUT`    | `/api/v1/equipments/:id`               | Update equipment. Body: `{ name?, type?, zoneId?, icon?, description?, enabled? }`.                                                                                                                                                                                                                                        |
+| `PUT`    | `/api/v1/equipments/:id/devices`       | Give an equipment other devices (admin). Body: `{ deviceIds, channels?, invertDirection? }`. Returns the equipment. See [Devices of an equipment](#equipment-devices).                                                                                                                                                     |
 | `DELETE` | `/api/v1/equipments/:id`               | Delete equipment. Returns 204.                                                                                                                                                                                                                                                                                             |
 | `POST`   | `/api/v1/equipments/:id/orders/:alias` | Execute an equipment order. Body: `{ value }`. Unless the order is typed `json`, `value` is a string, number, boolean or empty, or, on an on/off (boolean or enum) order, the timed composite `{ <order key>: <value>, on_time?, off_wait_time? }` (seconds); anything else answers 400 and nothing is sent to the device. |
 | `POST`   | `/api/v1/equipments/:id/intent`        | Say what you want, the core picks the orders. Body: `{ intent, value? }`. See [Intents](#intents-spec-239).                                                                                                                                                                                                                |
+
+### Devices of an equipment (spec 267) { #equipment-devices }
+
+`POST /api/v1/equipments` with `deviceIds` and `PUT /api/v1/equipments/:id/devices` bind an equipment as the creation form does, in one transaction: an error changes nothing. The answer lists the bindings made. Read the aliases there: a light has `state` whatever its module calls it.
+
+`channels` gives the channel wanted of a device that has several: `{ "<deviceId>": "power2" }`. A channel the device does not have answers 400, and the error lists those it has. A type that takes no channel (a heater, a valve, a sensor) answers 400 too. Without a channel, Sowel takes the first one that is free, or the first one if none is:
+
+- A channel is free while one of its commands is. On a two-channel dimmer, a light that only switches channel 1 leaves its brightness free, so a dimmable light created next gets channel 1 again. Name the channel, or read it in the answer.
+- A pool heat pump listens to the relay of the filtration pump: the one a `pool_pump` switches, or the first one.
+
+- **Settings are not bound** (`power_on_behavior`, `child_lock`). Add one with `POST /api/v1/equipments/:id/order-bindings` if you need it.
+- **Without `channels`**, what the form does not know how to use is bound too, under its own key: a clamp beside a relay, a module without categories, the orders and the measures of the plug behind a heater or a valve. A gate on a cover's module gets its open and close order as `command`. Before 1.109 it could be the position: a number sent to `command` no longer sets it, send it to the order that carries the position (`position`, `shutter_position`). A module with two motors gives no `command`, since nothing says which one is the gate: use the order of the motor. With `channels`, even empty, you get exactly what the form gives.
+- `POST` ignores an unknown device. `PUT` answers 404 for it, 400 when the devices give nothing this equipment can use, and 409 on an equipment of a Solite.
+- `PUT` replaces every binding, so custom aliases and history choices are lost.
+
+Before 1.109, `POST` bound every point of every device under the device's own key, the settings and all the channels included. Chargers, vehicles, machines, media players and pilot-wire heaters already had the names of their contract. Equipments created that way keep their bindings.
 
 ### Intents (spec 239)
 
@@ -247,7 +266,7 @@ An order that failed because its integration was down is sent again if the integ
 
 400 on a malformed body (unknown intent, `value` neither a number nor a string), 404 on an unknown equipment.
 
-**On and off** always send the explicit value, never `TOGGLE`: `toggle` sends the opposite of the known state, an unknown one counting as off. A light with several channels is switched as one light.
+**On and off** always send the explicit value, never `TOGGLE`: `toggle` sends the opposite of the known state, an unknown one counting as off. A light with several channels is switched as one light, on when one of them is; a channel whose device is offline does not count, unless all are (spec 266).
 
 **Gates** driven by a single impulse get it only when the known state says it moves them the requested way, so they need a state sensor. After an impulse from any source (tile, recipe, order), another one through an intent waits 60 s. The lock starts with the order, holds if the send fails and survives a restart. A gate whose trigger has its own open and close values takes them directly.
 
@@ -296,7 +315,7 @@ Rules worth knowing before calling it:
 
 `PUT /api/v1/equipments/:id` accepts `cameraNotify` (spec 251, migration `056`): `{ kinds?, throttleMs? }` to tell every subscribed device of what a camera detects, or `null` to stop. `kinds` is taken from `person`, `animal`, `vehicle`, `movement`, `throttleMs` (0 to 24 h) applies to each kind apart; an absent field takes its default, every kind the camera reports and five minutes. Refused with `400` on another type, on a camera that reports no detection, or none of these kinds. `GET` returns it when set, and on a camera that can detect `cameraDetection`: its `kinds` and its `last` detection (`{ value, at }` or `null`).
 
-`PUT /api/v1/equipments/:id` accepts `trackOrderOutcome` (`true` / `false`, or `null` for the type's default: on for `gate` and `door`, off for `shutter`, `awning` and `window`; spec 188 O10, migration `038`). It accepts `type`. The server checks only that the type exists; the edit form offers a change only between `shutter`, `awning`, `door` and `window` (specs 190 and 257), whose bindings stay valid. Zone aggregated data carries `doorsOpen` / `doorsTotal` for `door` equipments (spec 190) and `windowsOpen` / `windowsTotal` for `window` equipments (spec 257).
+`PUT /api/v1/equipments/:id` accepts `trackOrderOutcome` (`true` / `false`, or `null` for the type's default: on for `gate` and `door`, off for `shutter`, `awning` and `window`; spec 188 O10, migration `038`). It accepts `type`. The server checks that the type exists, and refuses what a creation refuses (spec 267): 409 for a second main or production meter, 400 or 409 for a home battery without a power or on a meter already used. The edit form offers a change only between `shutter`, `awning`, `door` and `window` (specs 190 and 257), whose bindings stay valid. Zone aggregated data carries `doorsOpen` / `doorsTotal` for `door` equipments (spec 190) and `windowsOpen` / `windowsTotal` for `window` equipments (spec 257).
 
 `PUT /api/v1/equipments/:id` accepts `timedCommand` and validates it against the equipment's own bindings, so a configuration naming an order it does not carry is refused where it is written rather than where it is fired:
 
@@ -307,6 +326,25 @@ PUT /api/v1/equipments/eq-gate
 
 `null` clears it. An absent key leaves it untouched.
 
+### Bindings with nothing behind them (spec 265)
+
+An entry of `dataBindings[]` or `orderBindings[]` carries `missing` when what it is bound to is no longer announced:
+
+- `"device"`: the integration no longer announces the device. The device is `offline` and an order to it fails with `Device "…" is no longer announced by its integration`. It raises the alarm of an offline device, and is never sent again on its return.
+- `"key"`: the device has not announced this value or this order for a day, and the value has not arrived since. The binding still works as before: a value that arrives is used, an order is sent.
+
+The field is absent the rest of the time.
+
+### A light on several modules (spec 266)
+
+`POST /equipments/:id/orders/:alias` drives the one binding it names. To switch a light bound to several modules as a whole, send an intent (`turn_on`, `turn_off`, `toggle`) or a zone order, or one order per binding of category `toggle_power`, as the interface does.
+
+An entry of a light's `orderBindings[]` carries `ofPlug: true` when it is the relay of a plug that meters the light: a device that measures and neither dims nor colours, beside one that dims or colours, or beside a relay that measures nothing. The interface and the recipe helpers do not count it as a module. When it is the light's first `toggle_power` order, they send that order alone, as for a light with one device. Zone orders and intents drive it in every case. The field is absent the rest of the time.
+
+An entry of `dataBindings[]` of category `on_off_state` carries `ofMeter: true`, and comes after the others, when its device is in measures only (spec 263) and another device switches the equipment and says whether it is on: it is not the state of the equipment. The alias does not change. To read whether an equipment is on, take the first entry of that category, not the one named `state`. The field is absent the rest of the time.
+
+`allLightsBrightness` takes its value on the scale of each light's first dimmer. The light's other dimmers get the same proportion of their own.
+
 ### Equipment status (spec 116)
 
 `GET /equipments` and `GET /equipments/:id` include two derived fields:
@@ -315,7 +353,7 @@ PUT /api/v1/equipments/eq-gate
   - `offline`: every bound device is `offline`, OR the equipment has no device bindings.
   - `degraded`: at least one device is `offline`, OR at least one streaming binding (`power`, `temperature`, etc.) has not been refreshed within its category timeout. A device's own `battery` and internal `temperature_device` are not judged on freshness (#1242): they arrive with other events or on change only, so their age says nothing about the equipment.
   - `online`: everything healthy.
-- `statusReason?: { offlineDevices: string[]; staleBindings: string[]; offlineSince: string | null }` — present only when status ≠ `online`. Used by the UI tooltip.
+- `statusReason?: { offlineDevices: string[]; offlineDeviceIds?: string[]; staleBindings: string[]; offlineSince: string | null }` — present only when status ≠ `online`. Used by the UI tooltip.
 
 Each entry of `dataBindings[]` also gains `stale: boolean`. Only streaming categories ever flip to `true`; event-based categories (motion, contact_door, action, on_off_state, shutter_position, etc.) are always `false`.
 
@@ -331,10 +369,10 @@ Bindings in the `power` category also carry `freshnessBudgetMs: number` (spec 17
 
 ### Order Bindings
 
-| Method   | Path                                               | Description                                            |
-| -------- | -------------------------------------------------- | ------------------------------------------------------ |
-| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Add an OrderBinding. Body: `{ deviceOrderId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Remove an OrderBinding. Returns 204.                   |
+| Method   | Path                                               | Description                                                                                                |
+| -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Add an OrderBinding. Body: `{ deviceOrderId, alias }`. 409 when the device is in measures only (spec 263). |
+| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Remove an OrderBinding. Returns 204.                                                                       |
 
 ### Camera media proxy (spec 133)
 

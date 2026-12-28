@@ -67,9 +67,11 @@ export function useAnnexOrders(
 
   const wrapped = useCallback<Exec>(
     async (alias, value) => {
+      // Before, not after: a press may send several orders (spec 266), and the
+      // one that worked must not hide why another failed.
+      setFailure(null);
       try {
         await exec(alias, value);
-        setFailure(null);
       } catch (err) {
         if (timer.current) clearTimeout(timer.current);
         setFailure(annexOrderErrorText(err, t));
