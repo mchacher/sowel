@@ -4,10 +4,10 @@ Four pull requests in Sowel, in this order, each one releasable alone. The other
 
 ## Lot 1: the table, no change of behaviour
 
-- [ ] Freeze today's bindings, roles, suggestions and orders for the 34 types and every published device (`plugin-declarations.json`)
-- [ ] `equipment-contracts.ts` with today's content, exhaustive
-- [ ] Derive the lists, aliases and recognition from it; delete the originals
-- [ ] The frozen results are identical
+- [x] Freeze today's bindings, roles, suggestions and orders for the 34 types and every published device (`plugin-declarations.json`)
+- [x] `equipment-contracts.ts` with today's content, exhaustive
+- [x] Derive the lists, aliases and recognition from it; delete the originals
+- [x] The frozen results are identical
 
 ## Lot 2: categories and former names
 

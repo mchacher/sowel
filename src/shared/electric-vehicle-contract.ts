@@ -13,6 +13,8 @@
  * measures the energy and is the load. Pure TypeScript, bundled by the UI.
  */
 
+import { contractNames } from "./equipment-contracts.js";
+
 /**
  * What the car says about charging. A plugin resolves its maker's codes to
  * exactly one value. `waiting` — plugged, ready, waiting for the charger to
@@ -76,21 +78,7 @@ export const EV_MOMENTARY_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
 ]);
 
 /** Category → contract alias, data and orders alike (disjoint namespaces). */
-export const ELECTRIC_VEHICLE_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
-  [EV_BATTERY_LEVEL_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.batteryLevel,
-  [EV_RANGE_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.range,
-  [EV_PLUGGED_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.plugged,
-  [EV_CHARGING_STATE_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.chargingState,
-  [EV_REPORTED_AT_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.reportedAt,
-  [EV_AT_HOME_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.atHome,
-  [EV_MILEAGE_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.mileage,
-  [EV_CHARGE_LIMIT_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.chargeLimit,
-  [SET_EV_CHARGE_LIMIT_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.chargeLimit,
-  [EV_WAKE_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.wake,
-  [EV_CHARGE_START_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.chargeStart,
-  [EV_REFRESH_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.refresh,
-  [EV_CHARGE_POWER_CATEGORY]: ELECTRIC_VEHICLE_ALIASES.chargePower,
-};
+export const ELECTRIC_VEHICLE_CATEGORY_ALIASES = contractNames("electric_vehicle", true);
 
 export interface ElectricVehicleCoreEntry {
   alias: string;

@@ -184,20 +184,13 @@ describe("awning equipment type relevance", () => {
     expect(isRelevantData("shutter_position", "shutter")).toBe(true);
     expect(isRelevantData("on_off_state", "awning")).toBe(false);
   });
-
-  it("treats awning the same as shutter for relevant orders (position/state/target_position)", () => {
-    expect(isRelevantOrder("position", "awning")).toBe(true);
-    expect(isRelevantOrder("state", "awning")).toBe(true);
-    expect(isRelevantOrder("target_position", "awning")).toBe(true);
-    expect(isRelevantOrder("color", "awning")).toBe(false);
-  });
 });
 
 describe("water_valve equipment type relevance", () => {
   // water_valve is key-driven (NOT candidate-based): a Zigbee valve like the
   // SONOFF SWV exposes its open/close as a boolean `toggle_power` `state` order
   // (which the candidate path, enum ON/OFF only, ignores), plus rich telemetry.
-  // The legacy RELEVANT_DATA/RELEVANT_ORDERS path must cover the full surface so
+  // Its contract and its order keys must cover the full surface so
   // the valve is proposed AND fully bound (state + flow + battery + irrigation).
   it("accepts the SONOFF SWV data: state (on_off_state), battery and generic (flow/irrigation/status)", () => {
     expect(isRelevantData("on_off_state", "water_valve")).toBe(true);
@@ -225,13 +218,6 @@ describe("gate equipment type relevance (blind single-button RTS gate)", () => {
   // A Somfy RTS gate (via somfyrts2mqtt) is blind: no contact-sensor data, only
   // a `gate_trigger` order. GateControl drives the equipment through the
   // `command` alias, so every path must land on that alias for such a gate.
-  it("auto-binds the gate_trigger order (legacy whitelist path)", () => {
-    expect(isRelevantOrder("gate_trigger", "gate")).toBe(true);
-    // R1..R4 relay gates and an already-standard `command` order still bind.
-    expect(isRelevantOrder("command", "gate")).toBe(true);
-    expect(isRelevantOrder("R1", "gate")).toBe(true);
-  });
-
   it("manual binding (no category) resolves gate_trigger to the command alias", () => {
     // AddBindingModal calls resolveAlias(key, type) without a category, so the
     // fallback STANDARD_ALIASES must map gate_trigger → command.
@@ -274,12 +260,12 @@ describe("order aliases the surfaces read (issue #932)", () => {
 });
 
 describe("water_heater equipment type (spec 135)", () => {
-  it("on/off relay state is relevant, so is optional temperature/power/energy", () => {
+  it("its on/off reading is relevant, so is optional temperature/power/energy", () => {
     expect(isRelevantData("on_off_state", "water_heater")).toBe(true);
     expect(isRelevantData("temperature", "water_heater")).toBe(true);
     expect(isRelevantData("power", "water_heater")).toBe(true);
     expect(isRelevantData("energy", "water_heater")).toBe(true);
-    expect(isRelevantOrder("state", "water_heater")).toBe(true);
+    expect(isRelevantOrder("relay", "water_heater", "toggle_power")).toBe(true);
   });
 
   it("aliases a temperature reading to water_temperature (kept out of zone avg)", () => {

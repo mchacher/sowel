@@ -28,7 +28,7 @@ import { AwningIcon } from "../icons/AwningIcon";
 import { ShutterClosedIcon } from "../icons/ShutterIcons";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { WaterValveIcon } from "../icons/WaterValveIcon";
-import type { DataCategory, EquipmentType } from "../../types";
+import type { EquipmentType } from "../../types";
 
 // Per-equipment-type metadata, in its own module rather than next to the
 // components that read it.
@@ -39,83 +39,6 @@ import type { DataCategory, EquipmentType } from "../../types";
 // these three through under allowConstantExport; 0.5 does not, and rewriting
 // them as inline `export const` does not satisfy it either (measured). Moving
 // them is what the rule was asking for all along.
-
-export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCategory[]>> = {
-  light_onoff: ["on_off_state"],
-  light_dimmable: ["on_off_state", "light_brightness"],
-  light_color: ["on_off_state", "light_brightness", "light_color"],
-  shutter: ["shutter_position"],
-  switch: ["on_off_state"],
-  // Spec 135 — water heater: an on/off relay (on_off_state) is the
-  // discriminator; the water temperature is an optional extra binding.
-  water_heater: ["on_off_state"],
-  sensor: [
-    "temperature",
-    "temperature_water",
-    "temperature_soil",
-    "temperature_other",
-    "humidity",
-    "humidity_soil",
-    "humidity_other",
-    "pressure",
-    "luminosity",
-    "co2",
-    "voc",
-    "noise",
-    "motion",
-    "contact_door",
-    "contact_window",
-    "water_leak",
-    "smoke",
-  ],
-  button: ["action"],
-  weather: [
-    "temperature",
-    "temperature_outdoor",
-    "humidity",
-    "humidity_outdoor",
-    "pressure",
-    "wind",
-    "rain",
-    "noise",
-  ],
-  // gate is candidate-based (spec 150) — no category entry here.
-  heater: ["generic", "on_off_state", "pilot_wire_mode"],
-  energy_meter: ["energy", "power"],
-  main_energy_meter: ["energy"],
-  energy_production_meter: ["energy", "power"],
-  // Solar panel devices expose per-channel DC power; that's the discriminator.
-  solar_panel: ["power", "current"],
-  // Polytropic PAC matches via pool_water_temperature; Sonoff filtration relay
-  // matches via on_off_state (used as the optional `filtration_state` binding).
-  pool_heat_pump: ["pool_water_temperature", "on_off_state"],
-  // Spec 120 — Sowel-supervised displays (energy display, e-paper, ...).
-  // Any device that exposes one of the canonical display fields is a
-  // candidate. `firmware_version` / `uptime` would be too generic on
-  // their own (a future Zigbee plugin might emit them too), so the
-  // match keys on `display_brightness` / `language` first; if a vendor
-  // ships a passive single-screen display reporting only uptime, the
-  // user can still pick it via "Show all" toggle.
-  display: ["display_brightness", "language", "rssi"],
-  // Spec 133 — cameras. Any of these categories signals a camera-capable
-  // device; which ones a given device actually exposes is vendor-specific
-  // (see spec 133 "Vendor neutrality").
-  camera: [
-    "camera_snapshot_url",
-    "camera_stream_url",
-    "camera_monitoring",
-    "camera_light_mode",
-    "camera_detection",
-    "camera_presets",
-    "camera_detection_enabled",
-  ],
-  // Spec 156 — UPS. Only the three UPS-specific categories discriminate:
-  // `battery` and `voltage` would match every Zigbee sensor in the house.
-  ups: ["ups_status", "battery_runtime", "ups_load"],
-  // Spec 246 — a machine that reports its cycle, or the plug that meters it.
-  washing_machine: ["appliance_state", "cycle_phase", "power"],
-  appliance: ["appliance_state", "cycle_phase", "power"],
-};
 
 export const TYPE_ICONS: Record<EquipmentType, React.ReactNode> = {
   light_onoff: <Lightbulb size={18} strokeWidth={1.5} />,

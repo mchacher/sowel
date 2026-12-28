@@ -8,7 +8,8 @@
  * Pure TypeScript, no backend dependency: the UI bundles it directly.
  */
 
-import type { DataCategory, OrderCategory } from "./types.js";
+import { contractData, contractNames, contractOrders } from "./equipment-contracts.js";
+import type { OrderCategory } from "./types.js";
 
 /**
  * The keys of a `media_key` order. The device declares in `enumValues` those it
@@ -44,35 +45,13 @@ export const MEDIA_KEYS = [
 export type MediaKey = (typeof MEDIA_KEYS)[number];
 
 /** Category → contract alias, for data and orders (their names never overlap). */
-export const MEDIA_PLAYER_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
-  on_off_state: "state",
-  power: "power",
-  energy: "energy",
-  media_input: "input_source",
-  media_volume: "volume",
-  media_mute: "mute",
-  media_channel: "channel",
-  toggle_power: "state",
-  set_input: "input_source",
-  set_volume: "volume",
-  toggle_mute: "mute",
-  media_key: "key",
-};
+export const MEDIA_PLAYER_CATEGORY_ALIASES = contractNames("media_player", true);
 
 /**
  * What gets bound on a media player, from the UI and from the API alike. Not
  * the relay reading of a plug beside it: `state` is the player's own.
  */
-export const MEDIA_PLAYER_DATA_CATEGORIES: readonly DataCategory[] = [
-  "on_off_state",
-  "power",
-  "energy",
-  "media_input",
-  "media_volume",
-  "media_mute",
-  "media_channel",
-  "generic",
-];
+export const MEDIA_PLAYER_DATA_CATEGORIES = contractData("media_player");
 
 /** Orders that need more than an on/off button: they give the player a panel. */
 const PANEL_ORDER_CATEGORIES: readonly OrderCategory[] = [
@@ -83,10 +62,7 @@ const PANEL_ORDER_CATEGORIES: readonly OrderCategory[] = [
 ];
 
 /** The orders bound on a media player, from the UI and from the API alike. */
-export const MEDIA_PLAYER_ORDER_CATEGORIES: readonly OrderCategory[] = [
-  "toggle_power",
-  ...PANEL_ORDER_CATEGORIES,
-];
+export const MEDIA_PLAYER_ORDER_CATEGORIES = contractOrders("media_player");
 
 /** The contract alias of a point, `undefined` for one the contract does not name. */
 export function mediaPlayerAlias(category: string): string | undefined {
