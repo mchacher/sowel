@@ -13,7 +13,7 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ## 1.109.x : Une batterie domestique, une télécommande TV et des équipements plus fiables
 
-### v1.109.0 — DATE { #v1-109-0 }
+### v1.109.0 — 2026-12-28 { #v1-109-0 }
 
 Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La TV a sa télécommande et une caméra peut s'orienter. En dessous, allumé et éteint portent un seul nom sur tous les équipements, et un appareil Zigbee renommé garde ses équipements.
 
@@ -44,7 +44,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - Feat (appareils) : **« Mesures seules » sur la page d'un appareil** (spec 263, #1633). Plus aucune de ses commandes ne peut être liée : une prise qui mesure un congélateur ne peut plus le couper.
 - Feat (interface) : **de nouvelles icônes** pour l'audio, les batteries et les onduleurs (spec 260, #1595). Une icône déjà choisie pour un onduleur s'affiche maintenant sur ordinateur aussi.
 - Nouveau plugin de la communauté : **Smart Life / Tuya** (#1590), par @luca95b, pour les prises de mesure et les thermostats.
-- Feat (services) : un service qui tourne sur le réseau de la machine, ou qui appelle l'API de Sowel, peut maintenant entrer au catalogue (spec 240, #1459). Les services que vous avez ne changent pas.
+- Feat (services) : un service qui tourne sur le réseau de la machine, ou qui appelle l'API de Sowel, peut maintenant entrer au catalogue (spec 240, #1459). Le second reçoit son propre jeton à l'installation (spec 269, #1639) : il ne peut que lire les équipements et les zones et leur envoyer des commandes, et il est révoqué quand vous désinstallez le service. La sauvegarde de Sowel contient alors ce jeton, gardez donc vos sauvegardes privées. Les services que vous avez ne changent pas.
 
 **Corrections**
 
@@ -73,7 +73,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 
 - Une table dit ce que veut dire chaque catégorie, son type et son unité, dans [Devices](technical/data-model/devices.md) (spec 268, #1635). À la découverte, Sowel écrit dans les logs ce qui n'y correspond pas. Il ne refuse rien.
 - Docs : [Énergie](user/energy.md), [Équipements](user/equipments.md), [Appareils](user/devices.md) et [Développement de plugins](technical/plugin-development.md).
-- Merci à @luca95b (#1589, #1590, #1597, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) et @computingify (#1459, #1468).
+- Merci à @luca95b (#1589, #1590, #1597, #1614, #1617, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) et @computingify (#1459, #1468, #1639).
 
 ---
 

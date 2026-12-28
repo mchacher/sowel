@@ -13,7 +13,7 @@ This page summarises every published version, newest first. For the full diff be
 
 ## 1.109.x: A home battery, a TV remote, and equipments on firmer ground
 
-### v1.109.0 — DATE { #v1-109-0 }
+### v1.109.0 — 2026-12-28 { #v1-109-0 }
 
 Sowel now follows a home battery, from the live view to the bill. A TV gets a remote control and a camera can be moved. Underneath, on and off have one name for every equipment, and a renamed Zigbee device keeps its equipments.
 
@@ -44,7 +44,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 - Feat (devices): **« Measures only » on a device's page** (spec 263, #1633). None of its commands can be bound any more: a plug that measures a freezer can no longer cut it.
 - Feat (ui): **new icons** for audio, home batteries and inverters (spec 260, #1595). An icon you had already picked for a UPS now shows on a computer too.
 - New community plugin: **Smart Life / Tuya** (#1590), by @luca95b, for metering plugs and thermostats.
-- Feat (services): a service that runs on the host's network, or that calls Sowel's API, can now be added to the catalog (spec 240, #1459). The services you have do not change.
+- Feat (services): a service that runs on the host's network, or that calls Sowel's API, can now be added to the catalog (spec 240, #1459). The second kind gets its own token when it is installed (spec 269, #1639): it can only read the equipments and the zones and send them commands, and it is revoked when you uninstall the service. Sowel's backup then holds that token, so keep your backups private. The services you have do not change.
 
 **Fixed**
 
@@ -73,7 +73,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 
 - One table says what each category means, its type and its unit, in [Devices](technical/data-model/devices.md) (spec 268, #1635). At discovery Sowel writes in the log what does not match. It refuses nothing.
 - Docs: [Energy](user/energy.md), [Equipments](user/equipments.md), [Devices](user/devices.md) and [Plugin development](technical/plugin-development.md).
-- Thanks to @luca95b (#1589, #1590, #1597, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) and @computingify (#1459, #1468).
+- Thanks to @luca95b (#1589, #1590, #1597, #1614, #1617, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) and @computingify (#1459, #1468, #1639).
 
 ---
 
