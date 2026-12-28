@@ -202,6 +202,8 @@ export class BatteryMonitor {
     const watched = new Set<string>();
 
     for (const device of this.deviceManager.getAllWithData()) {
+      // Gone from its integration (spec 265): no battery to change any more.
+      if (device.missingSince) continue;
       if (!isBatteryPowered(device)) continue;
       for (const data of device.data) {
         if (!isBatteryData(data)) continue;

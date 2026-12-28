@@ -1,6 +1,5 @@
 import type {
   DataCategory,
-  DataType,
   EnergyLoadClass,
   EquipmentFamily,
   EquipmentType,
@@ -72,7 +71,7 @@ export const PROPERTY_TO_CATEGORY: Record<string, DataCategory> = {
   // Battery
   battery: "battery",
   // NOT "battery": that category's contract is a numeric percentage
-  // (CATEGORY_EXPECTED_TYPE), and this is a boolean flag. Mapping it there made
+  // (category-table.ts), and this is a boolean flag. Mapping it there made
   // every discovery log a contract violation, and made the device list show the
   // flag instead of a level for sensors whose numeric battery stays null.
   // `isBatteryData` matches it by key, so the low-battery monitor (spec 143) is
@@ -120,90 +119,6 @@ export const PROPERTY_TO_CATEGORY: Record<string, DataCategory> = {
   SCD30_CO2: "co2",
   SCD30_HR: "humidity",
   vcc: "voltage",
-};
-
-// ============================================================
-// Category → expected DataType contract (spec 150)
-// ============================================================
-
-/**
- * Canonical JS type each semantic DataCategory is expected to carry.
- * Used at discovery to flag a plugin declaring a contradictory type
- * (warn only — never a hard rejection). Categories with no stable type
- * contract (generic, action, media_input, weather_condition, ...) are
- * deliberately absent.
- */
-export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
-  motion: "boolean",
-  contact_door: "boolean",
-  contact_window: "boolean",
-  water_leak: "boolean",
-  smoke: "boolean",
-  on_off_state: "boolean",
-  camera_monitoring: "boolean",
-  media_mute: "boolean",
-  temperature: "number",
-  temperature_outdoor: "number",
-  temperature_device: "number",
-  temperature_water: "number",
-  temperature_soil: "number",
-  temperature_other: "number",
-  humidity: "number",
-  humidity_outdoor: "number",
-  humidity_soil: "number",
-  humidity_other: "number",
-  pressure: "number",
-  luminosity: "number",
-  battery: "number",
-  // Spec 156 — UPS. `ups_status` is intentionally absent: a plugin may declare
-  // it `enum` (closed set) or `text`, and this map exists to flag contract
-  // violations, not to force one wire type onto a categorical value.
-  battery_runtime: "number",
-  ups_load: "number",
-  // Spec 182 — EV charger. `ev_vehicle_state` is absent for the same reason as
-  // `ups_status`: a closed set a plugin may carry as `enum` or `text`.
-  ev_charge_current: "number",
-  ev_session_energy: "number",
-  // Spec 183 — electric vehicle (`ev_charging_state` and `ev_reported_at`
-  // left out: a closed set and a timestamp a plugin may carry as text).
-  ev_battery_level: "number",
-  ev_range: "number",
-  ev_plugged: "boolean",
-  ev_at_home: "boolean",
-  ev_mileage: "number",
-  ev_charge_limit: "number",
-  ev_charge_power: "number",
-  // Spec 258 — home battery.
-  battery_power: "number",
-  home_battery_level: "number",
-  // Spec 246 — `cycle_phase` and `appliance_door` are closed sets, left out
-  // for the same reason as `ups_status`.
-  cycle_progress: "number",
-  cycle_remaining_time: "number",
-  cycle_energy: "number",
-  cycle_water: "number",
-  power: "number",
-  energy: "number",
-  voltage: "number",
-  current: "number",
-  co2: "number",
-  voc: "number",
-  noise: "number",
-  rain: "number",
-  wind: "number",
-  uv: "number",
-  solar_radiation: "number",
-  setpoint: "number",
-  shutter_position: "number",
-  light_brightness: "number",
-  media_volume: "number",
-  media_channel: "text",
-  pool_water_temperature: "number",
-  pool_temperature_setpoint: "number",
-  runtime_daily: "number",
-  display_brightness: "number",
-  rssi: "number",
-  uptime: "number",
 };
 
 // ============================================================

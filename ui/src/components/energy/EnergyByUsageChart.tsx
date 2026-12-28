@@ -9,6 +9,7 @@ import type { EnergyByUsageResponse } from "../../types";
 import type { EnergyUnit } from "../../store/useUiState";
 import { formatEur, formatKwhTick, formatKwhTooltip } from "./format";
 import { byUsageSeriesColor } from "./submeterPalette";
+import { capitalizeFirst } from "../../lib/capitalize";
 
 interface Props {
   data: EnergyByUsageResponse;
@@ -60,14 +61,6 @@ interface Datum {
   [key: string]: string | number;
 }
 
-function localDateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function capitalizeFirst(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 function makeBuckets(
   period: string,
   locale: string,
@@ -98,7 +91,7 @@ function makeBuckets(
       const day = new Date(monday);
       day.setDate(day.getDate() + i);
       return {
-        key: localDateKey(day),
+        key: localDateStr(day),
         label: capitalizeFirst(
           day.toLocaleDateString(locale, { weekday: "short", day: "numeric" }),
         ),
@@ -112,7 +105,7 @@ function makeBuckets(
         ),
       };
     });
-    return { keyOf: (time) => localDateKey(new Date(time)), buckets };
+    return { keyOf: (time) => localDateStr(new Date(time)), buckets };
   }
 
   if (period === "month") {
@@ -123,7 +116,7 @@ function makeBuckets(
     const buckets = Array.from({ length: daysInMonth }, (_, i) => {
       const day = new Date(year, month, i + 1);
       return {
-        key: localDateKey(day),
+        key: localDateStr(day),
         label: String(i + 1),
         tooltipLabel: capitalizeFirst(
           day.toLocaleDateString(locale, {
@@ -135,7 +128,7 @@ function makeBuckets(
         ),
       };
     });
-    return { keyOf: (time) => localDateKey(new Date(time)), buckets };
+    return { keyOf: (time) => localDateStr(new Date(time)), buckets };
   }
 
   // year

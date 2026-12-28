@@ -416,7 +416,7 @@ The `ctx` object injected into `validate()` and `createInstance()` provides:
 
 Send orders with `ctx.dispatchOrder`, not `ctx.equipmentManager.executeOrder`: only the former tells Sowel which recipe sent the order, so the Activity feed can name it (issue #1122).
 
-On or off is the category `on_off_state` on every equipment, lamps included (spec 264). It was `light_state` before Sowel 1.109.0. A recipe whose manifest does not ask for `"sowelVersion": ">=1.109.0"` still reads `light_state` from `equipmentManager`, so an older recipe keeps working: once you ask for 1.109.0, read `on_off_state`.
+On or off is the category `on_off_state` on every equipment, lamps included, and the order that switches it is `toggle_power` (spec 264). Before Sowel 1.109.0 a relay had `light_state` and `light_toggle`, a pool pump `pool_pump_toggle`. A recipe whose manifest does not ask for `"sowelVersion": ">=1.109.0"` still reads those names from `equipmentManager`, so an older recipe keeps working: once you ask for 1.109.0, read the current ones. On a thermostat or a media player bound with a metering plug, the plug's order has no category: `toggle_power` is the equipment's own.
 
 ### Today's extremes of a thermometer (spec 211)
 
@@ -433,12 +433,14 @@ Recipe packages reach shared utilities through `ctx.helpers` (the `RecipeHelpers
 | Helper                                                                         | Purpose                                        |
 | ------------------------------------------------------------------------------ | ---------------------------------------------- |
 | `parseDuration(value)`, `formatDuration(ms)`                                   | `"10m"` / `"30s"` style duration handling      |
-| `isAnyLightOn()`, `turnOnLights()`, `turnOffLights()`, `setLightsBrightness()` | Light orchestration over equipment ids         |
+| `isAnyLightOn()`, `turnOnLights()`, `turnOffLights()`, `setLightsBrightness()` | Lights, by equipment id: see below             |
 | `getSunlight()`                                                                | Sun-aware scheduling (spec 126) — see below    |
 | `getTariff()`                                                                  | Tariff-aware scheduling (spec 138) — see below |
 | `energy.claimCapacity()` / `energy.getCapacityState()`                         | Solar-surplus claims (spec 140) — see below    |
 | `equipmentData.publish()`                                                      | Data on an equipment (spec 214) — see above    |
 | `history?.query()`                                                             | Read Sowel's history (spec 211) — see below    |
+
+The light helpers treat a light bound to several modules as one light (spec 266): it is on when one of its modules is, and every module is driven. `setLightsBrightness()` takes a value on the scale of the light's first dimmer, and the others get the same proportion of theirs. On an OFF, the first module goes last: a recipe that listens to the light's `state` finds the other modules off already. A recipe that sends its own orders reaches only the alias it names.
 
 `getSunlight(): { sunrise, sunset, isDaylight }` returns the current sun times (`"HH:MM"`, spec 023 offsets applied). Pair it with the `sunlight.changed` event to re-sync across days; fields are `null` when sun times are not yet computed or no home coordinates are configured.
 

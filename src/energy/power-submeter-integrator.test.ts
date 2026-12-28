@@ -344,6 +344,77 @@ describe("PowerSubmeterIntegrator", () => {
     integ.stop();
   });
 
+  it.each([
+    [
+      "the average sorted before it",
+      { alias: "demand_30min", category: "power", value: 100 },
+      "power",
+    ],
+    [
+      "a yes/no named `power`",
+      { alias: "power", category: "on_off_state", value: true },
+      "power_2",
+    ],
+  ])("catches up on the live watts, not on %s (#1623)", (_, other, alias) => {
+    const { equipmentManager, influxClient } = makeStubs();
+    vi.mocked(equipmentManager.getDataBindingsWithValues).mockReturnValue([
+      other,
+      { alias, category: "power", value: 600 },
+    ] as unknown as ReturnType<EquipmentManager["getDataBindingsWithValues"]>);
+    let now = 1_700_000_000_000;
+    const integ = new PowerSubmeterIntegrator(db, bus, equipmentManager, influxClient, logger, {
+      now: () => now,
+      flushIntervalMs: 60_000,
+    });
+    integ.init();
+    integ.flushAll();
+    now += 60_000;
+    integ.flushAll();
+    const row = db.prepare("SELECT cumulative_wh AS wh FROM submeter_integrator_state").get();
+    expect((row as { wh: number }).wh).toBeCloseTo(10, 5);
+  });
+
+  it("stops carrying the last watts of a silent clamp, and never credits the gap (#1621)", () => {
+    const { equipmentManager, influxClient } = makeStubs();
+    const start = 1_700_000_000_000;
+    let now = start;
+    let reportedAt = start;
+    vi.mocked(equipmentManager.getDataBindingsWithValues).mockImplementation(
+      () =>
+        [
+          {
+            alias: "power",
+            category: "power",
+            value: 1000,
+            lastUpdated: new Date(reportedAt).toISOString(),
+          },
+        ] as unknown as ReturnType<EquipmentManager["getDataBindingsWithValues"]>,
+    );
+    const integ = new PowerSubmeterIntegrator(db, bus, equipmentManager, influxClient, logger, {
+      now: () => now,
+      flushIntervalMs: 60_000,
+    });
+    integ.init();
+    const run = (minutes: number) => {
+      for (let i = 0; i < minutes; i++) {
+        integ.flushAll();
+        now += 60_000;
+      }
+    };
+    const total = () => Number(integ.getComputedDataForEquipment("eq-pac")[0]?.value);
+
+    run(60); // a steady load reporting only on change keeps counting
+    expect(total()).toBeCloseTo(983.3, 0);
+    run(23 * 60); // silent for the rest of the day
+    const carried = total();
+    expect(carried).toBeLessThan(1100);
+
+    reportedAt = now; // back after the outage: the gap is not credited
+    run(2);
+    expect(total() - carried).toBeLessThan(20);
+    integ.stop();
+  });
+
   it("getComputedDataForEquipment exposes cumulative_wh as a computed energy entry", () => {
     const { equipmentManager, influxClient } = makeStubs();
     let now = 1_700_000_000_000;

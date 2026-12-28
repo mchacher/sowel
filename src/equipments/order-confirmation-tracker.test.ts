@@ -1268,3 +1268,77 @@ describe("OrderConfirmationTracker — media player (spec 256)", () => {
     });
   });
 });
+
+describe("OrderConfirmationTracker, a light on two modules (spec 266)", () => {
+  it.each([
+    ["its own order alone is replayed", ["ON"], [["l", "state_2", "ON"]]],
+    ["a second press replaces the first: nothing late goes out", ["ON", "OFF"], []],
+  ])("one silent module, one alarm; when it is back, %s", async (_, presses, replayed) => {
+    vi.useFakeTimers();
+    const status: Record<string, string> = { d2: "offline" };
+    const readings: Record<string, string> = { state: "OFF", state_2: "OFF" };
+    const points = [
+      { alias: "state", deviceId: "d1", key: "state" },
+      { alias: "state_2", deviceId: "d2", key: "state" },
+    ];
+    const executeOrder = vi.fn(async () => ({ success: true }));
+    const bus = new EventBus(logger);
+    const alarms: EngineEvent[] = [];
+    bus.on((e) => {
+      if (e.type === "system.alarm.raised") alarms.push(e);
+    });
+    const tracker = new OrderConfirmationTracker(
+      bus,
+      {
+        getById: () => ({ id: "l", name: "Salon", type: "light_onoff" }),
+        getDataBindingsWithValues: () =>
+          points.map((p) => ({ ...p, value: readings[p.alias], enumValues: ["ON", "OFF"] })),
+        getOrderBindingsWithDetails: () => points,
+        executeOrder,
+      } as unknown as EquipmentManager,
+      {
+        getById: (id: string) => ({ id, status: status[id] ?? "online", integrationId: "i" }),
+        getDeviceDataValue: () => null,
+      } as unknown as DeviceManager,
+      {
+        noteUnreachable: () => {},
+        getById: () => ({ getStatus: () => "connected", getPollingInfo: () => null }),
+      } as unknown as IntegrationRegistry,
+      logger,
+    );
+    const press = (value: string) => {
+      for (const { alias } of points) {
+        bus.emit({ type: "equipment.order.executed", equipmentId: "l", orderAlias: alias, value });
+      }
+      readings.state = value;
+      bus.emit({
+        type: "equipment.data.changed",
+        equipmentId: "l",
+        alias: "state",
+        value,
+        previous: null,
+      });
+      vi.advanceTimersByTime(90_000);
+    };
+    try {
+      tracker.init();
+      vi.advanceTimersByTime(61_000); // a status read at start is not trusted yet
+      presses.forEach(press);
+      expect(alarms.map((a) => "alarmId" in a && a.alarmId)).toEqual([
+        "order-unconfirmed:l:state_2",
+      ]);
+      status.d2 = "online";
+      bus.emit({
+        type: "device.status_changed",
+        deviceId: "d2",
+        deviceName: "M",
+        status: "online",
+      });
+      await vi.runOnlyPendingTimersAsync();
+      expect(executeOrder.mock.calls.map((call: unknown[]) => call.slice(0, 3))).toEqual(replayed);
+    } finally {
+      tracker.destroy();
+      vi.useRealTimers();
+    }
+  });
+});

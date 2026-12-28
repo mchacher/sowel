@@ -2,38 +2,26 @@
 // Shared light helpers (used by Motion Light, Switch Light, etc.)
 // ============================================================
 
-import { findDataByCategory, findOrderByCategory } from "../../equipments/binding-resolver.js";
+import { findDataByCategory, findOrderByCategory } from "../../shared/binding-lookup.js";
 import { withCurrentNames } from "../../shared/legacy-on-off.js";
+import { dimmerSends, lightIsOn, switchSends } from "../../shared/light-modules.js";
 import type { RecipeContext } from "./recipe.js";
 
 /**
- * Check if any light in the list is currently ON.
+ * Check if any light in the list is currently ON. A light on several modules
+ * is on when one of them is (spec 266).
  */
 export function isAnyLightOn(lightIds: string[], ctx: RecipeContext): boolean {
   const equipments = withCurrentNames(ctx.equipmentManager);
   for (const lightId of lightIds) {
-    const bindings = equipments.getDataBindingsWithValues(lightId);
-    const stateBinding = findDataByCategory(bindings, ["on_off_state"], ["state"]);
-    if (
-      stateBinding &&
-      (stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON")
-    ) {
+    const light = equipments.getByIdWithDetails(lightId);
+    if (!light) continue;
+    const reading = findDataByCategory(light.dataBindings, ["on_off_state"], ["state"])?.value;
+    if (lightIsOn(light) ?? (reading === true || String(reading).toUpperCase() === "ON")) {
       return true;
     }
   }
   return false;
-}
-
-/**
- * Resolve the toggle order binding for a light. Category-first
- * (`light_toggle`/`toggle_power`) so manually-rebound lights (alias = device
- * key) keep working. Returns `undefined` when the equipment has no compatible
- * binding so callers can skip the dispatch silently.
- */
-function resolveToggleOrder(lightId: string, ctx: RecipeContext) {
-  const equipment = ctx.equipmentManager.getByIdWithDetails(lightId);
-  if (!equipment) return undefined;
-  return findOrderByCategory(equipment.orderBindings, ["light_toggle", "toggle_power"], ["state"]);
 }
 
 /**
@@ -58,20 +46,34 @@ function resolveEnumValue(
 // a spec 110 follow-up.
 
 /**
- * Turn on all lights via their toggle order binding.
- * Returns an array of error messages (empty if all succeeded).
+ * Switch every light via its toggle order binding, every module of a light that
+ * has several. Category-first (`toggle_power`) so manually-rebound lights (alias
+ * = device key) keep working; a light with no compatible binding is reported.
  */
-export function turnOnLights(lightIds: string[], ctx: RecipeContext): string[] {
+function switchLights(lightIds: string[], ctx: RecipeContext, target: "on" | "off"): string[] {
+  const equipments = withCurrentNames(ctx.equipmentManager);
   const errors: string[] = [];
   for (const lightId of lightIds) {
-    const order = resolveToggleOrder(lightId, ctx);
+    const light = equipments.getByIdWithDetails(lightId);
+    const order = light && findOrderByCategory(light.orderBindings, ["toggle_power"], ["state"]);
     if (!order) {
       errors.push(`${lightId}: no toggle order binding`);
       continue;
     }
-    ctx.dispatchOrder(lightId, order.alias, resolveEnumValue(order, "on")).catch(() => {});
+    const first = { alias: order.alias, value: resolveEnumValue(order, target) };
+    for (const { alias, value } of switchSends(light, first, target === "on")) {
+      ctx.dispatchOrder(lightId, alias, value).catch(() => {});
+    }
   }
   return errors;
+}
+
+/**
+ * Turn on all lights via their toggle order binding.
+ * Returns an array of error messages (empty if all succeeded).
+ */
+export function turnOnLights(lightIds: string[], ctx: RecipeContext): string[] {
+  return switchLights(lightIds, ctx, "on");
 }
 
 /**
@@ -79,20 +81,12 @@ export function turnOnLights(lightIds: string[], ctx: RecipeContext): string[] {
  * Returns an array of error messages (empty if all succeeded).
  */
 export function turnOffLights(lightIds: string[], ctx: RecipeContext): string[] {
-  const errors: string[] = [];
-  for (const lightId of lightIds) {
-    const order = resolveToggleOrder(lightId, ctx);
-    if (!order) {
-      errors.push(`${lightId}: no toggle order binding`);
-      continue;
-    }
-    ctx.dispatchOrder(lightId, order.alias, resolveEnumValue(order, "off")).catch(() => {});
-  }
-  return errors;
+  return switchLights(lightIds, ctx, "off");
 }
 
 /**
- * Set brightness on all lights that have a brightness order binding.
+ * Set brightness on all lights that have a brightness order binding. The value
+ * is on the scale of a light's first dimmer; its others take the same share.
  * Silently skips lights without brightness capability (light_onoff).
  * Returns an array of error messages (empty if all succeeded).
  */
@@ -101,9 +95,10 @@ export function setLightsBrightness(
   ctx: RecipeContext,
   brightness: number,
 ): string[] {
+  const equipments = withCurrentNames(ctx.equipmentManager);
   const errors: string[] = [];
   for (const lightId of lightIds) {
-    const equipment = ctx.equipmentManager.getByIdWithDetails(lightId);
+    const equipment = equipments.getByIdWithDetails(lightId);
     if (!equipment) continue;
     const brightnessOrder = findOrderByCategory(
       equipment.orderBindings,
@@ -111,7 +106,10 @@ export function setLightsBrightness(
       ["brightness"],
     );
     if (!brightnessOrder) continue;
-    ctx.dispatchOrder(lightId, brightnessOrder.alias, brightness).catch(() => {});
+    const first = { alias: brightnessOrder.alias, value: brightness };
+    for (const { alias, value } of dimmerSends(equipment, first)) {
+      ctx.dispatchOrder(lightId, alias, value).catch(() => {});
+    }
   }
   return errors;
 }

@@ -13,6 +13,9 @@ import {
   type SimLoadOptions,
 } from "../test-helpers/home-energy-sim.js";
 
+// Whole days, simulated: several seconds on a busy CI runner.
+vi.setConfig({ testTimeout: 30_000 });
+
 const DAY = new Date(2026, 5, 18);
 const BASE_W = 300;
 const BATTERY = { capacityWh: 14_400, soc: 0.2 };
@@ -282,7 +285,8 @@ describe("the battery's readings", () => {
       expect(Math.abs(runs[0].toH! - days[0][0].toH!)).toBeLessThan(RELEASE_H);
       expect(Math.abs(runs[1].fromH - days[0][1].fromH)).toBeLessThan(ENGAGE_H);
     }
-  });
+    // Three days, one of them second by second: past 5 s on a loaded CI runner.
+  }, 30_000);
 });
 
 describe("a battery read with the wrong sign", () => {

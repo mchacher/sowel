@@ -96,6 +96,8 @@ interface RecipeHelpers {
 }
 ```
 
+The light helpers treat a light on several modules as one: on when one module is, and every module driven (spec 266).
+
 ### 4 SQLite Schema
 
 ```sql

@@ -40,6 +40,20 @@ A single equipment can bind to **multiple devices**. This is one of Sowel's most
 
 **Example:** Three separate IKEA dimmer modules power the spotlights in your living room. Create one "Living Room Spots" equipment and bind all three. A single toggle turns all three on. A single slider dims all three.
 
+A light on several modules, or on several channels of one module, is one light everywhere: its page, its row, its tile, the phone, the zone commands, recipes and assistants.
+
+- It shows **on** when at least one module is on. A module that is offline does not count, unless they all are.
+- The button sends the same order to every module. If one does not answer, the others switch anyway, and Sowel raises its "order not confirmed" alarm for that one.
+- The slider shows the level of the first dimmer. Each of the others takes the same proportion of its own range.
+
+A **plug that meters** bound with a bulb is not one of its modules, or every press would cut the power of a smart bulb. A plug is a plain relay that measures; what dims or changes colour is always a module, even if it measures too. When a light has only relays and they all measure, they are all modules.
+
+- When the plug is the one bound as `state`, the button drives the plug alone, however many bulbs stand behind it, and the light shows on when the plug is.
+- When a bulb is bound as `state`, the button drives the bulbs and leaves the plug alone. With two bulbs, it drives both.
+- The zone's _All lights off_ switches the plug and the bulbs in both cases.
+
+A plug that **measures nothing** counts as a module, like a wall lamp on its own relay beside a dimmed ceiling lamp. If such a plug only feeds a smart bulb, turn on [Measures only](devices.md#measures-only) on the plug's page, or do not bind it.
+
 ---
 
 ## Equipment types
@@ -143,7 +157,7 @@ A shutter, an awning, a door and a window can be switched into one another from 
 | **Weather Forecast** | Day-by-day forecast cards (J+1 to J+5)                                                                 | weather condition, temperature min/max, rain probability, wind gusts                                                                                                                                                                                                |
 | **Button or remote** | Not directly controlled (used as trigger)                                                              | action events (single press, double press, long press)                                                                                                                                                                                                              |
 
-The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon.
+The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon. A sensor that has not reported yet shows a dash (–), never "OK" or "Closed": a smoke or leak sensor that keeps showing one has not been heard since it was added.
 
 **What the sensor measures.** An equipment that reads the temperature or the humidity of a room has a **What the sensor measures** row in its Configuration card (admins only). It says **Air of the room** by default, and the reading counts in the zone's average. Pick **Outdoors**, **Water**, **Soil**, **The device itself** or **Something else** (a freezer, a closed box) to take it out.
 
@@ -166,8 +180,8 @@ A **home battery** stores electricity for the whole house: it charges on the sun
 
 - **Expected data:** power, positive while charging and negative while discharging; level in %. A battery that does not report its level works without it.
 - **Two ways to measure it.** Its own integration (the battery, or its hybrid inverter), or a **separate meter** on its cable, such as a clamp. You can take both on one battery: the meter then gives the power, the battery its level, and the page says which device the power is read from.
-- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the house's consumption is wrong with it. Press **Reverse the direction** in the Configuration card. What is stored from then on is right; what was stored before stays as it was. The surplus arbiter pauses too when the meters contradict the battery, usually in the evening, and says that the direction may be reversed.
-- **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped.
+- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the house's consumption is wrong with it. Press **Reverse the direction** in the Configuration card. What is stored from then on is right; what was stored before stays as it was. When the meters contradict the battery, usually in the evening, its power is ignored everywhere, the stored energy included, the surplus arbiter pauses, and the page says so. Compare with the battery's own app before you reverse anything: panels without a production meter, or another wrong meter, give the same message, and reversing a right direction would spoil what is stored.
+- **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped. With a separate meter, the power goes when the meter is offline, and the level alone when the battery's own device is.
 
 **With a separate meter.** Pick the meter in the list of devices when you create the battery. Sowel shows what it reads now and asks what the battery is doing: a clamp reads positive or negative depending on how it was mounted. If the battery is at rest, or if you do not know, create it all the same and check the direction later. Three things to know:
 
@@ -218,15 +232,27 @@ Sessions start when this feature is installed: earlier months are not rebuilt. E
 
 ### Media
 
-| Type             | Controls                                 | Expected data                                                |
-| ---------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| **Media Player** | Power on/off, volume, mute, input source | power state, volume level, mute, current input, picture mode |
+| Type             | Controls                                                                                | Expected data                                                          |
+| ---------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Media Player** | Power on/off, source (inputs and apps), volume, mute, channel, arrows, digits, playback | power state, current source, volume level, mute, channel, picture mode |
 
-**A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, and the on/off button may then cut the power of the TV. Remove that command and keep the measures:
+The page of the equipment and the panel of its [dashboard tile](dashboard.md) hold the same remote control. It shows only what the device and its plugin offer.
+
+- **Source**: one list for the inputs and the apps. You can pick one while the TV is off, if its plugin can turn it on.
+- **Volume**: − and + move the level at once, and one order leaves after your last tap. The level is in the unit of the device, « 18 » on a TV, « -30.5 dB » on an AV receiver. Changing the level while the sound is muted turns the sound back on.
+- **Arrows / Digits**: the switch chooses which keys are shown. The TV gets the digits in the order you press them.
+- A key is sent once. If the TV did not get it, Sowel says why and never sends it later, nor a volume: a late digit would change the channel. Keys leave no line in the activity feed.
+
+A TV that was set up before this remote control keeps the controls it had. Add the missing data and orders from its page to get the others.
+
+**A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, as `state_2`. The on/off button switches the TV, not the plug, but anything that sends `state_2` cuts the power of the TV. To rule that out, open the plug's page in **Administration > Devices** and turn on [Measures only](devices.md#measures-only): Sowel removes the command after asking, keeps the measures, and no longer suggests the command.
+
+To remove the command from this TV only, do it by hand. Sowel will suggest it again under **Bindings**:
 
 1. Open the TV's page and unfold **Bindings**.
 2. Under **Commands**, find the line that names the plug and click the unlink icon at its end. It appears when the mouse is over the line. The plug's measures, under **Data**, stay bound.
-3. If the plug had taken the alias `state`, the TV's own command is there as `state_2`. Remove it too, then use **Add** to bind it again with the alias `state`.
+
+Either way, on a TV created before Sowel 1.109.0, the plug may have taken the alias `state`, and the TV's own command is there as `state_2`. Remove that one too, under **Commands**, then use **Add** to bind it again with the alias `state`.
 
 ### Appliances
 
@@ -264,9 +290,9 @@ Pool equipments work with the **Pool Pump Schedule** recipe (daily runtime tied 
 
 ### Cameras
 
-| Type       | Controls                                                          | Expected data                                                            |
-| ---------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **Camera** | Live view, snapshot refresh, monitoring on/off, spot light, siren | snapshot, live stream, monitoring state, spot light mode, last detection |
+| Type       | Controls                                                                                                                       | Expected data                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| **Camera** | Live view, snapshot refresh, monitoring on/off, detection by the camera on/off, spot light, siren, move, zoom, saved positions | snapshot, live stream, monitoring state, detection by the camera, spot light mode, last detection, saved positions |
 
 The **Camera** type is vendor-agnostic — any camera plugin that reports the
 right data can bind to it. None of these are required; the detail page only
@@ -277,6 +303,39 @@ Whether a given camera shows a live stream, lets you toggle monitoring, or repor
 
 Live view and snapshots are proxied through Sowel's backend — your browser
 never talks to the camera directly, and never learns its network address.
+
+#### Detection by the camera
+
+When the camera can turn its own detection on and off, its page has a **Detection by the camera**
+switch next to the monitoring one. Unlike monitoring, turning it off keeps the picture: the camera
+still films, it just stops looking for movement, people or animals, and its maker's app stops
+alerting you. Like the monitoring switch, it is bound when the camera is created, and it moves at
+once, then waits for the camera to confirm. It shows « unknown » when the camera does not say whether
+it is on.
+
+Do not confuse it with **Receive notifications** (see [Be notified of a detection](#be-notified-of-a-detection)),
+which only chooses what Sowel tells your phones. The two are linked: with its detection off, the camera
+may no longer report anything to Sowel, and Sowel's own notifications for this camera stop too.
+
+#### Move, zoom and saved positions
+
+A camera that turns shows arrows on the edges of its picture, live or not: each press turns it one
+small step that way, and the picture is read again a second later. Only the directions the camera
+accepts have an arrow. While a move runs, the arrows wait, so that presses do not pile up. A press the
+camera could not follow is not tried again later: the camera never turns on its own minutes after.
+
+The `−` and `+` buttons in the corner zoom. When the camera zooms by itself, they ask it to. Otherwise
+Sowel enlarges the picture on your screen, ×2 then ×4: drag it to look at another part. This zoom
+sends nothing to the camera and goes back to ×1 when the camera is turned off.
+
+When the camera remembers positions, they are listed under the picture: press one and the camera goes
+there. **Save this view** keeps the current view under a name (32 characters at most); **Edit** shows
+a × to delete a position, after a confirmation. These are the camera's own positions, the ones its
+maker's app shows too.
+
+Creating a camera from a device that can do this binds the moves and the positions with the picture;
+for a camera created before, add them from its page ("Add binding"). Arrows, zoom and positions are
+hidden while monitoring is off.
 
 #### The Cameras page
 
@@ -360,6 +419,16 @@ This rebuilds the bindings from scratch, so custom aliases and per-binding
 historization settings are lost. To pick up new values without losing them,
 use **Add missing bindings** below.
 
+### When a device is renamed or disappears { #device-gone }
+
+**Renamed in Zigbee2MQTT**, a device keeps its equipments, its history and its place in the recipes. It takes its new name in Sowel too, unless you gave it one of your own there.
+
+**Disabled, removed or no longer listed** by its integration, a device used by an equipment is not deleted. It shows offline, and so does its equipment. When it comes back, everything is as you left it. If it is gone for good, use **Change device** on its equipment, or delete the device from its page. A device no equipment uses is deleted at once.
+
+**Replaced by another Zigbee device of the same kind**, remove the old one from Zigbee2MQTT, then give the new one the same name, before you use it in Sowel: it takes over the equipments of the old one. If the old one is still listed under another name, it keeps the equipments, and you have to bind them again by hand.
+
+After an update, a device may stop providing a value or a command. In the **Bindings** section, the binding is marked « No longer announced by the device » after a day, and the count next to the title says how many are without a source. Remove the binding, or add the value that replaces it.
+
 ### Adding missing bindings
 
 A plugin update can start publishing values a device did not report before. Those values reach the device, but an equipment bound before they existed does not pick them up on its own.
@@ -371,6 +440,8 @@ Open **Configuration > Bindings** on the detail page. When something is missing,
 - values that would be recorded in history are marked, and the total is shown before you confirm
 
 Nothing is added until you confirm, so a value you removed on purpose only comes back if you ask for it. On a multi-channel device, only the channel this equipment already uses is offered.
+
+If you never want the commands of a device, a metering plug for example, turn on [Measures only](devices.md#measures-only) on its page: they are no longer suggested.
 
 ### Historization
 

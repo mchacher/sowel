@@ -38,7 +38,21 @@ Vous pouvez créer un équipement sans device et en lier un plus tard depuis la 
 
 Un seul équipement peut se lier à **plusieurs devices**. C'est une des fonctionnalités les plus puissantes de Sowel.
 
-**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les variégradue tous les trois.
+**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les fait varier tous les trois.
+
+Une lampe sur plusieurs modules, ou sur plusieurs canaux d'un même module, est une seule lampe partout : sa page, sa ligne, sa tuile, le téléphone, les commandes de zone, les recettes et les assistants.
+
+- Elle est **allumée** dès qu'un module l'est. Un module hors ligne ne compte pas, sauf s'ils le sont tous.
+- Le bouton envoie le même ordre à chaque module. Si l'un ne répond pas, les autres basculent quand même, et Sowel lève pour lui son alarme « ordre non confirmé ».
+- Le curseur montre le niveau du premier variateur. Chacun des autres prend la même proportion de sa propre plage.
+
+Une **prise qui mesure**, liée avec une ampoule, n'est pas un de ses modules, sinon chaque appui couperait l'alimentation d'une ampoule connectée. Une prise est un simple relais qui mesure ; ce qui varie ou change de couleur est toujours un module, même s'il mesure aussi. Quand une lampe n'a que des relais et qu'ils mesurent tous, ce sont tous des modules.
+
+- Quand c'est la prise qui est liée sous `state`, le bouton pilote la prise seule, quel que soit le nombre d'ampoules derrière elle, et la lampe est montrée allumée quand la prise l'est.
+- Quand c'est une ampoule qui est liée sous `state`, le bouton pilote les ampoules et ne touche pas à la prise. Avec deux ampoules, il pilote les deux.
+- L'action « tout éteindre » de la zone coupe la prise et les ampoules dans les deux cas.
+
+Une prise qui **ne mesure rien** compte comme un module, comme une applique sur son propre relais à côté d'un plafonnier à variateur. Si une telle prise ne fait qu'alimenter une ampoule connectée, activez **Mesures seules** sur la page de la prise, ou ne la liez pas.
 
 ---
 
@@ -194,7 +208,7 @@ Capteur générique qui affiche une ou plusieurs valeurs mesurées. Sowel adapte
 - **Contrôles :** Affichage en lecture seule avec icônes et unités appropriées
 - **Données typiques :** température, humidité, pression, CO2, COV, luminosité, bruit, batterie
 
-- **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée
+- **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée. Un capteur qui n'a encore rien envoyé affiche un tiret (–), jamais « OK » ni « Fermé » : si un détecteur de fumée ou de fuite garde ce tiret, Sowel ne l'a jamais entendu depuis son ajout
 
 **Ce que mesure le capteur.** Un équipement qui lit la température ou l'humidité d'une pièce a une ligne **Ce que mesure le capteur** dans sa carte Configuration (admins uniquement). Elle indique **Air de la pièce** par défaut, et la mesure compte dans la moyenne de la zone. Choisissez **Extérieur**, **Eau**, **Sol**, **L'appareil lui-même** ou **Autre chose** (un congélateur, une boîte fermée) pour l'en sortir.
 
@@ -255,8 +269,8 @@ Une **batterie domestique** stocke l'électricité de toute la maison : elle se 
 
 - **Données attendues :** puissance, positive en charge et négative en décharge ; niveau en %. Une batterie qui ne remonte pas son niveau fonctionne sans.
 - **Deux façons de la mesurer.** Son intégration (la batterie elle-même, ou son onduleur hybride), ou un **compteur à part** posé sur son câble, comme une pince. Vous pouvez prendre les deux pour une même batterie : le compteur donne alors la puissance, la batterie son niveau, et la fiche dit sur quel appareil la puissance est lue.
-- **Vérifiez le sens une fois**, sur la fiche, pendant que la batterie se charge ou se décharge : si son application dit l'inverse, la consommation de la maison est fausse aussi. Appuyez sur **Inverser le sens** dans la carte Configuration. Ce qui est enregistré ensuite est juste ; ce qui l'était déjà reste tel quel. L'arbitre de surplus se met aussi en pause quand les compteurs contredisent la batterie, le plus souvent le soir, et dit que le sens est peut-être inversé.
-- **Une batterie qui ne répond plus** affiche **Sans mesure**, avec l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. C'est vrai au repos aussi : un 0 W qui n'est plus publié peut venir d'un plugin arrêté.
+- **Vérifiez le sens une fois**, sur la fiche, pendant que la batterie se charge ou se décharge : si son application dit l'inverse, la consommation de la maison est fausse aussi. Appuyez sur **Inverser le sens** dans la carte Configuration. Ce qui est enregistré ensuite est juste ; ce qui l'était déjà reste tel quel. Quand les compteurs contredisent la batterie, le plus souvent le soir, sa puissance est écartée partout, énergie enregistrée comprise, l'arbitre de surplus se met en pause, et la fiche le dit. Comparez avec l'application de la batterie avant d'inverser quoi que ce soit : des panneaux sans compteur de production, ou un autre compteur faux, donnent le même message, et inverser un sens juste fausserait l'énergie enregistrée.
+- **Une batterie qui ne répond plus** affiche **Sans mesure**, avec l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. C'est vrai au repos aussi : un 0 W qui n'est plus publié peut venir d'un plugin arrêté. Avec un compteur séparé, la puissance disparaît quand le compteur est hors ligne, et le niveau seul quand c'est l'appareil de la batterie.
 
 **Avec un compteur à part.** Choisissez le compteur dans la liste des appareils en créant la batterie. Sowel montre ce qu'il indique et demande ce que fait la batterie : une pince lit une valeur positive ou négative selon la façon dont elle est posée. Si la batterie est au repos, ou si vous ne savez pas, créez-la quand même et vérifiez le sens plus tard. Trois choses à savoir :
 
@@ -317,17 +331,29 @@ Les recharges commencent à l'installation de cette fonction : les mois précéd
 
 #### Lecteur multimédia
 
-TV, barre de son, ou appareil multimédia (par ex. TV Samsung SmartThings).
+TV, barre de son, ampli AV, ou autre appareil multimédia (par ex. TV Samsung SmartThings).
 
-- **Contrôles :** Allumage/extinction, volume, mute, sélecteur de source d'entrée
-- **Données attendues :** état d'alimentation, niveau de volume, mute, source d'entrée courante, mode image
-- **Ordres :** allumer/éteindre, régler le volume, basculer mute, changer de source d'entrée
+- **Contrôles :** allumage/extinction, source (entrées et applications), volume, muet, chaîne, flèches, chiffres, lecture
+- **Données attendues :** état d'alimentation, source en cours, niveau de volume, muet, chaîne, mode image
+- **Ordres :** allumer/éteindre, changer de source, régler le volume, couper le son, envoyer une touche
 
-**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, et le bouton marche/arrêt peut alors couper le courant de la TV. Retirez cette commande et gardez les mesures :
+La page de l'équipement et le panneau de sa [tuile sur l'Accueil](dashboard.md) portent la même télécommande. Elle ne montre que ce que l'appareil et son plugin proposent.
+
+- **Source** : une seule liste pour les entrées et les applications. Vous pouvez en choisir une TV éteinte, si son plugin sait l'allumer.
+- **Volume** : − et + changent le niveau tout de suite, et un seul ordre part après le dernier toucher. Le niveau est dans l'unité de l'appareil, « 18 » sur une TV, « −30,5 dB » sur un ampli AV. Changer le niveau pendant que le son est coupé rétablit le son.
+- **Flèches / Chiffres** : le sélecteur choisit les touches affichées. La TV reçoit les chiffres dans l'ordre où vous les pressez.
+- Une touche est envoyée une seule fois. Si la TV ne l'a pas reçue, Sowel dit pourquoi et ne la renvoie jamais plus tard, pas plus qu'un volume : un chiffre en retard changerait de chaîne. Les touches ne laissent aucune ligne dans le fil d'activité.
+
+Une TV configurée avant cette télécommande garde les commandes qu'elle avait. Ajoutez les données et les ordres manquants depuis sa page pour obtenir les autres.
+
+**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, ouvrez la page de la prise dans **Administration > Appareils** et activez **Mesures seules** : Sowel retire la commande après confirmation, garde les mesures et ne propose plus la commande. Voir [Measures only](devices.md#measures-only) (en anglais).
+
+Pour retirer la commande de cette TV seulement, faites-le à la main. Sowel la proposera de nouveau dans **Liaisons** :
 
 1. Ouvrez la page de la TV et dépliez **Liaisons**.
 2. Sous **Commandes**, trouvez la ligne qui nomme la prise et cliquez sur l'icône de déliaison, à son extrémité. Elle apparaît quand la souris est sur la ligne. Les mesures de la prise, sous **Données**, restent liées.
-3. Si la prise avait pris l'alias `state`, la commande de la TV est là sous le nom `state_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
+
+Dans les deux cas, sur une TV créée avant Sowel 1.109.0, la prise peut avoir pris l'alias `state`, et la commande de la TV est là sous le nom `state_2`. Retirez aussi cette dernière, sous **Commandes**, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
 
 ---
 
@@ -373,13 +399,29 @@ Vanne d'arrosage connectée pour le jardin. Conçue pour des devices comme la SO
 
 Type générique, indépendant du fabricant : tout plugin caméra qui remonte les bonnes données peut s'y lier.
 
-- **Contrôles (si liés) :** vue en direct, actualisation de l'aperçu, activer/désactiver la surveillance, spot lumineux, sirène
-- **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, mode du spot, dernière détection
+- **Contrôles (si liés) :** vue en direct, actualisation de l'aperçu, activer/désactiver la surveillance, activer/désactiver la détection par la caméra, spot lumineux, sirène, orientation, zoom, positions mémorisées
+- **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, détection par la caméra, mode du spot, dernière détection, positions mémorisées
 
 !!! tip "Chaque fonctionnalité est activée à la carte, par caméra"
 Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte des détections dépend uniquement des données/ordres que vous liez — le même mécanisme de liaison que pour tous les autres types d'équipement. Créer une caméra à partir d'un device détecté lie automatiquement l'aperçu, le flux en direct et la bascule de surveillance ; le spot, la sirène et les détections restent à activer manuellement depuis la page de détail ("Ajouter une liaison") si vous le souhaitez. Une fonctionnalité non liée reste inaccessible même via l'API, pas seulement masquée dans l'interface — c'est un choix de confidentialité délibéré, pas qu'une préférence d'affichage.
 
 L'aperçu et le flux en direct passent par le backend de Sowel — votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
+
+##### Détection par la caméra
+
+Quand la caméra peut activer et couper sa propre détection, sa page a un interrupteur **Détection par la caméra** à côté de celui de la surveillance. Contrairement à la surveillance, le couper garde l'image : la caméra filme toujours, elle cesse seulement de chercher des mouvements, des personnes ou des animaux, et l'application de son fabricant ne vous alerte plus. Comme l'interrupteur de surveillance, il est lié à la création de la caméra, et il bouge tout de suite, puis attend que la caméra confirme. Il affiche « inconnue » quand la caméra ne dit pas si sa détection est active.
+
+Ne le confondez pas avec **Recevoir des notifications** (voir [Être prévenu d'une détection](#etre-prevenu-dune-detection)), qui choisit seulement ce que Sowel dit à vos téléphones. Les deux sont liés : quand sa détection est coupée, la caméra peut ne plus rien signaler à Sowel, et les notifications de Sowel pour cette caméra s'arrêtent aussi.
+
+##### Orienter, zoomer, positions mémorisées
+
+Une caméra qui pivote affiche des flèches sur les bords de son image, en direct ou non : chaque appui la fait tourner d'un petit pas dans ce sens, et l'image est relue une seconde après. Seules les directions que la caméra accepte ont une flèche. Pendant un mouvement, les flèches attendent, pour que les appuis ne s'empilent pas. Un appui que la caméra n'a pas pu suivre n'est pas renvoyé plus tard : la caméra ne tourne jamais seule quelques minutes après.
+
+Les boutons `−` et `+` dans le coin zooment. Quand la caméra zoome elle-même, ils le lui demandent. Sinon, Sowel agrandit l'image sur votre écran, ×2 puis ×4 : faites-la glisser pour regarder une autre partie. Ce zoom n'envoie rien à la caméra et revient à ×1 quand la caméra est éteinte.
+
+Quand la caméra mémorise des positions, elles sont listées sous l'image : un appui et la caméra s'y rend. **Mémoriser cette vue** garde la vue actuelle sous un nom (32 caractères au plus) ; **Modifier** affiche une × pour supprimer une position, après confirmation. Ce sont les positions de la caméra elle-même, celles que montre aussi l'application de son fabricant.
+
+Créer une caméra à partir d'un appareil qui le permet lie les mouvements et les positions avec l'image ; pour une caméra créée avant, ajoutez-les depuis sa page (« Ajouter une liaison »). Flèches, zoom et positions sont masqués quand la surveillance est coupée.
 
 ##### La page Caméras
 
@@ -454,6 +496,16 @@ réglages d'historisation par liaison sont perdus. Pour récupérer de
 nouvelles valeurs sans les perdre, utilisez **Ajouter les liaisons
 manquantes** ci-dessous.
 
+### Quand un device est renommé ou disparaît { #device-gone }
+
+**Renommé dans Zigbee2MQTT**, un device garde ses équipements, son historique et sa place dans les recettes. Il prend aussi son nouveau nom dans Sowel, sauf si vous lui en aviez donné un ici.
+
+**Désactivé, retiré ou absent de la liste** de son intégration, un device dont un équipement se sert n'est pas supprimé. Il est montré hors ligne, et son équipement aussi. À son retour, tout est comme vous l'aviez laissé. S'il a disparu pour de bon, utilisez **Changer de device** sur son équipement, ou supprimez le device depuis sa page. Un device dont aucun équipement ne se sert est supprimé aussitôt.
+
+**Remplacé par un autre appareil Zigbee du même genre**, retirez l'ancien de Zigbee2MQTT, puis donnez le même nom au nouveau, avant de vous en servir dans Sowel : il reprend les équipements de l'ancien. Si l'ancien est encore dans la liste sous un autre nom, il garde les équipements, et vous devez les lier à nouveau à la main.
+
+Après une mise à jour, un device peut cesser de fournir une valeur ou une commande. Dans la section **Liaisons**, la liaison porte au bout d'un jour « N'est plus annoncé par l'appareil », et le compte à côté du titre dit combien sont sans source. Retirez la liaison, ou ajoutez la valeur qui la remplace.
+
 ### Ajouter les liaisons manquantes
 
 La mise à jour d'un plugin peut publier des valeurs que le device ne remontait pas avant. Ces valeurs arrivent bien jusqu'au device, mais un équipement lié avant leur apparition ne les récupère pas tout seul.
@@ -465,6 +517,8 @@ Ouvrez **Configuration > Liaisons** sur la page de détail. Quand il manque quel
 - les valeurs qui seront enregistrées dans l'historique sont marquées, et leur nombre est indiqué avant de confirmer
 
 Rien n'est ajouté tant que vous n'avez pas confirmé : une valeur que vous aviez retirée volontairement ne revient que si vous le demandez. Sur un device multi-canal, seul le canal déjà utilisé par cet équipement est proposé.
+
+Si vous ne voulez jamais les commandes d'un appareil, une prise avec mesure par exemple, activez **Mesures seules** sur sa page, dans **Administration > Appareils** : elles ne sont plus proposées. Voir [Measures only](devices.md#measures-only) (en anglais).
 
 ### Historisation
 

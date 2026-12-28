@@ -4,7 +4,7 @@ import { DeviceManager } from "./device-manager.js";
 import { applyMigrations } from "../test-helpers/migrations.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
-import type { EngineEvent } from "../shared/types.js";
+import type { DataCategory, EngineEvent } from "../shared/types.js";
 
 function createTestDb(): Database.Database {
   const db = new Database(":memory:");
@@ -60,7 +60,7 @@ describe("DeviceManager", () => {
       {
         key: "state",
         type: "enum" as const,
-        category: "light_toggle" as const,
+        category: "toggle_power" as const,
         enumValues: ["ON", "OFF", "TOGGLE"],
       },
       {
@@ -73,6 +73,25 @@ describe("DeviceManager", () => {
     ],
     rawExpose: [],
   };
+
+  describe("measures only (spec 263)", () => {
+    const light = () => manager.getAll().find((d) => d.sourceDeviceId === "salon_lampe")!;
+
+    it("is off for a new device, and survives a discovery and a restart", () => {
+      manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", sampleLight);
+      expect(light().measuresOnly).toBeUndefined();
+
+      manager.setMeasuresOnly(light().id, true);
+      manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", {
+        ...sampleLight,
+        orders: [...sampleLight.orders, { key: "effect", type: "text" as const }],
+      });
+      expect(light().measuresOnly).toBe(true);
+
+      manager = new DeviceManager(db, eventBus, logger);
+      expect(light().measuresOnly).toBe(true);
+    });
+  });
 
   describe("readings that are not a room's air (spec 245)", () => {
     const categories = () =>
@@ -183,7 +202,7 @@ describe("DeviceManager", () => {
           {
             key: "state",
             type: "boolean" as const,
-            category: "light_toggle" as const,
+            category: "toggle_power" as const,
             valueOn: "ON",
             valueOff: "OFF",
           },
@@ -578,6 +597,66 @@ describe("DeviceManager", () => {
       // Row still created as declared
       const device = mgr.getAll()[0];
       expect(mgr.getDeviceData(device.id).find((d) => d.key === "contact")?.type).toBe("text");
+    });
+
+    describe("declarations outside the category table (spec 268)", () => {
+      const meter = {
+        friendlyName: "meter",
+        data: [
+          { key: "power", type: "number" as const, category: "power" as const, unit: "kW" },
+          { key: "co", type: "number" as const, category: "carbon_monoxide" as DataCategory },
+        ],
+        orders: [{ key: "x", type: "boolean" as const, category: "toggle_powr" }],
+      };
+
+      it("warns once per point, whatever the number of discoveries, and stores them as declared", () => {
+        const { mgr, warns } = makeManagerWithWarnSpy();
+        mgr.upsertFromDiscovery("esphome", "esphome", meter);
+        mgr.upsertFromDiscovery("esphome", "esphome", meter);
+
+        expect(warns.map(([ctx]) => ctx)).toMatchObject([
+          { deviceName: "meter", key: "power", finding: "unit" },
+          { deviceName: "meter", key: "co", finding: "unknown_category" },
+          { deviceName: "meter", key: "x", finding: "unknown_category" },
+        ]);
+        const { id } = mgr.getAll()[0];
+        expect(mgr.getDeviceData(id)).toMatchObject([
+          { key: "co", category: "carbon_monoxide" },
+          { key: "power", category: "power", unit: "kW" },
+        ]);
+        expect(mgr.getDeviceOrders(id)).toMatchObject([{ key: "x", category: "toggle_powr" }]);
+        // The value is not converted either.
+        mgr.updateDeviceData("esphome", "meter", { power: 2.3 });
+        expect(mgr.getDeviceDataValue("esphome", "meter", "power")).toBe(2.3);
+      });
+
+      it("says nothing of the names from before Sowel 1.109.0", () => {
+        const { mgr, warns } = makeManagerWithWarnSpy();
+        mgr.upsertFromDiscovery("old", "old", {
+          friendlyName: "lamp",
+          data: [{ key: "state", type: "boolean", category: "light_state" as DataCategory }],
+          orders: [{ key: "state", type: "boolean", category: "light_toggle" }],
+        });
+        expect(warns).toEqual([]);
+      });
+
+      it("never costs a discovery, even when the check itself fails", () => {
+        const { mgr, warns } = makeManagerWithWarnSpy();
+        mgr.upsertFromDiscovery("odd", "odd", {
+          friendlyName: "odd",
+          data: [
+            {
+              key: "s",
+              type: "enum",
+              category: "on_off_state",
+              enumValues: [0, 1] as unknown as string[],
+            },
+          ],
+          orders: [],
+        });
+        expect(mgr.getAll()).toHaveLength(1);
+        expect(warns).toEqual([]);
+      });
     });
 
     it("does not warn for an ON/OFF enum on a boolean-expected category (Tasmota pattern)", () => {

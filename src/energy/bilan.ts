@@ -12,10 +12,9 @@ import type {
   EnergyTotals,
   TariffPrices,
 } from "../shared/types.js";
-import { localDateStr } from "../shared/local-date.js";
 import type { ArbiterGainRow } from "./arbiter-gain-store.js";
-import { computeCost } from "./cost-calculator.js";
-import { gridSide, hasBatteryFigures } from "./pricing.js";
+import { computeCost, round4 } from "./cost-calculator.js";
+import { gridSide, hasBatteryFigures, monthKey } from "./pricing.js";
 
 // Spec 200 — the Energy Bilan, computed from what /energy/history and
 // /energy/by-usage already read. Pure: the route does the queries.
@@ -36,10 +35,6 @@ const DAY_MS = 86_400_000;
 const MAX_MISSING_DAYS = 2;
 /** The month projection waits for two complete days of data (spec 200 FR3). */
 const PROJECTION_MIN_ELAPSED_MS = 2 * DAY_MS;
-
-function round4(n: number): number {
-  return Math.round(n * 10_000) / 10_000;
-}
 
 function consumptionOf(p: EnergyPoint): number {
   return p.hp + p.hc;
@@ -196,11 +191,6 @@ export function monthComparison(
       coversMonth(points, from) &&
       coversMonth(previousYear, new Date(from.getFullYear() - 1, from.getMonth(), 1)),
   };
-}
-
-/** The local "YYYY-MM" of a bucket start. */
-function monthKey(time: string): string {
-  return localDateStr(new Date(time)).slice(0, 7);
 }
 
 /** The local end of the month a bucket starts. */

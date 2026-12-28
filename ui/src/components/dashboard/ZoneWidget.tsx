@@ -16,7 +16,12 @@ import type {
   WidgetFamily,
 } from "../../types";
 import { executeZoneOrder, executeEquipmentOrder } from "../../api";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  countsAsLit,
+  findDataByCategory,
+  findOrderByCategory,
+  relayStateBinding,
+} from "../equipments/bindingUtils";
 import { allSupportStop } from "../../lib/binding-utils";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
@@ -240,14 +245,10 @@ function ZoneLightsWidget({
     const brightnessValues: number[] = [];
 
     for (const eq of filteredEquipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.category === "on_off_state");
-      if (stateBinding) {
-        const val = stateBinding.value;
-        if (val === true || val === "ON" || val === 1) on++;
-      }
+      if (countsAsLit(eq)) on++;
       if (eq.type === "light_dimmable" || eq.type === "light_color") {
         dimmableCount++;
-        const brightnessBinding = eq.dataBindings.find((b) => b.category === "light_brightness");
+        const brightnessBinding = findDataByCategory(eq.dataBindings, ["light_brightness"]);
         if (brightnessBinding && typeof brightnessBinding.value === "number") {
           brightnessValues.push(brightnessBinding.value);
         }
@@ -684,9 +685,7 @@ function ZoneHeatingWidget({
       if (!power) {
         // A submetered thermostat without a state binding (spec 176): read the
         // state's VALUE, its existence would paint the zone warm forever.
-        const state = eq.dataBindings.find(
-          (b) => b.alias === "state" || b.category === "on_off_state",
-        );
+        const state = relayStateBinding(eq.dataBindings);
         if (state?.value === true || state?.value === "ON") on = true;
       }
     }
@@ -918,11 +917,7 @@ function ZoneWaterWidget({
           if (!isOpen) return;
           // Category-first resolver so close-all works on manually-bound
           // valves whose alias defaults to the device key (spec 110).
-          const order = findOrderByCategory(
-            eq.orderBindings,
-            ["valve_toggle", "light_toggle"],
-            ["state"],
-          );
+          const order = findOrderByCategory(eq.orderBindings, ["toggle_power"], ["state"]);
           if (!order) return;
           try {
             const offVal = order.enumValues?.find((v) => /^off$/i.test(v)) ?? false;

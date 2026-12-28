@@ -39,6 +39,37 @@ export function findProductionEquipmentId(equipmentManager: EquipmentManager): s
   return meter?.id ?? null;
 }
 
+/** The meters whose series make up the home's production. */
+interface ProductionSources {
+  equipmentId: string;
+  localProducerIds: string[];
+}
+
+/**
+ * Null without a production Equipment.
+ *
+ * Spec 195 — what a submeter's local production produced is production
+ * too, and already inside autoconso / injection. Read from every
+ * submeter, whatever its flag says TODAY: unticking it must not strip
+ * past production while the autoconso written at the time keeps it.
+ * `production` is the integrator's alias; a meter carrying a binding of
+ * that name is left out so a device series is never mistaken for it.
+ */
+export function findProductionSources(
+  equipmentManager: EquipmentManager,
+): ProductionSources | null {
+  const equipmentId = findProductionEquipmentId(equipmentManager);
+  if (equipmentId === null) return null;
+  const localProducerIds = equipmentManager
+    .getAll()
+    .filter((eq) => !NON_SUBMETER_TYPES.has(eq.type))
+    .filter((eq) =>
+      equipmentManager.getDataBindingsWithValues(eq.id).every((b) => b.alias !== "production"),
+    )
+    .map((eq) => eq.id);
+  return { equipmentId, localProducerIds };
+}
+
 // Spec 119 — resolution literal extended to include "1mo" for the
 // yearly bucket.  The same literal is exposed on
 // `EnergyHistoryResponse.resolution`; keep the two in sync.
@@ -63,7 +94,8 @@ export interface EnergyDb {
 export interface EnergyReadCtx extends EnergyDb {
   equipmentManager: EquipmentManager;
   equipmentId: string;
-  productionEquipmentId: string | null;
+  /** Null to leave the production out: every point then has none. */
+  production: ProductionSources | null;
   /** Spec 202 — the dated prices, oldest first. */
   versions: TariffVersion[];
 }
@@ -136,7 +168,7 @@ function addTo(sums: Map<string, number>, time: string, wh: number): void {
 }
 
 /**
- * The production per window, by its start; empty without a production Equipment.
+ * The production per window, by its start; empty when the context has none.
  * Same bucket-fallback logic as the consumption side: when period=day
  * the primary bucket is raw (7d retention), but a backfill — or simply
  * the live downsample — may have written the data only to
@@ -150,25 +182,11 @@ async function loadProduction(
   resolution: Resolution,
 ): Promise<Map<string, ProductionPoint>> {
   const prodMap = new Map<string, ProductionPoint>();
-  if (!ctx.productionEquipmentId) return prodMap;
-  // Spec 195 — what a submeter's local production produced is production
-  // too, and already inside autoconso / injection. Read from every
-  // submeter, whatever its flag says TODAY: unticking it must not strip
-  // past production while the autoconso written at the time keeps it.
-  // `production` is the integrator's alias; a meter carrying a binding of
-  // that name is left out so a device series is never mistaken for it.
-  const localProducerIds = ctx.equipmentManager
-    .getAll()
-    .filter((eq) => !NON_SUBMETER_TYPES.has(eq.type))
-    .filter((eq) =>
-      ctx.equipmentManager.getDataBindingsWithValues(eq.id).every((b) => b.alias !== "production"),
-    )
-    .map((eq) => eq.id);
+  if (!ctx.production) return prodMap;
   for (const b of buckets) {
     const prodPoints = await queryProductionPoints(
       { ...ctx, bucket: b, from, to, resolution },
-      ctx.productionEquipmentId,
-      localProducerIds,
+      ctx.production,
     );
     for (const p of prodPoints) {
       prodMap.set(p.time, p);
@@ -199,8 +217,7 @@ export async function loadEnergyPoints(
 
   for (const b of buckets) {
     hpHcBucket = b;
-    hpHcPoints = await queryEnergyHpHcPoints(windows(b), ctx.equipmentId);
-    legacyPoints = await queryEnergyLegacyPoints(windows(b), ctx.equipmentId);
+    ({ hpHcPoints, legacyPoints } = await queryConsumptionPoints(windows(b), ctx.equipmentId));
     if (hpHcPoints.length > 0 || legacyPoints.length > 0) break;
   }
 
@@ -355,10 +372,7 @@ export async function loadUsagePartition(
 
   // Raw measurement of every submeter first: spec 173 needs a child's series
   // in hand before its parent's can be rendered.
-  const rawSeries = new Map<string, EnergyByUsagePoint[]>();
-  for (const eq of sortedSubmeters) {
-    rawSeries.set(eq.id, await loadSubmeterSeries(db, buckets, eq.id, from, to, resolution));
-  }
+  const rawSeries = await loadSubmeterSeries(db, buckets, sortedSubmeters, from, to, resolution);
 
   // Spec 173 — a switchboard nests: a gîte clamp, and the water-heater clamp
   // fed from it. Both enrol as submeters, so without this the heater lands in
@@ -579,29 +593,33 @@ function isComplete(figures: Partial<StoredBatteryFigures>): figures is StoredBa
 
 /**
  * Consumption per window, HP and HC, with the home battery's figures (spec 258),
- * stored on the same equipment.
+ * stored on the same equipment. Apart, the total a meter stores under `energy`
+ * without a tariff: the fallback of the windows that have no HP/HC.
  *
  * The household writer stores its six series together, zeros included. A window
  * with only some of them never had a battery: the meter has a counter of its
  * own under one of these names, and it must not touch the bill.
  */
-async function queryEnergyHpHcPoints(
+async function queryConsumptionPoints(
   windows: EnergyWindows,
   equipmentId: string,
-): Promise<ConsumptionPoint[]> {
-  const batteryFilter = GRID_BATTERY_ALIASES.map((alias) => ` or r.alias == "${alias}"`).join("");
+): Promise<{ hpHcPoints: ConsumptionPoint[]; legacyPoints: ConsumptionPoint[] }> {
+  const aliases = ["energy_hp", "energy_hc", "energy", ...GRID_BATTERY_ALIASES];
   const sums = await energySums(windows, [
     `r.equipmentId == "${equipmentId}"`,
-    `r.alias == "energy_hp" or r.alias == "energy_hc"${batteryFilter}`,
+    aliases.map((alias) => `r.alias == "${alias}"`).join(" or "),
   ]);
 
   const hpMap = new Map<string, number>();
   const hcMap = new Map<string, number>();
   const batteryMap = new Map<string, Partial<StoredBatteryFigures>>();
+  const legacyPoints: ConsumptionPoint[] = [];
   for (const { time, alias, wh } of sums) {
     if (alias === "energy_hp") addTo(hpMap, time, wh);
     else if (alias === "energy_hc") addTo(hcMap, time, wh);
-    else {
+    else if (alias === "energy") {
+      if (wh > 0) legacyPoints.push({ time, hp: wh, hc: 0 });
+    } else {
       const figure = GRID_BATTERY_ALIASES.find((name) => name === alias);
       if (!figure) continue;
       const figures = batteryMap.get(time) ?? {};
@@ -622,7 +640,8 @@ async function queryEnergyHpHcPoints(
       points.push({ time, hp, hc });
     }
   }
-  return points.sort((a, b) => a.time.localeCompare(b.time));
+  points.sort((a, b) => a.time.localeCompare(b.time));
+  return { hpHcPoints: points, legacyPoints };
 }
 
 /**
@@ -649,21 +668,6 @@ async function queryBatteryCharged(
   return charged;
 }
 
-/**
- * Fallback: query legacy `energy` alias (pre-HP/HC migration).
- * Returns all consumption as HP.
- */
-async function queryEnergyLegacyPoints(
-  windows: EnergyWindows,
-  equipmentId: string,
-): Promise<ConsumptionPoint[]> {
-  const sums = await energySums(windows, [
-    `r.equipmentId == "${equipmentId}"`,
-    `r.alias == "energy"`,
-  ]);
-  return sums.filter(({ wh }) => wh > 0).map(({ time, wh }) => ({ time, hp: wh, hc: 0 }));
-}
-
 interface ProductionPoint {
   time: string;
   prod: number;
@@ -679,8 +683,7 @@ interface ProductionPoint {
  */
 async function queryProductionPoints(
   windows: EnergyWindows,
-  equipmentId: string,
-  localProducerIds: readonly string[],
+  { equipmentId, localProducerIds }: ProductionSources,
 ): Promise<ProductionPoint[]> {
   const aliasFilter = `r.alias == "energy" or r.alias == "autoconso" or r.alias == "injection"`;
   const localFilter = localProducerIds
@@ -711,22 +714,26 @@ async function queryProductionPoints(
   return points.sort((a, b) => a.time.localeCompare(b.time));
 }
 
-/**
- * Submeter points: alias=energy attached to an `energy_meter` equipment.
- * Same shape as the main meter's legacy energy series.
- */
+/** The own series of each submeter that has one: alias `energy`, without its empty windows. */
 async function querySubmeterPoints(
   windows: EnergyWindows,
-  equipmentId: string,
-): Promise<EnergyByUsagePoint[]> {
-  const byTime = new Map<string, number>();
-  for (const { time, wh } of await energySums(windows, [
-    `r.equipmentId == "${equipmentId}"`,
+  equipmentIds: readonly string[],
+): Promise<Map<string, Map<string, number>>> {
+  const series = new Map<string, Map<string, number>>();
+  for (const { time, equipmentId, wh } of await energySums(windows, [
+    equipmentIds.map((id) => `r.equipmentId == "${id}"`).join(" or "),
     `r.alias == "energy"`,
   ])) {
+    if (!equipmentId) continue;
+    const byTime = series.get(equipmentId) ?? new Map<string, number>();
     addTo(byTime, time, wh);
+    series.set(equipmentId, byTime);
   }
-  return [...byTime].filter(([, wh]) => wh > 0).map(([time, wh]) => ({ time, wh }));
+  for (const [id, byTime] of series) {
+    for (const [time, wh] of byTime) if (!(wh > 0)) byTime.delete(time);
+    if (byTime.size === 0) series.delete(id);
+  }
+  return series;
 }
 
 /**
@@ -772,17 +779,32 @@ async function firstPerWindow(
   return bucketTimes.map((time) => ({ time, wh: byTime.get(time) ?? 0 }));
 }
 
-/** One meter's own series, one point per window (spec 119). */
-export function loadSubmeterSeries(
+/**
+ * The own series of each meter, one point per window (spec 119), 0 when
+ * missing. All are read together, each from the first bucket that has any of
+ * its points.
+ */
+export async function loadSubmeterSeries(
   db: EnergyDb,
   buckets: string[],
-  equipmentId: string,
+  equipments: readonly Equipment[],
   from: Date,
   to: Date,
   resolution: Resolution,
-): Promise<EnergyByUsagePoint[]> {
-  return firstPerWindow(buckets, expectedBucketTimes(from, to, resolution), (bucket) =>
-    querySubmeterPoints({ ...db, bucket, from, to, resolution }, equipmentId),
+): Promise<Map<string, EnergyByUsagePoint[]>> {
+  const found = new Map<string, Map<string, number>>();
+  for (const bucket of buckets) {
+    const missing = equipments.map((eq) => eq.id).filter((id) => !found.has(id));
+    if (missing.length === 0) break;
+    const windows = { ...db, bucket, from, to, resolution };
+    for (const [id, byTime] of await querySubmeterPoints(windows, missing)) found.set(id, byTime);
+  }
+  const times = expectedBucketTimes(from, to, resolution);
+  return new Map(
+    equipments.map(({ id }) => {
+      const byTime = found.get(id);
+      return [id, times.map((time) => ({ time, wh: byTime?.get(time) ?? 0 }))];
+    }),
   );
 }
 

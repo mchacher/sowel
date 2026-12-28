@@ -12,6 +12,7 @@ import {
 import type { EnergyLoadClass, EnergyLoadProfile, EquipmentWithDetails } from "../../types";
 import { ConfigRow } from "./ConfigRow";
 import { InfoTooltip } from "../InfoTooltip";
+import { pickLivePowerBinding } from "../../lib/energy-meter-display";
 import { currentLocale, formatPower } from "../../lib/format";
 import { btnPrimary } from "../ui/buttons";
 
@@ -52,7 +53,7 @@ export function EnergyManagementPanel({
     // Numeric guard: a thermostat's boolean run state must never shadow the
     // clamp reading (spec 176), same rule as pickLivePowerBinding.
     const binding =
-      equipment.dataBindings.find((b) => b.category === "power" && typeof b.value === "number") ??
+      pickLivePowerBinding(equipment.dataBindings) ??
       equipment.dataBindings.find((b) => b.alias === "power" && typeof b.value === "number");
     const v = binding?.value;
     return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : null;

@@ -81,6 +81,12 @@ export type DataCategory =
   // pattern as "action" for buttons — reacted to via equipment.data.changed,
   // no bespoke EventBus event.
   | "camera_detection"
+  // Spec 261 — the camera's saved positions: json, `[{ id, name }]`.
+  | "camera_presets"
+  // Spec 261 — whether the camera's own detection is on: a state, not a
+  // detection (camera_detection). Unlike camera_monitoring, false does not mean
+  // the camera is off: the picture stays.
+  | "camera_detection_enabled"
   // Spec 156 — UPS. `ups_status` is a closed, severity-ordered enum
   // (UPS_STATUS_VALUES); `battery_runtime` is the remaining autonomy in
   // seconds; `ups_load` is the output load as a percentage of nominal power.
@@ -136,7 +142,6 @@ export type DataCategory =
   | "generic";
 
 export type OrderCategory =
-  | "light_toggle"
   | "set_brightness"
   | "set_color_temp"
   | "set_color"
@@ -151,14 +156,12 @@ export type OrderCategory =
   // Spec 234 — set a motion sensor's sensitivity (values: the device's enum).
   | "set_motion_sensitivity"
   | "gate_trigger"
-  | "valve_toggle"
   | "toggle_mute"
   | "set_input"
   // Spec 256 — a level within the order's min / max, and one press of a remote
   // key (values: MEDIA_KEYS, media-player-contract.ts).
   | "set_volume"
   | "media_key"
-  | "pool_pump_toggle"
   | "pool_cover_move"
   | "pool_cover_position"
   | "set_pool_temperature_setpoint"
@@ -173,8 +176,16 @@ export type OrderCategory =
   | "set_camera_monitoring"
   | "set_camera_light_mode"
   | "trigger_camera_siren"
+  // Spec 261 — one step of a camera that turns or zooms (values: CAMERA_MOVES,
+  // camera-contract.ts), its saved positions (text: an id, a name), and its own
+  // detection on or off.
+  | "move_camera"
+  | "go_to_camera_preset"
+  | "save_camera_preset"
+  | "delete_camera_preset"
+  | "set_camera_detection_enabled"
   // Spec 152 — solar force command channel: a second, dedicated on/off distinct
-  // from the equipment's main on/off (`light_toggle`/`toggle_power`). Reserved
+  // from the equipment's main on/off (`toggle_power`). Reserved
   // so the solar channel resolves independently (category-first) and never
   // collides with the main on/off. Driven by the surplus arbiter recipe.
   | "solar_toggle"
@@ -236,9 +247,16 @@ export interface Device {
   /** Spec 143 — `unknown` unless the integration declares it at discovery. */
   powerSource: PowerSource;
   lastSeen: string | null;
+  /**
+   * Spec 265 — since when its integration no longer announces this device. It is
+   * kept, offline, because an equipment uses it. Absent for every other device.
+   */
+  missingSince?: string;
   rawExpose?: unknown;
   /** Spec 230 — the annex whose box this device belongs to; absent for every other device. Read-only in Sowel. */
   annexId?: string;
+  /** Spec 263 — its readings are used, its commands are never bound; absent when off. */
+  measuresOnly?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -273,6 +291,8 @@ export interface DeviceData {
   value: unknown;
   unit?: string;
   lastUpdated: string | null;
+  /** Spec 265 — not announced by the device for a day; kept because an equipment uses it. */
+  missing?: true;
 }
 
 export interface DeviceOrder {
@@ -292,6 +312,8 @@ export interface DeviceOrder {
   // When declared, the order dispatcher maps boolean-ish values onto them.
   valueOn?: OrderWireValue;
   valueOff?: OrderWireValue;
+  /** Spec 265 — not announced by the device for a day; kept because an equipment uses it. */
+  missing?: true;
 }
 
 export type OrderWireValue = string | number | boolean;
@@ -574,6 +596,8 @@ export type EquipmentStatus = "online" | "degraded" | "offline";
 export interface EquipmentStatusReason {
   /** Names of bound devices whose status is "offline". */
   offlineDevices: string[];
+  /** Their ids: two devices may share a name (spec 266). */
+  offlineDeviceIds?: string[];
   /** Aliases of streaming bindings whose lastUpdated exceeds the timeout. */
   staleBindings: string[];
   /** Earliest lastSeen (devices) / lastUpdated (bindings) among the issues. */
@@ -704,7 +728,22 @@ export interface DataBindingWithValue extends DataBinding {
    * "no budget": a consumer falls back to `BUDGET_LEARNING_MS`.
    */
   freshnessBudgetMs?: number;
+  missing?: MissingSource;
+  /** Spec 258: on a home battery, the device this reading comes from is offline. */
+  deviceOffline?: true;
+  /** Spec 258: a home battery's power that the other meters contradict: it counts nowhere. */
+  contradicted?: true;
+  /** Spec 258: that power may be an old one, and unread panels leave no proof: only
+   *  the arbiter does without it. */
+  suspect?: true;
 }
+
+/**
+ * Spec 265 — why nothing is behind a binding any more: the integration no longer
+ * announces the `device`, or the device has not announced the `key` for a day.
+ * Absent otherwise.
+ */
+export type MissingSource = "device" | "key";
 
 export interface OrderBindingWithDetails extends OrderBinding {
   deviceId: string;
@@ -719,6 +758,9 @@ export interface OrderBindingWithDetails extends OrderBinding {
   step?: number;
   enumValues?: string[];
   unit?: string;
+  missing?: MissingSource;
+  /** Spec 266 — an order of the plug that meters a light, not of one of its modules. */
+  ofPlug?: true;
 }
 
 /** A computed data value not backed by a device binding (e.g. energy cumuls). */
@@ -2251,6 +2293,8 @@ export type EngineEvent =
       oldStatus: EquipmentStatus;
       newStatus: EquipmentStatus;
     }
+  // Spec 258: `deviceOffline` or `contradicted` changed on a reading of the home battery.
+  | { type: "equipment.home_battery.changed"; equipmentId: string }
   // Recipe events
   | { type: "recipe.instance.created"; instanceId: string; recipeId: string }
   | { type: "recipe.instance.removed"; instanceId: string; recipeId: string }

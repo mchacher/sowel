@@ -29,14 +29,21 @@ import { isMeteringPlug } from "../../lib/metering";
 import { importWithReload } from "../../lib/lazy-page";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  brightnessBindingOf,
+  countsAsLit,
+  coverPositionBinding,
+  findDataByCategory,
+  findOrderByCategory,
+  isSwitchedOn,
+} from "../equipments/bindingUtils";
 import { PilotWireModes } from "../equipments/HeaterControl";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
 import { isRunning } from "../equipments/equipment-running";
 import { isHeaterRunning, resolveHeaterState, zoneHeaterModes } from "../../lib/heater-contract";
+import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
 import { VmcControl } from "../equipments/VmcControl";
 import { EvChargerControl } from "../equipments/EvChargerControl";
-import { ElectricVehicleControl } from "../equipments/ElectricVehicleControl";
 import { allSupportStop } from "../../lib/binding-utils";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
@@ -82,6 +89,7 @@ import {
   flattenZonesWithPath,
   zoneChainMap,
 } from "../../lib/zone-path";
+import { dimmerSends, sendAll, switchSends } from "../../lib/light-modules";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { applianceShownState } from "../../lib/appliance";
 import { ForecastDetailContent } from "./ForecastDetailContent";
@@ -120,12 +128,35 @@ const EnergyDataPanel = lazy(() =>
   })),
 );
 
+// Fetched when a car opens.
+const ElectricVehicleControl = lazy(() =>
+  importWithReload(() => import("../equipments/ElectricVehicleControl")).then((m) => ({
+    default: m.ElectricVehicleControl,
+  })),
+);
+
+// Spec 256: fetched when a media player opens.
+const MediaPlayerSheet = lazy(() =>
+  importWithReload(() => import("../equipments/MediaPlayerSheet")).then((m) => ({
+    default: m.MediaPlayerSheet,
+  })),
+);
+
 // Fetched when a camera opens, like its page.
 const CameraPanel = lazy(() =>
   importWithReload(() => import("../equipments/CameraPanel")).then((m) => ({
     default: m.CameraPanel,
   })),
 );
+
+/**
+ * What a tap in passing must not reach: siren and spot light. Spec 261: the
+ * arrows, zoom, saved positions and detection switch stay, as on the page.
+ */
+const PASSING_TAP_EXCLUDED: ReadonlySet<string> = new Set([
+  "trigger_camera_siren",
+  "set_camera_light_mode",
+]);
 
 /** The camera's page without what a tap in passing must not reach: siren and spot light. */
 function CameraDetailContent({
@@ -143,7 +174,9 @@ function CameraDetailContent({
         dataBindings={equipment.dataBindings}
         orderBindings={
           equipment.enabled
-            ? equipment.orderBindings.filter((o) => o.category === "set_camera_monitoring")
+            ? equipment.orderBindings.filter(
+                (o) => o.category !== undefined && !PASSING_TAP_EXCLUDED.has(o.category),
+              )
             : []
         }
         equipmentId={equipment.id}
@@ -237,7 +270,9 @@ export function EquipmentDetailSheet({
                 ? shutterIsOpen
                 : isAppliance
                   ? applianceShownState(equipment.dataBindings) === "running"
-                  : isOn,
+                  : equipment.type === "media_player"
+                    ? mediaPlayerOnBinding(equipment.dataBindings)?.value === true
+                    : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
         }),
@@ -382,7 +417,15 @@ export function EquipmentDetailSheet({
 
   if (equipment.type === "camera") {
     return (
-      <BottomSheet open onClose={onClose} title={label} footer={pageLink} aside={aside}>
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        aside={aside}
+        // Spec 261: the saved positions would push the switches out of sight.
+        tall={equipment.orderBindings.some((o) => o.category === "go_to_camera_preset")}
+      >
         <div className="p-4">
           <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
             <CameraDetailContent equipment={equipment} onExecuteOrder={execOrder} />
@@ -403,7 +446,13 @@ export function EquipmentDetailSheet({
         aside={aside}
       >
         <div className="p-4">
-          <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          <Suspense
+            fallback={
+              <Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />
+            }
+          >
+            <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          </Suspense>
         </div>
       </BottomSheet>
     );
@@ -458,6 +507,26 @@ export function EquipmentDetailSheet({
             <ApplianceDetails equipment={equipment} />
           </Suspense>
         </div>
+      </BottomSheet>
+    );
+  }
+
+  if (equipment.type === "media_player") {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={aside}
+        tall
+      >
+        <Suspense
+          fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+        >
+          <MediaPlayerSheet equipment={equipment} onExecuteOrder={execOrder} />
+        </Suspense>
       </BottomSheet>
     );
   }
@@ -848,14 +917,10 @@ function ZoneLightsDetail({
     let dimmableCount = 0;
     const brightnessValues: number[] = [];
     for (const eq of equipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.category === "on_off_state");
-      if (stateBinding) {
-        const val = stateBinding.value;
-        if (val === true || val === "ON" || val === 1) on++;
-      }
+      if (countsAsLit(eq)) on++;
       if (eq.type === "light_dimmable" || eq.type === "light_color") {
         dimmableCount++;
-        const bb = eq.dataBindings.find((b) => b.category === "light_brightness");
+        const bb = findDataByCategory(eq.dataBindings, ["light_brightness"]);
         if (bb && typeof bb.value === "number") brightnessValues.push(bb.value);
       }
     }
@@ -1443,16 +1508,9 @@ function LightDetailContent({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "on_off_state",
-  );
-  const isOn = stateBinding
-    ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
-    : false;
+  const isOn = isSwitchedOn(equipment);
 
-  const brightnessBinding = equipment.dataBindings.find(
-    (db) => db.alias === "brightness" || db.category === "light_brightness",
-  );
+  const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
   const deviceBrightness =
     brightnessBinding && typeof brightnessBinding.value === "number"
       ? brightnessBinding.value
@@ -1461,7 +1519,7 @@ function LightDetailContent({
 
   // Category-first resolver — see spec 110.
   const toggleBinding =
-    findOrderByCategory(equipment.orderBindings, ["light_toggle", "toggle_power"], ["state"]) ??
+    findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]) ??
     equipment.orderBindings.find(
       (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
     );
@@ -1483,7 +1541,7 @@ function LightDetailContent({
       const offVal = toggleBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
       const value =
         toggleBinding.type === "boolean" && alias !== "state" ? !isOn : isOn ? offVal : onVal;
-      await onExecuteOrder(alias, value);
+      await sendAll(switchSends(equipment, { alias, value }, !isOn), onExecuteOrder);
     } finally {
       setExecuting(false);
     }
@@ -1491,7 +1549,12 @@ function LightDetailContent({
 
   const handleBrightnessCommit = () => {
     if (!brightnessOrderBinding) return;
-    slider.onCommit((v) => onExecuteOrder(brightnessOrderBinding.alias, v));
+    slider.onCommit((v) =>
+      sendAll(
+        dimmerSends(equipment, { alias: brightnessOrderBinding.alias, value: v }),
+        onExecuteOrder,
+      ),
+    );
   };
 
   return (
@@ -1569,7 +1632,7 @@ function ShutterDetailContent({
   const doorPill = doorWordPill(equipment);
   const doorOpen = isDoor && isDoorOpenForCount(doorState(equipment.dataBindings));
 
-  const positionBinding = equipment.dataBindings.find((db) => db.category === "shutter_position");
+  const positionBinding = coverPositionBinding(equipment.dataBindings);
   const devicePosition =
     positionBinding && typeof positionBinding.value === "number" ? positionBinding.value : null;
   const position = slider.displayValue(devicePosition);
@@ -1797,13 +1860,11 @@ function HeaterDetailContent({
   const state = resolveHeaterState(equipment.dataBindings, equipment.orderBindings);
   const isComfort = isHeaterRunning(state);
 
-  // Category-first resolver (spec 110). Heater toggle is `toggle_power` /
-  // `light_toggle` depending on the underlying device. We keep the
-  // type-must-be-toggleable filter so the button is hidden (not just
+  // Category-first resolver (spec 110). We keep the type-must-be-toggleable filter so the button is hidden (not just
   // disabled) when the binding is a non-togglable type.
   const toggleBindingRaw = findOrderByCategory(
     equipment.orderBindings,
-    ["toggle_power", "light_toggle"],
+    ["toggle_power"],
     ["state"],
   );
   const toggleBinding =

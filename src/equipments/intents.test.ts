@@ -136,12 +136,12 @@ describe("IntentService on the real EquipmentManager", () => {
     { key: "state", type: "enum", category, enumValues: ["ON", "OFF"] },
   ];
   it.each<[EquipmentType, Order[], [EquipmentIntent, (number | string)?], object[]]>([
-    ["light_onoff", relay("light_toggle"), ["turn_on"], [{ state: "ON" }]],
-    ["light_onoff", relay("light_toggle"), ["turn_off"], [{ state: "OFF" }]],
-    ["light_onoff", relay("light_toggle"), ["toggle"], [{ state: "ON" }]],
+    ["light_onoff", relay("toggle_power"), ["turn_on"], [{ state: "ON" }]],
+    ["light_onoff", relay("toggle_power"), ["turn_off"], [{ state: "OFF" }]],
+    ["light_onoff", relay("toggle_power"), ["toggle"], [{ state: "ON" }]],
     ["switch", relay("toggle_power"), ["turn_on"], [{ state: "ON" }]],
     ["water_heater", relay("toggle_power"), ["turn_off"], [{ state: "OFF" }]],
-    ["water_valve", relay("light_toggle"), ["turn_on"], [{ state: "ON" }]],
+    ["water_valve", relay("toggle_power"), ["turn_on"], [{ state: "ON" }]],
     ["pool_pump", relay(), ["turn_on"], [{ state: "ON" }]],
     ["ev_charger", relay("toggle_power"), ["turn_off"], [{ state: "OFF" }]],
     [
@@ -182,8 +182,8 @@ describe("IntentService on the real EquipmentManager", () => {
       ["set_setpoint", 27],
       [{ setpoint: 27 }],
     ],
-    ["heater", relay("light_toggle"), ["set_mode", "eco"], [{ state: "ON" }]],
-    ["heater", relay("light_toggle"), ["set_mode", "comfort"], [{ state: "OFF" }]],
+    ["heater", relay("toggle_power"), ["set_mode", "eco"], [{ state: "ON" }]],
+    ["heater", relay("toggle_power"), ["set_mode", "comfort"], [{ state: "OFF" }]],
     ["shutter", COVER, ["open"], [{ state: "OPEN" }]],
     ["shutter", COVER, ["stop"], [{ state: "STOP" }]],
     ["shutter", COVER, ["set_position", 30], [{ position: 30 }]],
@@ -231,8 +231,8 @@ describe("IntentService on the real EquipmentManager", () => {
 
   // An intent and the zone order that says the same thing must stay one grammar.
   const TWO_CHANNELS: Order[] = [
-    { key: "l1", category: "light_toggle", enumValues: ["ON", "OFF"] },
-    { key: "l2", category: "light_toggle", enumValues: ["ON", "OFF"] },
+    { key: "l1", category: "toggle_power", enumValues: ["ON", "OFF"] },
+    { key: "l2", category: "toggle_power", enumValues: ["ON", "OFF"] },
   ];
   it.each<[string, EquipmentType, Order[], EquipmentIntent, (number | string)?]>([
     ["allLightsOn", "light_onoff", TWO_CHANNELS, "turn_on"],
@@ -265,7 +265,7 @@ describe("IntentService on the real EquipmentManager", () => {
       "set_setpoint",
       21,
     ],
-    ["allHeatersMode", "heater", relay("light_toggle"), "set_mode", "eco"],
+    ["allHeatersMode", "heater", relay("toggle_power"), "set_mode", "eco"],
   ])("zone order %s and the intent send the same thing", async (key, type, orders, intent, v) => {
     const id = equip(type, orders);
     await manager.executeZoneOrder([zoneId], key, v);
@@ -326,7 +326,7 @@ describe("IntentService on the real EquipmentManager", () => {
     });
 
     it("failed: invalid_order when the core itself rejects the order", async () => {
-      const id = equip("light_onoff", relay("light_toggle"));
+      const id = equip("light_onoff", relay("toggle_power"));
       const { EquipmentError } = await import("./equipment-manager.js");
       const spy = vi.spyOn(manager, "executeOrder");
       spy.mockRejectedValueOnce(new EquipmentError("bad", 400));

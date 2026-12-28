@@ -248,4 +248,25 @@ describe("EquipmentDetailPage navigation and order", () => {
       configuration.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
+
+  it("says, folded or not, which bindings have nothing behind them (spec 265)", async () => {
+    const binding = { equipmentId: "eq-1", deviceId: "d", deviceName: "pir", type: "enum" };
+    const reading = { ...binding, value: 1, category: "generic", lastUpdated: null, stale: false };
+    const equipment = {
+      ...sensor,
+      dataBindings: [
+        { ...reading, id: "b1", alias: "alive", key: "alive" },
+        { ...reading, id: "b2", alias: "dropped", key: "dropped", missing: "key" },
+      ],
+      orderBindings: [{ ...binding, id: "o1", alias: "cmd", key: "cmd", missing: "device" }],
+    } as unknown as EquipmentWithDetails;
+    useEquipments.setState({ equipments: [equipment] });
+    mockedGet.mockResolvedValue(equipment);
+    useAuth.setState({ user: { id: "u", username: "admin", role: "admin" } as never });
+    renderAt({ pathname: "/equipments/eq-1" });
+    expect(await screen.findByText("2 without a source")).toBeTruthy();
+    await userEvent.click(screen.getByText("Bindings"));
+    expect(screen.getAllByText("No longer announced by the device")).toHaveLength(1);
+    expect(screen.getAllByText("Device no longer announced")).toHaveLength(1);
+  });
 });

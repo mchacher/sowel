@@ -45,7 +45,7 @@ import { familyOf, tileClasses } from "../../lib/equipment-family";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { hasRowStateIcon, rowStateOf } from "./row-state-icon";
 import { EquipmentRow, RowControls, RowName, RowReadings, RowSpacer } from "./equipment-row-layout";
-import { pickLivePowerBinding, formatWatts } from "../../lib/energy-meter-display";
+import { pickLivePowerBinding, powerBindingOf, formatWatts } from "../../lib/energy-meter-display";
 import { resolvePowerReading } from "../../lib/power-reading";
 import {
   applianceShownState,
@@ -148,7 +148,11 @@ export function CompactEquipmentCard({
   // #839 — judged for freshness, so a silent inverter stops reading as 0 W.
   const powerReading = resolvePowerReading(
     equipment,
-    equipment.dataBindings.find((b) => b.category === "power"),
+    // A panel's inverter names its total `power` beside each panel's own: the tile
+    // and the page show the first one, and so does the row.
+    isSolar
+      ? equipment.dataBindings.find((b) => b.category === "power")
+      : powerBindingOf(equipment.dataBindings),
   );
   const solarPowerW = isSolar ? powerReading.watts : null;
 

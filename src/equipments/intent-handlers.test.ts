@@ -40,13 +40,13 @@ const ON_OFF = ["turn_on", "turn_off", "toggle"];
 
 describe("on / off", () => {
   it.each([
-    ["light_onoff", order("state", "boolean", "light_toggle")],
-    ["light_dimmable", order("state", "boolean", "light_toggle")],
-    ["light_color", order("state", "boolean", "light_toggle")],
+    ["light_onoff", order("state", "boolean", "toggle_power")],
+    ["light_dimmable", order("state", "boolean", "toggle_power")],
+    ["light_color", order("state", "boolean", "toggle_power")],
     ["switch", order("state", "boolean", "toggle_power")],
     ["water_heater", order("state", "boolean", "toggle_power")],
-    ["water_valve", order("state", "boolean", "valve_toggle")],
-    ["pool_pump", order("state", "enum", "pool_pump_toggle", values("ON", "OFF"))],
+    ["water_valve", order("state", "boolean", "toggle_power")],
+    ["pool_pump", order("state", "enum", "toggle_power", values("ON", "OFF"))],
     ["ev_charger", order("state", "boolean", "toggle_power")],
     ["media_player", order("power", "boolean", "toggle_power")],
     ["thermostat", order("power", "boolean", "toggle_power")],
@@ -57,7 +57,7 @@ describe("on / off", () => {
 
   it.each([
     ["a `state` relay: the historical strings", order("state", "boolean"), "ON", "OFF"],
-    ["another boolean: booleans", order("relay", "boolean", "light_toggle"), true, false],
+    ["another boolean: booleans", order("relay", "boolean", "toggle_power"), true, false],
     ["the order's own words", order("p", "enum", "toggle_power", values("off", "on")), "on", "off"],
   ])("sends explicit values: %s", (_label, o, on, off) => {
     const eq = equipment("switch", [o]);
@@ -87,7 +87,7 @@ describe("on / off", () => {
   ])("toggle from %s sends %s, never TOGGLE", (state, sent) => {
     const eq = equipment(
       "light_onoff",
-      [order("state", "enum", "light_toggle", values("ON", "OFF", "TOGGLE"))],
+      [order("state", "enum", "toggle_power", values("ON", "OFF", "TOGGLE"))],
       [datum("state", "on_off_state", state)],
     );
     expect(decide(eq, "toggle")).toEqual(sends(["state", sent]));
@@ -97,12 +97,27 @@ describe("on / off", () => {
     const light = (l1: boolean, l2: boolean) =>
       equipment(
         "light_onoff",
-        [order("l1", "boolean", "light_toggle"), order("l2", "boolean", "light_toggle")],
+        [order("l1", "boolean", "toggle_power"), order("l2", "boolean", "toggle_power")],
         [datum("l1", "on_off_state", l1), datum("l2", "on_off_state", l2)],
       );
     expect(decide(light(true, true), "turn_off")).toEqual(sends(["l1", false], ["l2", false]));
     expect(decide(light(false, true), "toggle")).toEqual(sends(["l1", false], ["l2", false]));
     expect(decide(light(false, false), "toggle")).toEqual(sends(["l1", true], ["l2", true]));
+  });
+
+  it("a module that is offline, frozen on, does not hold the light on (spec 266)", () => {
+    const on = (n: number, point: object) =>
+      ({ ...point, deviceId: `d${n}`, deviceName: `Module ${n}` }) as never;
+    const light = equipment(
+      "light_onoff",
+      [
+        on(1, order("l1", "boolean", "toggle_power")),
+        on(2, order("l2", "boolean", "toggle_power")),
+      ],
+      [on(1, datum("l1", "on_off_state", false)), on(2, datum("l2", "on_off_state", true))],
+      { statusReason: { offlineDeviceIds: ["d2"] } },
+    );
+    expect(decide(light, "toggle")).toEqual(sends(["l1", true], ["l2", true]));
   });
 
   it("the solar channel is the arbiter's: never the main on/off (spec 152)", () => {
@@ -239,7 +254,7 @@ describe("gate", () => {
   });
 
   it("values that say neither open nor close (an ON / OFF relay): no intent", () => {
-    const relay = order("command", "enum", "light_toggle", values("ON", "OFF"));
+    const relay = order("command", "enum", "toggle_power", values("ON", "OFF"));
     expect(names(equipment("gate", [relay], sensed("closed")))).toEqual([]);
   });
 
@@ -296,7 +311,7 @@ describe("gate", () => {
 
   it("isGateImpulse: every trigger that moves it blindly, and nothing else", () => {
     const second = order("command_2", "boolean", "gate_trigger");
-    const light = order("lamp", "boolean", "light_toggle");
+    const light = order("lamp", "boolean", "toggle_power");
     const orders = [impulse, second, light];
     expect(isGateImpulse(orders, "command")).toBe(true);
     expect(isGateImpulse(orders, "command_2")).toBe(true);
@@ -370,7 +385,7 @@ describe("mode", () => {
   });
 
   it("heater on a relay: comfort is OFF, eco is ON, and no turn_on", () => {
-    const eq = equipment("heater", [order("state", "enum", "light_toggle", values("ON", "OFF"))]);
+    const eq = equipment("heater", [order("state", "enum", "toggle_power", values("ON", "OFF"))]);
     expect(names(eq)).toEqual(["set_mode"]);
     expect(modes(eq)).toEqual(["comfort", "eco"]);
     expect(decide(eq, "set_mode", "eco")).toEqual(sends(["state", "ON"]));
@@ -385,8 +400,8 @@ describe("mode", () => {
   });
 
   it("VMC: through the logical speed order, v2 only with a high winding (spec 153)", () => {
-    const low = order("low", "boolean", "light_toggle");
-    const high = order("high", "boolean", "light_toggle");
+    const low = order("low", "boolean", "toggle_power");
+    const high = order("high", "boolean", "toggle_power");
     expect(modes(equipment("vmc", [low]))).toEqual(["off", "v1"]);
     expect(modes(equipment("vmc", [low, high]))).toEqual(["off", "v1", "v2"]);
     expect(names(equipment("vmc", [low, high]))).toEqual(["set_mode"]);
@@ -397,7 +412,7 @@ describe("mode", () => {
 
 describe("supportedIntents", () => {
   it("none for a disabled or an annex equipment, nor for a type that only measures", () => {
-    const o = [order("state", "boolean", "light_toggle")];
+    const o = [order("state", "boolean", "toggle_power")];
     expect(names(equipment("light_onoff", o, [], { enabled: false }))).toEqual([]);
     expect(names(equipment("light_onoff", o, [], { annexId: "a1" }))).toEqual([]);
     expect(names(equipment("sensor", o))).toEqual([]);

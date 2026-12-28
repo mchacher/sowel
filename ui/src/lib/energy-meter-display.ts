@@ -1,5 +1,16 @@
 import type { DataBindingWithValue } from "../types";
+import { livePowerBindingOf } from "../../../src/shared/reading-freshness";
 import { formatPowerParts } from "./format";
+
+/**
+ * The live power among the readings of category `power`: the one named `power`,
+ * else the first. A Legrand meter also publishes a half-hour average, and the
+ * core already leaves it out of its totals (#1621, spec 266).
+ */
+export const powerBindingOf = (
+  bindings: readonly DataBindingWithValue[],
+): DataBindingWithValue | undefined =>
+  livePowerBindingOf(bindings.filter((b) => b.category === "power"));
 
 /**
  * The binding behind an energy meter's live instantaneous power (issue #376).
@@ -16,7 +27,7 @@ import { formatPowerParts } from "./format";
 export function pickLivePowerBinding(
   bindings: DataBindingWithValue[],
 ): DataBindingWithValue | undefined {
-  return bindings.find((b) => b.category === "power" && typeof b.value === "number");
+  return powerBindingOf(bindings.filter((b) => typeof b.value === "number"));
 }
 
 /** Value of the binding `pickLivePowerBinding` selects, or null when none is bound. */

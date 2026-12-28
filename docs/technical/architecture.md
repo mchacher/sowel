@@ -86,11 +86,12 @@ The Event Bus is a typed `EventEmitter` using TypeScript discriminated unions (`
 
 | Event                             | Payload                                                        | When                                  |
 | --------------------------------- | -------------------------------------------------------------- | ------------------------------------- |
-| `device.discovered`               | `device: Device`                                               | New device found                      |
+| `device.discovered`               | `device: Device`                                               | New device, or one renamed (spec 265) |
 | `device.removed`                  | `deviceId, deviceName`                                         | Device deleted                        |
 | `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                        |
 | `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Property change                       |
 | `equipment.data.changed`          | `equipmentId, alias, value, previous`                          | Bound data changed                    |
+| `equipment.home_battery.changed`  | `equipmentId`                                                  | Battery reading lost, false, or back  |
 | `equipment.order.started`         | `equipmentId, orderAlias, source?`                             | Order validated, about to be sent     |
 | `equipment.order.executed`        | `equipmentId, orderAlias, value, source?, partOf?, composite?` | Order dispatched                      |
 | `zone.data.changed`               | `zoneId, aggregatedData`                                       | Aggregated data changed (whole set)   |
@@ -220,7 +221,7 @@ Settings for integrations are stored in SQLite `settings` under `integration.<id
 
 #### Order delivery when an integration is unreachable
 
-An order dispatched at a disconnected integration never reaches the wire. Rather than being dropped with a log line, it is held by the order confirmation tracker (spec 141) and re-dispatched **once** when that integration connects, within a short window: a schedule-driven command replayed long after its slot would be worse than the one that was lost. The caller still gets the same error it always did. Gate impulses (spec 188), the keys of a remote (`media_key`) and a volume (`set_volume`, spec 256) are never sent again.
+An order dispatched at a disconnected integration never reaches the wire. Rather than being dropped with a log line, it is held by the order confirmation tracker (spec 141) and re-dispatched **once** when that integration connects, within a short window: a schedule-driven command replayed long after its slot would be worse than the one that was lost. The caller still gets the same error it always did. Gate impulses (spec 188), the keys of a remote (`media_key`), a volume (`set_volume`, spec 256), a camera's steps (`move_camera`) and the orders on its saved positions (spec 261) are never sent again.
 
 Recipe instances are the reason this used to matter on every restart: they start at the very end of boot, behind a bounded wait on the integrations reporting connected, because an instance evaluates and dispatches as soon as it starts. The wait is capped so one unreachable cloud integration cannot hold every automation, and whatever still slips through is caught by the hold-and-replay above. The API and the recipe list do not wait; only running-instance state does.
 
@@ -338,7 +339,7 @@ Two consequences worth knowing:
 
 #### With a home battery (spec 258)
 
-`HomeBatteryIntegrator` turns the battery's power (positive while charging) into `charged` and `discharged`, one point of each a minute on the battery. The power is linear between two readings, cut at each minute and at each change of sign. The last reading is held while it is within its freshness budget; past it, or when the device is offline, the minutes have no point. 0 W is no exception, and a power beyond 100 kW is no reading (`isHomeBatteryReadingFresh`): it is ignored, with one warning, and the last good reading stands. When the clock jumps by more than 30 minutes, the integration starts again from the next reading.
+`HomeBatteryIntegrator` turns the battery's power (positive while charging) into `charged` and `discharged`, one point of each a minute on the battery. The power is linear between two readings, cut at each minute and at each change of sign. The last reading is held while it is within its freshness budget; past it, or two minutes after the device that gives the power went offline, the minutes have no point. The same goes for a power that the other meters contradict: `HomeBatteryWatch` (`src/energy/home-battery-watch.ts`) checks it at each report of the battery and of the grid meter, arbiter on or off, and the equipment manager puts the verdict on the binding, where every reader finds it through `readHomeBattery`. With a production meter that is silent or stuck there is no proof: a frozen battery power is then only `suspect`, and the arbiter alone ignores it. 0 W is no exception, and a power beyond 100 kW is no reading (`isHomeBatteryReadingFresh`): it is ignored, with one warning, and the last good reading stands. When the clock jumps by more than 30 minutes, the integration starts again from the next reading.
 
 `SelfConsumptionWriter` then reads three inputs, and `splitHomeFlows` (`src/shared/home-flows.ts`) shares the minute: the house takes the sun first, then the battery, then the grid; the battery takes the sun left over, then the grid. No other code shares measured energy or power between sources: the EV sessions and the Live page call the same function.
 

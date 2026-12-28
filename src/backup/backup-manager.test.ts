@@ -572,6 +572,22 @@ describe("BackupManager", () => {
       });
     });
 
+    it("restores a device's measures only choice, off from an older archive (spec 263)", async () => {
+      await manager.restoreFromBuffer(
+        buildZip({
+          devices: [
+            { id: "d1", name: "Plug", source_device_id: "plug", measures_only: 1 },
+            { id: "d2", name: "Old", source_device_id: "old" },
+          ],
+        }),
+      );
+
+      expect(db.prepare(`SELECT id, measures_only FROM devices ORDER BY id`).all()).toEqual([
+        { id: "d1", measures_only: 1 },
+        { id: "d2", measures_only: 0 },
+      ]);
+    });
+
     it("matches keys to columns case-insensitively, as SQLite does", async () => {
       await manager.restoreFromBuffer(
         buildZip({ zones: [{ ID: "z1", Name: "Salon", Description: "x" }] }),
