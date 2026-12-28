@@ -831,6 +831,55 @@ describe("RecipeManager", () => {
     expect(capturedSun).toEqual({ sunrise: "07:30", sunset: "21:00", isDaylight: true });
   });
 
+  it.each([
+    ["running", () => {}, 1],
+    ["disabled meanwhile", (id: string) => manager.disableInstance(id), 1],
+    ["deleted meanwhile", (id: string) => manager.deleteInstance(id), 0],
+  ])(
+    "writes a refused light order in the log, instance %s (#1648)",
+    async (_, meanwhile, lines) => {
+      const order = { alias: "state", category: "toggle_power", enumValues: ["ON", "OFF"] };
+      vi.spyOn(equipmentManager, "getByIdWithDetails").mockReturnValue({
+        id: "l",
+        name: "Ceiling",
+        type: "light_onoff",
+        dataBindings: [],
+        orderBindings: [order],
+      } as never);
+      let answer = (_result: { success: boolean; error?: string }) => {};
+      vi.spyOn(equipmentManager, "executeOrder").mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      );
+      manager.registerExternal({
+        id: "light-def",
+        name: "Light Def",
+        description: "turns a light on",
+        slots: [],
+        validate: () => {},
+        createInstance: (_params, ctx) => {
+          ctx.helpers.turnOnLights(["l"], ctx);
+          return { stop: () => {} };
+        },
+      });
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      try {
+        const { id } = manager.createInstance("light-def", {});
+        meanwhile(id);
+        answer({ success: false, error: "Device timeout" });
+        await new Promise((resolve) => setImmediate(resolve));
+        await new Promise((resolve) => setImmediate(resolve));
+        const errors = manager.getLog(id).filter((entry) => entry.level === "error");
+        expect(errors.map((entry) => entry.message)).toEqual(
+          Array(lines).fill("Ceiling could not be turned on: Device timeout"),
+        );
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off("unhandledRejection", unhandled);
+      }
+    },
+  );
+
   // ============================================================
   // Instance lifecycle
   // ============================================================

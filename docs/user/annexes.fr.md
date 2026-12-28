@@ -60,6 +60,7 @@ En cas de problème, le formulaire le dit :
 | Solite a refusé le nom de la maison ou l'adresse de Sowel | Raccourcissez le nom de la maison (Réglages), puis réessayez.     |
 | Solite est en mode sans échec et refuse le rattachement   | Mettez Solite à jour, ou redémarrez-le, puis rattachez-le.        |
 | Pas de réponse de l'adresse                               | Vérifiez l'adresse, que Solite est allumé et sur votre réseau.    |
+| Le nom est introuvable                                    | Utilisez l'adresse IP de Solite plutôt que son nom.               |
 | Aucun Solite ne répond à l'adresse                        | Autre chose répond à cette adresse : vérifiez-la.                 |
 
 Un mauvais code ne vous déconnecte jamais de Sowel.

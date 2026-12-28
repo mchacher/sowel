@@ -366,6 +366,71 @@ describe("ServiceManager", () => {
     });
   });
 
+  describe("when Sowel stops (#1652)", () => {
+    /** A recreate held at its start, until `finish` is called. */
+    const recreateHeld = async () => {
+      const id = await installBroker();
+      let finish!: () => void;
+      const held = new Promise<void>((resolve) => (finish = resolve));
+      const { createContainer } = docker;
+      docker.createContainer = async (options) => {
+        await held;
+        return createContainer(options);
+      };
+      const { done } = await manager.recreate(id);
+      return { id, done, finish };
+    };
+
+    it("waits for the running operation to its last write", async () => {
+      const { id, finish } = await recreateHeld();
+      manager.stop();
+      let over = false;
+      const settled = manager.settled(5000).then((result) => {
+        over = true;
+        return result;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(over).toBe(false);
+
+      finish();
+      expect(await settled).toBe(true);
+      expect(manager.get(id)).toMatchObject({ state: "running", busy: false });
+      expect(docker.lock.holder).toBeNull();
+    });
+
+    it("gives up on one that takes too long, found interrupted at the next start", async () => {
+      const { id, done, finish } = await recreateHeld();
+      manager.stop();
+      expect(await manager.settled(10)).toBe(false);
+      expect(manager.get(id).state).toBe("updating");
+
+      const next = make();
+      await next.start();
+      expect(next.get(id)).toMatchObject({ state: "error", stateReason: "interrupted" });
+      next.stop();
+      finish();
+      await done;
+    });
+
+    it("a cut operation that ends on a closed database is not an unhandled rejection", async () => {
+      const { done, finish } = await recreateHeld();
+      manager.stop();
+      expect(await manager.settled(10)).toBe(false);
+      db.close();
+      finish();
+      await expect(done).resolves.toBeUndefined();
+    });
+
+    it("starts nothing new, and has nothing to wait for", async () => {
+      const id = await installBroker();
+      manager.stop();
+      await expect(manager.recreate(id)).rejects.toMatchObject({ code: "stopping" });
+      await expect(manager.restartInstance(id)).rejects.toMatchObject({ code: "stopping" });
+      expect(await manager.settled(5000)).toBe(true);
+      expect(manager.get(id)).toMatchObject({ state: "running", busy: false });
+    });
+  });
+
   describe("shadow mode", () => {
     it("changes nothing, and still lists the instances", async () => {
       const id = await installBroker();
@@ -1633,6 +1698,22 @@ describe("ServiceManager", () => {
 
       expect(manager.get(id)).toMatchObject({ state: "running", pendingUpdate: null });
       expect(given()).toBe(token);
+      expect(tokens()).toHaveLength(1);
+    });
+
+    it("keeps the token of an unknown container when Sowel stops meanwhile (#1652)", async () => {
+      await install(other);
+      docker.containers.get("sowel-mosquitto")!.options.Labels["org.sowel.token-id"] = "unknown";
+      const { inspect } = docker;
+      let inspected = false;
+      docker.inspect = async (name) => {
+        const seen = await inspect(name);
+        manager.stop();
+        inspected = true;
+        return seen;
+      };
+      await manager.start();
+      expect(inspected).toBe(true);
       expect(tokens()).toHaveLength(1);
     });
 

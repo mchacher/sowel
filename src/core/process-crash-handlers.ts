@@ -22,6 +22,11 @@ export const FLUSH_DELAY_MS = 200;
  * then exit(1) after `FLUSH_DELAY_MS` so Docker's restart policy
  * reboots the container with a clean state.
  *
+ * Only the first crash is reported. Writing the report can itself fail: a
+ * transport whose worker has ended emits an `error` a moment later, which
+ * comes back here as another uncaught exception. Answering it with one more
+ * line looped until the exit, thousands of lines later (#1652).
+ *
  * Recovery is not attempted: after an uncaught throw the process
  * state is undefined and continuing would hide subtle bugs.
  *
@@ -31,19 +36,29 @@ export const FLUSH_DELAY_MS = 200;
  */
 export function installProcessCrashHandlers(logger: Logger): void {
   const log = logger.child({ module: "process" });
+  let crashed = false;
 
-  const onUncaughtException = (err: Error): void => {
-    log.fatal({ err }, "Uncaught exception, exiting");
+  const crash = (err: Error, message: string): void => {
+    if (crashed) return;
+    crashed = true;
+    // Before the log line, so that nothing it does can cost the exit.
     setTimeout(() => process.exit(1), FLUSH_DELAY_MS);
+    try {
+      log.fatal({ err }, message);
+    } catch {
+      // The logger is gone: stderr is what is left to carry the report.
+      process.stderr.write(`${message}: ${err?.stack ?? String(err)}\n`);
+    }
   };
+
+  const onUncaughtException = (err: Error): void => crash(err, "Uncaught exception, exiting");
 
   const onUnhandledRejection = (reason: unknown): void => {
     // pino's `err` serialiser only extracts a stack from real Error
     // instances. Normalise non-Error reasons (string, number, plain
     // object) so the log entry still carries something useful.
     const err = reason instanceof Error ? reason : new Error(String(reason));
-    log.fatal({ err }, "Unhandled promise rejection, exiting");
-    setTimeout(() => process.exit(1), FLUSH_DELAY_MS);
+    crash(err, "Unhandled promise rejection, exiting");
   };
 
   // Defensive cleanup in case the function is called twice (tests,

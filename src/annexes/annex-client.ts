@@ -36,6 +36,7 @@
 import WebSocket from "ws";
 import type { Logger } from "../core/logger.js";
 import type { AnnexBoxMode, AnnexStatus } from "../shared/types.js";
+import { resolveAnnexAddress } from "./annex-lookup.js";
 
 /** Time between two connection attempts. */
 export const RECONNECT_DELAY_MS = 10_000;
@@ -143,7 +144,7 @@ export interface AnnexRequestOptions {
    * the same: nothing left Sowel.
    */
   keepLinkOnTimeout?: boolean;
-  /** One send only: no retry of a `Busy`, none of a cut connection (the detach on removal: 5 s at most). */
+  /** One send only: no retry of a `Busy`, none of a cut connection (the detach on removal). */
   once?: boolean;
 }
 
@@ -275,6 +276,16 @@ function noAnswer(address: string, method: string, err: unknown): AnnexUnreachab
   return new AnnexUnreachableError(`No answer from ${address}`, !notReached, code);
 }
 
+/** The box's name gave no IPv4 address: nothing left Sowel, and its IP address may still work. */
+function nameNotFound(address: string): AnnexUnreachableError {
+  const host = new URL(address).hostname;
+  return new AnnexUnreachableError(
+    `The name ${host} was not found: try the box's IP address`,
+    false,
+    "ENOTFOUND",
+  );
+}
+
 /**
  * One HTTP exchange with a box, outside any queue: the pairing uses it before
  * an annex exists, the client below inside its queue.
@@ -286,13 +297,17 @@ export async function annexFetch(
   token: string | null,
   options: AnnexRequestOptions = {},
 ): Promise<AnnexResponse> {
+  // Before any timeout starts: a slow lookup is not the box's silence (#1374).
+  // Before `beforeSend` too, so that nothing waits between its check and the send.
+  const target = await resolveAnnexAddress(address);
+  if (target === null) throw nameNotFound(address);
   const send = async (): Promise<AnnexResponse> => {
     const headers: Record<string, string> = {};
     if (token) headers.Authorization = `Bearer ${token}`;
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     let res: Response;
     try {
-      res = await fetch(`${address}${path}`, {
+      res = await fetch(`${target}${path}`, {
         method,
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -391,7 +406,7 @@ export class AnnexClient {
     this.running = true;
     this.revoked = false;
     this.setStatus("connecting", null);
-    this.connect();
+    void this.connect();
   }
 
   /** Closes the socket and every timer. Requests already queued still settle. */
@@ -527,14 +542,29 @@ export class AnnexClient {
 
   // ── The live socket ────────────────────────────────────────
 
-  private connect(): void {
+  /** Finds the box, then opens the socket, unless the link ended meanwhile. Never throws. */
+  private async connect(): Promise<void> {
     if (!this.running || this.revoked || this.socket) return;
     this.clearReconnect();
+    const epoch = this.linkEpoch;
+    try {
+      const target = await resolveAnnexAddress(this.address);
+      if (epoch !== this.linkEpoch) return;
+      if (target === null) this.lost(nameNotFound(this.address).message);
+      else this.openSocket(target);
+    } catch (err) {
+      this.logger.error({ err }, "Annex connection failed");
+      if (epoch === this.linkEpoch) this.lost(`No answer from ${this.address}`);
+    }
+  }
+
+  /** `target`: the box's address, its host as an IPv4 address. */
+  private openSocket(target: string): void {
     let socket: WebSocket;
     try {
       // No `Origin` header: the `ws` client sends none unless asked (`origin`
       // option), and the box accepts a client without one (spec 230, open point 6).
-      socket = new WebSocket(`${this.address.replace(/^http/, "ws")}/ws`, {
+      socket = new WebSocket(`${target.replace(/^http/, "ws")}/ws`, {
         headers: { Authorization: `Bearer ${this.token}` },
         handshakeTimeout: this.timings.requestTimeoutMs,
         maxPayload: MAX_FRAME_BYTES,
@@ -715,7 +745,7 @@ export class AnnexClient {
     if (this.reconnectTimer || !this.running || this.revoked) return;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.connect();
+      void this.connect();
     }, this.timings.reconnectMs);
   }
 

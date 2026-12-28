@@ -6,7 +6,10 @@
 
 import { annexFetch, AnnexUnreachableError } from "./annex-client.js";
 
-/** The box answers the pairing within this time, or Sowel says it got no answer. */
+/**
+ * The box answers the pairing within this time, or Sowel says it got no answer.
+ * The lookup of the box's name comes before and has its own time (#1374).
+ */
 export const PAIR_TIMEOUT_MS = 5_000;
 /** The box keeps at most this many characters of the name and of the address Sowel gives. */
 export const MAX_LINK_NAME_CHARS = 64;

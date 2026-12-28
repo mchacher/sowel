@@ -2408,6 +2408,7 @@
   "annexes.error.pairRefused": "Solite refused the pairing request (HTTP {{status}})",
   "annexes.error.notFound": "This Solite is no longer attached",
   "annexes.error.noAnswer": "No answer from {{address}}",
+  "annexes.error.nameNotFound": "The name {{name}} was not found: try Solite's IP address",
   "annexes.error.notSolite": "No Solite answers at {{address}}",
   "annexes.error.limit": "Solite limit reached ({{max}})",
   "annexes.detail.noSeat": "Solite has no live connection free: close one of its open pages",

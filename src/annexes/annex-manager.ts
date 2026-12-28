@@ -44,7 +44,10 @@ import { AnnexUpdatesReader } from "./annex-updates.js";
  */
 export const MAX_ANNEXES = 8;
 
-/** The box's detach answers within this time on removal, or Sowel removes the annex all the same. */
+/**
+ * The box's detach answers within this time on removal, or Sowel removes the annex all the same.
+ * The lookup of the box's name comes before and has its own time (#1374).
+ */
 export const DETACH_TIMEOUT_MS = 5_000;
 
 /**

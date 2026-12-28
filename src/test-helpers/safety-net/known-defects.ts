@@ -363,22 +363,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
       },
     },
   },
-  {
-    issue: "#1641",
-    today:
-      "The zone's Sensors tile shows a dash while a smoke or leak detector is in alert. Only its sheet tells it.",
-    expected: "The tile tells the alert.",
-    surfaces: {
-      "smoke detector": {
-        zone: "Room | Room, | – | , open details",
-        zonePhone: "Room | , open details",
-      },
-      "leak detector": {
-        zone: "Room | Room, | – | , open details",
-        zonePhone: "Room | , open details",
-      },
-    },
-  },
 ];
 
 /**

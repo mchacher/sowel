@@ -125,7 +125,7 @@ export function createLogger(level: string, logBuffer?: LogRingBuffer): LoggerHa
   // close path below actually uses, not by NodeJS.WritableStream: pino 10
   // returns a ThreadStream from `pino.transport()`, which has no `writable`
   // property, and widening to the full interface was only ever incidental.
-  const transports: { end(): void }[] = [];
+  const transports: { end(): void; on(event: "error", listener: () => void): unknown }[] = [];
 
   // 1. Ring buffer stream — always captures at debug level
   if (logBuffer) {
@@ -200,6 +200,10 @@ export function createLogger(level: string, logBuffer?: LogRingBuffer): LoggerHa
   const close = async () => {
     logger.flush();
     for (const t of transports) {
+      // A line written from here on has no file to go to. The transport answers
+      // it with an `error` event, which without a listener is an uncaught
+      // exception (#1652). stdout still gets the line in production.
+      t.on("error", () => {});
       t.end();
     }
     // Give worker threads a moment to flush
