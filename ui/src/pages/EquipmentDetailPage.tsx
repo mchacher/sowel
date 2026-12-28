@@ -270,6 +270,10 @@ export function EquipmentDetailPage() {
     );
   }
 
+  const sourcelessCount = [...equipment.dataBindings, ...equipment.orderBindings].filter(
+    (b) => b.missing,
+  ).length;
+
   const handleDelete = async () => {
     if (!confirm(t("equipments.deleteConfirm", { name: equipment.name }))) return;
     setDeleting(true);
@@ -726,6 +730,12 @@ export function EquipmentDetailPage() {
                   count: equipment.dataBindings.length + equipment.orderBindings.length,
                 })}
               </span>
+              {/* Spec 265 — said with the list folded: nothing else shows a dead binding. */}
+              {sourcelessCount > 0 && (
+                <span className="text-micro text-warning-ink">
+                  {t("binding.sourceless", { count: sourcelessCount })}
+                </span>
+              )}
             </button>
 
             {showBindings && (
@@ -778,6 +788,15 @@ export function EquipmentDetailPage() {
                           <span className="text-text-tertiary">
                             {binding.deviceName}, {binding.key}
                           </span>
+                          {binding.missing && (
+                            <span className="text-warning-ink">
+                              {t(
+                                binding.missing === "device"
+                                  ? "binding.deviceMissing"
+                                  : "devices.keyMissing",
+                              )}
+                            </span>
+                          )}
                           <span className="ml-auto tabular-nums text-text">
                             {formatRawValue(binding.value)}
                             {binding.unit && (
@@ -860,6 +879,15 @@ export function EquipmentDetailPage() {
                           <span className="text-text-tertiary">
                             {binding.deviceName}, {binding.key}
                           </span>
+                          {binding.missing && (
+                            <span className="text-warning-ink">
+                              {t(
+                                binding.missing === "device"
+                                  ? "binding.deviceMissing"
+                                  : "devices.keyMissing",
+                              )}
+                            </span>
+                          )}
                           <button
                             onClick={() => removeOrderBinding(equipment.id, binding.id)}
                             className="ml-auto p-1 text-text-tertiary hover:text-error rounded-sm hover:bg-error/10 opacity-0 group-hover:opacity-100 transition-opacity"

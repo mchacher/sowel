@@ -132,10 +132,6 @@ export function deriveEquipmentStatus(
     };
   }
 
-  if (equipmentType && SILENCE_EXEMPT_EQUIPMENT_TYPES.has(equipmentType)) {
-    return { status: "online", reason: null };
-  }
-
   // Collect unique devices behind the bindings (an equipment can bind to
   // several devices, and each device can back several bindings).
   const uniqueDevices = new Map<string, Device>();
@@ -144,11 +140,16 @@ export function deriveEquipmentStatus(
     if (device) uniqueDevices.set(device.id, device);
   }
 
+  // For these types silence is normal, and only a device its integration no longer
+  // announces is gone (spec 265).
+  const silenceExempt = !!equipmentType && SILENCE_EXEMPT_EQUIPMENT_TYPES.has(equipmentType);
   const offlineDevices = [...uniqueDevices.values()].filter(
-    (device) => device.status === "offline",
+    (device) => device.status === "offline" && (!silenceExempt || !!device.missingSince),
   );
-  const staleBindings = bindings.filter((binding) =>
-    isStaleBinding(binding.category, binding.lastUpdated, now, binding.type, equipmentType),
+  const staleBindings = bindings.filter(
+    (binding) =>
+      !silenceExempt &&
+      isStaleBinding(binding.category, binding.lastUpdated, now, binding.type, equipmentType),
   );
 
   const allOffline = uniqueDevices.size > 0 && offlineDevices.length === uniqueDevices.size;
@@ -157,6 +158,7 @@ export function deriveEquipmentStatus(
       status: "offline",
       reason: {
         offlineDevices: offlineDevices.map((device) => device.name),
+        offlineDeviceIds: offlineDevices.map((device) => device.id),
         staleBindings: staleBindings.map((binding) => binding.alias),
         offlineSince: earliestTimestamp([
           ...offlineDevices.map((device) => device.lastSeen),
@@ -171,6 +173,7 @@ export function deriveEquipmentStatus(
       status: "degraded",
       reason: {
         offlineDevices: offlineDevices.map((device) => device.name),
+        offlineDeviceIds: offlineDevices.map((device) => device.id),
         staleBindings: staleBindings.map((binding) => binding.alias),
         offlineSince: earliestTimestamp([
           ...offlineDevices.map((device) => device.lastSeen),

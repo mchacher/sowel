@@ -78,9 +78,10 @@ Most of the time, you never touch the devices page. You go straight to **Adminis
 
 ## Stable identity
 
-Each device gets a stable UUID generated from its `(integrationId, sourceDeviceId)` pair. The practical consequences:
+Each device gets a UUID that stays with it. Sowel recognises it by its `(integrationId, sourceDeviceId)` pair and, for a Zigbee device, by its hardware address. The practical consequences:
 
-- **Re-pair a Zigbee device** and it keeps the same UUID -- your equipments and recipes stay bound to it.
+- **Rename a Zigbee device** in Zigbee2MQTT, or **re-pair it**, and it keeps the same UUID -- your equipments and recipes stay bound to it.
+- **Disable or remove a device** an equipment uses, and Sowel keeps it, offline, until it comes back or you delete it. See [When a device is renamed or disappears](equipments.md#device-gone).
 - **Migrate to a new Zigbee2MQTT instance** and, as long as the source device IDs are preserved, your home still works.
 - **Reinstall an integration plugin** and your devices come back with the same identities.
 
@@ -93,12 +94,24 @@ A home with several Zigbee coordinators runs one Zigbee2MQTT instance per coordi
 That prefix is **part of the source device ID**, so it falls under the rule above:
 
 - Adding a network **at the end** of the list leaves every existing device untouched.
-- Reordering the list, renaming a base topic, or adding or removing a prefix **changes the source device IDs** of the affected network. Those devices are recreated as new ones, and their equipment bindings are dropped.
+- Reordering the list, renaming a base topic, or adding or removing a prefix **changes the source device IDs** of the affected network. Those devices may come back as new ones: their equipments then stay linked to the former ones, shown offline, until you change their device.
 
 !!! tip "Decide the naming before you bind"
 Right after you declare a new network, its devices have no bindings yet — that is the one moment where changing your mind about the prefix costs nothing. Once you have built equipments on top, it does not.
 
 If your device names are unique across all your networks, dropping the prefix (`zigbee2mqtt_annex:`, with a trailing colon) keeps a single flat inventory sorted by name, rather than pushing a whole network to the bottom of the list under its base topic. The trade-off is that two devices sharing a name would then silently become one.
+
+---
+
+## Measures only
+
+Some devices both measure and switch, and you only want the measures: a metering plug behind a TV, or behind a freezer that nobody should switch off.
+
+Open the device and turn on **Measures only**. Sowel keeps reading it, but its commands are never bound to an equipment nor suggested again. If equipments already use them, Sowel names these equipments and asks before removing the commands.
+
+The device is then offered where only readings count (an energy meter, a sensor), no longer as a plug or a light. To add it to a TV, choose **Show all devices** in the device list. Turning the setting off offers the commands again; it binds nothing by itself. To bind them again, open **Bindings** on the equipment page and choose **Review**, or **Add** under **Commands** when nothing is suggested.
+
+This setting only concerns Sowel: the button on the device and its maker's app still work.
 
 ---
 

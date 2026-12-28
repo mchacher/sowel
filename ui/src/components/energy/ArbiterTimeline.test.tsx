@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, act, screen } from "../../test-utils";
 import { ArbiterTimeline } from "./ArbiterTimeline";
 import { useArbiter } from "../../store/useArbiter";
+import { STALENESS_TICK_MS } from "../../hooks/useStalenessClock";
 import * as api from "../../api";
 import type { ArbiterQuarterState, ArbiterTimeline as ArbiterTimelineData } from "../../types";
 
@@ -277,6 +278,32 @@ describe("spec 197 — the curve ends on the live reading (FR-E5.2, DV-03)", () 
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(container.querySelector("[data-testid='arbiter-live-dot']")).toBeNull();
+    vi.useRealTimers();
+  });
+});
+
+describe("the day of the window", () => {
+  it("turns at midnight with no news from the arbiter", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 15, 23, 59, 50));
+    useArbiter.setState({ state: null, loading: false, timelineRev: 0 });
+    mockTimeline.mockReset();
+    mockTimeline.mockResolvedValue({
+      ...timelineData(),
+      windowStartIso: new Date(2026, 7, 15, 18).toISOString(),
+      windowEndIso: new Date(2026, 7, 16).toISOString(),
+    });
+    render(<ArbiterTimeline />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText(/^today, /)).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STALENESS_TICK_MS);
+    });
+    expect(screen.getByText(/^yesterday, /)).toBeTruthy();
+    expect(mockTimeline).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 });

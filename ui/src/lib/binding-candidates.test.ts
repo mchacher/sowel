@@ -18,11 +18,11 @@ function data(key: string, extra: Partial<DeviceData> = {}): DeviceData {
   };
 }
 
-// SONOFF S60ZBTPF: single on/off `state` (light_toggle) + power/energy metering.
+// SONOFF S60ZBTPF: single on/off `state` (toggle_power) + power/energy metering.
 describe("computeBindingCandidates — metering switch (spec 129)", () => {
   it("binds on/off + power/energy/voltage/current on a metering plug", () => {
     const orders = [
-      order("state", { category: "light_toggle" }),
+      order("state", { category: "toggle_power" }),
       order("max_power", { category: undefined }), // config order, ignored
     ];
     const datas = [
@@ -41,7 +41,7 @@ describe("computeBindingCandidates — metering switch (spec 129)", () => {
   });
 
   it("bare relay (state only) → no metering attached", () => {
-    const orders = [order("state", { category: "light_toggle" })];
+    const orders = [order("state", { category: "toggle_power" })];
     const datas = [data("state", { type: "boolean", category: "on_off_state", value: "OFF" })];
     const result = computeBindingCandidates("switch", datas, orders);
     expect(result[0].dataKeys).toEqual(["state"]);
@@ -49,8 +49,8 @@ describe("computeBindingCandidates — metering switch (spec 129)", () => {
 
   it("multi-gang (2 channels) → metering NOT auto-attached", () => {
     const orders = [
-      order("state_left", { category: "light_toggle" }),
-      order("state_right", { category: "light_toggle" }),
+      order("state_left", { category: "toggle_power" }),
+      order("state_right", { category: "toggle_power" }),
     ];
     const datas = [
       data("state_left", { type: "boolean", category: "on_off_state" }),
@@ -65,11 +65,11 @@ describe("computeBindingCandidates — metering switch (spec 129)", () => {
 
 describe("computeBindingCandidates — light_onoff accepts boolean relays", () => {
   // A Zigbee relay (Tuya WHD02) drives a light via a boolean `state`
-  // (category light_toggle), not an ON/OFF enum. It must yield a candidate
+  // (category toggle_power), not an ON/OFF enum. It must yield a candidate
   // for light_onoff (it already did for `switch`).
-  it("boolean light_toggle `state` → one light_onoff candidate", () => {
+  it("boolean toggle_power `state` → one light_onoff candidate", () => {
     const orders = [
-      order("state", { type: "boolean", category: "light_toggle" }),
+      order("state", { type: "boolean", category: "toggle_power" }),
       order("power_on_behavior", { type: "enum", enumValues: ["off", "previous", "on"] }),
     ];
     const datas = [data("state", { type: "boolean", category: "on_off_state", value: "OFF" })];

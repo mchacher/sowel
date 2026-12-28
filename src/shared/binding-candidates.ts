@@ -135,9 +135,6 @@ function isOnOffEnum(order: CandidateOrder): boolean {
   return order.enumValues.every((v) => typeof v === "string" && ONOFF_TOKENS.has(v.toUpperCase()));
 }
 
-/** Order categories that denote a binary power/on-off command channel. */
-const POWER_TOGGLE_CATEGORIES = new Set<OrderCategory>(["light_toggle", "toggle_power"]);
-
 /**
  * Spec 152 — equipment types that can carry a dedicated "solar" command
  * channel (a second on/off, distinct from the main one, driven by the surplus
@@ -161,15 +158,13 @@ export { THERMOSTAT_STATE_ALIAS } from "./thermostat-contract.js";
  * True for an on/off command channel. Two shapes are accepted:
  *  - an ON/OFF enum order (`["ON","OFF"]`, e.g. Tasmota `power1`)
  *  - a boolean power-toggle order (Zigbee2MQTT exposes plug/relay `state` as a
- *    boolean with category `light_toggle`/`toggle_power`)
+ *    boolean with category `toggle_power`)
  * Boolean orders of any other category (config toggles like `power_alarm`,
  * `eco_mode`, …) are intentionally excluded.
  */
 function isOnOffOrder(order: CandidateOrder): boolean {
   if (isOnOffEnum(order)) return true;
-  return (
-    order.type === "boolean" && !!order.category && POWER_TOGGLE_CATEGORIES.has(order.category)
-  );
+  return order.type === "boolean" && order.category === "toggle_power";
 }
 
 /**
@@ -283,7 +278,7 @@ export function computeBindingCandidates(
     case "water_valve": {
       // One candidate per on/off command: an ON/OFF enum order (Tasmota
       // `power1`) OR a boolean power-toggle order (Zigbee2MQTT relay/light
-      // `state`, category light_toggle/toggle_power) — same rule as `switch`.
+      // `state`, category toggle_power) — same rule as `switch`.
       // isOnOffEnum alone silently excluded every Zigbee relay (e.g. Tuya
       // WHD02) from light_onoff/pool_pump (boolean `state`, not enum),
       // though it bound fine to a `switch`.
@@ -379,7 +374,7 @@ export function computeBindingCandidates(
     case "light_color": {
       // A dimmable/color light candidate = on/off order + attached brightness
       // (and optionally color temp/color). Accepts BOTH the ON/OFF enum shape
-      // and the Zigbee boolean light_toggle shape — same isOnOffOrder rule as
+      // and the Zigbee boolean toggle_power shape — same isOnOffOrder rule as
       // switch/light_onoff (a boolean-state dimmable bulb previously yielded
       // zero candidates here).
       const candidates: BindingCandidate[] = [];
@@ -648,6 +643,40 @@ function singlePanelCandidate(
   return [{ id: "panel", label: "Panel", dataKeys: dataKeys.map((d) => d.key), orderKeys: [] }];
 }
 
+/** What a device offers to bind, with the owner's choice (spec 263). */
+export interface BindableDevice<
+  D extends CandidateData = CandidateData,
+  O extends CandidateOrder = CandidateOrder,
+> {
+  data: readonly D[];
+  orders?: readonly O[];
+  measuresOnly?: boolean;
+}
+
+/** The commands that may be bound: none on a device in measures only (spec 263). */
+export function usableOrders<O extends CandidateOrder>(
+  device: BindableDevice<CandidateData, O>,
+): readonly O[] {
+  return device.measuresOnly ? [] : (device.orders ?? []);
+}
+
+/**
+ * The candidates of a device, with the owner's choice (spec 263). In measures
+ * only it counts as a device without commands. A candidate that is recognised
+ * by a command but claims none (the filtration state of a pool heat pump) stays.
+ */
+export function bindingCandidatesOf(
+  equipmentType: EquipmentType,
+  device: BindableDevice,
+): BindingCandidate[] {
+  const all = computeBindingCandidates(equipmentType, device.data, device.orders ?? []);
+  // A panel is told from a plug by having no command: hiding them would turn every plug into one.
+  if (!device.measuresOnly || equipmentType === "solar_panel") return all;
+  const own = computeBindingCandidates(equipmentType, device.data, []);
+  const ids = new Set(own.map((c) => c.id));
+  return [...own, ...all.filter((c) => c.orderKeys.length === 0 && !ids.has(c.id))];
+}
+
 /**
  * Returns true when the given device exposes at least one binding candidate
  * for the equipment type whose order keys are not yet consumed by an existing
@@ -687,7 +716,7 @@ export function inferBindingCategory(
 ): OrderCategory | null {
   // Spec 152 — an on/off order bound under the reserved `solar` alias becomes
   // the dedicated solar command channel, regardless of the device order's own
-  // category (a plain relay reports light_toggle/toggle_power). Guarded to
+  // category (a plain relay reports toggle_power). Guarded to
   // on/off-shaped orders so a setpoint/number can never be tagged solar.
   if (
     alias === SOLAR_ORDER_ALIAS &&
@@ -703,7 +732,8 @@ export function inferBindingCategory(
       order.enumValues &&
       order.enumValues.every((v) => typeof v === "string" && ONOFF_TOKENS.has(v.toUpperCase()))
     ) {
-      return "pool_pump_toggle";
+      // Also when the device says nothing of what its ON/OFF order does.
+      return "toggle_power";
     }
     return null;
   }

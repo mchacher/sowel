@@ -1,10 +1,11 @@
 import type Database from "better-sqlite3";
-import { Point } from "@influxdata/influxdb-client";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import type { InfluxClient } from "../core/influx-client.js";
+import { livePowerBindingOf, parseReadingTime } from "../shared/reading-freshness.js";
 import { derivesEnergyFromPower, NON_SUBMETER_TYPES } from "../equipments/metering.js";
+import { energyPoint } from "./energy-point.js";
 
 /**
  * Power-only submeter integration.
@@ -37,6 +38,12 @@ import { derivesEnergyFromPower, NON_SUBMETER_TYPES } from "../equipments/meteri
  */
 
 const STALE_THRESHOLD_S = 600; // 10 minutes
+/**
+ * How long a steady load is carried on its last report. A Zigbee clamp may
+ * report only on change, with a heartbeat of up to an hour; past that the clamp
+ * is silent, and its last watts are no longer a consumption (#1621).
+ */
+const MAX_CARRY_MS = 65 * 60_000;
 const FLUSH_INTERVAL_MS = 60_000; // 1 minute
 const MIN_WRITE_WH = 0.001; // skip writing absurdly small deltas
 
@@ -147,7 +154,8 @@ export class PowerSubmeterIntegrator {
   /**
    * For every power-only submeter, look at the equipment's current `power`
    * binding value and integrate from the last sample to "now". This keeps
-   * the energy counter moving when the device only reports on change.
+   * the energy counter moving when the device only reports on change, for
+   * `MAX_CARRY_MS` at most after its last report.
    */
   private catchUpFromBindings(): void {
     // Any equipment except the house/production meters (#523); isPowerOnlySubmeter
@@ -158,10 +166,13 @@ export class PowerSubmeterIntegrator {
     for (const eq of equipments) {
       if (!this.isPowerOnlySubmeter(eq.id)) continue;
       const bindings = this.equipmentManager.getDataBindingsWithValues(eq.id);
-      const powerBinding = bindings.find((b) => b.alias === "power" || b.category === "power");
+      // The live watts, which the events follow, not a half-hour average (spec 266).
+      const powerBinding = livePowerBindingOf(bindings);
       if (!powerBinding) continue;
       const value = powerBinding.value;
       if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      const reportedAt = parseReadingTime(powerBinding.lastUpdated);
+      if (reportedAt !== null && this.now() - reportedAt > MAX_CARRY_MS) continue;
       this.handleEvent(eq.id, "power", value);
     }
   }
@@ -312,16 +323,7 @@ export class PowerSubmeterIntegrator {
     deltaWh: number,
     minuteEpochMs: number,
   ): void {
-    const point = new Point("equipment_data")
-      .tag("equipmentId", eq.id)
-      .tag("alias", alias)
-      .tag("category", "energy")
-      .tag("zoneId", eq.zoneId)
-      .tag("type", "number")
-      .floatField("value_number", deltaWh)
-      .timestamp(Math.floor(minuteEpochMs / 1000));
-
-    this.influxClient.writePoint(point);
+    this.influxClient.writePoint(energyPoint(eq, alias, deltaWh, Math.floor(minuteEpochMs / 1000)));
 
     this.logger.trace(
       { equipmentId: eq.id, alias, deltaWh, time: new Date(minuteEpochMs).toISOString() },

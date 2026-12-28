@@ -182,7 +182,7 @@ For each functional unit in your home:
 5. Bind the device data and orders
 
 !!! tip
-A single equipment can bind to multiple devices. For example, three dimmer modules behind the wall can be grouped as one "Living Room Spots" equipment. One toggle controls all three.
+A single equipment can bind to multiple devices. For example, three dimmer modules behind the wall can be grouped as one "Living Room Spots" equipment. One toggle controls all three, and the light shows on when any of them is.
 
 ### Step 6: Enjoy the Home view
 

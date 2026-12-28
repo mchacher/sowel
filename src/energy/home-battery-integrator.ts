@@ -1,4 +1,3 @@
-import { Point } from "../core/influx-client.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { InfluxClient } from "../core/influx-client.js";
 import type { Logger } from "../core/logger.js";
@@ -9,10 +8,12 @@ import {
   HOME_BATTERY_SERIES,
   homeBatteryWatts,
   isHomeBatteryReadingFresh,
+  readHomeBattery,
 } from "../shared/home-battery-contract.js";
-import { BUDGET_LEARNING_MS, parseReadingTime } from "../shared/reading-freshness.js";
+import { BUDGET_LEARNING_MS } from "../shared/reading-freshness.js";
 import { findHomeBattery } from "./household-inputs.js";
 import { splitTrapezoidWh } from "./power-submeter-integrator.js";
+import { energyPoint } from "./energy-point.js";
 
 const MINUTE_MS = 60_000;
 /** How often ended minutes are looked for. */
@@ -41,6 +42,8 @@ interface TrackedBattery {
   budgetMs: number;
   /** Its last reading was refused: said once, until a good one comes. */
   refused: boolean;
+  /** The other meters contradict its power: nothing is counted. */
+  contradicted: boolean;
 }
 
 /** One minute: energy in and out (Wh), and how much of it was measured. */
@@ -68,7 +71,8 @@ interface Baseline {
  *
  * A silent battery (`isHomeBatteryReadingFresh`) is held until its freshness
  * budget runs out, then nothing is invented: its minutes have no point. Offline,
- * that budget is two minutes at most, as in the surplus arbiter.
+ * that budget is two minutes at most, as in the surplus arbiter. A power that the
+ * other meters contradict counts as no reading at all.
  *
  * The state is in memory only: a restart loses less than a minute.
  */
@@ -104,6 +108,11 @@ export class HomeBatteryIntegrator {
           event.type === "equipment.created" ||
           event.type === "equipment.updated" ||
           event.type === "equipment.removed"
+        ) {
+          this.refreshBattery();
+        } else if (
+          event.type === "equipment.home_battery.changed" &&
+          event.equipmentId === this.battery?.id
         ) {
           this.refreshBattery();
         }
@@ -144,6 +153,7 @@ export class HomeBatteryIntegrator {
         alias: null,
         budgetMs: BUDGET_LEARNING_MS,
         refused: false,
+        contradicted: false,
       };
     } else if (found && this.battery) {
       this.battery.zoneId = found.zoneId;
@@ -160,33 +170,17 @@ export class HomeBatteryIntegrator {
   private refreshBinding(): void {
     const battery = this.battery;
     if (!battery) return;
-    const binding = this.equipmentManager
-      .getDataBindingsWithValues(battery.id)
-      .find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
-    battery.alias = binding?.alias ?? null;
-    const offline = this.isOffline(battery.id);
-    const budgetMs = binding?.freshnessBudgetMs ?? BUDGET_LEARNING_MS;
-    battery.budgetMs = offline ? Math.min(budgetMs, HOME_BATTERY_OFFLINE_GRACE_MS) : budgetMs;
-    if (this.baseline || !binding) return;
+    const dataBindings = this.equipmentManager.getDataBindingsWithValues(battery.id);
     const now = Date.now();
-    const reportedAt = parseReadingTime(binding.lastUpdated);
-    const { value } = binding;
-    if (
-      typeof value === "number" &&
-      isHomeBatteryReadingFresh({
-        value,
-        reportedAt,
-        budgetMs: battery.budgetMs,
-        now,
-        offline,
-      })
-    ) {
-      this.baseline = { atMs: now, watts: value, reportedAtMs: reportedAt ?? now };
-    }
-  }
-
-  private isOffline(id: string): boolean {
-    return this.equipmentManager.getByIdWithDetails(id)?.status === "offline";
+    const { alias, powerW, reportedAt, offline, fresh } = readHomeBattery({ dataBindings }, now);
+    const power = dataBindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
+    const budgetMs = power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS;
+    battery.alias = alias;
+    battery.budgetMs = offline ? Math.min(budgetMs, HOME_BATTERY_OFFLINE_GRACE_MS) : budgetMs;
+    battery.contradicted = power?.contradicted === true;
+    if (battery.contradicted) this.baseline = null;
+    if (this.baseline || !fresh || powerW === null) return;
+    this.baseline = { atMs: now, watts: powerW, reportedAtMs: reportedAt ?? now };
   }
 
   // ── Integration ─────────────────────────────────────────────
@@ -194,6 +188,7 @@ export class HomeBatteryIntegrator {
   private onReading(value: unknown): void {
     const watts = homeBatteryWatts(value);
     if (watts === null) return this.refuse(value);
+    if (this.battery?.contradicted) return;
     if (this.battery) this.battery.refused = false;
     const now = this.readClock();
     const from = this.baseline;
@@ -306,16 +301,7 @@ export class HomeBatteryIntegrator {
     coveredS: number,
   ): void {
     if (this.influxClient.isConnected()) {
-      this.influxClient.writePoint(
-        new Point("equipment_data")
-          .tag("equipmentId", battery.id)
-          .tag("alias", alias)
-          .tag("category", "energy")
-          .tag("zoneId", battery.zoneId)
-          .tag("type", "number")
-          .floatField("value_number", wh)
-          .timestamp(minuteS),
-      );
+      this.influxClient.writePoint(energyPoint(battery, alias, wh, minuteS));
     }
     this.eventBus.emit({
       type: "equipment.data.changed",

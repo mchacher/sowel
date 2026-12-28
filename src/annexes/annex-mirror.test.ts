@@ -211,6 +211,8 @@ describe("the reconcile", () => {
     expect(JSON.stringify(box.snapshot)).toContain('"light_state"');
     expect(lamp.dataBindings.map((b) => b.category)).toEqual(["on_off_state"]);
     expect(lamp.orderBindings.map((b) => b.alias)).toEqual(["state"]);
+    expect(JSON.stringify(box.snapshot)).toContain('"light_toggle"');
+    expect(lamp.orderBindings.map((b) => b.category)).toEqual(["toggle_power"]);
     expect(lamp.dataBindings[0].deviceId).toBe(deviceOf(annexId, RECORDED_IDS.lampDevice)!.id);
 
     expect(mirroredDevices()).toHaveLength(8);
@@ -843,7 +845,11 @@ describe("the owners' guard (FR9)", () => {
       logger: silentLogger,
     });
     registerEquipmentRoutes(app, { equipmentManager: equipments, logger: silentLogger });
-    registerDeviceRoutes(app, { deviceManager: devices, logger: silentLogger });
+    registerDeviceRoutes(app, {
+      deviceManager: devices,
+      equipmentManager: equipments,
+      logger: silentLogger,
+    });
     registerDashboardRoutes(app, {
       db,
       recipeManager: { getRecipeById: () => undefined } as never,
@@ -870,6 +876,7 @@ describe("the owners' guard (FR9)", () => {
         ],
         ["DELETE", `/api/v1/equipments/${lamp}/data-bindings/${binding}`],
         ["PUT", `/api/v1/devices/${plug}`, { name: "X" }],
+        ["PUT", `/api/v1/devices/${plug}`, { measuresOnly: true }],
         ["DELETE", `/api/v1/devices/${plug}`],
       ];
       for (const [method, url, payload] of calls) {

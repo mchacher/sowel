@@ -22,6 +22,10 @@ import type {
   TimedCommand,
 } from "../../shared/types.js";
 import { BUDGET_LEARNING_MS, classifyPowerReading } from "../../shared/reading-freshness.js";
+import {
+  HOME_BATTERY_POWER_CATEGORY,
+  readHomeBattery,
+} from "../../shared/home-battery-contract.js";
 import { maskPrivateReadings } from "../../shared/private-values.js";
 import type { Logger } from "../../core/logger.js";
 import type { IntentService } from "../../equipments/intents.js";
@@ -219,6 +223,16 @@ const addOrderBindingBodySchema = {
   properties: { deviceOrderId: { type: "string", minLength: 1 }, alias: nonBlankAlias },
 };
 
+/**
+ * Spec 258: whether a home battery's power may be drawn as a live measurement,
+ * null when it has none. `fresh` is the rule of the Live page; a number it does
+ * not believe is `false`, not `null`.
+ */
+function homeBatteryReadingCurrent(eq: EquipmentWithDetails, now: number): boolean | null {
+  const power = eq.dataBindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
+  return typeof power?.value === "number" ? readHomeBattery(eq, now).fresh : null;
+}
+
 export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDeps): void {
   const { equipmentManager, timedActionManager, intentService } = deps;
 
@@ -320,7 +334,15 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             return { ...eq, powerReadingCurrent };
           });
       }
-      return type ? all.filter((eq) => eq.type === type) : all;
+      const listed = type ? all.filter((eq) => eq.type === type) : all;
+      // Spec 258: the same flag on a home battery, for the same reason. A battery
+      // can go silent while its device still reads online.
+      const now = Date.now();
+      return listed.map((eq) =>
+        eq.type === "home_battery"
+          ? { ...eq, powerReadingCurrent: homeBatteryReadingCurrent(eq, now) }
+          : eq,
+      );
     },
   );
 

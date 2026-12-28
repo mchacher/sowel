@@ -12,6 +12,7 @@ import type {
   DeviceOrder,
   DeviceWithDetails,
   EquipmentType,
+  EquipmentWithDetails,
   OrderBindingWithDetails,
   OrderCategory,
 } from "../../types";
@@ -40,14 +41,17 @@ import {
   MEDIA_PLAYER_ORDER_CATEGORIES,
   mediaPlayerAlias,
 } from "../../lib/media-player-contract";
-import { bindsOnOffOf } from "../../lib/own-on-off";
+import { findDataByCategory, findOrderByCategory } from "../../lib/binding-lookup";
+import { isLight, lightIsOn } from "../../lib/light-modules";
+import { bindsOnOffOf, plugRelayAlias } from "../../lib/own-on-off";
 import { resolveHistorize } from "../../lib/history-defaults";
 
 // ============================================================
 // Read-side resolvers (category-first, alias fallback)
 // ============================================================
 
-/** Minimal binding shape the resolvers need. */
+export { findDataByCategory, findOrderByCategory };
+
 interface MinimalOrderBinding {
   alias: string;
   category?: OrderCategory;
@@ -55,49 +59,6 @@ interface MinimalOrderBinding {
 interface MinimalDataBinding {
   alias: string;
   category?: DataCategory;
-}
-
-/**
- * Find an order binding by category, with optional alias and regex fallbacks.
- *
- * Resolution order:
- *   1. First binding whose `category` is in `categories`.
- *   2. First binding whose `alias` is in `aliasFallbacks` (legacy
- *      compatibility for bindings that pre-date category typing).
- *   3. First binding whose `alias` matches any of `aliasPatterns` (e.g.
- *      `^shutter\d*_state$` for indexed channels).
- *
- * Always pass at least one category. The fallbacks are for migration —
- * once every plugin emits a category and every binding carries one,
- * fallbacks can be dropped.
- *
- * @example
- * const move = findOrderByCategory(
- *   eq.orderBindings,
- *   ["pool_cover_move", "shutter_move"],
- *   ["state"],
- *   [/^shutter\d*_state$/],
- * );
- * if (move) await onExecuteOrder(move.alias, "OPEN");
- */
-export function findOrderByCategory<T extends MinimalOrderBinding>(
-  bindings: readonly T[],
-  categories: readonly OrderCategory[],
-  aliasFallbacks?: readonly string[],
-  aliasPatterns?: readonly RegExp[],
-): T | undefined {
-  const byCategory = bindings.find(
-    (b) => b.category !== undefined && categories.includes(b.category),
-  );
-  if (byCategory) return byCategory;
-  if (aliasFallbacks && aliasFallbacks.length > 0) {
-    const byAlias = bindings.find((b) => aliasFallbacks.includes(b.alias));
-    if (byAlias) return byAlias;
-  }
-  if (aliasPatterns && aliasPatterns.length > 0) {
-    return bindings.find((b) => aliasPatterns.some((re) => re.test(b.alias)));
-  }
-  return undefined;
 }
 
 /**
@@ -112,7 +73,7 @@ export function findMainOnOffOrder<T extends MinimalOrderBinding & { type?: stri
   bindings: readonly T[],
 ): T | undefined {
   return (
-    findOrderByCategory(bindings, ["light_toggle", "toggle_power"], ["state"]) ??
+    findOrderByCategory(bindings, ["toggle_power"], ["state"]) ??
     bindings.find(
       (b) =>
         b.alias !== "solar" &&
@@ -120,27 +81,6 @@ export function findMainOnOffOrder<T extends MinimalOrderBinding & { type?: stri
         (b.type === "boolean" || (b.alias === "state" && b.type === "enum")),
     )
   );
-}
-
-/** Find a data binding by category, with the same fallback semantics. */
-export function findDataByCategory<T extends MinimalDataBinding>(
-  bindings: readonly T[],
-  categories: readonly DataCategory[],
-  aliasFallbacks?: readonly string[],
-  aliasPatterns?: readonly RegExp[],
-): T | undefined {
-  const byCategory = bindings.find(
-    (b) => b.category !== undefined && categories.includes(b.category),
-  );
-  if (byCategory) return byCategory;
-  if (aliasFallbacks && aliasFallbacks.length > 0) {
-    const byAlias = bindings.find((b) => aliasFallbacks.includes(b.alias));
-    if (byAlias) return byAlias;
-  }
-  if (aliasPatterns && aliasPatterns.length > 0) {
-    return bindings.find((b) => aliasPatterns.some((re) => re.test(b.alias)));
-  }
-  return undefined;
 }
 
 // ============================================================
@@ -273,12 +213,19 @@ const RELEVANT_DATA: Record<string, string[]> = {
   // hostname / ip_address informational fields surfaced by the
   // plugin alongside the canonical 5.
   display: ["firmware_version", "uptime", "rssi", "language", "display_brightness", "generic"],
-  // Spec 133 — cameras. Deliberately a SUBSET of the 5 camera categories:
+  // Spec 133 — cameras. Deliberately a SUBSET of the camera categories:
   // snapshot/stream/monitoring are auto-bound (the "just show me the
   // camera" default), but camera_light_mode and camera_detection are
   // opt-in only — the admin adds them later via AddBindingModal. See
   // "Per-equipment feature enablement" in spec 133.
-  camera: ["camera_snapshot_url", "camera_stream_url", "camera_monitoring"],
+  // Spec 261 — the saved positions are bound too, like the orders that use them.
+  camera: [
+    "camera_snapshot_url",
+    "camera_stream_url",
+    "camera_monitoring",
+    "camera_presets",
+    "camera_detection_enabled",
+  ],
   // Spec 156 — a UPS binds whatever its plugin reports. `generic` is in the
   // list on purpose: the secondary flags a UPS exposes (charging, self-test
   // result, model) have no category of their own and are worth seeing.
@@ -377,13 +324,24 @@ const BIND_ALL_ORDER_TYPES: ReadonlySet<EquipmentType> = new Set<EquipmentType>(
  * Maps equipment types to relevant order *categories* for auto-binding —
  * used instead of `RELEVANT_ORDERS` (raw key names) when the order key is
  * vendor/plugin-specific and only the typed `OrderCategory` is stable
- * across plugins. Spec 133: only `set_camera_monitoring` auto-binds;
- * `set_camera_light_mode` / `trigger_camera_siren` are opt-in only.
+ * across plugins. Spec 133: `set_camera_monitoring` auto-binds (and the
+ * spec 261 moves and positions); `set_camera_light_mode` /
+ * `trigger_camera_siren` are opt-in only.
  */
 const RELEVANT_ORDER_CATEGORIES: Partial<Record<EquipmentType, OrderCategory[]>> = {
-  camera: ["set_camera_monitoring"],
+  // Spec 261 — moving, zooming and the saved positions change what the camera
+  // sees, not what it records or sends: bound at creation, no opt-in. The
+  // detection switch is bound like the monitoring one.
+  camera: [
+    "set_camera_monitoring",
+    "move_camera",
+    "go_to_camera_preset",
+    "save_camera_preset",
+    "delete_camera_preset",
+    "set_camera_detection_enabled",
+  ],
   // Spec 182 — start/stop and the charging current, whatever the plugin's keys.
-  ev_charger: ["toggle_power", "light_toggle", "set_ev_charge_current"],
+  ev_charger: ["toggle_power", "set_ev_charge_current"],
   // Spec 217 — the pilot-wire mode, whatever the plugin's key.
   heater: ["set_pilot_wire_mode"],
   // Spec 234 — a motion sensor's sensitivity, whatever the plugin's key.
@@ -444,10 +402,7 @@ const STANDARD_ALIASES: Record<string, Record<string, string>> = {
  * per-type key map above, then to the raw key.
  */
 export const ORDER_CATEGORY_ALIASES: Record<string, string> = {
-  light_toggle: "state",
   toggle_power: "state",
-  valve_toggle: "state",
-  pool_pump_toggle: "state",
   shutter_move: "state",
   pool_cover_move: "state",
   set_shutter_position: "position",
@@ -481,14 +436,14 @@ const DATA_CATEGORY_ALIASES: Record<string, string> = {
  *   temperature, aliased `water_temperature`. The core gives the binding the
  *   category `temperature_water`, which keeps it out of the zone's average
  *   (spec 245).
- * - Spec 150: on a gate, an on/off relay order (light_toggle/toggle_power,
- *   e.g. a Zigbee dry-contact like the SONOFF MINI-ZBD) is the gate command.
+ * - Spec 150: on a gate, an on/off relay order (toggle_power, e.g. a Zigbee
+ *   dry-contact like the SONOFF MINI-ZBD) is the gate command.
  *   GateControl only reacts to the `command` alias; without this override the
  *   global ORDER_CATEGORY_ALIASES would alias it `state`.
  */
 const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string>>> = {
   water_heater: { temperature: "water_temperature", temperature_water: "water_temperature" },
-  gate: { light_toggle: "command", toggle_power: "command" },
+  gate: { toggle_power: "command" },
   // ThermostatCard drives its toggle through the `power` order alias;
   // without this override the global ORDER_CATEGORY_ALIASES would alias a
   // toggle_power order `state` and the card would lose its power button on
@@ -668,7 +623,9 @@ export function computeBindingPlan(
   };
 
   const pushOrder = (device: DeviceWithDetails, order: DeviceOrder, base: string) => {
-    if (skip?.has(order.id)) return;
+    // Spec 263 — here, once the device is recognised with its commands, so that
+    // its readings are bound as usual.
+    if (device.measuresOnly || skip?.has(order.id)) return;
     const alias = uniqueAlias(base, usedOrderAliases);
     usedOrderAliases.add(alias);
     plan.push({
@@ -783,10 +740,15 @@ export function computeBindingPlan(
         ? pilot.orderKeys.includes(order.key)
         : isRelevantOrder(order.key, equipmentType, order.category);
       if (!relevant) continue;
+      // Spec 264 — the plug's relay never takes the alias of the machine's own order.
+      const plugRelay =
+        order.category === "toggle_power" && !bindsOnOffOf(equipmentType, device, devices);
       pushOrder(
         device,
         order,
-        resolveAlias(order.key, equipmentType, ORDER_CATEGORY_ALIASES, order.category),
+        plugRelay
+          ? plugRelayAlias(equipmentType)
+          : resolveAlias(order.key, equipmentType, ORDER_CATEGORY_ALIASES, order.category),
       );
     }
   }
@@ -939,16 +901,78 @@ export async function removeAllBindings(
   }
 }
 
+/** The on/off reading of a relay-style equipment: the first named `state` or of the category. */
+export const relayStateBinding = <T extends MinimalDataBinding>(
+  bindings: readonly T[],
+): T | undefined =>
+  // eslint-disable-next-line no-restricted-syntax -- name or category, whichever comes first
+  bindings.find((b) => b.alias === "state" || b.category === "on_off_state");
+
+/** The brightness reading of a light: the first of that name or of the category. */
+export const brightnessBindingOf = <T extends MinimalDataBinding>(
+  bindings: readonly T[],
+): T | undefined =>
+  // eslint-disable-next-line no-restricted-syntax -- name or category, whichever comes first
+  bindings.find((b) => b.alias === "brightness" || b.category === "light_brightness");
+
+/** The position of a cover: by category, then by the names its orders have without one. */
+export const coverPositionBinding = <T extends MinimalDataBinding>(
+  bindings: readonly T[],
+): T | undefined =>
+  findDataByCategory(bindings, ["shutter_position"], ["position"], [/^shutter\d*_position$/]);
+
+/** The same for the surfaces that take the first of the category or named `position`. */
+export const namedPositionBinding = <T extends MinimalDataBinding>(
+  bindings: readonly T[],
+): T | undefined =>
+  bindings.find((b) => b.category === "shutter_position" || b.alias === "position") ??
+  coverPositionBinding(bindings);
+
 /**
- * Whether a relay-style equipment (light, heater, plug, valve, pump) is on: the
- * first binding with alias `state` or category `on_off_state`, `true` or « ON »
- * in any case. The controls and the row's tile (spec 208) read it here, so they
- * never disagree. False when there is no such binding.
+ * Whether a relay-style equipment (light, heater, plug, valve, pump) is on:
+ * `true` or « ON » in any case. The controls and the row's tile (spec 208) read
+ * it here, so they never disagree. False when there is no such binding.
  */
 export function relayStateOn(
   bindings: readonly (MinimalDataBinding & { value?: unknown })[],
 ): boolean {
-  const state = bindings.find((b) => b.alias === "state" || b.category === "on_off_state");
-  if (!state) return false;
-  return state.value === true || String(state.value).toUpperCase() === "ON";
+  return saysOn(relayStateBinding(bindings));
+}
+
+const saysOn = (reading?: { value?: unknown }): boolean =>
+  reading?.value === true || String(reading?.value).toUpperCase() === "ON";
+
+/**
+ * The reading of the channel an order drives: same device, same key. The last
+ * resort of an equipment bound before the categories, under another name than
+ * `state` (spec 266).
+ */
+export const readingBehind = (
+  order: { deviceId: string; key: string } | undefined,
+  readings: readonly DataBindingWithValue[],
+): DataBindingWithValue | undefined =>
+  order && readings.find((d) => d.deviceId === order.deviceId && d.key === order.key);
+
+type Light = Pick<EquipmentWithDetails, "type" | "dataBindings" | "orderBindings" | "statusReason">;
+
+/** What `readingBehind` finds for a light's own on/off, and nothing for another type. */
+export const lightReading = ({
+  type,
+  dataBindings,
+  orderBindings,
+}: Light): DataBindingWithValue | undefined =>
+  isLight(type) ? readingBehind(findMainOnOffOrder(orderBindings), dataBindings) : undefined;
+
+/**
+ * Whether the main on/off shown by `LightControl`, a tile or a row is on. A light
+ * on several modules is on when one of them is.
+ */
+export const isSwitchedOn = (equipment: Light): boolean =>
+  lightIsOn(equipment) ??
+  saysOn(relayStateBinding(equipment.dataBindings) ?? lightReading(equipment));
+
+/** Whether a zone counts a light as on: by category only, as the zone orders reach it. */
+export function countsAsLit(light: Light): boolean {
+  const value = findDataByCategory(light.dataBindings, ["on_off_state"])?.value;
+  return lightIsOn(light) ?? (value === true || value === "ON" || value === 1);
 }

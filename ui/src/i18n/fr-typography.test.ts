@@ -93,6 +93,8 @@ const SAME_AS_EN = new Set<string>([
   "category.value.smoke.ok",
   "category.shutter_position",
   "category.media_volume",
+  "media.key.ok",
+  "media.key.pause",
   "category.media_input",
   "category.rssi",
   "weather.windDirection",

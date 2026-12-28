@@ -63,6 +63,29 @@ const widget: DashboardWidget = {
 };
 
 describe("getMobileClickAction", () => {
+  // #1623: a tap that found no reading always sent ON.
+  it.each(["light_onoff", "water_heater", "water_valve"] as const)(
+    "switches off a %s bound without a category",
+    (type) => {
+      const named = makeSwitch({ type });
+      const [reading] = named.dataBindings;
+      const lit = { ...reading, category: "generic", value: "ON" } as typeof reading;
+      const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+      const tap = (dataBindings: (typeof reading)[]) =>
+        getMobileClickAction(widget, { ...named, dataBindings }, t, onExecuteOrder)!.run();
+      tap([lit]);
+      // Under a name of its own, but under the key of the order.
+      tap([{ ...lit, alias: "relay" }]);
+      expect(onExecuteOrder.mock.calls).toEqual([
+        ["sw-1", "state", "OFF"],
+        ["sw-1", "state", "OFF"],
+      ]);
+      // The key of another device says nothing of this one.
+      tap([{ ...lit, alias: "relay", deviceId: "other" }]);
+      expect(onExecuteOrder).toHaveBeenLastCalledWith("sw-1", "state", "ON");
+    },
+  );
+
   it("fires the descriptor toggle for an OFF switch (sends ON)", () => {
     const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
     const action = getMobileClickAction(widget, makeSwitch(), t, onExecuteOrder);
@@ -178,7 +201,7 @@ describe("getMobileClickAction", () => {
         key: "state",
         type: "enum",
         enumValues: ["ON", "OFF"],
-        category: "light_toggle",
+        category: "toggle_power",
       } as EquipmentWithDetails["orderBindings"][number];
       const mainState = {
         ...solarState,
@@ -255,7 +278,7 @@ describe("mobile tap table (spec 196)", () => {
     alias: "state",
     type: "enum",
     enumValues: ["ON", "OFF"],
-    category: "light_toggle",
+    category: "toggle_power",
   } as EquipmentWithDetails["orderBindings"][number];
   const gateOrder = (enumValues?: string[]) =>
     ({
@@ -446,4 +469,29 @@ it("opens the sheet of a pilot-wire heater", () => {
     onOpenDetail,
   );
   expect(action).toEqual({ kind: "sheet", run: onOpenDetail });
+});
+
+describe("media player (spec 256)", () => {
+  const tv = (orders: string[], over: Partial<EquipmentWithDetails> = {}) =>
+    ({
+      ...makeSwitch(),
+      type: "media_player",
+      dataBindings: [{ alias: "state", category: "on_off_state", type: "boolean", value: true }],
+      orderBindings: orders.map((category) => ({ alias: category, category, type: "boolean" })),
+      ...over,
+    }) as unknown as EquipmentWithDetails;
+
+  it.each([
+    ["with a panel", tv(["toggle_power", "media_key"]), "sheet"],
+    ["with power alone", tv(["toggle_power"]), "toggle"],
+    ["disabled, with a panel", tv(["toggle_power", "set_input"], { enabled: false }), "sheet"],
+  ])("%s", (_name, equipment, kind) => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    const open = vi.fn();
+    const action = getMobileClickAction(widget, equipment, t, send, open);
+    expect(action?.kind).toBe(kind);
+    action!.run();
+    expect(open).toHaveBeenCalledTimes(kind === "sheet" ? 1 : 0);
+    expect(send).toHaveBeenCalledTimes(kind === "sheet" ? 0 : 1);
+  });
 });

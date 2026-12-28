@@ -12,14 +12,14 @@ import { FROZEN_READING_MS } from "../shared/reading-freshness.js";
 const MARGIN_W = 200;
 const MARGIN_SHARE = 0.05;
 /** Under this the sun is down: what a load draws comes from the grid or the battery. */
-const NIGHT_SOLAR_W = 50;
+export const NIGHT_SOLAR_W = 50;
 /** How long the meters must keep saying it, each with a report past this delay. */
 const CONFIRM_MS = 120_000;
 
 export interface HouseReadings {
   batteryW: number;
   gridW: number;
-  /** Null when the sun is not known: no production meter, or one is silent. */
+  /** Null in a house without a production meter. */
   solarW: number | null;
   /** The largest draw measured on a single load. */
   loadW: number;
@@ -28,18 +28,25 @@ export interface HouseReadings {
 }
 
 /**
+ * The power has not moved by a watt for an hour. A doubt, not a proof: a battery
+ * at its limit, or charged from the grid, repeats one value for hours. 0 W is
+ * exempt, a true rest.
+ */
+export function isFrozenBatteryPower(r: Pick<HouseReadings, "batteryW" | "unchangedMs">): boolean {
+  return r.batteryW !== 0 && r.unchangedMs !== null && r.unchangedMs > FROZEN_READING_MS;
+}
+
+/**
  * The charge exceeds the sun and the import, or a load runs at night on nothing.
  *
- * Without the sun, only the battery's own value can tell: a power that has not
- * moved by a watt for an hour. With it that rule is not used, since a battery at
- * its charge limit repeats one value for hours. 0 W is exempt, a true rest.
+ * Without a production meter, a sun that nobody measures could be what is missing:
+ * the power must also be frozen.
  */
 export function isImpossibleBatteryPower(r: HouseReadings): boolean {
-  if (r.solarW === null) {
-    return r.batteryW !== 0 && r.unchangedMs !== null && r.unchangedMs > FROZEN_READING_MS;
-  }
-  const supplyW = Math.max(0, r.solarW) + Math.max(0, r.gridW) + Math.max(0, -r.batteryW);
-  const useW = Math.max(0, r.batteryW) + (r.solarW < NIGHT_SOLAR_W ? r.loadW : 0);
+  if (r.solarW === null && !isFrozenBatteryPower(r)) return false;
+  const solarW = Math.max(0, r.solarW ?? 0);
+  const supplyW = solarW + Math.max(0, r.gridW) + Math.max(0, -r.batteryW);
+  const useW = Math.max(0, r.batteryW) + (solarW < NIGHT_SOLAR_W ? r.loadW : 0);
   return useW > supplyW + MARGIN_W + MARGIN_SHARE * (supplyW + useW);
 }
 
@@ -51,7 +58,7 @@ export function isImpossibleBatteryPower(r: HouseReadings): boolean {
  * and would start then stop the same load all day.
  */
 export class BatteryPlausibility {
-  private refusedAt: number | null = null;
+  refusedAt: number | null = null;
   /** Since when the readings contradict the current verdict. */
   private against: number | null = null;
 

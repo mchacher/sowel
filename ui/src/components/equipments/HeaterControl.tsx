@@ -179,14 +179,8 @@ function RelayHeaterControl({
   const isOn = mode === "eco";
   const isComfort = mode === "comfort";
 
-  // Category-first resolver: heater toggle is `toggle_power` / `light_toggle`
-  // depending on the underlying device, with alias fallback for older
-  // bindings (spec 110).
-  const toggleBinding = findOrderByCategory(
-    equipment.orderBindings,
-    ["toggle_power", "light_toggle"],
-    ["state"],
-  );
+  // Category-first resolver, with alias fallback for older bindings (spec 110).
+  const toggleBinding = findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
   const hasToggle =
     !!toggleBinding && (toggleBinding.type === "enum" || toggleBinding.type === "boolean");
 

@@ -4,6 +4,7 @@ import { DoorClosed, DoorOpen } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { ShutterIcon } from "../icons/ShutterIcons";
 import { AwningIcon } from "../icons/AwningIcon";
+import { namedPositionBinding } from "../equipments/bindingUtils";
 import { gateStateOf } from "../dashboard/gate-confirm";
 import { doorState } from "../../../../src/shared/door-state";
 import { formatPercent } from "../../lib/format";
@@ -29,9 +30,7 @@ export interface RowState {
 }
 
 function positionOf(equipment: EquipmentWithDetails): number | null {
-  const binding = equipment.dataBindings.find(
-    (db) => db.category === "shutter_position" || db.alias === "position",
-  );
+  const binding = namedPositionBinding(equipment.dataBindings);
   return binding && typeof binding.value === "number" ? binding.value : null;
 }
 

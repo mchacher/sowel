@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Square } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
+import { namedPositionBinding } from "./bindingUtils";
 import { doorWordPill, isDoorLike } from "./door-pill";
 import { formatPercent } from "../../lib/format";
 
@@ -31,9 +32,7 @@ export function ShutterStatePill({
   position?: number | null;
 }) {
   const { t } = useTranslation();
-  const binding = equipment.dataBindings.find(
-    (db) => db.category === "shutter_position" || db.alias === "position",
-  );
+  const binding = namedPositionBinding(equipment.dataBindings);
   const position =
     positionOverride !== undefined
       ? positionOverride
@@ -95,9 +94,7 @@ export function ShutterControl({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const positionBinding = equipment.dataBindings.find(
-    (db) => db.category === "shutter_position" || db.alias === "position",
-  );
+  const positionBinding = namedPositionBinding(equipment.dataBindings);
   const devicePosition =
     positionBinding && typeof positionBinding.value === "number" ? positionBinding.value : null;
 

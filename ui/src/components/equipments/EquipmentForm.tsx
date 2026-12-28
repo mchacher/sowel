@@ -49,7 +49,7 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "electric_vehicle", labelKey: "equipments.type.electric_vehicle" },
 ];
 
-// Their texts stay out of the first load, which holds this form (#1187).
+// Each brings texts of its own: fetched only for the types that show it.
 const HomeBatteryDevices = lazy(() =>
   importWithReload(() => import("./HomeBatteryDevices")).then((m) => ({
     default: m.HomeBatteryDevices,
@@ -136,6 +136,7 @@ export function EquipmentForm({
     const hasPac = selected.some((d) =>
       d.data.some((x) => x.category === "pool_water_temperature"),
     );
+    // eslint-disable-next-line no-restricted-syntax -- what a device has, no point is picked
     const hasRelay = selected.some((d) => d.data.some((x) => x.category === "on_off_state"));
     return { ok: hasPac && hasRelay, hasPac, hasRelay };
   }, [type, allDevices, selectedDeviceIds]);

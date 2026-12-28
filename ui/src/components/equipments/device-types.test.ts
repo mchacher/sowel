@@ -19,7 +19,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
         ]),
       ),
     ).toBe("sensor");
-    expect(first(device([["state", "on_off_state"]], [["state", "light_toggle"]]))).toBe("switch");
+    expect(first(device([["state", "on_off_state"]], [["state", "toggle_power"]]))).toBe("switch");
     expect(first(device([["position", "shutter_position"]]))).toBe("shutter");
     expect(first(device([["action", "action"]]))).toBe("button");
     expect(
@@ -49,7 +49,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
         ["state", "on_off_state"],
         ["power", "power"],
       ],
-      [["state", "light_toggle"]],
+      [["state", "toggle_power"]],
     );
     const types = suggestedTypes(plug);
     expect(types[0]).toBe("switch");
@@ -64,7 +64,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
       ["energy", "energy"],
     ];
     expect(suggestedTypes(device(readings))).toContain("solar_panel");
-    expect(suggestedTypes(device(readings, [["state", "light_toggle"]]))).not.toContain(
+    expect(suggestedTypes(device(readings, [["state", "toggle_power"]]))).not.toContain(
       "solar_panel",
     );
   });
@@ -107,7 +107,7 @@ describe("whose on/off it is (spec 264)", () => {
   });
 
   it("a relay is no machine", () => {
-    const relay = device([["state", "on_off_state"]], [["state", "light_toggle"]]);
+    const relay = device([["state", "on_off_state"]], [["state", "toggle_power"]]);
     expect(isCompatibleDevice("appliance", relay)).toBe(false);
   });
 
@@ -137,5 +137,35 @@ describe("takenTypes", () => {
     expect([...takenTypes([{ type: "main_energy_meter", enabled: false }])]).toEqual([
       "main_energy_meter",
     ]);
+  });
+});
+
+describe("a device in measures only (spec 263)", () => {
+  it("is suggested as a meter, never as what needs a command", () => {
+    const plug = device(
+      [
+        ["state", "on_off_state"],
+        ["power", "power"],
+      ],
+      [["state", "toggle_power"]],
+    );
+    const types = suggestedTypes({ ...plug, measuresOnly: true });
+    expect(types[0]).toBe("energy_meter");
+    for (const type of [
+      "switch",
+      "light_onoff",
+      "light_color",
+      "heater",
+      "water_heater",
+      "solar_panel",
+    ]) {
+      expect(types).not.toContain(type);
+    }
+  });
+
+  it("is no thermostat once its setpoint can only be read", () => {
+    const thermostat = device([["target", "setpoint"]], [["target", "set_setpoint"]]);
+    expect(suggestedTypes(thermostat)).toContain("thermostat");
+    expect(suggestedTypes({ ...thermostat, measuresOnly: true })).not.toContain("thermostat");
   });
 });

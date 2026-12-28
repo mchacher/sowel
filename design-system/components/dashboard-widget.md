@@ -42,6 +42,7 @@ Each widget has a distinct **SVG illustration** + a specific footer layout. The 
 | Energy meter                      | meter drawing                                | current kWh value                                          |
 | Camera                            | its picture, blurred when monitoring is off  | monitoring state + switch (none on a phone)                |
 | Plug that measures its power      | plug drawing                                 | chip + power-btn (none on a phone); the tile opens a panel |
+| Media player                      | TV drawing                                   | chip + power-btn (phone too); the tile opens a remote      |
 
 ---
 

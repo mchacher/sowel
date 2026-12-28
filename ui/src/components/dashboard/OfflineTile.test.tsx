@@ -40,10 +40,10 @@ const DATA = [
   ["battery", "battery", 9],
 ] as const;
 const ORDERS = [
-  ["state", "light_toggle", "boolean"],
+  ["state", "toggle_power", "boolean"],
   ["power", "toggle_power", "boolean"],
   ["command", "gate_trigger", "enum"],
-  ["valve", "valve_toggle", "boolean"],
+  ["valve", "toggle_power", "boolean"],
 ] as const;
 
 function make(type: EquipmentType, over: Partial<EquipmentWithDetails> = {}) {
@@ -143,7 +143,10 @@ describe.each(SURFACES)("offline tile, %s", (_surface, mobile) => {
   });
 
   it.each(["online", "degraded"] as const)("%s: the ordinary tile, which switches", (status) => {
-    const tile = show(make("light_onoff", { status })).querySelector(".card") as HTMLElement;
+    // One relay: a light with several is sent an order for each (spec 266).
+    const orderBindings = make("light_onoff").orderBindings.slice(0, 1);
+    const light = make("light_onoff", { status, orderBindings });
+    const tile = show(light).querySelector(".card") as HTMLElement;
     expect(screen.queryByText("Disconnected")).toBeNull();
     expect(tile.className).not.toContain(OFFLINE_CARD);
     fireEvent.click(tile);
@@ -237,7 +240,6 @@ describe("the panel says what its tile says (#1585)", () => {
     "main_energy_meter",
     "energy_production_meter",
     "solar_panel",
-    "media_player",
     "water_valve",
     "pool_pump",
     "display",

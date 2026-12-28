@@ -24,7 +24,6 @@ describe("EV charger contract (spec 182)", () => {
       appliance_state: "state",
       on_off_state: "state",
       toggle_power: "state",
-      light_toggle: "state",
       ev_vehicle_state: "vehicle",
       power: "power",
       energy: "energy",

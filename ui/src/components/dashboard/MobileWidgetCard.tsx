@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
@@ -28,7 +29,7 @@ import {
   WashingMachineWidgetIcon,
 } from "./WidgetIcons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
-import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
+import { renderWidgetIconWithState, renderWidgetStateIcon, shutterLevel } from "./widget-icons";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { EvCarGauge } from "../icons/EvCarGauge";
 import { solarWidgetState } from "./solarWidget";
@@ -52,7 +53,13 @@ import {
 } from "../../lib/format";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  brightnessBindingOf,
+  coverPositionBinding,
+  namedPositionBinding,
+  findOrderByCategory,
+  relayStateBinding,
+} from "../equipments/bindingUtils";
 import {
   resolveSetpoint,
   setpointLevel,
@@ -68,7 +75,7 @@ import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { RainLine, RainMobileHeadline } from "./RainGauge";
 import { TempExtremes } from "../TempExtremes";
-import { Cloud, Fan, BatteryCharging, EvCharger } from "lucide-react";
+import { Cloud, Fan, BatteryCharging, EvCharger, Loader2, Power } from "lucide-react";
 import { evChargerStateOf, evVehicleKey } from "../equipments/evChargerState";
 import {
   electricVehicleStateOf,
@@ -93,11 +100,17 @@ import { CardModePills } from "./CardModePills";
 import {
   formatRuntime,
   isOnBattery,
+  upsIconState,
   upsSeverityOf,
   upsStatusKey,
   upsStatusOf,
 } from "../equipments/upsStatus";
-import { HOME_BATTERY_COLOR, homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import {
+  HOME_BATTERY_COLOR,
+  homeBatteryIconState,
+  homeBatteryWords,
+  readHomeBattery,
+} from "../../lib/home-battery";
 import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
 
 interface MobileWidgetCardProps {
@@ -109,6 +122,8 @@ interface MobileWidgetCardProps {
   /** What `onClick` does, drawn as the corner glyph (spec 196). */
   tapKind?: MobileTapKind;
   editMode?: boolean;
+  /** For a tile that opens a panel and keeps its own on/off button (spec 256). */
+  onExecuteOrder?: (alias: string, value: unknown) => Promise<void>;
 }
 
 export function MobileWidgetCard({
@@ -118,6 +133,7 @@ export function MobileWidgetCard({
   onClick,
   tapKind,
   editMode,
+  onExecuteOrder,
 }: MobileWidgetCardProps) {
   const { t } = useTranslation();
   const label = widget.label || equipment.name;
@@ -143,6 +159,12 @@ export function MobileWidgetCard({
   // Spec 196 — the corner says what a tap does; a tile that does nothing is a
   // plain block that does not press, and edit mode shows no gesture.
   const gesture = !editMode && onClick ? tapKind : undefined;
+  // Spec 256: a media player switches from its tile, whose tap opens the panel.
+  const switches =
+    equipment.type === "media_player" && gesture === "sheet" && equipment.enabled && !offline;
+  const toggle = switches
+    ? resolveWidgetPresentation(widget, equipment, t)?.controls.find((c) => c.kind === "toggle")
+    : undefined;
   const className = `card relative p-2 flex flex-col items-center h-[120px] overflow-hidden w-full text-left ${
     onClick ? "cursor-pointer active:scale-[0.98] transition-transform" : ""
   } ${offline ? OFFLINE_CARD : ""}`;
@@ -214,12 +236,65 @@ export function MobileWidgetCard({
     </>
   );
 
+  // A button cannot hold another: the one of the tile covers it, and the on/off
+  // one, its sibling, lies above.
+  if (onClick && toggle && onExecuteOrder) {
+    return (
+      <div className="relative">
+        <button type="button" onClick={onClick} className={className}>
+          {body}
+        </button>
+        <TileSwitch
+          on={toggle.on}
+          onToggle={() =>
+            onExecuteOrder(toggle.alias, toggle.on ? toggle.offValue : toggle.onValue)
+          }
+        />
+      </div>
+    );
+  }
+
   return onClick ? (
     <button type="button" onClick={onClick} className={className}>
       {body}
     </button>
   ) : (
     <div className={className}>{body}</div>
+  );
+}
+
+/** The on/off button of a phone tile: 44 px, beside the icon. */
+function TileSwitch({ on, onToggle }: { on: boolean; onToggle: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [executing, setExecuting] = useState(false);
+  const toggle = async () => {
+    setExecuting(true);
+    try {
+      await onToggle();
+    } catch {
+      // The tile keeps the state the player reports.
+    } finally {
+      setExecuting(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void toggle()}
+      disabled={executing}
+      aria-label={t(on ? "controls.turnOff" : "controls.turnOn")}
+      className={`absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-sm border cursor-pointer transition-colors active:scale-[0.97] disabled:opacity-40 ${
+        on
+          ? "border-active text-active-ink bg-active-bg"
+          : "border-border bg-surface text-text-secondary"
+      }`}
+    >
+      {executing ? (
+        <Loader2 size={16} className="animate-spin" />
+      ) : (
+        <Power size={16} strokeWidth={1.5} />
+      )}
+    </button>
   );
 }
 
@@ -271,9 +346,7 @@ function useMobileState(
   }
 
   if (isLight) {
-    const brightness = equipment.dataBindings.find(
-      (b) => b.alias === "brightness" || b.category === "light_brightness",
-    );
+    const brightness = brightnessBindingOf(equipment.dataBindings);
     // Issue #933 — the dimmer's declared range; Zigbee's only when none is declared.
     const scale = brightnessScale(
       findOrderByCategory(equipment.orderBindings, ["set_brightness"], ["brightness"]),
@@ -296,7 +369,7 @@ function useMobileState(
   }
 
   if (isShutter) {
-    const pos = equipment.dataBindings.find((b) => b.category === "shutter_position");
+    const pos = coverPositionBinding(equipment.dataBindings);
     const position = pos && typeof pos.value === "number" ? pos.value : null;
     const level = position !== null ? shutterLevel(position) : null;
     const text =
@@ -314,7 +387,7 @@ function useMobileState(
   }
 
   if (isAwning) {
-    const pos = equipment.dataBindings.find((b) => b.category === "shutter_position");
+    const pos = coverPositionBinding(equipment.dataBindings);
     const position = pos && typeof pos.value === "number" ? pos.value : null;
     const text =
       position === 100
@@ -336,7 +409,7 @@ function useMobileState(
   // Spec 190 — the door's own word first, then its position. Spec 257: a window too.
   if (isDoor || isWindow) {
     const pill = doorWordPill(equipment);
-    const pos = equipment.dataBindings.find((b) => b.category === "shutter_position");
+    const pos = coverPositionBinding(equipment.dataBindings);
     const position = pos && typeof pos.value === "number" ? pos.value : null;
     const text = pill
       ? t(pill.key)
@@ -599,7 +672,7 @@ function useMobileState(
     // present, else the dedicated solar channel (solar_state) for a heater on
     // permanent mains. `isOn` (on_off_state only) would read OFF forever there.
     const channelState =
-      equipment.dataBindings.find((db) => db.alias === "state" || db.category === "on_off_state") ??
+      relayStateBinding(equipment.dataBindings) ??
       equipment.dataBindings.find(
         (db) => db.category === "solar_state" || db.alias === "solar_state",
       );
@@ -632,16 +705,19 @@ function useMobileState(
       ? t("reading.ago", { age: formatRelative(battery.reportedAt, t) })
       : null;
     const detail = [age, words.level].filter(Boolean).join(", ");
+    const typeIcon = (
+      <HomeBatteryIcon
+        battery={battery}
+        size={96}
+        strokeWidth={1.2}
+        style={{ color: HOME_BATTERY_COLOR }}
+      />
+    );
+    const icon = renderWidgetIconWithState(widget.icon, typeIcon, homeBatteryIconState(battery));
     return {
-      icon: renderWidgetStateIcon(
-        widget.icon,
-        <HomeBatteryIcon
-          battery={battery}
-          size={96}
-          strokeWidth={1.2}
-          style={{ color: HOME_BATTERY_COLOR }}
-        />,
-      ),
+      // Spec 260: a picked drawing, set smaller. At its 120 px it would run over
+      // the zone and the two lines.
+      icon: icon === typeIcon ? icon : <div className="[&>svg]:size-20">{icon}</div>,
       stateLines: [],
       footer: (
         <>
@@ -683,9 +759,10 @@ function useMobileState(
         ? formatPercent(Number(charge))
         : "";
     return {
-      icon: renderWidgetStateIcon(
+      icon: renderWidgetIconWithState(
         widget.icon,
         <BatteryCharging size={96} strokeWidth={1.2} className={tone} />,
+        upsIconState(equipment),
       ),
       stateLines: [
         status ? t(upsStatusKey(status)) : (raw ?? t(upsStatusKey(null))),
@@ -782,9 +859,7 @@ function useMobileState(
   }
 
   if (isPoolCover) {
-    const pos = equipment.dataBindings.find(
-      (b) => b.category === "shutter_position" || b.alias === "position",
-    );
+    const pos = namedPositionBinding(equipment.dataBindings);
     const position = pos && typeof pos.value === "number" ? pos.value : null;
     const text =
       position === 100

@@ -23,7 +23,7 @@ const say = (eq: EquipmentWithDetails | undefined, orderAlias: string, value: un
 
 describe("orderDetail", () => {
   it("reads a relay heater as eco or comfort, whatever the form of the value", () => {
-    const relay = equipment("heater", [{ alias: "state", category: "light_toggle" }]);
+    const relay = equipment("heater", [{ alias: "state", category: "toggle_power" }]);
     expect([true, "ON", false, "OFF"].map((v) => say(relay, "state", v))).toEqual([
       "Éco",
       "Éco",
@@ -40,7 +40,7 @@ describe("orderDetail", () => {
   it("reads a pilot-wire module's mode, and leaves its state order alone", () => {
     const pilot = equipment("heater", [
       { alias: "pilot_wire_mode", category: "set_pilot_wire_mode" },
-      { alias: "state", category: "light_toggle" },
+      { alias: "state", category: "toggle_power" },
     ]);
     expect(say(pilot, "pilot_wire_mode", "frost_protection")).toBe("Hors gel");
     expect(say(pilot, "state", true)).toBe("state = true");

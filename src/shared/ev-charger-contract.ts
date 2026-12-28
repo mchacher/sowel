@@ -59,7 +59,6 @@ export const EV_CHARGER_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
   appliance_state: EV_CHARGER_ALIASES.state,
   on_off_state: EV_CHARGER_ALIASES.state,
   toggle_power: EV_CHARGER_ALIASES.state,
-  light_toggle: EV_CHARGER_ALIASES.state,
   [EV_VEHICLE_STATE_CATEGORY]: EV_CHARGER_ALIASES.vehicle,
   power: EV_CHARGER_ALIASES.power,
   energy: EV_CHARGER_ALIASES.energy,

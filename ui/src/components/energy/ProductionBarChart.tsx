@@ -13,6 +13,7 @@ import { productionYTicks } from "./period-headline";
 import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
 import { PART_EDGE, solarToBatteryWh, solarToGridWh } from "./battery-figures";
 import { MIN_PART_PX } from "./consumption-bars";
+import { capitalizeFirst } from "../../lib/capitalize";
 
 interface ProductionBarChartProps {
   points: EnergyPoint[];
@@ -43,15 +44,6 @@ const AUTOCONSO_COLOR = "var(--color-solar-auto)"; // light green
 const INJECTION_COLOR = "var(--color-solar-injection)"; // dark green
 /** Single-series green, used when only the raw production is known. */
 const PRODUCTION_COLOR = "var(--color-solar-production)";
-
-/** Local date key to avoid UTC midnight split. */
-function localDateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function capitalizeFirst(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
 
 /** Wh totals for one chart bucket. */
 interface Totals {
@@ -99,7 +91,7 @@ function aggregateDay(points: EnergyPoint[], locale: string): ChartDatum[] {
 }
 
 function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string): ChartDatum[] {
-  const byDay = bucketize(points, localDateKey);
+  const byDay = bucketize(points, localDateStr);
 
   const ref = new Date((dateStr ?? localDateStr()) + "T12:00:00");
   const dayOfWeek = ref.getDay();
@@ -110,7 +102,7 @@ function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string):
   return Array.from({ length: 7 }, (_, i) => {
     const day = new Date(monday);
     day.setDate(day.getDate() + i);
-    const key = localDateKey(day);
+    const key = localDateStr(day);
     const label = capitalizeFirst(
       day.toLocaleDateString(locale, { weekday: "short", day: "numeric" }),
     );
@@ -131,7 +123,7 @@ function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string):
 }
 
 function aggregateMonth(points: EnergyPoint[], locale: string, dateStr?: string): ChartDatum[] {
-  const byDay = bucketize(points, localDateKey);
+  const byDay = bucketize(points, localDateStr);
 
   const ref = new Date((dateStr ?? localDateStr()) + "T12:00:00");
   const year = ref.getFullYear();
@@ -140,7 +132,7 @@ function aggregateMonth(points: EnergyPoint[], locale: string, dateStr?: string)
 
   return Array.from({ length: daysInMonth }, (_, i) => {
     const day = new Date(year, month, i + 1);
-    const key = localDateKey(day);
+    const key = localDateStr(day);
     const tooltipLabel = capitalizeFirst(
       day.toLocaleDateString(locale, {
         weekday: "long",
