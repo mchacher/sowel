@@ -15,6 +15,9 @@ import type { EvChargeSession } from "../../shared/types.js";
 import { EvSessionStore } from "./ev-session-store.js";
 import { EvSessionTracker } from "./ev-session-tracker.js";
 
+// Whole days, simulated: several seconds on a busy CI runner.
+vi.setConfig({ testTimeout: 30_000 });
+
 const DAY = new Date(2026, 5, 18);
 const PRICES = { hp: 0.25, hc: 0.16 };
 /** Off-peak from 22:00 to 06:00. */

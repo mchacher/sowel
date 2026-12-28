@@ -86,7 +86,7 @@ The Event Bus is a typed `EventEmitter` using TypeScript discriminated unions (`
 
 | Event                             | Payload                                                        | When                                  |
 | --------------------------------- | -------------------------------------------------------------- | ------------------------------------- |
-| `device.discovered`               | `device: Device`                                               | New device found                      |
+| `device.discovered`               | `device: Device`                                               | New device, or one renamed (spec 265) |
 | `device.removed`                  | `deviceId, deviceName`                                         | Device deleted                        |
 | `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                        |
 | `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Property change                       |

@@ -10,6 +10,7 @@ import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";
 import type { DeviceManager } from "../devices/device-manager.js";
+import { isKeyGone } from "../devices/key-announcement.js";
 import { toISOUtc } from "../core/database.js";
 import type {
   Equipment,
@@ -25,6 +26,7 @@ import type {
   OrderBindingWithDetails,
   DataType,
   DataCategory,
+  MissingSource,
   OrderCategory,
   OrderSource,
   SolarProfile,
@@ -489,7 +491,8 @@ export class EquipmentManager {
                 dd.key, dd.type,
                 COALESCE(db.user_category, db.category_override, dd.category) as category,
                 COALESCE(db.category_override, dd.category) as default_category, db.user_category,
-                dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed
+                dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed,
+                d.missing_since, dd.announcement
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
          JOIN devices d ON dd.device_id = d.id
@@ -531,7 +534,7 @@ export class EquipmentManager {
                 do2.device_id, d.name as device_name, do2.key, do2.type,
                 COALESCE(ob.category_override, do2.category) as category,
                 do2.min_value, do2.max_value, do2.step_value,
-                do2.enum_values, do2.unit
+                do2.enum_values, do2.unit, d.missing_since, do2.announcement
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
@@ -542,7 +545,8 @@ export class EquipmentManager {
                 do2.device_id, d.name as device_name, do2.key, do2.type,
                 COALESCE(ob.category_override, do2.category) as category,
                 do2.min_value, do2.max_value, do2.step_value,
-                do2.enum_values, do2.unit, do2.value_on, do2.value_off
+                do2.enum_values, do2.unit, do2.value_on, do2.value_off,
+                d.missing_since, do2.announcement
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
@@ -2116,6 +2120,13 @@ export class EquipmentManager {
       this.logger.warn({ deviceId: binding.device_id }, "Device not found for order dispatch");
       return null;
     }
+    // Spec 265 — sent, it would go to a name nobody answers to and count as done.
+    // Not the integration's failure: its alarm is left alone.
+    if (device.missingSince) {
+      const error = `Device "${device.name}" is no longer announced by its integration`;
+      this.logger.warn({ equipmentId: equipment.id, alias, deviceId: device.id }, error);
+      return { dispatched: false, error };
+    }
 
     const integration = this.integrationRegistry.getById(device.integrationId);
     if (!integration) {
@@ -2598,17 +2609,20 @@ export class EquipmentManager {
 
         // Find the order binding by category
         const details = this.getByIdWithDetails(eq.id);
-        if (!details || details.orderBindings.length === 0) continue;
+        if (!details) continue;
+        // Spec 265 — a device that is gone takes no part, as when it was deleted.
+        const orderBindings = details.orderBindings.filter((ob) => ob.missing !== "device");
+        if (orderBindings.length === 0) continue;
 
         let targets: { alias: string; value: unknown }[];
         if (mapping.heaterMode && isPilotWireMode(resolvedValue)) {
           // Spec 218 — a relay takes comfort / eco only, a pilot module the
           // modes it accepts; any other heater is left as it is.
-          const state = resolveHeaterState(details.dataBindings, details.orderBindings);
-          const order = heaterModeOrder(state, details.orderBindings, resolvedValue);
+          const state = resolveHeaterState(details.dataBindings, orderBindings);
+          const order = heaterModeOrder(state, orderBindings, resolvedValue);
           targets = order ? [order] : [];
         } else {
-          const matching = details.orderBindings
+          const matching = orderBindings
             .filter((ob) => ob.category === mapping.orderCategory)
             .map((ob) => ({ alias: ob.alias, value: resolvedValue }));
           targets = mapping.everyChannel ? matching : matching.slice(0, 1);
@@ -3106,6 +3120,16 @@ interface DataBindingJoinRow {
   enum_values: string | null;
   last_updated: string | null;
   last_changed: string | null;
+  missing_since: string | null;
+  announcement: string | null;
+}
+
+/** Spec 265 — what is gone behind a binding, if anything. */
+function missingSource(row: { missing_since: string | null; announcement: string | null }): {
+  missing?: MissingSource;
+} {
+  if (row.missing_since) return { missing: "device" };
+  return isKeyGone(row.announcement) ? { missing: "key" } : {};
 }
 
 interface OrderBindingJoinRow {
@@ -3126,6 +3150,8 @@ interface OrderBindingJoinRow {
   // Selected by getOrderBindingsByAlias only (order dispatch path).
   value_on?: string | null;
   value_off?: string | null;
+  missing_since: string | null;
+  announcement: string | null;
 }
 
 interface DeviceOrderRow {
@@ -3305,6 +3331,7 @@ function rowToDataBindingWithValue(row: DataBindingJoinRow): DataBindingWithValu
     lastUpdated: toISOUtc(row.last_updated),
     lastChanged: toISOUtc(row.last_changed),
     stale: false, // annotated downstream by getDataBindingsWithValues (spec 116)
+    ...missingSource(row),
   };
 }
 
@@ -3332,6 +3359,7 @@ function rowToOrderBindingWithDetails(row: OrderBindingJoinRow): OrderBindingWit
     ...(row.step_value !== null ? { step: row.step_value } : {}),
     enumValues,
     unit: row.unit ?? undefined,
+    ...missingSource(row),
   };
 }
 
