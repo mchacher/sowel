@@ -23,7 +23,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - **Vos propres scripts sur l'API** : une lampe, une prise ou une pompe donne maintenant son état sous `on_off_state` au lieu de `light_state`, et reçoit l'ordre `toggle_power` au lieu de `light_toggle` (spec 264).
 - **Une serrure Zigbee ajoutée comme prise garde sa liaison**, et « Éteindre » la déverrouille. Retirez cette liaison à la main. Le prochain plugin Zigbee2MQTT ne propose plus une serrure comme prise.
 - **Une TV liée à une prise de mesure** : regardez ses **Commandes**, car `state` peut être la prise et couper son courant. La page [Équipements](user/equipments.md) dit comment la retirer.
-- **Une lampe liée à plusieurs modules, ou à plusieurs voies d'un relais, est maintenant commandée en entier** (#1626). Une prise qui ne mesure rien, liée avec une ampoule connectée, compte comme l'un d'eux, donc « Éteindre » la coupe : activez « Mesures seules » sur sa page. Les recettes Minuterie et de programmation marche/arrêt ne commandent encore que le premier module, jusqu'à leur prochaine version.
+- **Une lampe liée à plusieurs modules, ou à plusieurs voies d'un relais, est maintenant commandée en entier** (#1626). Une prise qui ne mesure rien, liée avec une ampoule connectée, compte comme l'un d'eux, donc « Éteindre » la coupe : activez « Mesures seules » sur sa page. Les recettes « Minuterie » et « Programmation horaire » ne commandent encore que le premier module, jusqu'à leur prochaine version.
 - **Revenir à une version plus ancienne** supprime les appareils absents à ce moment-là, avec leurs liaisons. Gardez la sauvegarde faite avant la mise à jour.
 
 **Nouveautés**

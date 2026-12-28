@@ -23,7 +23,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 - **Your own scripts on the API**: a lamp, a plug or a pump now reports its on/off as `on_off_state` instead of `light_state`, and takes the order `toggle_power` instead of `light_toggle` (spec 264).
 - **A Zigbee lock added as a plug keeps its binding**, and « Turn off » unlocks it. Remove that binding by hand. The next Zigbee2MQTT plugin no longer offers a lock as a plug.
 - **A TV with a metering plug bound to it**: look at its **Commands**, since `state` may be the plug and cut its power. The [Equipments](user/equipments.md) page says how to remove it.
-- **A light bound to several modules, or to several channels of a relay, is now driven whole** (#1626). A plug that does not measure, bound with a smart bulb, counts as one of them, so « Turn off » cuts it: turn on « Measures only » on its page. The Auto-off and Schedule on/off recipes still switch the first module only, until their next version.
+- **A light bound to several modules, or to several channels of a relay, is now driven whole** (#1626). A plug that does not measure, bound with a smart bulb, counts as one of them, so « Turn off » cuts it: turn on « Measures only » on its page. The « Auto-off timer » and « Schedule On/Off » recipes still switch the first module only, until their next version.
 - **Going back to an older version** deletes the devices that are missing at that moment, with their bindings. Keep the backup made before the update.
 
 **New**
