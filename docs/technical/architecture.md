@@ -393,7 +393,7 @@ between declared flexible loads. Key invariants:
 - **Handover** (spec 270): a pending claim short of surplus may have loads ranked
   below it stopped, once what they free has covered its shortfall for
   `engageHoldS`. The fewest needed are stopped, once. The freed watts are then
-  kept: no claim served after it is granted until it starts, or until the
+  kept: no claim served after it is granted, and no budget raised, until it starts, or until the
   stopped loads' `releaseDelayS` plus `releaseHoldS`. A handover that ends
   without a start blocks the next one for that load for 30 minutes. One
   handover at a time, in memory only; a claim ranked above the one served takes

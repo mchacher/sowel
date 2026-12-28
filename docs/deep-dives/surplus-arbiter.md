@@ -113,11 +113,13 @@ Every meter tick, the arbiter:
 **When a load takes the place of another** (spec 270). A big load waiting at the top of the list does not hold back a small one: the small one uses the surplus meanwhile. Once the surplus, with what lower loads would free, has been enough for the big one during the _engage hold_, the arbiter hands over:
 
 - It stops only what is needed, once: the lowest load that is enough alone, else several from the bottom of the list. A load inside its _min run_ is left alone.
-- It keeps the freed watts for the waiting load. Until that load starts, nothing placed below it starts, and the table says _giving way_. A load placed above it can still start.
+- It keeps the freed watts for the waiting load. Until that load starts, no load served after it starts, and the table says _giving way_. A load served before it can still start. The order is your list, except for an automation that asks with less urgency, like pool filtration: it is served after the others, even at the top of the list, so it waits too. No budget goes up meanwhile, wherever that load is placed.
 - It waits for the _shutdown delay_ of the stopped loads plus the _release hold_. The delay is not waited for once their own power reading shows they have stopped.
 - If the waiting load has still not started, or no longer asks, the watts go back to the others, and nothing is stopped for it again for 30 minutes.
 
-A water heater that keeps drawing for 20 minutes after its stop therefore delays the bigger load by those 20 minutes, but no longer starts again before it. Declare its _shutdown delay_: without it, the arbiter waits for the release hold only.
+A water heater that keeps drawing for 20 minutes after its stop therefore delays the bigger load by those 20 minutes, but no longer starts again before it.
+
+**Such a load needs its _shutdown delay_ set when it has no power reading of its own.** The arbiter cannot know that it still draws: it takes it for stopped, gives up after the release hold, and starts it again. The small load then stops and starts every 40 minutes or so, and the big one never starts. With the delay set, it works. With a power reading, the delay is still worth setting: the arbiter waits as long as it takes, not just the release hold.
 
 Priority is strict and yours: the list on the Solar installation page, top first for grants, bottom first for sheds. Two load classes refine what a grant means: a **deferrable** load (pool pump, water heater) is switched on and off outright; a **comfort** load (a heat pump already running for the household) is never switched off by the arbiter: a grant only _boosts_ it, and a revoke returns it to its normal setpoint.
 

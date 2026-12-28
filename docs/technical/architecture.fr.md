@@ -355,7 +355,7 @@ Exemple, une heure à 0,25 €/kWh : la maison utilise 3 kWh, dont 1 du soleil, 
 
 `src/energy/capacity-arbiter.ts`. Ses règles et ses réglages sont décrits dans [L'arbitre du surplus](../deep-dives/surplus-arbiter.md).
 
-- **Passage de relais** (spec 270) : une demande à qui il manque du surplus peut faire arrêter des charges placées sous elle, une fois que ce qu'elles libèrent a couvert son manque pendant `engageHoldS`. Seul le nécessaire est arrêté, une fois. Les watts libérés sont ensuite gardés : aucune demande servie après elle n'est accordée tant qu'elle n'a pas démarré, ou jusqu'au `releaseDelayS` des charges arrêtées plus `releaseHoldS`. Un relais qui se termine sans démarrage bloque le suivant pour cette charge pendant 30 minutes. Un seul relais à la fois, en mémoire seulement ; une demande placée plus haut que celle qui est servie le reprend.
+- **Passage de relais** (spec 270) : une demande à qui il manque du surplus peut faire arrêter des charges placées sous elle, une fois que ce qu'elles libèrent a couvert son manque pendant `engageHoldS`. Seul le nécessaire est arrêté, une fois. Les watts libérés sont ensuite gardés : aucune demande servie après elle n'est accordée et aucun budget n'augmente tant qu'elle n'a pas démarré, ou jusqu'au `releaseDelayS` des charges arrêtées plus `releaseHoldS`. Un relais qui se termine sans démarrage bloque le suivant pour cette charge pendant 30 minutes. Un seul relais à la fois, en mémoire seulement ; une demande placée plus haut que celle qui est servie le reprend.
 
 ## Gain de l'arbitre et Bilan (spec 200)
 

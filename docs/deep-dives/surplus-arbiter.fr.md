@@ -113,11 +113,13 @@ Les règles qui en découlent :
 **Quand une charge prend la place d'une autre** (spec 270). Une grosse charge qui attend en haut de la liste ne retient pas une petite : la petite utilise le surplus en attendant. Dès que le surplus, avec ce que des charges plus basses libéreraient, a suffi à la grosse pendant la _tenue avant octroi_, l'arbitre passe le relais :
 
 - Il n'arrête que le nécessaire, une seule fois : la charge la plus basse qui suffit à elle seule, sinon plusieurs en partant du bas de la liste. Une charge dans sa _marche mini_ n'est pas touchée.
-- Il garde les watts libérés pour la charge qui attend. Tant qu'elle n'a pas démarré, rien de ce qui est placé sous elle ne démarre, et le tableau affiche _laisse la place_. Une charge placée au-dessus peut toujours démarrer.
+- Il garde les watts libérés pour la charge qui attend. Tant qu'elle n'a pas démarré, aucune charge servie après elle ne démarre, et le tableau affiche _laisse la place_. Une charge servie avant elle peut toujours démarrer. L'ordre est celui de votre liste, sauf pour une automatisation qui demande avec moins d'urgence, comme la filtration de la piscine : elle est servie après les autres, même en haut de la liste, et attend donc aussi. Aucun budget n'augmente pendant ce temps, où que soit placée la charge.
 - Il attend le _délai d'extinction_ des charges arrêtées plus la _tenue avant retrait_. Il n'attend plus ce délai dès que leur propre mesure de puissance montre qu'elles sont arrêtées.
 - Si la charge qui attend n'a toujours pas démarré, ou ne demande plus rien, les watts reviennent aux autres, et rien n'est plus arrêté pour elle pendant 30 minutes.
 
-Un chauffe-eau qui consomme encore 20 minutes après son arrêt retarde donc la grosse charge de ces 20 minutes, mais ne redémarre plus avant elle. Déclarez son _délai d'extinction_ : sans lui, l'arbitre n'attend que la tenue avant retrait.
+Un chauffe-eau qui consomme encore 20 minutes après son arrêt retarde donc la grosse charge de ces 20 minutes, mais ne redémarre plus avant elle.
+
+**Une telle charge a besoin de son _délai d'extinction_ quand elle n'a pas de mesure de puissance.** L'arbitre ne peut pas savoir qu'elle consomme encore : il la croit arrêtée, renonce après la tenue avant retrait, et la redémarre. La petite charge s'arrête et repart alors toutes les 40 minutes environ, et la grosse ne démarre jamais. Avec le délai renseigné, tout fonctionne. Avec une mesure de puissance, le délai reste utile : l'arbitre attend le temps qu'il faut, et pas seulement la tenue avant retrait.
 
 La priorité est stricte et vôtre : la liste de la page Installation solaire, le haut d'abord pour les octrois, le bas d'abord pour les délestages. Deux classes de charge précisent ce qu'un octroi veut dire : une charge **reportable** (pompe de piscine, chauffe-eau) est allumée et éteinte franchement ; une charge **confort** (une PAC qui tourne déjà pour le foyer) n'est jamais éteinte par l'arbitre : un octroi ne fait que la _booster_, et un retrait la ramène à sa consigne normale.
 
