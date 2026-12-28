@@ -55,7 +55,7 @@ The pair `(integrationId, sourceDeviceId)` is unique across all devices and is t
 
 **A device keeps its identity (spec 265).** When a device is announced under a new `sourceDeviceId` with the Zigbee address and the model of a device already known, and the former `sourceDeviceId` is gone from the integration, it is the same device: the row takes the new `sourceDeviceId` and keeps its id, its data, its orders and its bindings. Its name follows only when nobody changed it in Sowel. Two devices announced together are never merged, whatever their address. When the former `sourceDeviceId` now belongs to another device, or was already gone, the change is immediate. Otherwise it waits for `removeStaleDevices()`, and `renamed_from` keeps the link until then, across a restart.
 
-**A device that disappears** from its integration is deleted when no equipment uses it. Otherwise it stays, `offline`, with `missingSince`. Orders to it are refused, and the values and statuses still received for it are ignored, until its integration announces it again.
+**A device that disappears** from its integration is deleted when no equipment uses it. Otherwise it stays, `offline`, with `missingSince`. Orders to it are refused, with the alarm of an offline device, and the last one is sent again if it is back within the hour. The values and statuses still received for it are ignored, until its integration announces it again.
 
 ### 2 DeviceData
 
@@ -193,6 +193,8 @@ CREATE TABLE devices (
   last_seen DATETIME,
   missing_since TEXT,          -- spec 265: set while the integration no longer announces it
   renamed_from TEXT,           -- spec 265: the device this one may be, until its integration settles it
+  settled_source_id TEXT,      -- spec 265: its source id before a rename its integration has not settled yet
+  announced_at INTEGER,        -- spec 265: last announcement, in ms
   raw_expose JSON,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,

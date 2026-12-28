@@ -6,6 +6,8 @@
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `devices.missing_since`                                  | ISO date since when the integration no longer announces the device, `NULL` otherwise                                                                |
 | `devices.renamed_from`                                   | The id of the known device this new row may be, until `removeStaleDevices` settles it                                                               |
+| `devices.settled_source_id`                              | The source id before a move that no `removeStaleDevices` has confirmed yet, `NULL` otherwise                                                        |
+| `devices.announced_at`                                   | When it was last announced, in ms, always growing. Tells the last of two names                                                                      |
 | `device_data.announcement`, `device_orders.announcement` | `announced`; the ISO date since when a bound key is not; `reports`: the value arrives without being announced; `NULL`: not known, a row from before |
 
 `isKeyGone` (`src/devices/key-announcement.ts`) says when a date is old enough, for the API and for the log.
@@ -18,15 +20,19 @@ On a rename, Zigbee2MQTT (`renameEntity`, read on 2026-12-28) clears the retaine
 
 At `upsertFromDiscovery` the core sees one device and cannot know whether the former name is still in the list. `announce` decides:
 
-| The name is                                                 | The address is           | Result                                                                                                                                                                                 |
-| ----------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| free, or held by the same address                           | anything                 | The row of that name, created if needed. When a present device has the address, the new row remembers it in `renamed_from`                                                             |
-| free                                                        | that of a missing device | That device takes the name at once                                                                                                                                                     |
-| held by another address                                     | that of a used device    | The holder leaves the name, the used device takes it at once                                                                                                                           |
-| held by another address, already announced under a new name | anything                 | The holder goes to its new name, the newcomer takes this one                                                                                                                           |
-| held by another address                                     | anything else            | Replacement: the newcomer takes the row and its equipments. If the replaced address comes later in the same list, it gets the row back, and the newcomer is announced again on its own |
+| The name is                                                 | The address is                      | Result                                                                                                                                                                                 |
+| ----------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| free, or held by the same address                           | anything                            | The row of that name, created if needed. When a present device has the address, the new row remembers it in `renamed_from`                                                             |
+| free                                                        | that of a missing device            | That device takes the name at once                                                                                                                                                     |
+| free, and the one the device had at the last clean-up       | that of a present device            | That device takes the name back at once                                                                                                                                                |
+| free, but a used device left it and is missing              | anything, the newcomer being unused | Replacement, as below                                                                                                                                                                  |
+| held by another address                                     | that of a used device               | The holder leaves the name, the used device takes it at once                                                                                                                           |
+| held by another address, already announced under a new name | anything                            | The holder goes to its new name, the newcomer takes this one                                                                                                                           |
+| held by another address                                     | anything else                       | Replacement: the newcomer takes the row and its equipments. If the replaced address comes later in the same list, it gets the row back, and the newcomer is announced again on its own |
 
-A holder that leaves without a new name is parked under `<name>#<address>`, missing at once: `dispatchToBinding` refuses its orders.
+"Announced under a new name" means after its last announcement under this one: a device that went back to its name no longer has the other. When the holder is itself a row waiting for a used device, that device is settled there first, then the rules apply.
+
+A holder that leaves without a new name is parked under `<name>#<address>`, missing at once: `dispatchToBinding` refuses its orders. The order confirmation tracker reads this refusal as an order executed on an offline device, which gives the alarm and the replay.
 
 Then `removeStaleDevices` knows what is gone. `settleRenames` reads `renamed_from`, drops each pair that is two present devices, and `adoptSourceId` settles the others: it deletes the new row, gives its source id to the known one, applies the same announcement to it (read back from the rows), and copies the values received in between. `retire` handles what is left: deleted when unused, kept offline when used.
 
@@ -42,6 +48,7 @@ Each announcement is one transaction. Events leave after its commit.
 | Rename settled at once       | `device.discovered` (known device, new source id)                                                                                                   |
 | Value received while waiting | `device.data.updated` on the known device, if it differs and is not an `action`                                                                     |
 | Gone, used                   | `device.status_changed` to `offline`                                                                                                                |
+| Parked                       | `device.discovered` (source id `<name>#<address>`), `device.status_changed` to `offline`                                                            |
 | Back                         | `device.status_changed` to `unknown`                                                                                                                |
 
 `device.discovered` is what the UI's store and the Solite mirror already use to read a device again. No event type is added.
@@ -58,4 +65,4 @@ Each announcement is one transaction. Events leave after its commit.
 
 ## Files
 
-`src/devices/device-manager.ts` (identity section), `src/devices/key-announcement.ts`, `src/equipments/equipment-manager.ts` (binding rows, refusal, zone orders), `src/equipments/equipment-status.ts` (a remote that is gone is not a silent remote), `src/zones/zone-aggregator.ts`, `src/devices/battery-monitor.ts`, `src/shared/types.ts`, and in the UI `DeviceDetailPage`, `DeviceDataTable`, `EquipmentDetailPage`.
+`src/devices/device-manager.ts` (identity section), `src/devices/key-announcement.ts`, `src/equipments/equipment-manager.ts` (binding rows, refusal, zone orders), `src/equipments/order-confirmation-tracker.ts` (an order to a missing device), `src/equipments/equipment-status.ts` (a remote that is gone is not a silent remote), `src/zones/zone-aggregator.ts`, `src/devices/battery-monitor.ts`, `src/shared/types.ts`, and in the UI `DeviceDetailPage`, `DeviceDataTable`, `EquipmentDetailPage`.

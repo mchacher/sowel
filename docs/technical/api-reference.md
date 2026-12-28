@@ -313,7 +313,7 @@ PUT /api/v1/equipments/eq-gate
 
 An entry of `dataBindings[]` or `orderBindings[]` carries `missing` when what it is bound to is no longer announced:
 
-- `"device"`: the integration no longer announces the device. The device is `offline` and an order to it fails with `Device "…" is no longer announced by its integration`.
+- `"device"`: the integration no longer announces the device. The device is `offline` and an order to it fails with `Device "…" is no longer announced by its integration`. The alarm and the replay on return are those of an offline device.
 - `"key"`: the device has not announced this value or this order for a day, and the value has not arrived since. The binding still works as before: a value that arrives is used, an order is sent.
 
 The field is absent the rest of the time.

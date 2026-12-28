@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import { EquipmentManager } from "../equipments/equipment-manager.js";
+import { OrderConfirmationTracker } from "../equipments/order-confirmation-tracker.js";
 import type { DataCategory, EngineEvent, EquipmentType } from "../shared/types.js";
 import { applyMigrations } from "../test-helpers/migrations.js";
 import { ZoneAggregator } from "../zones/zone-aggregator.js";
@@ -526,6 +527,71 @@ describe("a device that is gone from its integration", () => {
   });
 });
 
+describe("an order to a device that is gone", () => {
+  let tracker: OrderConfirmationTracker;
+  const track = () => {
+    tracker = new OrderConfirmationTracker(
+      bus,
+      equipments,
+      devices,
+      { getById: () => ({ getStatus: () => "connected" }) } as never,
+      logger,
+    );
+    tracker.init();
+  };
+  afterEach(() => tracker.destroy());
+
+  const alarms = () =>
+    events.flatMap((e) =>
+      e.type === "system.alarm.raised" || e.type === "system.alarm.resolved"
+        ? [[e.type.slice(13), e.message]]
+        : [],
+    );
+  /** What an order meets, and what is sent when the device is back. */
+  const orderAwayThenBack = async (gone: boolean, awayMs: number, category = "toggle_power") => {
+    db.exec("DELETE FROM equipments; DELETE FROM devices");
+    startSowel();
+    track();
+    const model = { ...PLUG, orders: [["state", category, "boolean"] as Point] };
+    const z2m = new Networks();
+    z2m.list([on(A, "plug", model), on(B, "other")]);
+    const plug = build("Coffee", "switch", "plug");
+    if (details(plug).orderBindings.length === 0) {
+      const order = devices.getDeviceOrders(bySource("plug")!.id)[0]!;
+      equipments.addOrderBinding(plug, order.id, "state");
+    }
+    state("plug", { state: false });
+    if (gone) z2m.list([on(B, "other")]);
+    else devices.updateDeviceStatus(Z2M, "plug", "offline");
+    events.length = 0;
+    await commands(plug);
+    const raised = alarms();
+    sent.length = 0;
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + awayMs });
+    if (gone) z2m.list([on(A, "plug", model), on(B, "other")]);
+    devices.updateDeviceStatus(Z2M, "plug", "online");
+    await nextMessage();
+    const replayed = [...sent];
+    state("plug", { state: true });
+    const all = alarms();
+    tracker.destroy();
+    vi.useRealTimers();
+    return { raised, replayed, all };
+  };
+
+  it.each([
+    ["sent again on its return", 50 * 60_000, "toggle_power", ["plug.state=true"]],
+    ["not after an hour", 70 * 60_000, "toggle_power", []],
+    ["never, for a category that is not", 60_000, "set_volume", []],
+  ])("raises the alarm of an offline one, and is %s", async (_, awayMs, category, replayed) => {
+    const gone = await orderAwayThenBack(true, awayMs, category);
+    expect(gone.raised).toHaveLength(1);
+    expect(gone.replayed).toEqual(replayed);
+    expect(gone.all).toHaveLength(2);
+    expect(gone).toEqual(await orderAwayThenBack(false, awayMs, category));
+  });
+});
+
 describe("two Zigbee networks", () => {
   it("recognises a rename once every network has answered, with what came in between", async () => {
     let z2m = new Networks(["", "annex/"]);
@@ -631,6 +697,10 @@ describe("two Zigbee networks", () => {
       'refused: Device "one" is no longer announced by its integration',
     );
     expect(details(first).status).toBe("offline");
+    // An open page follows its source id too.
+    expect(
+      events.flatMap((e) => (e.type === "device.discovered" ? [e.device.sourceDeviceId] : [])),
+    ).toContain(`one#${A}`);
     expect(events.flatMap((e) => (e.type === "device.status_changed" ? [e.status] : []))).toEqual([
       "offline",
     ]);
@@ -642,6 +712,121 @@ describe("two Zigbee networks", () => {
     z2m.list([on(A, "back"), on(B, "one")]);
     expect(await commands(first)).toBe("back.state=true");
     expect(bySource("back")!.name).toBe("back");
+  });
+
+  it("gives the name to the replacement of a device that went back to it", async () => {
+    const z2m = new Networks(["", "annex/"]); // the other network never answers
+    z2m.list([on(A, "a")]);
+    const lamp = build("Lamp", "switch", "a");
+    for (const name of ["c", "d", "a"]) {
+      z2m.list([on(A, name)]);
+      await nextMessage();
+    }
+    startSowel();
+    z2m.list([on(B, "a")]);
+    expect(await commands(lamp)).toBe("a.state=true");
+    expect(devices.getById(details(lamp).dataBindings[0]!.deviceId)!.ieeeAddress).toBe(B);
+  });
+
+  it("gives it its last name, when another device takes the first one", async () => {
+    const z2m = new Networks(["", "annex/"]);
+    z2m.list([on(A, "a")]);
+    const lamp = build("Lamp", "switch", "a");
+    for (const name of ["c", "d", "a", "c"]) z2m.list([on(A, name)]);
+    z2m.list([on(B, "a"), on(A, "c")]);
+    expect(await commands(lamp)).toBe("c.state=true");
+  });
+
+  describe("a run of changes while the other network never answers", () => {
+    // Found by comparing random runs with the version before spec 265.
+    const D = "0x00158d0001a2b3c7";
+    const run = async (...lists: ZigbeeDevice[][]) => {
+      const z2m = new Networks(["", "annex/"]);
+      for (const list of lists) {
+        z2m.list(list);
+        await nextMessage();
+      }
+    };
+
+    it("follows a device that takes back the name it had", async () => {
+      await run([on(A, "a"), on(B, "b")]);
+      const lamp = build("Lamp", "switch", "b");
+      await run([on(A, "c"), on(B, "a")], [on(A, "c"), on(B, "b")]);
+      expect(await commands(lamp)).toBe("b.state=true");
+    });
+
+    it("gives a name that is free again to whoever takes it", async () => {
+      for (const list of [
+        [on(B, "c"), on(C, "a")],
+        [on(C, "a"), on(B, "c")],
+      ]) {
+        db.exec("DELETE FROM equipments; DELETE FROM devices");
+        startSowel();
+        await run([on(A, "a"), on(B, "b")]);
+        const [dead, moved] = [build("Dead", "switch", "a"), build("Moved", "switch", "b")];
+        await run([on(B, "a")]); // A is gone, B has its name for a while
+        expect(await commands(dead)).toContain("refused");
+        await run(list);
+        expect(await commands(dead)).toBe("a.state=true");
+        expect(await commands(moved)).toBe("c.state=true");
+      }
+    });
+
+    it("replaces a device under the last name it had", async () => {
+      await run([on(A, "a")]);
+      const lamp = build("Lamp", "switch", "a");
+      await run([on(A, "c")], [on(B, "c")]);
+      expect(await commands(lamp)).toBe("c.state=true");
+      expect(devices.getAll()).toHaveLength(1);
+    });
+
+    it("never sends an order to a name that no device has", async () => {
+      await run([on(A, "a"), on(B, "b"), on(C, "c"), on(D, "d")]);
+      const [two, three] = [build("Two", "switch", "b"), build("Three", "switch", "c")];
+      await run([on(B, "f"), on(D, "e"), on(A, "a"), on(C, "c")]);
+      startSowel();
+      await run([on(A, "a"), on(C, "f"), on(D, "b"), on(B, "d")]);
+      expect(await commands(two)).toBe("d.state=true");
+      expect(await commands(three)).toBe("f.state=true");
+      expect(sent.join()).not.toContain("#");
+    });
+
+    it("does not bring back an unused device under a name it lost", async () => {
+      await run([on(A, "a"), on(B, "b")]);
+      build("Lamp", "switch", "b");
+      await run([on(A, "c"), on(B, "b")], [on(B, "c")], [on(B, "c"), on(C, "a")]);
+      for (const d of devices.getAll()) {
+        expect([d.sourceDeviceId, !!d.missingSince]).toEqual([
+          d.sourceDeviceId,
+          d.sourceDeviceId.includes("#"),
+        ]);
+      }
+    });
+
+    it("knows the last name even when the clock went back at the restart", async () => {
+      await run([on(A, "a")]);
+      const lamp = build("Lamp", "switch", "a");
+      await run([on(A, "c")]);
+      await run([on(A, "a")]);
+      db.exec("UPDATE devices SET announced_at = announced_at + 3600000");
+      startSowel();
+      await run([on(A, "c"), on(B, "a")]);
+      expect(await commands(lamp)).toBe("c.state=true");
+    });
+  });
+
+  it("follows the used device when it left an unused name behind", async () => {
+    const z2m = new Networks(["", "annex/"]);
+    z2m.list([on(A, "plug"), on(C, "spare")]);
+    z2m.list([on(B, "far")], "annex/");
+    const plug = build("Coffee", "switch", "plug");
+    const silent = new Networks(["", "annex/"]);
+    silent.list([on(C, "plug")]); // replaced: the row `spare` is left behind
+    await nextMessage();
+    silent.list([on(C, "coffee")]);
+    silent.list([on(B, "far")], "annex/");
+    expect(await commands(plug)).toBe("coffee.state=true");
+    expect(devices.getAll()).toHaveLength(2);
   });
 
   it("tells what changed while a rename was waiting, but not a button pressed then", () => {

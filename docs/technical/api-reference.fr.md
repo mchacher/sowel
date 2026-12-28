@@ -312,7 +312,7 @@ L'adresse ne quitte jamais le serveur, quel que soit le rôle : chez certains fa
 
 Une entrée de `dataBindings[]` ou de `orderBindings[]` porte `missing` quand ce à quoi elle est liée n'est plus annoncé :
 
-- `"device"` : l'intégration n'annonce plus le device. Il est `offline`, et un ordre vers lui échoue avec `Device "…" is no longer announced by its integration`.
+- `"device"` : l'intégration n'annonce plus le device. Il est `offline`, et un ordre vers lui échoue avec `Device "…" is no longer announced by its integration`. L'alarme et le renvoi au retour sont ceux d'un device hors ligne.
 - `"key"` : le device n'annonce plus cette valeur ou cet ordre depuis un jour, et la valeur n'est pas arrivée depuis. La liaison marche comme avant : une valeur qui arrive est prise, un ordre est envoyé.
 
 Le champ est absent le reste du temps.

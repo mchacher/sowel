@@ -10,6 +10,14 @@ ALTER TABLE devices ADD COLUMN missing_since TEXT;
 -- may take a restart when several networks have to answer.
 ALTER TABLE devices ADD COLUMN renamed_from TEXT;
 
+-- The source id the device had when its integration last said which devices are
+-- gone, if it has taken another one since. Going back to it needs no waiting.
+ALTER TABLE devices ADD COLUMN settled_source_id TEXT;
+
+-- When the device was last announced (ms). Of two names of one device, the later
+-- one is its name now.
+ALTER TABLE devices ADD COLUMN announced_at INTEGER;
+
 -- Whether the device announces the key: 'announced', the ISO date since when it
 -- does not while an equipment is bound to it, 'reports' for a value that arrives
 -- without being announced (some batteries), NULL not known (a row from before).

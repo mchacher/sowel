@@ -1379,6 +1379,15 @@ export class OrderConfirmationTracker {
     if (this.isAnnexEquipment(equipmentId)) return;
 
     const { deviceIds, integrationIds, targets } = this.targetsFor(equipmentId, alias);
+    // Spec 265 — refused because its integration no longer announces the device.
+    // It is offline like any other: same alarm, same replay when it is back.
+    if (
+      deviceIds.length > 0 &&
+      deviceIds.every((id) => this.deviceManager.getById(id)?.missingSince)
+    ) {
+      this.handleOrderExecuted(equipmentId, alias, value, source);
+      return;
+    }
     const unreachable = integrationIds.filter(
       (id) => this.integrationRegistry.getById(id)?.getStatus() !== "connected",
     );
