@@ -6,6 +6,7 @@ import * as clipboard from "../lib/clipboard";
 import i18n from "../i18n";
 import { useDevices } from "../store/useDevices";
 import { useServices } from "../store/useServices";
+import { useUpdates } from "../store/useUpdates";
 import type { Device } from "../types";
 import {
   emptyHouse,
@@ -669,6 +670,8 @@ describe("The list (spec 243, FR2)", () => {
     expect(await screen.findByText("2 updates available")).toBeTruthy();
     await click("Update all");
     await waitFor(() => expect(api.updatePlugin).toHaveBeenCalledTimes(2));
+    // The rows are freed 1.5 s later: left running, that would wipe the state of a later test.
+    await waitFor(() => expect(useUpdates.getState().items).toEqual({}), { timeout: 4000 });
   });
 });
 
