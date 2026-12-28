@@ -406,6 +406,7 @@ Specs are grouped by theme and annotated with status:
 | 258 | Home battery                                             | 🚧     | New `home_battery` type (`battery_power`, `home_battery_level`), ranked in the surplus arbiter, counted apart in consumption, costs, Bilan, EV sessions and Live (`splitHomeFlows`), with a simulated house as test bench (#1593). Unreleased.                  |
 | 260 | Widget icons for audio and home energy                   | 🟡     | Four picker drawings: AV receiver and speaker (`media_player`), house battery with live level and direction (`ups`, `home_battery`), inverter/charger, fetched on demand; those two tiles honour the picked icon on a computer too. UI only. Unreleased.        |
 | 264 | One on/off category for every equipment                  | 🟡     | `on_off_state` replaces `light_state` and a boolean `power`, `toggle_power` replaces `light_toggle`, on every equipment; older plugins, recipes, boxes and backups are translated in `legacy-on-off.ts` (#1613). Amends 176, 246, 256. Unreleased.              |
+| 268 | One table of categories, and a check of declarations     | 🟡     | One table says the type, unit, direction and values of each category (`category-table.ts`); discovery logs what a plugin declares outside it, converts and refuses nothing; the docs reference is written from it (#1625). Unreleased.                          |
 
 ---
 
