@@ -330,6 +330,78 @@ describe("Spec 195 — /api/v1/energy/history counts local production", () => {
   });
 });
 
+describe("the Flux filters of the energy routes", () => {
+  /** What the queries of `url` keep: the filters of each, but those they all share. */
+  async function filtersOf(url: string): Promise<Set<string>> {
+    const fluxLog: string[] = [];
+    const withBattery = [
+      "grid_hp",
+      "grid_hc",
+      "battery_to_house_hp",
+      "battery_to_house_hc",
+      "battery_from_grid_hp",
+      "battery_from_grid_hc",
+    ];
+    const app = await buildApp({
+      fluxLog,
+      equipments: [
+        { id: "meter", name: "Compteur", type: "main_energy_meter" },
+        { id: "pv", name: "Solaire", type: "energy_production_meter" },
+        { id: "pool", name: "Piscine", type: "energy_meter" },
+        { id: "oven", name: "Four", type: "energy_meter" },
+      ],
+      hpHcRows: withBattery.map((alias) => ({ _time: "2026-05-24T22:00:00Z", _value: 1, alias })),
+    });
+    const res = await app.inject({ method: "GET", url });
+    await app.close();
+    expect(res.statusCode).toBe(200);
+    const shared = [
+      'r._measurement == "equipment_data"',
+      'r.category == "energy"',
+      'r._field == "value_number"',
+    ];
+    return new Set(
+      fluxLog.map((flux) => {
+        const filters = [...flux.matchAll(/filter\(fn: \(r\) => (.*)\)$/gm)].map((m) => m[1]!);
+        expect(filters).toEqual(expect.arrayContaining(shared));
+        return filters.filter((f) => !shared.includes(f)).join(" | ");
+      }),
+    );
+  }
+
+  const METER_WITH_TARIFFS =
+    'r.equipmentId == "meter" | r.alias == "energy_hp" or r.alias == "energy_hc"' +
+    ' or r.alias == "energy" or r.alias == "grid_hp" or r.alias == "grid_hc"' +
+    ' or r.alias == "battery_to_house_hp" or r.alias == "battery_to_house_hc"' +
+    ' or r.alias == "battery_from_grid_hp" or r.alias == "battery_from_grid_hc"';
+
+  // The stand-in InfluxDB reads the ids and the aliases, not how they combine:
+  // an `and` in place of an `or` returns nothing on a real one.
+  it("history: the main meter, what charged the battery, the production", async () => {
+    expect(await filtersOf("/api/v1/energy/history?period=week&date=2026-05-30")).toEqual(
+      new Set([
+        METER_WITH_TARIFFS,
+        'r.alias == "charged"',
+        '(r.equipmentId == "pv" and (r.alias == "energy" or r.alias == "autoconso"' +
+          ' or r.alias == "injection"))' +
+          ' or (r.equipmentId == "pool" and r.alias == "production")' +
+          ' or (r.equipmentId == "oven" and r.alias == "production")',
+      ]),
+    );
+  });
+
+  it("by-usage: the submeters together, the main meter's total", async () => {
+    expect(await filtersOf("/api/v1/energy/by-usage?period=week&date=2026-05-30")).toEqual(
+      new Set([
+        'r.equipmentId == "oven" or r.equipmentId == "pool" | r.alias == "energy"',
+        'r.equipmentId == "meter" | r.alias == "energy_hp" or r.alias == "energy_hc"' +
+          ' or r.alias == "energy"',
+        METER_WITH_TARIFFS,
+      ]),
+    );
+  });
+});
+
 describe("Spec 119 — /api/v1/energy/history", () => {
   let app: Awaited<ReturnType<typeof buildApp>> | null = null;
 
