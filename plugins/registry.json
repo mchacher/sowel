@@ -7,11 +7,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zigbee2mqtt",
-    "version": "2.14.0",
+    "version": "2.14.1",
     "tags": ["zigbee", "mqtt", "z2m", "sensors", "lights", "switches"],
     "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "9346266fb500cb22749e5d9cf41b648cf06348209da6303a109642439358a2ce",
+    "sha256": "cd19566bfe7bf017c2d9ca42ed6af197514124efc412c793f3c78eceaf9e8f92",
     "connection": {
       "name": {
         "en": "Zigbee",
