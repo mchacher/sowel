@@ -29,6 +29,7 @@ ui/src/components/energy/|docs/user/energy.md, docs/deep-dives/energy-tour.md, d
 ui/src/components/plugins/|docs/user/plugins.md
 ui/src/components/dashboard/|docs/user/dashboard.md
 ui/src/pages/|docs/user/
+src/shared/equipment-contracts.ts|docs/technical/data-model/contracts.md, docs/user/equipments.md
 src/shared/types.ts|docs/technical/data-model.md, docs/technical/api-reference.md
 src/api/routes/|docs/technical/api-reference.md
 src/api/websocket.ts|docs/technical/api-reference.md

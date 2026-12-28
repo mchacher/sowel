@@ -23,8 +23,8 @@ Four pull requests in Sowel, in this order, each one releasable alone. The other
 
 ## Lot 4: reference
 
-- [ ] Generated page of the 34 contracts, with a check that it is up to date
-- [ ] Docs delta, EN and FR
+- [x] Generated page of the 34 contracts, with a check that it is up to date
+- [x] Docs delta, EN and FR
 
 ## Trials before asking for a release
 

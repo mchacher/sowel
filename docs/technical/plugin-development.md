@@ -995,7 +995,7 @@ When it discovers a device, Sowel checks the declaration against the reference a
 
 **On or off** (spec 264). Whatever the equipment (a lamp, a relay, a pump, a TV, an air conditioner), on or off is `on_off_state`, the order that switches it is `toggle_power`, and `power` is always a number of watts. Before Sowel 1.109.0, a relay was `light_state` and `light_toggle`, and some devices published a boolean `power`: Sowel still renames them when it discovers a device, so an older plugin keeps working. A plugin that publishes `on_off_state` must declare `"sowelVersion": ">=1.109.0"`, because an older Sowel does not know that name.
 
-**One category per notion** (spec 271). A category says what a point is, and never repeats the equipment. A plugin that publishes one of the current names below must declare `"sowelVersion": ">=1.110.0"`. Sowel still renames the former ones when it discovers a device, so an older plugin keeps working.
+**One category per notion** (spec 271). A category says what a point is, and never repeats the equipment. The [contracts](data-model/contracts.md) say which categories each equipment type takes: check there that yours will be used. A plugin that publishes one of the current names below must declare `"sowelVersion": ">=1.110.0"`. Sowel still renames the former ones when it discovers a device, so an older plugin keeps working.
 
 | Current             | What it is                                        | Before Sowel 1.110.0                     |
 | ------------------- | ------------------------------------------------- | ---------------------------------------- |

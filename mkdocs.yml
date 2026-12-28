@@ -140,6 +140,7 @@ plugins:
             Getting Started: Premiers pas
             Devices: Appareils
             Equipments: Équipements
+            Contracts: Contrats
             Dashboard: Tableau de bord
             Zones & Rooms: Zones et pièces
             Modes & Calendar: Modes et calendrier
@@ -191,6 +192,7 @@ nav:
           - Overview: technical/data-model.md
           - Devices: technical/data-model/devices.md
           - Equipments: technical/data-model/equipments.md
+          - Contracts: technical/data-model/contracts.md
           - Zones: technical/data-model/zones.md
           - Modes: technical/data-model/modes.md
           - Recipes: technical/data-model/recipes.md

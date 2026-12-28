@@ -932,7 +932,7 @@ Quand il découvre un appareil, Sowel compare la déclaration à la référence 
 
 **Allumé ou éteint** (spec 264). Quel que soit l'équipement (une lampe, un relais, une pompe, une TV, une climatisation), allumé ou éteint se publie en `on_off_state`, l'ordre qui le commande est `toggle_power`, et `power` est toujours un nombre de watts. Avant Sowel 1.109.0, un relais était en `light_state` et `light_toggle`, et certains appareils publiaient un `power` booléen : Sowel les renomme encore quand il découvre un appareil, donc un ancien plugin continue de fonctionner. Un plugin qui publie `on_off_state` doit déclarer `"sowelVersion": ">=1.109.0"`, car un Sowel plus ancien ne connaît pas ce nom.
 
-**Une catégorie par notion** (spec 271). Une catégorie dit ce qu'est une donnée, et ne répète jamais l'équipement. Un plugin qui publie un des noms actuels ci-dessous doit déclarer `"sowelVersion": ">=1.110.0"`. Sowel renomme encore les anciens quand il découvre un appareil, donc un ancien plugin continue de fonctionner.
+**Une catégorie par notion** (spec 271). Une catégorie dit ce qu'est une donnée, et ne répète jamais l'équipement. Les [contrats](data-model/contracts.md) disent quelles catégories chaque type d'équipement prend : vérifiez-y que les vôtres serviront. Un plugin qui publie un des noms actuels ci-dessous doit déclarer `"sowelVersion": ">=1.110.0"`. Sowel renomme encore les anciens quand il découvre un appareil, donc un ancien plugin continue de fonctionner.
 
 | Actuel              | Ce que c'est                                                    | Avant Sowel 1.110.0                                  |
 | ------------------- | --------------------------------------------------------------- | ---------------------------------------------------- |
