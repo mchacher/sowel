@@ -6,6 +6,7 @@ import {
   Sun,
   DoorOpen,
   DoorClosed,
+  HelpCircle,
   Wind,
   Cloud,
   CloudRain,
@@ -20,7 +21,7 @@ import {
   CircleDot,
 } from "lucide-react";
 import type { DataBindingWithValue, DataCategory } from "../../types";
-import { formatWithUnit } from "../../lib/format";
+import { EMPTY, formatWithUnit } from "../../lib/format";
 
 /** Sensor data categories (excludes power, energy, etc.) */
 export const SENSOR_DATA_CATEGORIES: DataCategory[] = [
@@ -137,6 +138,9 @@ function iconForCategory(category: DataCategory, value?: unknown): React.ReactNo
       return <PersonStanding size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
     case "contact_door":
     case "contact_window":
+      // No reading: the gate's own icon for an unknown state (#1631).
+      if (!isBooleanKnown(category, value))
+        return <HelpCircle size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
       return isBooleanActive(category, value) ? (
         <DoorOpen size={ICON_SIZE} strokeWidth={ICON_STROKE} />
       ) : (
@@ -197,7 +201,6 @@ export function getSensorCategoryLabel(category: DataCategory, t?: TFunction): s
   return CATEGORY_KEYS[category] ?? category;
 }
 
-/** Check if a boolean sensor value is in the "active" state (e.g. motion detected, contact open). */
 /**
  * Normalize the boolean-ish wire values integrations emit (true/false,
  * ON/OFF/TRUE/FALSE in any case, 1/0, and OPEN/CLOSED for contacts) to the
@@ -221,6 +224,15 @@ function coerceBooleanish(category: string, value: unknown): boolean | null {
   return null;
 }
 
+/**
+ * Whether a boolean sensor said something Sowel understands. A sensor that never
+ * reported is neither active nor at rest: it must not read as safe (#1631).
+ */
+export function isBooleanKnown(category: string, value: unknown): boolean {
+  return coerceBooleanish(category, value) !== null;
+}
+
+/** Whether a boolean sensor is in its active state (motion detected, contact open). */
 export function isBooleanActive(category: string, value: unknown): boolean {
   const raw = coerceBooleanish(category, value);
   if (category === "contact_door" || category === "contact_window") {
@@ -285,12 +297,15 @@ export function formatSensorValue(value: unknown, unit?: string, t?: TFunction):
   return String(value);
 }
 
-/** Format a boolean sensor value as a translated label. */
+/**
+ * Format a boolean sensor value as a translated label. A missing value, or a word
+ * Sowel does not know, reads as missing: never "OK" nor "Closed" (#1631).
+ */
 export function formatBooleanSensor(category: DataCategory, value: unknown, t?: TFunction): string {
   const raw = coerceBooleanish(category, value);
+  if (raw === null) return EMPTY;
   const isActive = raw === true;
-  // Contact convention: raw false = open. An unrecognized value keeps the
-  // historical "closed" fallback so odd strings never invert the label.
+  // Contact convention: raw false = open.
   const contactOpen = raw === false;
   if (t) {
     switch (category) {

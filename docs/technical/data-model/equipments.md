@@ -432,6 +432,7 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 - One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.
 - An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.
 - A reading older than its freshness budget is silence, 0 W included: nothing tells a battery at rest from a plugin that stopped (`isHomeBatteryReadingFresh`).
+- Flags on its bindings, absent otherwise: `deviceOffline` when the device of that reading is offline, `contradicted` on a power that the other meters prove false, `suspect` on a frozen power that unread panels leave without a proof, which only the arbiter ignores. `readHomeBattery` turns them into `fresh`, for every reader.
 
 `splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares measured energy or power between the sun, the battery, the grid and the house.
 
@@ -454,6 +455,7 @@ The type is in beta until it has run on a real battery (`specs/258-home-battery/
 - **On/off is `state`, as on any equipment**, and `power` is watts. A player bound before spec 256 may have it under `power`: every reader goes through `mediaPlayerOnBinding`, which looks at the category.
 - **Only the points above and `generic` readings are bound**, from the UI and from the API: not the relay reading or the voltage of a plug.
 - **A metering plug beside the player** has its command bound like any device, as `state_2`: `state` is the player's own, whichever device was chosen first (2l). The owner removes the plug's by hand.
+- **A panel** opens from the tile when `mediaPlayerHasPanel` finds one of `set_input`, `set_volume`, `toggle_mute` or `media_key`.
 - **Late orders**: `media_key` gets one attempt, is neither followed nor held by the order confirmation tracker, and writes no activity line. `set_volume` is confirmed as usual but never sent again.
 
 ### 2l Whose on/off (spec 264)

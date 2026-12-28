@@ -49,6 +49,10 @@ describe("isImpossibleBatteryPower", () => {
     expect(impossible({ ...blind, unchangedMs: HOUR + 1 })).toBe(true);
     expect(impossible({ ...blind, unchangedMs: null })).toBe(false);
     expect(impossible({ ...blind, batteryW: 0, unchangedMs: 9 * HOUR })).toBe(false);
+    // Charged from the grid at one value, or helping a house that needs more.
+    expect(impossible({ ...blind, gridW: 2600, unchangedMs: 4 * HOUR })).toBe(false);
+    const helping = { solarW: null, batteryW: -3000, gridW: 4000, loadW: 7000 };
+    expect(impossible({ ...helping, unchangedMs: 4 * HOUR })).toBe(false);
     // With the sun it is a battery at its charge limit.
     expect(impossible({ ...blind, solarW: 4000, unchangedMs: 5 * HOUR })).toBe(false);
   });

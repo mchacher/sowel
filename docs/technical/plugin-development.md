@@ -853,7 +853,7 @@ class MyDevicePlugin implements IntegrationPlugin {
         manufacturer: "My Company",
         model: "Sensor v2",
         data: [
-          { key: "temperature", type: "number", category: "temperature", unit: "C" },
+          { key: "temperature", type: "number", category: "temperature", unit: "°C" },
           { key: "humidity", type: "number", category: "humidity", unit: "%" },
         ],
         orders: [],
@@ -988,8 +988,8 @@ interface DiscoveredDevice {
     // Data points this device exposes
     key: string; // Data point key (e.g. "temperature", "j1_condition")
     type: string; // "number" | "boolean" | "text" | "enum"
-    category: string; // "temperature" | "humidity" | "motion" | "battery" | etc.
-    unit?: string; // Unit of measurement (e.g. "C", "%", "km/h")
+    category: string; // What it means: see the category reference
+    unit?: string; // Unit of measurement (e.g. "°C", "%", "km/h")
   }[];
   orders: {
     // Commands this device accepts
@@ -1001,7 +1001,7 @@ interface DiscoveredDevice {
     //               the dimmer's scale in the UI; Zigbee's 0–254 only when none is declared (#933)
     step?: number; // For numeric orders: resolution, > 0 (e.g. 0.1 for a setpoint); setpoint steppers use it, else 0.5 (spec 236)
     enumValues?: string[]; // For enum orders: allowed values
-    unit?: string; // Unit (e.g. "C")
+    unit?: string; // Unit (e.g. "°C")
     valueOn?: string | number | boolean; // For boolean orders: wire value for true (e.g. "ON")
     valueOff?: string | number | boolean; // For boolean orders: wire value for false (e.g. "OFF")
   }[];
@@ -1009,6 +1009,16 @@ interface DiscoveredDevice {
 ```
 
 **Boolean orders and wire values.** If the device does not accept JSON booleans on the wire (Zigbee2MQTT `binary` exposes expect `"ON"`/`"OFF"`, some locks expect `"LOCK"`/`"UNLOCK"`), declare `valueOn`/`valueOff` at discovery time. The core order dispatcher then maps boolean-ish values (`true`/`false`, `"on"`/`"off"`, `"true"`/`"false"`, `1`/`0`, and the wire values themselves case-insensitively) onto the declared wire representation before calling your `executeOrder()`, which can stay a pass-through. Orders without `valueOn`/`valueOff` receive the caller's value untouched.
+
+**Categories** (spec 268). The category says what a point means, and Sowel reads it on its category's terms: type, unit, direction and values are listed in the [category reference](data-model/devices.md#data-categories). Sowel converts nothing: convert to the unit of the reference in your plugin. These rules are easy to miss:
+
+- **A contact is `true` when it is closed.** `contact_door` and `contact_window` say that the contact is made, as Zigbee does. If your protocol says `true` for open, invert it.
+- **A position of 100 is a fully open shutter, 0 is a fully closed one**, for `shutter_position` and for the order `set_shutter_position`, and the same for a door, a window or a pool cover. If your protocol counts how far it is closed, publish `100 - value` and convert the order back. An awning at 100 is extended, and its motor goes the other way: `OPEN` retracts it, to 0, and `CLOSE` extends it, to 100.
+- **`energy` is an increment in Wh**: the energy since your previous report, never the meter's total. Sowel adds the reports up. Keep the last total you read and publish the difference. When a counter that can only rise goes down, it was reset: publish nothing and start again from the new total. Give the total itself the category `generic` if it is worth showing, or the keys `energy_forward` (imported) and `energy_reverse` (exported) under `energy`, the only two totals Sowel accepts there.
+- **`power` and `energy` are signed on a grid meter**: positive when the house imports, negative when it exports. With two counters, publish the import's difference minus the export's. With one net counter that runs backwards when the house exports, a decrease is an export: publish it as a negative `energy`, and take only a fall no export could explain for a reset. A production meter publishes what it produces as positive.
+- **A brightness in % needs its range**: declare `min: 0` and `max: 100` on the `set_brightness` order. Sowel reads the level on the order's scale, and on 0 to 254 when the order gives none, so 100 % would show as 39 %.
+
+When it discovers a device, Sowel checks the declaration against the reference and only logs it, once per point: a warning when it ignores the point or reads it wrong, a `debug` line when the point is outside the reference and still works. Nothing is refused or changed.
 
 **Pilot-wire modules** (spec 217). A module that carries the order of a French pilot wire publishes it as an `enum` data point of category `pilot_wire_mode` and an `enum` order of category `set_pilot_wire_mode`, whatever the key. Translate your protocol's values to `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, in the payloads, the orders and `enumValues`, and declare only the modes the module accepts. A plain relay on a pilot wire stays a relay: Sowel owns its ON = eco convention.
 
@@ -1053,8 +1063,8 @@ const WEATHER_DISCOVERED_DEVICE: DiscoveredDevice = {
   model: "Forecast API",
   data: [
     { key: "j1_condition", type: "enum", category: "weather_condition" },
-    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "C" },
-    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "C" },
+    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "°C" },
+    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "°C" },
     { key: "j1_rain_prob", type: "number", category: "rain", unit: "%" },
     { key: "j1_wind_gusts", type: "number", category: "wind", unit: "km/h" },
     // ... j2 through j5

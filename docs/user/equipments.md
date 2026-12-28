@@ -143,7 +143,7 @@ A shutter, an awning, a door and a window can be switched into one another from 
 | **Weather Forecast** | Day-by-day forecast cards (J+1 to J+5)                                                                 | weather condition, temperature min/max, rain probability, wind gusts                                                                                                                                                                                                |
 | **Button or remote** | Not directly controlled (used as trigger)                                                              | action events (single press, double press, long press)                                                                                                                                                                                                              |
 
-The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon.
+The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon. A sensor that has not reported yet shows a dash (–), never "OK" or "Closed": a smoke or leak sensor that keeps showing one has not been heard since it was added.
 
 **What the sensor measures.** An equipment that reads the temperature or the humidity of a room has a **What the sensor measures** row in its Configuration card (admins only). It says **Air of the room** by default, and the reading counts in the zone's average. Pick **Outdoors**, **Water**, **Soil**, **The device itself** or **Something else** (a freezer, a closed box) to take it out.
 
@@ -166,8 +166,8 @@ A **home battery** stores electricity for the whole house: it charges on the sun
 
 - **Expected data:** power, positive while charging and negative while discharging; level in %. A battery that does not report its level works without it.
 - **Two ways to measure it.** Its own integration (the battery, or its hybrid inverter), or a **separate meter** on its cable, such as a clamp. You can take both on one battery: the meter then gives the power, the battery its level, and the page says which device the power is read from.
-- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the house's consumption is wrong with it. Press **Reverse the direction** in the Configuration card. What is stored from then on is right; what was stored before stays as it was. The surplus arbiter pauses too when the meters contradict the battery, usually in the evening, and says that the direction may be reversed.
-- **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped.
+- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the house's consumption is wrong with it. Press **Reverse the direction** in the Configuration card. What is stored from then on is right; what was stored before stays as it was. When the meters contradict the battery, usually in the evening, its power is ignored everywhere, the stored energy included, the surplus arbiter pauses, and the page says so. Compare with the battery's own app before you reverse anything: panels without a production meter, or another wrong meter, give the same message, and reversing a right direction would spoil what is stored.
+- **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped. With a separate meter, the power goes when the meter is offline, and the level alone when the battery's own device is.
 
 **With a separate meter.** Pick the meter in the list of devices when you create the battery. Sowel shows what it reads now and asks what the battery is doing: a clamp reads positive or negative depending on how it was mounted. If the battery is at rest, or if you do not know, create it all the same and check the direction later. Three things to know:
 
@@ -218,9 +218,18 @@ Sessions start when this feature is installed: earlier months are not rebuilt. E
 
 ### Media
 
-| Type             | Controls                                 | Expected data                                                |
-| ---------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| **Media Player** | Power on/off, volume, mute, input source | power state, volume level, mute, current input, picture mode |
+| Type             | Controls                                                                                | Expected data                                                          |
+| ---------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Media Player** | Power on/off, source (inputs and apps), volume, mute, channel, arrows, digits, playback | power state, current source, volume level, mute, channel, picture mode |
+
+The page of the equipment and the panel of its [dashboard tile](dashboard.md) hold the same remote control. It shows only what the device and its plugin offer.
+
+- **Source**: one list for the inputs and the apps. You can pick one while the TV is off, if its plugin can turn it on.
+- **Volume**: − and + move the level at once, and one order leaves after your last tap. The level is in the unit of the device, « 18 » on a TV, « -30.5 dB » on an AV receiver. Changing the level while the sound is muted turns the sound back on.
+- **Arrows / Digits**: the switch chooses which keys are shown. The TV gets the digits in the order you press them.
+- A key is sent once. If the TV did not get it, Sowel says why and never sends it later, nor a volume: a late digit would change the channel. Keys leave no line in the activity feed.
+
+A TV that was set up before this remote control keeps the controls it had. Add the missing data and orders from its page to get the others.
 
 **A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, as `state_2`. The on/off button switches the TV, not the plug, but anything that sends `state_2` cuts the power of the TV. To rule that out, open the plug's page in **Administration > Devices** and turn on [Measures only](devices.md#measures-only): Sowel removes the command after asking, keeps the measures, and no longer suggests the command.
 

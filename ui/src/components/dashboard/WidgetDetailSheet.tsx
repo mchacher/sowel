@@ -34,9 +34,9 @@ import { PilotWireModes } from "../equipments/HeaterControl";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
 import { isRunning } from "../equipments/equipment-running";
 import { isHeaterRunning, resolveHeaterState, zoneHeaterModes } from "../../lib/heater-contract";
+import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
 import { VmcControl } from "../equipments/VmcControl";
 import { EvChargerControl } from "../equipments/EvChargerControl";
-import { ElectricVehicleControl } from "../equipments/ElectricVehicleControl";
 import { allSupportStop } from "../../lib/binding-utils";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
@@ -117,6 +117,20 @@ const ElectricalMeteringPanel = lazy(() =>
 const EnergyDataPanel = lazy(() =>
   importWithReload(() => import("../equipments/EnergyDataPanel")).then((m) => ({
     default: m.EnergyDataPanel,
+  })),
+);
+
+// Fetched when a car opens.
+const ElectricVehicleControl = lazy(() =>
+  importWithReload(() => import("../equipments/ElectricVehicleControl")).then((m) => ({
+    default: m.ElectricVehicleControl,
+  })),
+);
+
+// Spec 256: fetched when a media player opens.
+const MediaPlayerSheet = lazy(() =>
+  importWithReload(() => import("../equipments/MediaPlayerSheet")).then((m) => ({
+    default: m.MediaPlayerSheet,
   })),
 );
 
@@ -237,7 +251,9 @@ export function EquipmentDetailSheet({
                 ? shutterIsOpen
                 : isAppliance
                   ? applianceShownState(equipment.dataBindings) === "running"
-                  : isOn,
+                  : equipment.type === "media_player"
+                    ? mediaPlayerOnBinding(equipment.dataBindings)?.value === true
+                    : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
         }),
@@ -403,7 +419,13 @@ export function EquipmentDetailSheet({
         aside={aside}
       >
         <div className="p-4">
-          <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          <Suspense
+            fallback={
+              <Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />
+            }
+          >
+            <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          </Suspense>
         </div>
       </BottomSheet>
     );
@@ -458,6 +480,26 @@ export function EquipmentDetailSheet({
             <ApplianceDetails equipment={equipment} />
           </Suspense>
         </div>
+      </BottomSheet>
+    );
+  }
+
+  if (equipment.type === "media_player") {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={aside}
+        tall
+      >
+        <Suspense
+          fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+        >
+          <MediaPlayerSheet equipment={equipment} onExecuteOrder={execOrder} />
+        </Suspense>
       </BottomSheet>
     );
   }

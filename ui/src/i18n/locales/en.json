@@ -1433,6 +1433,7 @@
   "dashboard.recipeTile.slideToConfirm": "Slide to confirm",
   "dashboard.recipeTile.confirmed": "Sent",
   "dashboard.chooseIcon": "Choose an icon",
+  "dashboard.openPanel": "Open the panel of {{name}}",
   "dashboard.otherIcons": "Other icons",
   "dashboard.visibleData": "Visible data",
   "dashboard.family.lights": "Lights",

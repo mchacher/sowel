@@ -768,6 +768,13 @@ export interface DataBindingWithValue extends DataBinding {
    * window, never that there is no budget.
    */
   freshnessBudgetMs?: number;
+  /** Spec 258: on a home battery, the device this reading comes from is offline. */
+  deviceOffline?: true;
+  /** Spec 258: a home battery's power that the other meters contradict: it counts nowhere. */
+  contradicted?: true;
+  /** Spec 258: that power may be an old one, and unread panels leave no proof: only
+   *  the arbiter does without it. */
+  suspect?: true;
 }
 
 export interface OrderBindingWithDetails extends OrderBinding {
@@ -1218,6 +1225,7 @@ export type EngineEvent =
       oldStatus: EquipmentStatus;
       newStatus: EquipmentStatus;
     }
+  | { type: "equipment.home_battery.changed"; equipmentId: string }
   /* Spec 188 — a tracked order's outcome changed (gate impulse, cover OPEN / CLOSE). */
   | {
       type: "equipment.order.outcome";

@@ -194,7 +194,7 @@ Capteur générique qui affiche une ou plusieurs valeurs mesurées. Sowel adapte
 - **Contrôles :** Affichage en lecture seule avec icônes et unités appropriées
 - **Données typiques :** température, humidité, pression, CO2, COV, luminosité, bruit, batterie
 
-- **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée
+- **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée. Un capteur qui n'a encore rien envoyé affiche un tiret (–), jamais « OK » ni « Fermé » : si un détecteur de fumée ou de fuite garde ce tiret, Sowel ne l'a jamais entendu depuis son ajout
 
 **Ce que mesure le capteur.** Un équipement qui lit la température ou l'humidité d'une pièce a une ligne **Ce que mesure le capteur** dans sa carte Configuration (admins uniquement). Elle indique **Air de la pièce** par défaut, et la mesure compte dans la moyenne de la zone. Choisissez **Extérieur**, **Eau**, **Sol**, **L'appareil lui-même** ou **Autre chose** (un congélateur, une boîte fermée) pour l'en sortir.
 
@@ -255,8 +255,8 @@ Une **batterie domestique** stocke l'électricité de toute la maison : elle se 
 
 - **Données attendues :** puissance, positive en charge et négative en décharge ; niveau en %. Une batterie qui ne remonte pas son niveau fonctionne sans.
 - **Deux façons de la mesurer.** Son intégration (la batterie elle-même, ou son onduleur hybride), ou un **compteur à part** posé sur son câble, comme une pince. Vous pouvez prendre les deux pour une même batterie : le compteur donne alors la puissance, la batterie son niveau, et la fiche dit sur quel appareil la puissance est lue.
-- **Vérifiez le sens une fois**, sur la fiche, pendant que la batterie se charge ou se décharge : si son application dit l'inverse, la consommation de la maison est fausse aussi. Appuyez sur **Inverser le sens** dans la carte Configuration. Ce qui est enregistré ensuite est juste ; ce qui l'était déjà reste tel quel. L'arbitre de surplus se met aussi en pause quand les compteurs contredisent la batterie, le plus souvent le soir, et dit que le sens est peut-être inversé.
-- **Une batterie qui ne répond plus** affiche **Sans mesure**, avec l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. C'est vrai au repos aussi : un 0 W qui n'est plus publié peut venir d'un plugin arrêté.
+- **Vérifiez le sens une fois**, sur la fiche, pendant que la batterie se charge ou se décharge : si son application dit l'inverse, la consommation de la maison est fausse aussi. Appuyez sur **Inverser le sens** dans la carte Configuration. Ce qui est enregistré ensuite est juste ; ce qui l'était déjà reste tel quel. Quand les compteurs contredisent la batterie, le plus souvent le soir, sa puissance est écartée partout, énergie enregistrée comprise, l'arbitre de surplus se met en pause, et la fiche le dit. Comparez avec l'application de la batterie avant d'inverser quoi que ce soit : des panneaux sans compteur de production, ou un autre compteur faux, donnent le même message, et inverser un sens juste fausserait l'énergie enregistrée.
+- **Une batterie qui ne répond plus** affiche **Sans mesure**, avec l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. C'est vrai au repos aussi : un 0 W qui n'est plus publié peut venir d'un plugin arrêté. Avec un compteur séparé, la puissance disparaît quand le compteur est hors ligne, et le niveau seul quand c'est l'appareil de la batterie.
 
 **Avec un compteur à part.** Choisissez le compteur dans la liste des appareils en créant la batterie. Sowel montre ce qu'il indique et demande ce que fait la batterie : une pince lit une valeur positive ou négative selon la façon dont elle est posée. Si la batterie est au repos, ou si vous ne savez pas, créez-la quand même et vérifiez le sens plus tard. Trois choses à savoir :
 
@@ -317,11 +317,20 @@ Les recharges commencent à l'installation de cette fonction : les mois précéd
 
 #### Lecteur multimédia
 
-TV, barre de son, ou appareil multimédia (par ex. TV Samsung SmartThings).
+TV, barre de son, ampli AV, ou autre appareil multimédia (par ex. TV Samsung SmartThings).
 
-- **Contrôles :** Allumage/extinction, volume, mute, sélecteur de source d'entrée
-- **Données attendues :** état d'alimentation, niveau de volume, mute, source d'entrée courante, mode image
-- **Ordres :** allumer/éteindre, régler le volume, basculer mute, changer de source d'entrée
+- **Contrôles :** allumage/extinction, source (entrées et applications), volume, muet, chaîne, flèches, chiffres, lecture
+- **Données attendues :** état d'alimentation, source en cours, niveau de volume, muet, chaîne, mode image
+- **Ordres :** allumer/éteindre, changer de source, régler le volume, couper le son, envoyer une touche
+
+La page de l'équipement et le panneau de sa [tuile sur l'Accueil](dashboard.md) portent la même télécommande. Elle ne montre que ce que l'appareil et son plugin proposent.
+
+- **Source** : une seule liste pour les entrées et les applications. Vous pouvez en choisir une TV éteinte, si son plugin sait l'allumer.
+- **Volume** : − et + changent le niveau tout de suite, et un seul ordre part après le dernier toucher. Le niveau est dans l'unité de l'appareil, « 18 » sur une TV, « −30,5 dB » sur un ampli AV. Changer le niveau pendant que le son est coupé rétablit le son.
+- **Flèches / Chiffres** : le sélecteur choisit les touches affichées. La TV reçoit les chiffres dans l'ordre où vous les pressez.
+- Une touche est envoyée une seule fois. Si la TV ne l'a pas reçue, Sowel dit pourquoi et ne la renvoie jamais plus tard, pas plus qu'un volume : un chiffre en retard changerait de chaîne. Les touches ne laissent aucune ligne dans le fil d'activité.
+
+Une TV configurée avant cette télécommande garde les commandes qu'elle avait. Ajoutez les données et les ordres manquants depuis sa page pour obtenir les autres.
 
 **Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, ouvrez la page de la prise dans **Administration > Appareils** et activez **Mesures seules** : Sowel retire la commande après confirmation, garde les mesures et ne propose plus la commande. Voir [Measures only](devices.md#measures-only) (en anglais).
 
