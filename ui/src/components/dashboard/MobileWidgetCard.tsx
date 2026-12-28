@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 import { heaterModeKey } from "../equipments/heaterMode";
+import { poolWaterTemperature } from "../equipments/pool-water";
 import { isHeaterRunning, resolveHeaterState } from "../../lib/heater-contract";
 import { useEquipmentState } from "../equipments/useEquipmentState";
 import {
@@ -431,15 +432,11 @@ function useMobileState(
 
   if (isThermostat || isPoolHeatPump) {
     const temp = equipment.dataBindings.find((b) => b.alias === "temperature");
-    const computedTemp = isPoolHeatPump
-      ? equipment.computedData?.find((c) => c.alias === "effective_water_temperature")
-      : null;
-    const tempVal =
-      isPoolHeatPump && typeof computedTemp?.value === "number"
-        ? computedTemp.value
-        : typeof temp?.value === "number"
-          ? temp.value
-          : null;
+    const tempVal = isPoolHeatPump
+      ? poolWaterTemperature(equipment)
+      : typeof temp?.value === "number"
+        ? temp.value
+        : null;
     // Spec 196, slice 8a: the card shows the setpoint too, « 21,0° → 20,0° »,
     // or « 21,0° · arrêt » when the thermostat is off.
     const sp = resolveSetpoint(equipment);

@@ -29,6 +29,7 @@ import { isMeteringPlug } from "../../lib/metering";
 import { importWithReload } from "../../lib/lazy-page";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
+import { poolWaterTemperature } from "../equipments/pool-water";
 import {
   brightnessBindingOf,
   coverPositionBinding,
@@ -1774,14 +1775,10 @@ function PoolHeatPumpDetailContent({
   const [shownSetpoint, setShownSetpoint] = useState<number | null>(null);
 
   // No power order: the pump's "on" state is derived from `mode`. The water
-  // temperature shown is the computed `effective_water_temperature`, gated by
-  // filtration and mode so only a representative value appears.
+  // temperature is the last one measured in flowing water.
   const modeBinding = equipment.dataBindings.find((b) => b.alias === "mode");
-  const effectiveWaterTemp = equipment.computedData?.find(
-    (c) => c.alias === "effective_water_temperature",
-  );
   const isOn = typeof modeBinding?.value === "string" && modeBinding.value.toUpperCase() !== "OFF";
-  const waterTemp = typeof effectiveWaterTemp?.value === "number" ? effectiveWaterTemp.value : null;
+  const waterTemp = poolWaterTemperature(equipment);
   const displaySetpoint = shownSetpoint ?? setpoint.value;
   const setpointOrder = setpoint.order;
   const thermometerLevel = setpointLevel(displaySetpoint, setpoint.min, setpoint.max);

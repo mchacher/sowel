@@ -33,6 +33,7 @@ Add a new integration plugin `polytropic_master` that talks Modbus RTU (over TCP
   - If `filtration_state` is bound and ON → expose the live `water_temperature`.
   - If `filtration_state` is bound and OFF → expose the **last value seen while it was ON**, until 24h have elapsed since that last "active" sample. After 24h → `null`.
   - If `filtration_state` is **not bound** (fallback) → expose live `water_temperature` if `mode != OFF`, otherwise expose the last value while `mode != OFF`, also subject to the 24h cap.
+  - **Amended by #1642**: the form binds the filtration relay as `state`, so the rule never saw it. The filtration pump is now the reading named `filtration_state`, else the only on/off reading of another device than the heat pump. With several relays, none is chosen and the mode decides, as in the fallback above. Every screen shows this value, and none falls back on the probe's raw reading.
 - UI:
   - Equipment creation in the existing equipment form, type "pool_heat_pump".
   - Detail page: same layout as thermostat.

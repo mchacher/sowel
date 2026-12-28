@@ -1484,6 +1484,14 @@ export const SURFACES: Record<string, SurfaceTable> = {
   },
   "pool pump on a Zigbee relay": { like: "pump of the pool" },
   "pool heat pump": {
+    tile: [
+      "26.0° | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+      "24.0° | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+    ],
+    sheet: [
+      "26.0 °C | Target | 28.0 °C | Open the page | › >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+      "24.0 °C | Target | 28.0 °C | Open the page | › >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+    ],
     phone: ["26.0° → 28.0° | , open details", "24.0° – off | , open details"],
     row: [
       "26.0° | SMART | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
@@ -1932,14 +1940,23 @@ export const SURFACES: Record<string, SurfaceTable> = {
     page: 'Pool pump | Controls | Off >> Off: power1="ON"',
   },
   "pool heat pump, created by the API": {
+    tile: [
+      "26.0° | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+      "26.0° | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+    ],
+    sheet: [
+      "26.0 °C | Target | 28.0 °C | Open the page | › >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+      "26.0 °C | Target | 28.0 °C | Open the page | › >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+    ],
+    phone: ["26.0° → 28.0° | , open details", "26.0° – off | , open details"],
     row: [
       "26.0° | SMART | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
-      "24.0° | OFF | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+      "26.0° | OFF | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
     ],
     card: "Pool heat pump",
     page: [
       "Pool heat pump | Controls | 26.0 °C | SMART | Target | 28.0 °C >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
-      "Pool heat pump | Controls | 24.0 °C | OFF | Target | 28.0 °C >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
+      "Pool heat pump | Controls | 26.0 °C | OFF | Target | 28.0 °C >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
     ],
   },
   "light bound before the order categories": {

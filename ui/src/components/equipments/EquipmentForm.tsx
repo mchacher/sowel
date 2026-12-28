@@ -130,8 +130,8 @@ export function EquipmentForm({
   // For pool_heat_pump, both bindings are required:
   //  - a device exposing pool_water_temperature (the PAC itself)
   //  - a device exposing on_off_state — the relay driving the filtration pump,
-  //    bound read-only as `filtration_state` so the computed water temp is
-  //    only trusted while water is actually flowing through the PAC sensor.
+  //    bound read-only so that the water temperature is only trusted while
+  //    water is actually flowing through the PAC sensor.
   const poolHeatPumpValidation = useMemo(() => {
     if (type !== "pool_heat_pump") return { ok: true, hasPac: true, hasRelay: true };
     const selected = allDevices.filter((d) => selectedDeviceIds.includes(d.id));

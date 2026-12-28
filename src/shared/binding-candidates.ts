@@ -588,7 +588,7 @@ export function computeBindingCandidates(
     case "pool_heat_pump": {
       // Hybrid: PAC device (exposing pool_water_temperature) → single "all" candidate.
       // ON/OFF relay device (e.g. Sonoff 4CH driving filtration) → one candidate per channel
-      //   so the user can pick which relay drives the filtration_state alias.
+      //   so the user can pick the relay of the filtration pump.
       const isPac = deviceData.some((d) => d.category === "pool_water_temperature");
       if (isPac) {
         if (deviceData.length === 0 && deviceOrders.length === 0) return [];
@@ -601,8 +601,8 @@ export function computeBindingCandidates(
           },
         ];
       }
-      // Read-only binding: pool_heat_pump just listens to the relay state for
-      // its `filtration_state` alias. Don't claim the order — it stays
+      // Read-only binding: pool_heat_pump just listens to the relay, to know when
+      // the water flows (`poolWaterSources`). Don't claim the order — it stays
       // available to whichever pool_pump equipment drives the same relay.
       const candidates: BindingCandidate[] = [];
       for (const o of deviceOrders) {

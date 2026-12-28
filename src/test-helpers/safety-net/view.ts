@@ -10,6 +10,7 @@
 import { METERING_CATEGORIES } from "../../shared/constants.js";
 import { currentCategory, currentOrderCategory } from "../../shared/legacy-on-off.js";
 import type {
+  ComputedDataEntry,
   DataBindingWithValue,
   DataCategory,
   DeviceData,
@@ -242,6 +243,27 @@ export function equipmentView(
             stale: false,
           },
         ];
+  // The devices speak in turn, the heat pump before the relay: with its one relay
+  // the pump still runs when the water is read. Among several relays the mode
+  // decides, already OFF: the water of the « on » state stays.
+  const relays = bindings.data.filter((text) => parseLine(text).declared === "on_off_state");
+  const water = bindings.data.map(parseLine).find((l) => l.declared === "pool_water_temperature");
+  const computed: ComputedDataEntry[] =
+    equipment.type === "pool_heat_pump" && water
+      ? [
+          {
+            alias: "effective_water_temperature",
+            value: storedValue(
+              water.device,
+              water.key,
+              relays.length === 1 ? state : "on",
+            ) as number,
+            unit: "°C",
+            category: "pool_water_temperature",
+            lastUpdated: now,
+          },
+        ]
+      : [];
   return {
     id,
     name: equipment.name,
@@ -263,6 +285,7 @@ export function equipmentView(
     ...(detects && {
       cameraDetection: { dataId: "", kinds: ["person", "animal", "vehicle"], last: null },
     }),
+    ...(computed.length > 0 && { computedData: computed }),
     dataBindings: [
       ...virtual,
       ...ownOnOffFirst(

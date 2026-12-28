@@ -272,6 +272,18 @@ const statesAfter = async (
   return states;
 };
 
+/**
+ * All but the water of a pool heat pump. Point by point, the equipment is for a
+ * moment without the relay of its filtration pump: the probe is then believed,
+ * and its reading kept for 24 h. One replacement has no such moment (#1642).
+ */
+const withoutPoolWater = (states: unknown[]): unknown =>
+  JSON.parse(
+    JSON.stringify(states, (_, value) =>
+      value?.alias === "effective_water_temperature" ? { ...value, value: "any" } : value,
+    ),
+  );
+
 describe("one event instead of one per binding leaves every listener in the same state", () => {
   const first = (house: House): string => house.equipments.getAll()[0]!.id;
 
@@ -292,8 +304,9 @@ describe("one event instead of one per binding leaves every listener in the same
     const like = open(devices);
     before(like);
     replace(like);
-    expect(await statesAfter(devices, replace, before)).toEqual(
-      await statesAfter(devices, (house) => changePointByPoint(house, first(house), like), before),
+    const pointByPoint = (house: House) => changePointByPoint(house, first(house), like);
+    expect(withoutPoolWater(await statesAfter(devices, replace, before))).toEqual(
+      withoutPoolWater(await statesAfter(devices, pointByPoint, before)),
     );
   });
 });

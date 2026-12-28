@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { EquipmentWithDetails } from "../../types";
 import { findDataByCategory } from "./bindingUtils";
 import { formatTemperature } from "../../lib/format";
+import { poolWaterTemperature } from "./pool-water";
 import { SetpointStepper } from "./SetpointStepper";
 import { resolveSetpoint } from "./setpoint";
 import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
@@ -17,29 +18,6 @@ interface Props {
   withReadings?: boolean;
 }
 
-// Category-first resolvers (spec 110). The pool heat pump exposes its water
-// temperature under a domain-specific category; older bindings fall back to
-// the conventional alias.
-function poolHeatPumpReadingsOf(equipment: EquipmentWithDetails) {
-  const tempBinding = findDataByCategory(
-    equipment.dataBindings,
-    ["pool_water_temperature", "temperature_water"],
-    ["temperature"],
-  );
-  const computedWater = equipment.computedData?.find(
-    (c) => c.alias === "effective_water_temperature",
-  );
-  const modeBinding = findDataByCategory(equipment.dataBindings, ["appliance_state"], ["mode"]);
-  const water =
-    typeof computedWater?.value === "number"
-      ? computedWater.value
-      : typeof tempBinding?.value === "number"
-        ? tempBinding.value
-        : null;
-  const mode = typeof modeBinding?.value === "string" ? modeBinding.value : null;
-  return { water, mode };
-}
-
 /** The water temperature, as the compact rows show it. */
 export function PoolHeatPumpWaterTemp({
   equipment,
@@ -48,7 +26,7 @@ export function PoolHeatPumpWaterTemp({
   equipment: EquipmentWithDetails;
   compact?: boolean;
 }) {
-  const { water } = poolHeatPumpReadingsOf(equipment);
+  const water = poolWaterTemperature(equipment);
   return (
     <div className="flex items-baseline gap-0.5">
       <span className="text-small font-semibold text-text tabular-nums leading-none">
@@ -60,8 +38,8 @@ export function PoolHeatPumpWaterTemp({
 
 /** The pump's reported mode, or nothing when it reports none. */
 export function PoolHeatPumpModeBadge({ equipment }: { equipment: EquipmentWithDetails }) {
-  const { mode } = poolHeatPumpReadingsOf(equipment);
-  if (!mode) return null;
+  const mode = findDataByCategory(equipment.dataBindings, ["appliance_state"], ["mode"])?.value;
+  if (typeof mode !== "string" || !mode) return null;
   return (
     <span
       className={`text-micro font-medium px-1.5 py-0.5 rounded-full ${
