@@ -1,5 +1,5 @@
 import type { DataBindingWithValue } from "../types";
-import { THERMOSTAT_STATE_ALIAS } from "./binding-candidates";
+import { stateReading } from "./own-on-off";
 
 /**
  * The data binding that reports a thermostat's boolean on/off state.
@@ -17,7 +17,7 @@ import { THERMOSTAT_STATE_ALIAS } from "./binding-candidates";
 export function thermostatPowerStateBinding(
   bindings: DataBindingWithValue[],
 ): DataBindingWithValue | undefined {
-  const state = bindings.find((b) => b.alias === THERMOSTAT_STATE_ALIAS);
+  const state = stateReading(bindings);
   if (state) return state;
   const power = bindings.find((b) => b.alias === "power");
   if (power && (power.type === "boolean" || typeof power.value === "boolean")) return power;

@@ -6,6 +6,7 @@ import {
 } from "../shared/heater-contract.js";
 import { lightIsOn } from "../shared/light-modules.js";
 import { mediaPlayerOnBinding } from "../shared/media-player-contract.js";
+import { stateReading } from "../shared/own-on-off.js";
 import { setpointRange } from "../shared/setpoint.js";
 import { OPERATION_MODE_VALUES } from "../shared/thermostat-contract.js";
 import type {
@@ -169,12 +170,12 @@ const lightOnOff: Resolver = (eq) => {
 
 const evChargerOnOff: Resolver = ({ orderBindings, dataBindings }) =>
   onOff(one(contractOrder(orderBindings, "state", "toggle_power")), relayValues, () =>
-    isOn(dataBindings.find((d) => d.alias === "state")?.value),
+    isOn(stateReading(dataBindings)?.value),
   );
 
 const thermostatOnOff: Resolver = ({ orderBindings, dataBindings }) =>
   onOff(one(contractOrder(orderBindings, "power", "toggle_power")), applianceValues, () => {
-    const state = dataBindings.find((d) => d.alias === "state");
+    const state = stateReading(dataBindings);
     // Without a `state`, a legacy boolean `power`; never a wattage (spec 176).
     return state
       ? isOn(state.value)

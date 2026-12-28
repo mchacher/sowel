@@ -138,6 +138,23 @@ describe("on / off", () => {
     expect(decide(light, "toggle")).toEqual(sends(["state", "ON"], ["l2", true]));
   });
 
+  it("a charger and a thermostat do not read the plug in measures only named `state` (spec 266)", () => {
+    const plug = datum("state", "on_off_state", true, { ofMeter: true });
+    const own = datum("state_2", "on_off_state", false);
+    const charger = equipment(
+      "ev_charger",
+      [order("state", "boolean", "toggle_power")],
+      [own, plug],
+    );
+    expect(decide(charger, "toggle")).toEqual(decide(charger, "turn_on"));
+    const thermostat = equipment(
+      "thermostat",
+      [order("power", "boolean", "toggle_power")],
+      [own, plug],
+    );
+    expect(decide(thermostat, "toggle")).toEqual(decide(thermostat, "turn_on"));
+  });
+
   it("the solar channel is the arbiter's: never the main on/off (spec 152)", () => {
     const solar = order("solar", "boolean", "solar_toggle");
     expect(names(equipment("water_heater", [solar]))).toEqual([]);
