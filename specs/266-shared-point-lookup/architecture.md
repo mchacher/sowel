@@ -21,16 +21,18 @@ export function findOrderByCategory(bindings, categories, aliases?, patterns?): 
 export function findDataByCategory(bindings, categories, aliases?, patterns?): T | undefined;
 ```
 
-`src/shared/light-modules.ts`, imports `brightness.ts` only. Each function answers nothing for a light with fewer than two modules, and the caller keeps its own rule:
+`src/shared/light-modules.ts`, imports `brightness.ts` only. Below two modules, each answers with today's single send or with nothing, and the caller keeps its own rule:
 
 ```ts
-/** The sends to the modules other than the one the caller drives itself. */
-export function otherSwitches(light, firstAlias, on): { alias; value }[];
-export function otherDimmers(light, firstAlias, raw): { alias; value }[];
+/** `first` is the send of today. With two modules or more: every module, each in its own words. */
+export function switchSends(light, first: Send, on: boolean): Send[];
+export function dimmerSends(light, first: Send): Send[];
 
 /** On when one module is. Undefined below two modules, or when no module has a reading. */
 export function lightIsOn(light): boolean | undefined;
 ```
+
+`src/shared/own-on-off.ts` gains `markLightPlugs(type, orders, measures)`: the relay of a plug beside the plain modules of a light gets `plugRelay: true`. `EquipmentManager.ordersOf` calls it, the one place where orders are read. The interface gets the mark with the order (`OrderBindingWithDetails.plugRelay`, optional): it cannot tell by itself, since the plug's power is not bound to the light. `light-modules` leaves the marked orders out. If the first send is such a plug and two real modules remain, the modules are driven and the plug is not.
 
 - `src/equipments/binding-resolver.ts` and the twin in `ui/.../bindingUtils.ts` become re-exports. Their callers do not change.
 - Live power stays `livePowerBindingOf` (`reading-freshness.ts`). The interface starts to use it, on the readings of category `power` only: an alias `power` that is a yes/no never enters.
@@ -64,14 +66,14 @@ The readings Sowel computes (gate state, cover state, a recipe's output) are put
 
 ```
 press ─▶ target = !lightOn(light)
-      ├─▶ first module: the alias and value of today
-      └─▶ otherSwitches(light, first, target) ─▶ one executeOrder per alias ─▶ tracker, per alias
+      ├─▶ switchSends(light, today's send, target)
+            └─▶ one executeOrder per alias ─▶ tracker, per alias
 ```
 
 - **Which reading belongs to a module**: same device and same key as its order. When that device has no reading under this key, its reading of category `on_off_state`. A reading no module claims is not counted.
 - **Offline**: `statusReason.offlineDevices`, matched on `deviceName`. The recipe helper reads the full equipment for it.
 - **One module per alias**: a database from before 1.0 returns one row per device order under the same alias, and `runOrder` already sends to all of them.
-- **`allLightsBrightness`** keeps its first order and value, then adds `otherDimmers`. `allLightsOn` and `allLightsOff` do not change.
+- **`allLightsBrightness`** takes `dimmerSends` of its first order and value. `allLightsOn` and `allLightsOff` do not change.
 - **The intents** keep their orders. Only the reading of `toggle` becomes `lightIsOn`, then today's rule.
 - **Zone tiles** (`ZoneWidget`, `ZoneLightsDetail`, `MobileZoneCard`) take `lightIsOn`, then today's rule: category only.
 
