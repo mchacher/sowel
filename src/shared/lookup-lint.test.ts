@@ -12,6 +12,9 @@ const LINES = [
   `export const b = (l: B[]) => l.filter((b) => b.alias === "x" || "toggle_power" === b.category);`,
   `export const c = (l?: B[]) => l?.some((b) => { return b.category === "set_brightness"; });`,
   `export const d = (l: B[]) => l.find((b) => b.category === "temperature");`,
+  `export const f = (l: B[]) => l.find(({ category }) => category === "on_off_state");`,
+  `export const g = (l: (B | null)[]) => l.every((b) => b?.category === "toggle_power");`,
+  `export const h = (l: B[]) => l.some(({ category: c }) => c === "temperature");`,
   `export const e = (b: B) => b.category === "on_off_state";`,
 ].join("\n");
 
@@ -22,7 +25,7 @@ async function flagged(filePath: string) {
 
 describe("lint: local lookups, the core", () => {
   it("flags the lookups, not a test of one point nor another category", async () => {
-    expect(await flagged("src/energy/fixture.ts")).toEqual([2, 3, 4]);
+    expect(await flagged("src/energy/fixture.ts")).toEqual([2, 3, 4, 6, 7]);
   }, 30_000);
 
   it("src/shared, where the rule lives, may", async () => {

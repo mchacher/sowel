@@ -9,12 +9,19 @@
  */
 const POINT = "/^(on_off_state|toggle_power|light_brightness|set_brightness)$/";
 
-const side = (category, value) =>
-  "CallExpression[callee.property.name=/^(find|filter|some|findIndex|findLast)$/] > .arguments " +
-  `BinaryExpression[${category}.property.name='category'][${value}.value=${POINT}]`;
+const LOOKUP =
+  "CallExpression[callee.property.name=/^(find|filter|some|every|findIndex|findLast)$/] > .arguments";
+
+/** `b.category`, `b?.category`, or the `category` a callback takes apart. */
+const CATEGORY = ["property.name", "expression.property.name", "name"];
+
+const selectors = CATEGORY.flatMap((path) => [
+  `${LOOKUP} BinaryExpression[left.${path}='category'][right.value=${POINT}]`,
+  `${LOOKUP} BinaryExpression[right.${path}='category'][left.value=${POINT}]`,
+]);
 
 export const noLocalCategoryLookup = {
-  selector: `:matches(${side("left", "right")}, ${side("right", "left")})`,
+  selector: `:matches(${selectors.join(", ")})`,
   message:
     "Which point answers is decided in src/shared: use findOrderByCategory / findDataByCategory (binding-lookup), or lightIsOn / switchSends / dimmerSends (light-modules). Spec 266.",
 };
