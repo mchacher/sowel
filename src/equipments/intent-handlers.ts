@@ -4,6 +4,7 @@ import {
   heaterModeOrder,
   resolveHeaterState,
 } from "../shared/heater-contract.js";
+import { lightIsOn } from "../shared/light-modules.js";
 import { mediaPlayerOnBinding } from "../shared/media-player-contract.js";
 import { setpointRange } from "../shared/setpoint.js";
 import { OPERATION_MODE_VALUES } from "../shared/thermostat-contract.js";
@@ -35,7 +36,7 @@ export type IntentSubject = Pick<
   EquipmentWithDetails,
   "type" | "enabled" | "orderBindings" | "dataBindings"
 > &
-  Partial<Pick<EquipmentWithDetails, "annexId" | "requireConfirmation">>;
+  Partial<Pick<EquipmentWithDetails, "annexId" | "requireConfirmation" | "statusReason">>;
 
 /** Whether a device's readings can be trusted: it is online and so is its integration. */
 export type IsReachable = (deviceId: string) => boolean;
@@ -148,12 +149,18 @@ const relayOnOff: Resolver = ({ orderBindings, dataBindings }) => {
   });
 };
 
-/** A light with several channels is one light, on when any channel is on (#1140). */
+/**
+ * A light with several channels is one light, on when any channel is on (#1140).
+ * A module that is offline, frozen on, does not count (spec 266).
+ */
 const lightOnOff: Resolver = (eq) => {
   const channels = eq.orderBindings.filter((o) => o.category === "toggle_power");
   if (channels.length < 2) return relayOnOff(eq);
-  return onOff(channels, relayValues, () =>
-    eq.dataBindings.some((d) => d.category === "on_off_state" && isOn(d.value)),
+  return onOff(
+    channels,
+    relayValues,
+    () =>
+      lightIsOn(eq) ?? eq.dataBindings.some((d) => d.category === "on_off_state" && isOn(d.value)),
   );
 };
 

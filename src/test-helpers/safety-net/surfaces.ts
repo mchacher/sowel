@@ -295,6 +295,7 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
   },
   "dimmable light on two modules": {
+    phone: "50% | , open details",
     page: [
       'Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state_2="OFF" and state="OFF"; slider: brightness=64 and brightness_2=25',
       'Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state="ON" and state_2="ON"; slider: brightness=64 and brightness_2=25',

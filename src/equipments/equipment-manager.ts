@@ -51,6 +51,7 @@ import {
   plugRelayAlias,
   withoutPlugRelay,
 } from "../shared/own-on-off.js";
+import { dimmerSends } from "../shared/light-modules.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -2669,7 +2670,12 @@ export class EquipmentManager {
           const matching = orderBindings
             .filter((ob) => ob.category === mapping.orderCategory)
             .map((ob) => ({ alias: ob.alias, value: resolvedValue }));
-          targets = mapping.everyChannel ? matching : matching.slice(0, 1);
+          // Spec 266 — each dimmer of a light takes the level on its own scale.
+          targets = mapping.everyChannel
+            ? matching
+            : matching
+                .slice(0, 1)
+                .flatMap((first) => dimmerSends({ ...details, orderBindings }, first));
         }
 
         if (targets.length === 0) {
