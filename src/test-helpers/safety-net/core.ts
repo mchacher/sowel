@@ -712,6 +712,28 @@ export const CORE: Record<string, CoreTable> = {
     arbiter: "unmanaged 0 W, then idle 123 W",
     energy: "in the breakdown at 60 W, 1 Wh derived in a minute",
   },
+  "thermostat without a switch, beside a plug": {
+    orders: [
+      'child_lock=true -> z2mPlug.child_lock="LOCK"',
+      'mode="auto" -> suplaThermostat.mode="auto"',
+      'mode="heat" -> suplaThermostat.mode="heat"',
+      'mode="off" -> suplaThermostat.mode="off"',
+      'power_on_behavior="off" -> z2mPlug.power_on_behavior="off"',
+      'power_on_behavior="on" -> z2mPlug.power_on_behavior="on"',
+      'power_on_behavior="previous" -> z2mPlug.power_on_behavior="previous"',
+      'power_on_behavior="toggle" -> z2mPlug.power_on_behavior="toggle"',
+      "setpoint=16.5 -> suplaThermostat.temperature_setpoint=16.5",
+      "setpoint=17 -> suplaThermostat.temperature_setpoint=17",
+      "setpoint=20.5 -> suplaThermostat.temperature_setpoint=20.5",
+      "setpoint=21 -> suplaThermostat.temperature_setpoint=21",
+      'state=true -> z2mPlug.state="ON"',
+    ],
+    zoneOrders: ["allThermostatsSetpoint=19 -> suplaThermostat.temperature_setpoint=19"],
+    intents: ["set_setpoint=11 -> suplaThermostat.temperature_setpoint=11"],
+    zoneTotals: ["temperature 19.5, powerTotal 60", "temperature 19.5"],
+    arbiter: "unmanaged 0 W, then unmanaged 0 W",
+    energy: "in the breakdown at 60 W, 1 Wh derived in a minute",
+  },
   "radiator valve": {
     orders: [
       "occupied_heating_setpoint=19 -> z2mRadiatorValve.occupied_heating_setpoint=19",
@@ -1066,6 +1088,10 @@ export const CORE: Record<string, CoreTable> = {
     arbiter: "not a load, then not a load",
     energy: "not in the breakdown, no energy derived",
   },
+  "light bound before the order categories": {
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
   "relay whose clamp was bound by hand": {
     orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
     intents: [
@@ -1128,7 +1154,7 @@ export const CORE: Record<string, CoreTable> = {
     arbiter: "unmanaged 123 W, then idle 123 W",
     energy: "not in the breakdown, no energy derived",
   },
-  "submeter on two clamps": {
+  "submeter on a clamp and a plug": {
     zoneTotals: ["powerTotal 2100", ""],
     arbiter: "unmanaged 0 W, then unmanaged 0 W",
     energy: "in the breakdown at 2100 W, 35 Wh derived in a minute",

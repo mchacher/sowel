@@ -8,7 +8,6 @@
 // ============================================================
 
 import { currentCategory, currentOrderCategory } from "../../shared/legacy-on-off.js";
-import { withoutPlugRelay } from "../../shared/own-on-off.js";
 import type {
   DataBindingWithValue,
   DataCategory,
@@ -28,7 +27,9 @@ export type State = "on" | "off";
 /**
  * An equipment's bindings, one line each: `alias <- device.key (category)`.
  * The second device of a kind is `device#2`. When Sowel stores another
- * category than the device's: `(shutter_move, stored as pool_cover_move)`.
+ * category than the device's: `(shutter_move, stored as pool_cover_move)`. When
+ * it hides the switch of a plug that only meters (spec 264):
+ * `(toggle_power, hidden)`.
  */
 export interface Bindings {
   data: readonly string[];
@@ -43,23 +44,26 @@ export interface BindingLine {
   declared: string | undefined;
   /** What Sowel stores on the binding. */
   stored: string | undefined;
+  /** Whether the equipment is returned without that category. */
+  hidden?: boolean;
 }
 
-const LINE = /^(\S+) <- ([^.]+)\.(\S+) \(([a-z0-9_ ]+?)(?:, stored as ([a-z0-9_]+))?\)$/;
+const LINE = /^(\S+) <- ([^.]+)\.(\S+) \(([a-z0-9_ ]+?)(?:, stored as ([a-z0-9_]+))?(, hidden)?\)$/;
 const NO_CATEGORY = "no category";
 
 export function parseLine(line: string): BindingLine {
   const match = LINE.exec(line);
   if (!match) throw new Error(`Not a binding line: ${line}`);
-  const [, alias, device, key, category, stored] = match;
+  const [, alias, device, key, category, stored, hidden] = match;
   const declared = category === NO_CATEGORY ? undefined : category;
-  return { alias, device, key, declared, stored: stored ?? declared };
+  return { alias, device, key, declared, stored: stored ?? declared, hidden: hidden !== undefined };
 }
 
 export function formatLine(line: Omit<BindingLine, "stored"> & { stored?: string }): string {
-  const { alias, device, key, declared, stored } = line;
+  const { alias, device, key, declared, stored, hidden } = line;
+  const isHidden = hidden && declared !== undefined;
   const suffix = stored !== undefined && stored !== declared ? `, stored as ${stored}` : "";
-  return `${alias} <- ${device}.${key} (${declared ?? NO_CATEGORY}${suffix})`;
+  return `${alias} <- ${device}.${key} (${declared ?? NO_CATEGORY}${suffix}${isHidden ? ", hidden" : ""})`;
 }
 
 /** The devices a set of binding lines names. */
@@ -192,7 +196,7 @@ export function equipmentView(
       deviceName: line.device,
       key: line.key,
       type: point.type,
-      category: line.stored as OrderCategory | undefined,
+      category: line.hidden ? undefined : (line.stored as OrderCategory | undefined),
       min: point.min,
       max: point.max,
       ...(point.step !== undefined ? { step: point.step } : {}),
@@ -243,6 +247,6 @@ export function equipmentView(
       cameraDetection: { dataId: "", kinds: ["person", "animal", "vehicle"], last: null },
     }),
     dataBindings: [...virtual, ...data.sort(byAlias)],
-    orderBindings: withoutPlugRelay(equipment.type, orders.sort(byAlias), () => data),
+    orderBindings: orders.sort(byAlias),
   };
 }

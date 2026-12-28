@@ -180,6 +180,7 @@ export class House {
             key: b.key,
             declared: declared(b.deviceId, "orders", b.key),
             stored: b.category,
+            hidden: b.category === undefined,
           }),
         )
         .sort(),

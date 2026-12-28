@@ -403,6 +403,13 @@ export const DEVICES = {
     off: { R1: "OFF" },
   },
   /** The same node before its bridge gave categories: nothing says it switches a light. */
+  relayBeforeCategories: {
+    from: "no package published today: the shape of the first ones, which `findMainOnOffOrder` still serves",
+    data: [bool("on", "generic")],
+    orders: [order("on", "boolean")],
+    on: { on: true },
+    off: { on: false },
+  },
   loraRelayBeforeCategories: {
     from: `${LORA}, node without a category`,
     data: [word("R1", "generic")],

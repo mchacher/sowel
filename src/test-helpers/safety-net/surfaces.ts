@@ -665,6 +665,30 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Thermostat | Controls | 18.0 | °C | Outside | : | 5.0 °C | Target | Target | 21.0 °C | Mode | Auto | Dry | Cool | Heat | Fan | Other settings (6) | Energy | Electrical metering | Power | 0 | W >> Turn on: power=true; Lower the setpoint: setpoint=20.5; Raise the setpoint: setpoint=21; Auto: operationMode="auto"; Dry: operationMode="dry"; Cool: operationMode="cool"; Heat: operationMode="heat"; Fan: operationMode="fan"; Turn on: child_lock=true; Auto: ecoMode="auto"; Powerful: ecoMode="powerful"; Quiet: ecoMode="quiet"; Auto: fanSpeed="auto"; Low: fanSpeed="low"; Low-Mid: fanSpeed="lowMid"; Mid: fanSpeed="mid"; High-Mid: fanSpeed="highMid"; High: fanSpeed="high"; off: power_on_behavior="off"; on: power_on_behavior="on"; toggle: power_on_behavior="toggle"; previous: power_on_behavior="previous"; Turn on: state=true',
     ],
   },
+  "thermostat without a switch, beside a plug": {
+    tile: [
+      "19.5° | Target | 21.0° >> Lower the setpoint: setpoint=20.5; Raise the setpoint: setpoint=21",
+      "19.5° | Target | 17.0° >> Lower the setpoint: setpoint=16.5; Raise the setpoint: setpoint=17",
+    ],
+    phone: ["19.5° → 21.0° | , open details", "19.5° → 17.0° | , open details"],
+    sheet: [
+      '19.5 | °C | Target | Target | 21.0 °C | Other settings (6) | Open the page | › >> Lower the setpoint: setpoint=20.5; Raise the setpoint: setpoint=21; Turn on: child_lock=true; auto: mode="auto"; heat: mode="heat"; off: mode="off"; off: power_on_behavior="off"; on: power_on_behavior="on"; toggle: power_on_behavior="toggle"; previous: power_on_behavior="previous"; State: state=true',
+      '19.5 | °C | Target | Target | 17.0 °C | Other settings (6) | Open the page | › >> Lower the setpoint: setpoint=16.5; Raise the setpoint: setpoint=17; Turn on: child_lock=true; auto: mode="auto"; heat: mode="heat"; off: mode="off"; off: power_on_behavior="off"; on: power_on_behavior="on"; toggle: power_on_behavior="toggle"; previous: power_on_behavior="previous"; State: state=true',
+    ],
+    row: [
+      "19.5° | Target | 21.0° >> Lower the setpoint: setpoint=20.5; Raise the setpoint: setpoint=21",
+      "19.5° | Target | 17.0° >> Lower the setpoint: setpoint=16.5; Raise the setpoint: setpoint=17",
+    ],
+    card: [
+      "Thermostat | 19.5° | Target | 21.0° >> Lower the setpoint: setpoint=20.5; Raise the setpoint: setpoint=21",
+      "Thermostat | 19.5° | Target | 17.0° >> Lower the setpoint: setpoint=16.5; Raise the setpoint: setpoint=17",
+    ],
+    page: [
+      'Thermostat | Controls | 19.5 | °C | Target | Target | 21.0 °C | Other settings (6) | Energy | Electrical metering | Power | 60 | W >> Lower the setpoint: setpoint=20.5; Raise the setpoint: setpoint=21; Turn on: child_lock=true; auto: mode="auto"; heat: mode="heat"; off: mode="off"; off: power_on_behavior="off"; on: power_on_behavior="on"; toggle: power_on_behavior="toggle"; previous: power_on_behavior="previous"; State: state=true',
+      'Thermostat | Controls | 19.5 | °C | Target | Target | 17.0 °C | Other settings (6) | Energy | Electrical metering | Power | 0 | W >> Lower the setpoint: setpoint=16.5; Raise the setpoint: setpoint=17; Turn on: child_lock=true; auto: mode="auto"; heat: mode="heat"; off: mode="off"; off: power_on_behavior="off"; on: power_on_behavior="on"; toggle: power_on_behavior="toggle"; previous: power_on_behavior="previous"; State: state=true',
+    ],
+    zonePhone: "Room | 19.5° | , open details",
+  },
   "radiator valve": {
     tile: "–",
     phone: ", open details",
@@ -1125,7 +1149,7 @@ export const SURFACES: Record<string, SurfaceTable> = {
     ],
   },
   "water heater with a temperature probe": { like: "water heater" },
-  "submeter on two clamps": { like: "submeter without an energy counter" },
+  "submeter on a clamp and a plug": { like: "submeter without an energy counter" },
   "light on two modules, created by the API": { like: "light on two modules" },
   "dimmable ESPHome light, created by the API": {
     like: "dimmable ESPHome light",

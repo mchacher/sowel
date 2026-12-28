@@ -38,7 +38,7 @@ describe("what the form binds", () => {
   it.each(CASES)("$name", async (created) => {
     // The form asks for names. What Sowel then stores is the core test's business.
     const asked = (texts: readonly string[]) =>
-      texts.map((text) => formatLine({ ...parseLine(text), stored: undefined }));
+      texts.map((text) => formatLine({ ...parseLine(text), stored: undefined, hidden: false }));
     const { data, orders } = expectedUiPlan(created.name);
     expect(await boundByForm(created)).toEqual({ data: asked(data), orders: asked(orders) });
   });

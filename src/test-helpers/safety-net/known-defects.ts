@@ -199,11 +199,22 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   {
     issue: "#1623",
     today:
-      "A light bound without a category is lit on its tile, but a phone tap always switches it on, and the zone neither counts it nor drives it.",
+      "A light bound without a category: a phone tap always switches it on, the zone neither counts it nor drives it, and under another name than `state` it is always shown off.",
     expected: "Each surface finds the reading and the order, category or not.",
     surfaces: {
       "light on a relay without a category": {
         phone: ['On | , toggle >> tap: state="ON"', 'Off | , toggle >> tap: state="ON"'],
+        zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+        zonePhone: "Room | 0/1 | , open details",
+        zoneSheet:
+          "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+      },
+      "light bound before the order categories": {
+        card: "Light (On/Off) >> Turn on: on=true",
+        page: "Light (On/Off) | Controls | Off >> Off: on=true",
+        phone: "Off",
+        row: " >> Turn on: on=true",
+        tile: "Off >> Turn on: on=true",
         zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
         zonePhone: "Room | 0/1 | , open details",
         zoneSheet:
@@ -223,6 +234,18 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
     core: {
       "light on a relay without a category": { zoneOrders: [], zoneTotals: "" },
+      "light bound before the order categories": {
+        orders: ["on=true -> relayBeforeCategories.on=true"],
+        zoneOrders: [],
+        intents: [],
+        lightHelpers: [
+          "isAnyLightOn -> false when on, false when off",
+          "turnOnLights -> no order found",
+          "turnOffLights -> no order found",
+          "setLightsBrightness(64) -> nothing",
+        ],
+        zoneTotals: "",
+      },
       "light on a relay without a category, created by the API": {
         zoneOrders: [],
         intents: [],
@@ -567,6 +590,16 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     expected: "A zone offers and sends what its equipments accept.",
     surfaces: {
       "thermostat without a switch": {
+        zone: [
+          "Room | 19.5° | Target | 21.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
+          "Room | 19.5° | Target | 17.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
+        ],
+        zoneSheet: [
+          "Room | 19.5 °C | Target | 21.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21; Turn on: allThermostatsPowerOn",
+          "Room | 19.5 °C | Target | 17.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17; Turn on: allThermostatsPowerOn",
+        ],
+      },
+      "thermostat without a switch, beside a plug": {
         zone: [
           "Room | 19.5° | Target | 21.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
           "Room | 19.5° | Target | 17.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
@@ -975,8 +1008,31 @@ export const API_PLANS: Record<string, Bindings> = {
       "operationMode <- panasonicAc.operationMode (no category)",
       "power <- panasonicAc.power (toggle_power)",
       "power_on_behavior <- z2mPlug.power_on_behavior (no category)",
-      "state <- z2mPlug.state (toggle_power)",
+      "state <- z2mPlug.state (toggle_power, hidden)",
       "targetTemperature <- panasonicAc.targetTemperature (set_setpoint)",
+    ],
+  },
+  "thermostat without a switch, beside a plug": {
+    data: [
+      "action <- suplaThermostat.action (generic)",
+      "child_lock <- z2mPlug.child_lock (generic)",
+      "current <- z2mPlug.current (current)",
+      "energy <- z2mPlug.energy (energy)",
+      "energy_total <- z2mPlug.energy_total (generic)",
+      "humidity <- suplaThermostat.humidity (humidity)",
+      "mode <- suplaThermostat.mode (generic)",
+      "power <- z2mPlug.power (power)",
+      "power_on_behavior <- z2mPlug.power_on_behavior (generic)",
+      "temperature <- suplaThermostat.temperature (temperature)",
+      "temperature_setpoint <- suplaThermostat.temperature_setpoint (setpoint)",
+      "voltage <- z2mPlug.voltage (voltage)",
+    ],
+    orders: [
+      "child_lock <- z2mPlug.child_lock (no category)",
+      "mode <- suplaThermostat.mode (no category)",
+      "power_on_behavior <- z2mPlug.power_on_behavior (no category)",
+      "state <- z2mPlug.state (toggle_power, hidden)",
+      "temperature_setpoint <- suplaThermostat.temperature_setpoint (set_setpoint)",
     ],
   },
   "radiator valve": {

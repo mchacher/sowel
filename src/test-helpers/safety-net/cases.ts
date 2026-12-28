@@ -531,7 +531,31 @@ export const CASES: readonly NetCase[] = [
         "power <- panasonicAc.power (toggle_power)",
         "power_on_behavior <- z2mPlug.power_on_behavior (no category)",
         "setpoint <- panasonicAc.targetTemperature (set_setpoint)",
-        "state <- z2mPlug.state (toggle_power)",
+        "state <- z2mPlug.state (toggle_power, hidden)",
+      ],
+    },
+  },
+  {
+    name: "thermostat without a switch, beside a plug",
+    type: "thermostat",
+    devices: ["suplaThermostat", "z2mPlug"],
+    bindings: {
+      data: [
+        "action <- suplaThermostat.action (generic)",
+        "child_lock <- z2mPlug.child_lock (generic)",
+        "energy_total <- z2mPlug.energy_total (generic)",
+        "mode <- suplaThermostat.mode (generic)",
+        "power <- z2mPlug.power (power)",
+        "power_on_behavior <- z2mPlug.power_on_behavior (generic)",
+        "setpoint <- suplaThermostat.temperature_setpoint (setpoint)",
+        "temperature <- suplaThermostat.temperature (temperature)",
+      ],
+      orders: [
+        "child_lock <- z2mPlug.child_lock (no category)",
+        "mode <- suplaThermostat.mode (no category)",
+        "power_on_behavior <- z2mPlug.power_on_behavior (no category)",
+        "setpoint <- suplaThermostat.temperature_setpoint (set_setpoint)",
+        "state <- z2mPlug.state (toggle_power, hidden)",
       ],
     },
   },
@@ -833,7 +857,7 @@ export const CASES: readonly NetCase[] = [
         "input_source <- samsungTv.input_source (set_input)",
         "mute <- samsungTv.mute (toggle_mute)",
         "state <- samsungTv.power (toggle_power)",
-        "state_2 <- z2mPlug.state (toggle_power)",
+        "state_2 <- z2mPlug.state (toggle_power, hidden)",
       ],
     },
   },
@@ -1140,6 +1164,14 @@ export const CASES: readonly NetCase[] = [
 /** Shapes no form produces today, or that only the API does, as they stand in databases. */
 export const INSTALLED: readonly NetEquipment[] = [
   {
+    name: "light bound before the order categories",
+    type: "light_onoff",
+    bindings: {
+      data: ["on <- relayBeforeCategories.on (generic)"],
+      orders: ["on <- relayBeforeCategories.on (no category)"],
+    },
+  },
+  {
     name: "relay whose clamp was bound by hand",
     type: "switch",
     bindings: {
@@ -1199,10 +1231,10 @@ export const INSTALLED: readonly NetEquipment[] = [
     },
   },
   {
-    name: "submeter on two clamps",
+    name: "submeter on a clamp and a plug",
     type: "energy_meter",
     bindings: {
-      data: ["power <- legrandClamp.power (power)", "power_2 <- legrandClamp#2.power (power)"],
+      data: ["power <- legrandClamp.power (power)", "power_2 <- z2mPlug.power (power)"],
       orders: [],
     },
   },
@@ -1446,7 +1478,7 @@ export const INSTALLED: readonly NetEquipment[] = [
         "operationMode <- panasonicAc.operationMode (no category)",
         "power <- panasonicAc.power (toggle_power)",
         "power_on_behavior <- z2mPlug.power_on_behavior (no category)",
-        "state <- z2mPlug.state (toggle_power)",
+        "state <- z2mPlug.state (toggle_power, hidden)",
         "targetTemperature <- panasonicAc.targetTemperature (set_setpoint)",
       ],
     },
@@ -1573,6 +1605,7 @@ export const EQUIPMENTS: readonly NetEquipment[] = [...CASES, ...INSTALLED];
  * could take. An equipment that is not listed is offered nothing.
  */
 export const OFFERED_BINDINGS: Record<string, Bindings> = {
+  "submeter on a clamp and a plug": { data: ["energy <- z2mPlug.energy (energy)"], orders: [] },
   "air conditioner beside its metering plug, created by the API": {
     data: ["power_2 <- z2mPlug.power (power)"],
     orders: [],
