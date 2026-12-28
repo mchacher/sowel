@@ -1,0 +1,735 @@
+# appliance-cycle, recipe output
+suggested: washing_machine, appliance
+appliance, washing_machine: state (appliance_state)
+
+# apsystems, micro-inverter
+suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, display, ev_charger, home_battery
+appliance, washing_machine: power (power, H); energy (energy, H); power_2 <- ch1_power (power, H); energy_2 <- ch1_energy (energy, H); energy_total (generic); frequency (generic); ch1_energy_total (generic); serial (generic)
+display: energy_total (generic); frequency (generic); signal (rssi); ch1_energy_total (generic); serial (generic)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H); ch1_power (power, H); ch1_energy (energy, H)
+ev_charger: power (power, H); energy (energy, H); voltage <- ac_voltage (voltage, H); charger_temperature <- inverter_temp (temperature_device, H); voltage_2 <- ch1_voltage (voltage, H); current <- ch1_current (current, H); power_2 <- ch1_power (power, H); energy_2 <- ch1_energy (energy, H); energy_total (generic); frequency (generic); ch1_energy_total (generic); serial (generic)
+heater: energy_total (generic); frequency (generic); ch1_energy_total (generic); serial (generic)
+home_battery: battery_power <- power (power, H)
+solar_panel: inverter_temp (temperature_device, H); ch1_voltage (voltage, H); ch1_current (current, H); ch1_power (power, H); ch1_energy (energy, H); ch1_energy_total (generic)
+
+# displays, display
+suggested: display, heater
+display: firmware_version (firmware_version); uptime (uptime); hostname (generic); ip_address (generic); rssi (rssi); language (language); brightness (display_brightness); sleep_s (generic); > language (set_language); > brightness (set_display_brightness); > wake (display_wake)
+heater: hostname (generic); ip_address (generic); sleep_s (generic)
+
+# enphase-envoy, production
+suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, ev_charger, washing_machine: power (power, H); energy (energy, H); energy_total (generic); power_l1 (generic)
+energy_meter, energy_production_meter, main_energy_meter, solar_panel: power (power, H); energy (energy, H)
+heater: energy_total (generic); power_l1 (generic)
+home_battery: battery_power <- power (power, H)
+
+# enphase-envoy, grid
+suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, washing_machine: power (power, H); energy (energy, H); energy_import_total (generic); energy_export_total (generic); frequency (generic); power_l1 (generic)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H)
+ev_charger: power (power, H); energy (energy, H); voltage (voltage, H); energy_import_total (generic); energy_export_total (generic); frequency (generic); power_l1 (generic)
+heater: energy_import_total (generic); energy_export_total (generic); frequency (generic); power_l1 (generic)
+home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); energy (energy, H); voltage (voltage, H)
+
+# enphase-envoy, consumption
+suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, ev_charger, washing_machine: power (power, H); energy (energy, H); energy_total (generic)
+energy_meter, energy_production_meter, main_energy_meter, solar_panel: power (power, H); energy (energy, H)
+heater: energy_total (generic)
+home_battery: battery_power <- power (power, H)
+
+# enphase-envoy, inverter
+suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, washing_machine: power (power, H); energy (energy, H); energy_total (generic); energy_today (generic); max_power (generic); serial (generic); last_report (generic)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H)
+ev_charger: power (power, H); energy (energy, H); voltage <- dc_voltage (voltage, H); current <- dc_current (current, H); voltage_2 <- ac_voltage (voltage, H); charger_temperature <- temperature (temperature_device, H); energy_total (generic); energy_today (generic); max_power (generic); serial (generic); last_report (generic)
+heater: energy_total (generic); energy_today (generic); max_power (generic); serial (generic); last_report (generic)
+home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); energy (energy, H); dc_voltage (voltage, H); dc_current (current, H); temperature (temperature_device, H)
+
+# esphome, sensors
+suggested: sensor, energy_meter, weather, gate, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, display, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, main_energy_meter, washing_machine: power (power, H); energy (energy, H)
+display: signal_strength (rssi)
+ev_charger: charger_temperature <- temperature (temperature, H); voltage (voltage, H); current (current, H); power (power, H); energy (energy, H)
+gate: door (contact_door, H); window (contact_window, H)
+home_battery: battery_power <- power (power, H)
+sensor: temperature (temperature, H); humidity (humidity, H); battery (battery, H); pressure (pressure, H); illuminance (luminosity, H); carbon_dioxide (co2, H); motion (motion, H); door (contact_door, H); window (contact_window, H); moisture (water_leak); smoke (smoke)
+solar_panel: voltage (voltage, H); current (current, H); power (power, H); energy (energy, H)
+weather: temperature (temperature, H); humidity (humidity, H); battery (battery, H); pressure (pressure, H)
+
+# esphome, switch
+suggested: light_onoff, light_dimmable, light_color, switch, gate, heater, water_heater, pool_pump, vmc
+gate: > command <- relay (toggle_power)
+heater: relay (generic); > state <- relay (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- relay (generic); > state <- relay (toggle_power)
+vmc: low <- relay (generic); > low <- relay (toggle_power)
+
+# esphome, light
+suggested: light_dimmable, switch, light_onoff, heater, water_heater, light_color, gate, pool_pump, vmc
+gate: > command <- lamp (toggle_power)
+heater, light_onoff, pool_pump, switch, water_heater: state <- lamp (on_off_state, H); > state <- lamp (toggle_power)
+light_color, light_dimmable: state <- lamp (on_off_state, H); brightness <- lamp_brightness (light_brightness); > state <- lamp (toggle_power); > brightness <- lamp_brightness (set_brightness)
+vmc: low <- lamp (on_off_state, H); > low <- lamp (toggle_power)
+
+# esphome, button
+suggested: sensor
+
+# legrand_control, NLP
+suggested: switch, light_onoff, heater, water_heater, light_dimmable, light_color, gate, pool_pump, vmc
+gate: > command <- on (toggle_power)
+heater, light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- on (on_off_state, H); > state <- on (toggle_power)
+vmc: low <- on (on_off_state, H); > low <- on (toggle_power)
+
+# legrand_control, NLF
+suggested: light_dimmable, switch, light_onoff, heater, water_heater, light_color, gate, pool_pump, vmc
+gate: > command <- on (toggle_power)
+heater, light_onoff, pool_pump, switch, water_heater: state <- on (on_off_state, H); > state <- on (toggle_power)
+light_color, light_dimmable: state <- on (on_off_state, H); brightness (light_brightness); > state <- on (toggle_power); > brightness (set_brightness)
+vmc: low <- on (on_off_state, H); > low <- on (toggle_power)
+
+# legrand_control, NLV
+suggested: shutter, awning, door, window, pool_cover
+awning, door, pool_cover, shutter, window: position <- current_position (shutter_position, H); > position <- target_position (set_shutter_position); > state (shutter_move)
+
+# legrand_control, NBR
+suggested: shutter, awning, door, window, pool_cover
+awning, door, pool_cover, shutter, window: position <- current_position (shutter_position, H); > position <- target_position (set_shutter_position); > state (shutter_move)
+
+# legrand_control, NLG
+suggested: heater
+heater: wifi_strength (generic)
+
+# legrand_control, NLE
+suggested: energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, ev_charger, solar_panel, washing_machine: power (power, H)
+home_battery: battery_power <- power (power, H)
+
+# legrand_energy, meter
+suggested: energy_meter, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, ev_charger, washing_machine: power (power, H); energy (energy, H); energy_2 <- autoconso (energy, H); energy_3 <- injection (energy, H); power_2 <- demand_30min (power, H)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H); autoconso (energy, H); injection (energy, H); demand_30min (power)
+home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); energy (energy, H)
+
+# lora2mqtt, every key it maps
+suggested: light_dimmable, switch, light_onoff, heater, water_heater, button, weather, sensor, energy_meter, light_color, gate, main_energy_meter, energy_production_meter, appliance, washing_machine, pool_pump, vmc, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, main_energy_meter, washing_machine: power (power, H); energy (energy, H)
+button: battery (battery, H); action (action)
+ev_charger: charger_temperature <- temperature (temperature, H); charger_temperature_2 <- device_temperature (temperature_device, H); voltage (voltage, H); power (power, H); energy (energy, H); state (on_off_state, H); > state (toggle_power)
+gate: > command <- state (toggle_power)
+heater, light_onoff, pool_pump: state (on_off_state, H); > state (toggle_power)
+home_battery: battery_power <- power (power, H)
+light_color: state (on_off_state, H); brightness (light_brightness); > state (toggle_power); > brightness (set_brightness); > brightness_2 <- color_temp (set_brightness)
+light_dimmable: state (on_off_state, H); brightness (light_brightness); > state (toggle_power); > brightness (set_brightness)
+sensor: occupancy (motion, H); presence (motion, H); temperature (temperature, H); soil_temperature (temperature_soil, H); humidity (humidity, H); soil_moisture (humidity_soil, H); pressure (pressure, H); illuminance (luminosity, H); illuminance_lux (luminosity, H); battery (battery, H); co2 (co2, H)
+switch, water_heater: voltage (voltage, H); power (power, H); energy (energy, H); state (on_off_state, H); > state (toggle_power)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+weather: temperature (temperature, H); humidity (humidity, H); pressure (pressure, H); battery (battery, H); rain (rain, H); wind (wind, H)
+
+# lora2mqtt, gate
+suggested: sensor, gate, heater
+gate: RS1 (contact_door, H); > command <- R1 (gate_trigger)
+heater: rssi (generic); > command <- R1 (gate_trigger)
+sensor: RS1 (contact_door, H)
+
+# mcz_maestro, stove
+suggested: thermostat, sensor, light_onoff, light_dimmable, light_color, switch, weather, gate, heater, water_heater, pool_pump, vmc
+gate: > command <- power (toggle_power)
+heater: state <- power (on_off_state, H); stoveState (generic); profile (generic); ecoMode (generic); pelletSensor (generic); ignitionCount (generic); sparkPlug (generic); > state <- power (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- power (on_off_state, H); > state <- power (toggle_power)
+sensor, weather: insideTemperature (temperature, H)
+thermostat: state <- power (on_off_state, H); stoveState (generic); temperature <- insideTemperature (temperature, H); setpoint <- targetTemperature (setpoint, H); profile (generic); ecoMode (generic); pelletSensor (generic); ignitionCount (generic); sparkPlug (generic); > power (toggle_power); > setpoint <- targetTemperature (set_setpoint); > profile (none); > ecoMode (none); > resetAlarm (none)
+vmc: low <- power (on_off_state, H); > low <- power (toggle_power)
+
+# miele, washing machine
+suggested: washing_machine, appliance, energy_meter, heater, main_energy_meter, energy_production_meter
+appliance, washing_machine: state (appliance_state); phase <- job_phase (cycle_phase); progress (cycle_progress); remaining_time (cycle_remaining_time); energy (energy, H); door (appliance_door); cycle_energy (cycle_energy); cycle_water (cycle_water); program (generic); spin_speed (generic); detergent_level_1 (generic); detergent_level_2 (generic)
+energy_meter, energy_production_meter, main_energy_meter: energy (energy, H)
+heater: program (generic); spin_speed (generic); detergent_level_1 (generic); detergent_level_2 (generic)
+
+# netatmo_camera, NOC
+suggested: camera
+camera: snapshot_url (camera_snapshot_url); monitoring (camera_monitoring); stream_url (camera_stream_url); > monitoring (set_camera_monitoring)
+
+# netatmo_camera, NPC
+suggested: camera
+camera: snapshot_url (camera_snapshot_url); monitoring (camera_monitoring); > monitoring (set_camera_monitoring)
+
+# netatmo_camera, NOC2
+suggested: camera
+camera: snapshot_url (camera_snapshot_url); monitoring (camera_monitoring); > monitoring (set_camera_monitoring)
+
+# netatmo_weather, station
+suggested: sensor, weather
+sensor: temperature (temperature, H); humidity (humidity, H); co2 (co2, H); noise (noise, H); pressure (pressure, H)
+weather: temperature (temperature, H); humidity (humidity, H); noise (noise, H); pressure (pressure, H)
+
+# netatmo_weather, NAModule1
+suggested: weather
+weather: battery (battery, H); temperature (temperature_outdoor, H); humidity (humidity_outdoor, H)
+
+# netatmo_weather, NAModule2
+suggested: weather
+weather: battery (battery, H); wind_strength (wind, H); wind_angle (wind); gust_strength (wind); gust_angle (wind)
+
+# netatmo_weather, NAModule3
+suggested: weather
+weather: battery (battery, H); rain (rain, H); sum_rain_1 (rain); sum_rain_24 (rain); rain_today (rain)
+
+# netatmo_weather, NAModule4
+suggested: sensor, weather
+sensor: battery (battery, H); temperature (temperature, H); humidity (humidity, H); co2 (co2, H)
+weather: battery (battery, H); temperature (temperature, H); humidity (humidity, H)
+
+# nut, ups
+suggested: ups, heater
+heater: input_frequency (generic); real_power (generic); status_flags (generic); serial (generic); charging (generic); discharging (generic); replace_battery (generic); calibrating (generic); alarm (generic)
+ups: status (ups_status); battery <- battery_charge (battery, H); battery_runtime (battery_runtime); battery_voltage (voltage, H); input_voltage (voltage, H); output_voltage (voltage, H); input_frequency (generic); load (ups_load); real_power (generic); ups_temperature (temperature_device, H); battery_temperature (temperature_device, H); status_flags (generic); serial (generic); charging (generic); discharging (generic); replace_battery (generic); calibrating (generic); alarm (generic)
+
+# panasonic_cc, air conditioner
+suggested: thermostat, sensor, light_onoff, light_dimmable, light_color, switch, weather, gate, heater, water_heater, pool_pump, vmc
+gate: > command <- power (toggle_power)
+heater: state <- power (on_off_state, H); operationMode (generic, H); fanSpeed (generic); airSwingUD (generic); airSwingLR (generic); ecoMode (generic); nanoe (generic); > state <- power (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- power (on_off_state, H); > state <- power (toggle_power)
+sensor: insideTemperature (temperature, H)
+thermostat: state <- power (on_off_state, H); operationMode (generic, H); setpoint <- targetTemperature (setpoint, H); temperature <- insideTemperature (temperature, H); outsideTemperature (temperature_outdoor, H); fanSpeed (generic); airSwingUD (generic); airSwingLR (generic); ecoMode (generic); nanoe (generic); > power (toggle_power); > operationMode (none); > setpoint <- targetTemperature (set_setpoint); > fanSpeed (none); > airSwingUD (none); > airSwingLR (none); > ecoMode (none); > nanoe (none)
+vmc: low <- power (on_off_state, H); > low <- power (toggle_power)
+weather: insideTemperature (temperature, H); outsideTemperature (temperature_outdoor, H)
+
+# polytropic_master, heat pump
+suggested: washing_machine, appliance, pool_heat_pump, weather
+appliance, washing_machine: state <- mode (appliance_state)
+pool_heat_pump: temperature <- water_temperature (pool_water_temperature); outdoor_temperature (temperature_outdoor, H); mode (appliance_state); setpoint (pool_temperature_setpoint, H); > setpoint (set_pool_temperature_setpoint)
+weather: outdoor_temperature (temperature_outdoor, H)
+
+# renault, car
+suggested: electric_vehicle, heater
+electric_vehicle: battery_level (ev_battery_level); range (ev_range); plugged (ev_plugged); charging_state (ev_charging_state); reported_at (ev_reported_at); charge_power (ev_charge_power); at_home (ev_at_home); mileage (ev_mileage); charge_limit (ev_charge_limit); fuel_range (generic); fuel_quantity (generic); > wake (ev_wake); > refresh (ev_refresh); > charge_start (ev_charge_start); > charge_limit (set_ev_charge_limit)
+heater: fuel_range (generic); fuel_quantity (generic)
+
+# shelly_mqtt, channel
+suggested: energy_meter, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, washing_machine: power (power, H); energy <- energy_forward (energy, H); energy_2 <- energy_reverse (energy, H); energy_3 <- energy (energy, H)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy_forward (energy); energy_reverse (energy); energy (energy, H)
+ev_charger: power (power, H); voltage (voltage, H); current (current, H); energy <- energy_forward (energy, H); energy_2 <- energy_reverse (energy, H); energy_3 <- energy (energy, H)
+home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); voltage (voltage, H); current (current, H); energy (energy, H)
+
+# simulator, motion
+suggested: sensor
+sensor: occupancy (motion, H); battery (battery, H)
+
+# simulator, motion_lux
+suggested: sensor
+sensor: occupancy (motion, H); illuminance (luminosity, H); battery (battery, H)
+
+# simulator, contact
+suggested: sensor, gate
+gate: contact (contact_door, H)
+sensor: contact (contact_door, H); battery (battery, H)
+
+# simulator, th_probe
+suggested: sensor, weather
+sensor, weather: temperature (temperature, H); humidity (humidity, H); battery (battery, H)
+
+# simulator, air_quality
+suggested: sensor, weather
+sensor: temperature (temperature, H); humidity (humidity, H); pressure (pressure, H); co2 (co2, H); noise (noise, H)
+weather: temperature (temperature, H); humidity (humidity, H); pressure (pressure, H); noise (noise, H)
+
+# simulator, button
+suggested: button
+button: action (action); battery (battery, H)
+
+# simulator, relay
+suggested: switch, light_onoff, heater, water_heater, light_dimmable, light_color, gate, pool_pump, vmc
+gate: > command <- state (toggle_power)
+heater, light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state (on_off_state, H); > state (toggle_power)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+
+# simulator, relay_4ch
+suggested: switch, light_onoff, heater, water_heater, light_dimmable, light_color, gate, pool_pump, vmc
+gate: > command <- power1 (toggle_power)
+heater: state <- power1 (on_off_state, H); state_2 <- power2 (on_off_state, H); state_3 <- power3 (on_off_state, H); state_4 <- power4 (on_off_state, H)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- power1 (on_off_state, H); > state <- power1 (toggle_power)
+vmc: low <- power1 (on_off_state, H); high <- power2 (on_off_state, H); > low <- power1 (toggle_power); > high <- power2 (toggle_power)
+
+# simulator, dimmer
+suggested: light_dimmable, switch, light_onoff, heater, water_heater, light_color, gate, pool_pump, vmc
+gate: > command <- state (toggle_power)
+heater, light_onoff, pool_pump, switch, water_heater: state (on_off_state, H); > state (toggle_power)
+light_color, light_dimmable: state (on_off_state, H); brightness (light_brightness); > state (toggle_power); > brightness (set_brightness)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+
+# simulator, shutter
+suggested: shutter, awning, door, window, pool_cover
+awning, door, pool_cover, shutter, window: position (shutter_position, H); > position (set_shutter_position); > state (shutter_move)
+
+# simulator, pool_cover
+suggested: shutter, awning, door, window, pool_cover
+awning, door, pool_cover, shutter, window: position (shutter_position, H); > position (set_shutter_position); > state (shutter_move)
+
+# simulator, gate
+suggested: gate
+gate: > command <- R1 (gate_trigger)
+
+# simulator, valve
+suggested: switch, light_onoff, heater, water_heater, light_dimmable, light_color, gate, pool_pump, vmc
+gate: > command <- state (toggle_power)
+heater, light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state (on_off_state, H); > state (toggle_power)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+
+# simulator, thermostat
+suggested: thermostat, sensor, light_onoff, light_dimmable, light_color, switch, weather, gate, heater, water_heater, pool_pump, vmc
+gate: > command <- power (toggle_power)
+heater: state (on_off_state, H); > state <- power (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: > state <- power (toggle_power)
+sensor: temperature (temperature, H)
+thermostat: temperature (temperature, H); setpoint (setpoint, H); state (on_off_state, H); operationMode (operation_mode, H); outsideTemperature (temperature_outdoor, H); > power (toggle_power); > setpoint (set_setpoint); > operationMode (set_operation_mode); > sim.temperature (none)
+vmc: > low <- power (toggle_power)
+weather: temperature (temperature, H); outsideTemperature (temperature_outdoor, H)
+
+# simulator, heater
+suggested: switch, light_onoff, heater, water_heater, light_dimmable, light_color, gate, pool_pump, vmc
+gate: > command <- state (toggle_power)
+heater: state (on_off_state, H); heating (generic); > state (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state (on_off_state, H); > state (toggle_power)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+
+# simulator, pool_heat_pump
+suggested: pool_heat_pump, switch, light_onoff, heater, water_heater, weather, appliance, washing_machine
+appliance, washing_machine: on <- state (on_off_state, H)
+heater: state (on_off_state, H)
+pool_heat_pump: temperature <- water_temperature (pool_water_temperature); outdoor_temperature (temperature_outdoor, H); setpoint (pool_temperature_setpoint, H); state (on_off_state, H); > setpoint (set_pool_temperature_setpoint)
+weather: outdoor_temperature (temperature_outdoor, H)
+
+# simulator, grid_clamp
+suggested: energy_meter, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, washing_machine: power (power, H); energy <- energy_forward (energy, H); energy_2 <- energy_reverse (energy, H); energy_3 <- energy (energy, H)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy_forward (energy); energy_reverse (energy); energy (energy, H)
+ev_charger: power (power, H); voltage (voltage, H); current (current, H); energy <- energy_forward (energy, H); energy_2 <- energy_reverse (energy, H); energy_3 <- energy (energy, H)
+home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); voltage (voltage, H); current (current, H); energy (energy, H)
+
+# simulator, subload_clamp
+suggested: energy_meter, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, ev_charger, main_energy_meter, solar_panel, washing_machine: power (power, H); energy (energy, H)
+home_battery: battery_power <- power (power, H)
+
+# simulator, pv
+suggested: energy_meter, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, ev_charger, washing_machine: power (power, H); energy (energy, H); energy_2 <- energy_forward (energy, H)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H); energy_forward (energy)
+home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); energy (energy, H)
+
+# simulator, metered_appliance
+suggested: washing_machine, appliance, energy_meter, main_energy_meter, energy_production_meter, solar_panel, ev_charger, home_battery
+appliance, ev_charger, washing_machine: power (power, H); energy (energy, H); state (appliance_state)
+energy_meter, energy_production_meter, main_energy_meter, solar_panel: power (power, H); energy (energy, H)
+home_battery: battery_power <- power (power, H)
+
+# simulator, outdoor_module
+suggested: weather
+weather: temperature (temperature_outdoor, H); humidity (humidity_outdoor, H); battery (battery, H)
+
+# simulator, rain_gauge
+suggested: weather
+weather: rain (rain, H); sum_rain_24 (rain); battery (battery, H)
+
+# simulator, wind_gauge
+suggested: weather
+weather: wind_strength (wind, H); wind_angle (wind); gust_strength (wind); gust_angle (wind); battery (battery, H)
+
+# simulator, forecast
+suggested: weather_forecast, weather
+weather: j1_temp_min (temperature_outdoor); j1_temp_max (temperature_outdoor); j1_rain_prob (rain); j1_wind_gusts (wind); j2_temp_min (temperature_outdoor); j2_temp_max (temperature_outdoor); j2_rain_prob (rain); j2_wind_gusts (wind); j3_temp_min (temperature_outdoor); j3_temp_max (temperature_outdoor); j3_rain_prob (rain); j3_wind_gusts (wind); j4_temp_min (temperature_outdoor); j4_temp_max (temperature_outdoor); j4_rain_prob (rain); j4_wind_gusts (wind); j5_temp_min (temperature_outdoor); j5_temp_max (temperature_outdoor); j5_rain_prob (rain); j5_wind_gusts (wind)
+weather_forecast: j1_condition (weather_condition); j1_temp_min (temperature_outdoor); j1_temp_max (temperature_outdoor); j1_rain_prob (rain); j1_wind_gusts (wind); j2_condition (weather_condition); j2_temp_min (temperature_outdoor); j2_temp_max (temperature_outdoor); j2_rain_prob (rain); j2_wind_gusts (wind); j3_condition (weather_condition); j3_temp_min (temperature_outdoor); j3_temp_max (temperature_outdoor); j3_rain_prob (rain); j3_wind_gusts (wind); j4_condition (weather_condition); j4_temp_min (temperature_outdoor); j4_temp_max (temperature_outdoor); j4_rain_prob (rain); j4_wind_gusts (wind); j5_condition (weather_condition); j5_temp_min (temperature_outdoor); j5_temp_max (temperature_outdoor); j5_rain_prob (rain); j5_wind_gusts (wind)
+
+# simulator, occupant
+suggested: heater
+heater: zone (generic); present (generic)
+
+# simulator, simulation
+suggested: heater
+heater: ghosts (generic)
+
+# smart_life, metering plug
+suggested: switch, light_onoff, heater, water_heater, energy_meter, light_dimmable, light_color, gate, main_energy_meter, energy_production_meter, appliance, washing_machine, pool_pump, vmc, ev_charger, home_battery
+appliance, washing_machine: power (power, H); energy (energy, H); child_lock (generic)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H)
+ev_charger: state <- switch_1 (on_off_state, H); power (power, H); current (current, H); voltage (voltage, H); energy (energy, H); child_lock (generic); > state <- switch_1 (toggle_power)
+gate: > command <- switch_1 (toggle_power)
+heater: state <- switch_1 (on_off_state, H); child_lock (generic); > state <- switch_1 (toggle_power)
+home_battery: battery_power <- power (power, H)
+light_color, light_dimmable, light_onoff, pool_pump: state <- switch_1 (on_off_state, H); > state <- switch_1 (toggle_power)
+switch, water_heater: state <- switch_1 (on_off_state, H); power (power, H); current (current, H); voltage (voltage, H); energy (energy, H); > state <- switch_1 (toggle_power)
+vmc: low <- switch_1 (on_off_state, H); > low <- switch_1 (toggle_power)
+
+# smart_life, air conditioner
+suggested: thermostat, sensor, light_onoff, light_dimmable, light_color, switch, weather, gate, heater, water_heater, pool_pump, vmc
+gate: > command <- switch (toggle_power)
+heater: state <- switch (on_off_state, H); child_lock (generic); > state <- switch (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- switch (on_off_state, H); > state <- switch (toggle_power)
+sensor, weather: temp_current (temperature, H); humidity_current (humidity, H)
+thermostat: state <- switch (on_off_state, H); setpoint <- temp_set (setpoint, H); operationMode <- mode (operation_mode, H); child_lock (generic); temperature <- temp_current (temperature, H); > power <- switch (toggle_power); > setpoint <- temp_set (set_setpoint); > operationMode <- mode (set_operation_mode); > child_lock (generic)
+vmc: low <- switch (on_off_state, H); > low <- switch (toggle_power)
+
+# smart_life, thermostat in °F
+suggested: switch, light_onoff, heater, water_heater, light_dimmable, light_color, gate, pool_pump, vmc
+gate: > command <- switch (toggle_power)
+heater: state <- switch (on_off_state, H); temp_set (generic); temp_current (generic); > state <- switch (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- switch (on_off_state, H); > state <- switch (toggle_power)
+vmc: low <- switch (on_off_state, H); > low <- switch (toggle_power)
+
+# smart_life, local ledlux-thermostat
+suggested: thermostat, sensor, light_onoff, light_dimmable, light_color, switch, weather, gate, heater, water_heater, pool_pump, vmc
+gate: > command <- switch (toggle_power)
+heater: state <- switch (on_off_state, H); child_lock (generic); > state <- switch (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- switch (on_off_state, H); > state <- switch (toggle_power)
+sensor, weather: temp_current (temperature, H)
+thermostat: state <- switch (on_off_state, H); setpoint <- temp_set (setpoint, H); temperature <- temp_current (temperature, H); child_lock (generic); > power <- switch (toggle_power); > setpoint <- temp_set (set_setpoint); > child_lock (generic)
+vmc: low <- switch (on_off_state, H); > low <- switch (toggle_power)
+
+# smart_life, local metering-plug
+suggested: switch, light_onoff, heater, water_heater, energy_meter, light_dimmable, light_color, gate, main_energy_meter, energy_production_meter, appliance, washing_machine, pool_pump, vmc, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, main_energy_meter, washing_machine: power (power, H); energy (energy, H)
+ev_charger, switch, water_heater: state <- switch_1 (on_off_state, H); power (power, H); current (current, H); voltage (voltage, H); energy (energy, H); > state <- switch_1 (toggle_power)
+gate: > command <- switch_1 (toggle_power)
+heater, light_color, light_dimmable, light_onoff, pool_pump: state <- switch_1 (on_off_state, H); > state <- switch_1 (toggle_power)
+home_battery: battery_power <- power (power, H)
+vmc: low <- switch_1 (on_off_state, H); > low <- switch_1 (toggle_power)
+
+# smartthings, Samsung TV
+suggested: media_player, light_onoff, light_dimmable, light_color, switch, gate, heater, water_heater, pool_pump, vmc
+gate: > command <- power (toggle_power)
+heater: state <- power (on_off_state, H); picture_mode (generic); > state <- power (toggle_power)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- power (on_off_state, H); > state <- power (toggle_power)
+media_player: state <- power (on_off_state, H); volume (media_volume); mute (media_mute); input_source (media_input); picture_mode (generic); > state <- power (toggle_power); > mute (toggle_mute); > input_source (set_input)
+vmc: low <- power (on_off_state, H); > low <- power (toggle_power)
+
+# smartthings, Samsung Washer
+suggested: washing_machine, appliance, energy_meter, heater, main_energy_meter, energy_production_meter
+appliance, washing_machine: on <- power (on_off_state, H); state (appliance_state); phase <- job_phase (cycle_phase); progress (cycle_progress); remaining_time (cycle_remaining_time); energy (energy, H); remaining_time_str (generic)
+energy_meter, energy_production_meter, main_energy_meter: energy (energy, H)
+heater: state <- power (on_off_state, H); remaining_time_str (generic)
+
+# smartthings, Plug
+suggested: heater, appliance, washing_machine
+appliance, washing_machine: on <- power (on_off_state, H)
+heater: state <- power (on_off_state, H)
+
+# somfy-rts, shutter
+suggested: shutter, awning, door, window, pool_cover
+awning, door, pool_cover, shutter, window: position <- shutter_position (shutter_position, H); > state <- shutter_state (shutter_move); > position <- shutter_position (set_shutter_position)
+
+# somfy-rts, gate
+suggested: light_onoff, light_dimmable, light_color, switch, gate, water_heater, pool_pump, vmc
+gate, light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: > command <- gate_trigger (gate_trigger)
+vmc: > low <- gate_trigger (gate_trigger)
+
+# supla_mqtt, thermostat
+suggested: thermostat, sensor, weather, heater
+heater: mode (generic); action (generic); is_on (generic)
+sensor, weather: temperature (temperature, H); humidity (humidity, H)
+thermostat: temperature (temperature, H); setpoint <- temperature_setpoint (setpoint, H); mode (generic); action (generic); is_on (generic); > setpoint <- temperature_setpoint (set_setpoint); > mode (none)
+
+# tasmota, relays and shutter
+suggested: shutter, awning, switch, light_onoff, heater, water_heater, light_dimmable, light_color, door, window, gate, pool_pump, pool_cover, pool_heat_pump, vmc
+awning, door, pool_cover, shutter, window: position <- shutter_position (shutter_position, H); > state <- shutter_state (shutter_move); > position <- shutter_position (set_shutter_position)
+gate: > command <- power3 (toggle_power)
+heater, light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- power3 (on_off_state, H); > state <- power3 (toggle_power)
+pool_heat_pump: state <- power3 (on_off_state, H)
+vmc: low <- power3 (on_off_state, H); > low <- power3 (toggle_power)
+
+# tuya, ev charger
+suggested: ev_charger, washing_machine, appliance, energy_meter, light_onoff, light_dimmable, light_color, switch, gate, heater, water_heater, main_energy_meter, energy_production_meter, pool_pump, vmc, home_battery
+appliance, washing_machine: state <- charge (appliance_state); power (power, H); energy (energy, H); status (generic); maxCurrent (generic); plugInAction (generic); sessionDuration (generic); lastSessionEnergy (generic); alarm (generic)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H)
+ev_charger: vehicle (ev_vehicle_state); state <- charge (appliance_state); power (power, H); energy (energy, H); current (current, H); voltage (voltage, H); charger_temperature <- temperature (temperature_device, H); charge_current <- currentSetpoint (ev_charge_current); session_energy <- sessionEnergy (ev_session_energy); status (generic); maxCurrent (generic); plugInAction (generic); sessionDuration (generic); lastSessionEnergy (generic); alarm (generic); > state <- charge (toggle_power); > charge_current <- current (set_ev_charge_current)
+gate: > command <- charge (toggle_power)
+heater: status (generic); maxCurrent (generic); plugInAction (generic); sessionDuration (generic); lastSessionEnergy (generic); alarm (generic); > state <- charge (toggle_power)
+home_battery: battery_power <- power (power, H)
+light_color, light_dimmable, light_onoff, pool_pump: charge (appliance_state); > state <- charge (toggle_power)
+switch, water_heater: charge (appliance_state); power (power, H); energy (energy, H); current (current, H); voltage (voltage, H); > state <- charge (toggle_power)
+vmc: low <- charge (appliance_state); > low <- charge (toggle_power)
+
+# weather-forecast, forecast
+suggested: weather_forecast, weather, heater
+heater: j1_confidence (generic); j2_confidence (generic); j3_confidence (generic); j4_confidence (generic); j5_confidence (generic); model_used (generic); irradiance_120h (generic); irradiance_history (generic)
+weather: j1_temp_min (temperature_outdoor); j1_temp_max (temperature_outdoor); j1_rain_prob (rain); j1_wind_gusts (wind); j2_temp_min (temperature_outdoor); j2_temp_max (temperature_outdoor); j2_rain_prob (rain); j2_wind_gusts (wind); j3_temp_min (temperature_outdoor); j3_temp_max (temperature_outdoor); j3_rain_prob (rain); j3_wind_gusts (wind); j4_temp_min (temperature_outdoor); j4_temp_max (temperature_outdoor); j4_rain_prob (rain); j4_wind_gusts (wind); j5_temp_min (temperature_outdoor); j5_temp_max (temperature_outdoor); j5_rain_prob (rain); j5_wind_gusts (wind); j1_temp_max_spread (temperature_outdoor); j2_temp_max_spread (temperature_outdoor); j3_temp_max_spread (temperature_outdoor); j4_temp_max_spread (temperature_outdoor); j5_temp_max_spread (temperature_outdoor)
+weather_forecast: j1_condition (weather_condition); j1_temp_min (temperature_outdoor); j1_temp_max (temperature_outdoor); j1_rain_prob (rain); j1_wind_gusts (wind); j2_condition (weather_condition); j2_temp_min (temperature_outdoor); j2_temp_max (temperature_outdoor); j2_rain_prob (rain); j2_wind_gusts (wind); j3_condition (weather_condition); j3_temp_min (temperature_outdoor); j3_temp_max (temperature_outdoor); j3_rain_prob (rain); j3_wind_gusts (wind); j4_condition (weather_condition); j4_temp_min (temperature_outdoor); j4_temp_max (temperature_outdoor); j4_rain_prob (rain); j4_wind_gusts (wind); j5_condition (weather_condition); j5_temp_min (temperature_outdoor); j5_temp_max (temperature_outdoor); j5_rain_prob (rain); j5_wind_gusts (wind); j1_temp_max_spread (temperature_outdoor); j2_temp_max_spread (temperature_outdoor); j3_temp_max_spread (temperature_outdoor); j4_temp_max_spread (temperature_outdoor); j5_temp_max_spread (temperature_outdoor)
+
+# zigbee2mqtt, PJ-1203A channel
+suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, washing_machine: power (power, H); energy <- energy_forward (energy, H); energy_2 <- energy_reverse (energy, H); energy_3 <- energy (energy, H); power_factor (generic); energy_flow (generic)
+energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy_forward (energy); energy_reverse (energy); energy (energy, H)
+ev_charger: power (power, H); voltage (voltage, H); current (current, H); energy <- energy_forward (energy, H); energy_2 <- energy_reverse (energy, H); energy_3 <- energy (energy, H); power_factor (generic); energy_flow (generic)
+heater: power_factor (generic); energy_flow (generic)
+home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); voltage (voltage, H); current (current, H); energy (energy, H)
+
+# zigbee2mqtt, Danfoss 014G2461
+suggested: sensor
+
+# zigbee2mqtt, Vimar 03981
+suggested: switch, light_onoff, heater, water_heater, light_dimmable, light_color, gate, pool_pump, vmc
+gate: > command <- state (toggle_power)
+heater, light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state (on_off_state, H); > state (toggle_power)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+
+# zigbee2mqtt, Immax 07045L
+suggested: sensor, gate
+gate, sensor: contact (contact_door, H)
+
+# zigbee2mqtt, Immax 07046L
+suggested: button
+button: action (action)
+
+# zigbee2mqtt, Lidl 368308_2010
+suggested: sensor
+
+# zigbee2mqtt, Legrand 412015
+suggested: energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, ev_charger, solar_panel, washing_machine: power (power, H)
+home_battery: battery_power <- power (power, H)
+
+# zigbee2mqtt, SMaBiT (Bitron Video) AV2010/14
+suggested: sensor
+sensor: occupancy (motion, H)
+
+# zigbee2mqtt, SMaBiT (Bitron Video) AV2010/24
+suggested: sensor
+sensor: smoke (smoke)
+
+# zigbee2mqtt, SMaBiT (Bitron Video) AV2010/37
+suggested: sensor
+sensor: water_leak (water_leak)
+
+# zigbee2mqtt, Custom devices (DiY) CC2538.ROUTER.V2
+suggested: sensor
+
+# zigbee2mqtt, ENGO ECB62-ZB
+suggested: sensor
+
+# zigbee2mqtt, EFEKTA EFEKTA_TDS_Monitor
+suggested: sensor, weather
+sensor, weather: temperature (temperature, H)
+
+# zigbee2mqtt, NodOn IRB-4-1-00
+suggested: sensor, weather
+sensor, weather: humidity (humidity, H)
+
+# zigbee2mqtt, ElectSmart PRO-900Z
+suggested: light_dimmable
+
+# zigbee2mqtt, Bacchus Presence_Sensor_v2
+suggested: sensor
+sensor: illuminance (luminosity, H)
+
+# zigbee2mqtt, Tervix Pro Line X10
+suggested: heater, appliance, washing_machine
+appliance, washing_machine: on <- power (on_off_state, H)
+heater: state <- power (on_off_state, H)
+
+# zigbee2mqtt, Slacky-DIY SLACKY_DIY_CO2_SENSOR_R01
+suggested: sensor
+sensor: co2 (co2, H)
+
+# zigbee2mqtt, Alecto SMART-SMOKE10
+suggested: sensor
+
+# zigbee2mqtt, Tuya SPM02
+suggested: energy_meter, main_energy_meter, energy_production_meter
+energy_meter, energy_production_meter, main_energy_meter: energy (energy, H)
+
+# zigbee2mqtt, Tuya TS0601_thermostat
+suggested: shutter, awning
+
+# zigbee2mqtt, eWeLink WS01
+suggested: weather
+weather: rain (rain, H)
+
+# zigbee2mqtt, Tuya ZY-N1
+suggested: sensor, weather
+sensor, weather: noise (noise, H)
+
+# zigbee2mqtt, Vimar 03982
+suggested: shutter, awning, door, window, heater, pool_cover
+awning, door, pool_cover, shutter, window: position (shutter_position, H); > state (shutter_move); > position (set_shutter_position)
+heater: state (generic); > state (shutter_move)
+
+# zigbee2mqtt, Third Reality 3RAP0149BZ
+suggested: sensor, weather
+sensor, weather: battery (battery, H); pressure (pressure, H)
+
+# zigbee2mqtt, EFEKTA EFEKTA_PS_POW_PRO
+suggested: sensor, weather
+sensor, weather: pressure (pressure, H); battery (battery, H)
+
+# zigbee2mqtt, Heiman HS2FD-EF1-3.0
+suggested: sensor
+sensor: occupancy (motion, H); sensitivity (motion_sensitivity); > sensitivity (set_motion_sensitivity)
+
+# zigbee2mqtt, Heiman HS8MIS-EF1-3.0
+suggested: sensor
+sensor: occupancy (motion, H); sensitivity (motion_sensitivity); > sensitivity (set_motion_sensitivity)
+
+# zigbee2mqtt, Qmotion QZR-ZIG2400
+suggested: shutter, awning, button
+button: action (action)
+
+# zigbee2mqtt, Tesla SV60_TVR
+suggested: light_dimmable
+
+# zigbee2mqtt, AVATTO TRV60_thermostat
+suggested: sensor, weather
+sensor, weather: battery (battery, H); humidity (humidity, H)
+
+# zigbee2mqtt, Ekaza TS0225_EKAZA
+suggested: sensor
+sensor: illuminance (luminosity, H); occupancy (motion, H)
+
+# zigbee2mqtt, MySmartHouse msh.AirQMon
+suggested: button, sensor
+button: action (action)
+sensor: co2 (co2, H)
+
+# zigbee2mqtt, Fischer & Honsel 020B0B
+suggested: light_dimmable, switch, light_onoff, heater, water_heater, light_color, gate, pool_pump, vmc
+gate: > command <- state (toggle_power)
+heater, light_onoff, pool_pump, switch, water_heater: state (on_off_state, H); > state (toggle_power)
+light_color: state (on_off_state, H); brightness (light_brightness); > state (toggle_power); > brightness (set_brightness); > color_temp (set_color_temp)
+light_dimmable: state (on_off_state, H); brightness (light_brightness); > state (toggle_power); > brightness (set_brightness)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+
+# zigbee2mqtt, Third Reality 3RSM0147Z
+suggested: sensor, weather
+sensor: temperature (temperature, H); soil_moisture (humidity_soil, H); battery (battery, H)
+weather: temperature (temperature, H); battery (battery, H)
+
+# zigbee2mqtt, Somfy 9029425
+suggested: energy_meter, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, main_energy_meter, washing_machine: power (power, H); energy (energy, H)
+ev_charger, solar_panel: power (power, H); current (current, H); energy (energy, H)
+home_battery: battery_power <- power (power, H)
+
+# zigbee2mqtt, AOYAN AY-204Z
+suggested: sensor
+sensor: sensitivity (motion_sensitivity); occupancy (motion, H); battery (battery, H); > sensitivity (set_motion_sensitivity)
+
+# zigbee2mqtt, Tuya C3007
+suggested: sensor, weather
+sensor, weather: pressure (pressure, H); battery (battery, H)
+
+# zigbee2mqtt, JAVIS JS-MC-SENSOR-ZB
+suggested: sensor
+sensor: occupancy (motion, H); illuminance (luminosity, H); sensitivity (motion_sensitivity); > sensitivity (set_motion_sensitivity)
+
+# zigbee2mqtt, KnockautX PIMS3028
+suggested: shutter, awning, door, window, heater, pool_cover
+awning, door, pool_cover, shutter, window: position (shutter_position, H); > state (shutter_move); > position (set_shutter_position)
+heater: state (generic); state_2 <- state (generic); > state (shutter_move)
+
+# zigbee2mqtt, Tuya TS0601_smart_scene_knob
+suggested: light_dimmable, button
+button: action (action)
+
+# zigbee2mqtt, Sinopé VA4200WZ
+suggested: shutter, awning, switch, light_onoff, heater, water_heater, light_dimmable, light_color, door, window, gate, pool_pump, pool_cover, vmc
+awning, door, pool_cover, shutter, window: position (shutter_position, H); > position (set_shutter_position)
+gate: > command <- state (toggle_power)
+heater, light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state (on_off_state, H); > state (toggle_power)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+
+# zigbee2mqtt, Inovelli VZM35-SN
+suggested: button, heater
+button: action (action)
+heater: color (generic); color_2 <- color (generic)
+
+# zigbee2mqtt, Legrand 064882
+suggested: heater, switch, light_onoff, heater, water_heater, energy_meter, light_dimmable, light_color, gate, energy_production_meter, appliance, washing_machine, pool_pump, vmc, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, washing_machine: power (power, H)
+ev_charger: state (on_off_state, H); state_2 <- state (on_off_state, H); power (power, H); > state (toggle_power); > state_2 <- state (toggle_power)
+gate: > command <- state (toggle_power); > command_2 <- state (toggle_power)
+heater: pilot_wire_mode (pilot_wire_mode, H); power (power, H); > pilot_wire_mode (set_pilot_wire_mode)
+home_battery: battery_power <- power (power, H)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state (on_off_state, H); state_2 <- state (on_off_state, H); > state (toggle_power); > state_2 <- state (toggle_power)
+vmc: high <- state (on_off_state, H); high_2 <- state (on_off_state, H); > high <- state (toggle_power); > high_2 <- state (toggle_power)
+
+# zigbee2mqtt, Heiman HS2AQ-EM
+suggested: sensor, weather
+sensor: battery (battery, H); temperature (temperature, H); humidity (humidity, H); voc (voc, H)
+weather: battery (battery, H); temperature (temperature, H); humidity (humidity, H)
+
+# zigbee2mqtt, LifeControl MCLH-08
+suggested: sensor, weather
+sensor: temperature (temperature, H); humidity (humidity, H); voc (voc, H); battery (battery, H)
+weather: temperature (temperature, H); humidity (humidity, H); battery (battery, H)
+
+# zigbee2mqtt, SODA S8
+suggested: shutter, awning, sensor, weather
+sensor, weather: battery (battery, H); temperature (temperature, H); humidity (humidity, H)
+
+# zigbee2mqtt, Slacky-DIY SLACKY_DIY_CO2_SENSOR_R02
+suggested: sensor, weather
+sensor: co2 (co2, H); voc (voc, H); temperature (temperature, H); humidity (humidity, H)
+weather: temperature (temperature, H); humidity (humidity, H)
+
+# zigbee2mqtt, Tuya TS0601_bed_presence_sensor
+suggested: sensor
+sensor: occupancy (motion, H); battery (battery, H); illuminance (luminosity, H); sensitivity (motion_sensitivity); > sensitivity (set_motion_sensitivity)
+
+# zigbee2mqtt, Tuya TS0601_cover_6
+suggested: shutter, awning, sensor, door, window, heater, pool_cover
+awning, door, pool_cover, shutter, window: position (shutter_position, H); > state (shutter_move); > position (set_shutter_position)
+heater: state (generic); > state (shutter_move)
+sensor: battery (battery, H); illuminance (luminosity, H)
+
+# zigbee2mqtt, Ensystec Ensystec-Leak-Protect-Zigbee
+suggested: switch, light_onoff, heater, water_heater, sensor, energy_meter, light_dimmable, light_color, gate, energy_production_meter, appliance, washing_machine, pool_pump, vmc, ev_charger
+appliance, energy_meter, energy_production_meter, washing_machine: power (power, H)
+ev_charger: state <- state_1 (on_off_state, H); power (power, H); state_2 (on_off_state, H); state_3 (on_off_state, H); > state <- state_1 (toggle_power); > state_2 (toggle_power); > state_3 (toggle_power)
+gate: > command <- state_1 (toggle_power)
+heater: state <- state_1 (on_off_state, H); state_2 (on_off_state, H); state_3 (on_off_state, H)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- state_1 (on_off_state, H); > state <- state_1 (toggle_power)
+sensor: water_leak (water_leak)
+vmc: low <- state_1 (on_off_state, H); high <- state_2 (on_off_state, H); > low <- state_1 (toggle_power); > high <- state_2 (toggle_power)
+
+# zigbee2mqtt, Shelly S4PL-00416EU
+suggested: light_dimmable, switch, light_onoff, heater, water_heater, light_color, gate, pool_pump, vmc
+gate: > command <- state_1 (toggle_power)
+heater: state <- state_1 (on_off_state, H); state_2 (on_off_state, H); state_3 (on_off_state, H); state_4 (on_off_state, H)
+light_color, light_dimmable: state <- state_1 (on_off_state, H); brightness (light_brightness); > state <- state_1 (toggle_power); > brightness (set_brightness)
+light_onoff, pool_pump, switch, water_heater: state <- state_1 (on_off_state, H); > state <- state_1 (toggle_power)
+vmc: low <- state_1 (on_off_state, H); high <- state_2 (on_off_state, H); > low <- state_1 (toggle_power); > high <- state_2 (toggle_power)
+
+# zigbee2mqtt, AVATTO ZBS16
+suggested: switch, light_onoff, heater, water_heater, energy_meter, light_dimmable, light_color, gate, main_energy_meter, energy_production_meter, appliance, washing_machine, pool_pump, vmc, ev_charger, home_battery
+appliance, energy_meter, energy_production_meter, main_energy_meter, washing_machine: energy (energy, H); power (power, H)
+ev_charger, switch, water_heater: state (on_off_state, H); energy (energy, H); power (power, H); voltage (voltage, H); current (current, H); > state (toggle_power)
+gate: > command <- state (toggle_power)
+heater, light_color, light_dimmable, light_onoff, pool_pump: state (on_off_state, H); > state (toggle_power)
+home_battery: battery_power <- power (power, H)
+vmc: low <- state (on_off_state, H); > low <- state (toggle_power)
+
+# zigbee2mqtt, Wiren Board WB-MSW-ZIGBEE v.3
+suggested: switch, light_onoff, heater, water_heater, sensor, light_dimmable, light_color, weather, gate, pool_pump, vmc
+gate: > command <- state_l1 (toggle_power)
+heater: state <- state_l1 (on_off_state, H); state_2 <- state_l2 (on_off_state, H); state_3 <- state_l3 (on_off_state, H)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- state_l1 (on_off_state, H); > state <- state_l1 (toggle_power)
+sensor: temperature (temperature, H); humidity (humidity, H); occupancy (motion, H); co2 (co2, H); voc (voc, H); noise (noise, H); illuminance (luminosity, H)
+vmc: low <- state_l1 (on_off_state, H); high <- state_l2 (on_off_state, H); > low <- state_l1 (toggle_power); > high <- state_l2 (toggle_power)
+weather: temperature (temperature, H); humidity (humidity, H); noise (noise, H)
+
+# zigbee2mqtt, Wiren Board WB-MSW-ZIGBEE_v.4_official
+suggested: switch, light_onoff, heater, water_heater, sensor, light_dimmable, light_color, weather, gate, pool_pump, vmc
+gate: > command <- state_buzzer (toggle_power)
+heater: state <- state_buzzer (on_off_state, H); state_2 <- state_heater (on_off_state, H); state_3 <- state_led_red (on_off_state, H); state_4 <- state_led_green (on_off_state, H)
+light_color, light_dimmable, light_onoff, pool_pump, switch, water_heater: state <- state_buzzer (on_off_state, H); > state <- state_buzzer (toggle_power)
+sensor: illuminance (luminosity, H); temperature (temperature, H); humidity (humidity, H); occupancy (motion, H); co2 (co2, H); noise (noise, H); voc (voc, H)
+vmc: low <- state_buzzer (on_off_state, H); high <- state_heater (on_off_state, H); > low <- state_buzzer (toggle_power); > high <- state_heater (toggle_power)
+weather: temperature (temperature, H); humidity (humidity, H); noise (noise, H)

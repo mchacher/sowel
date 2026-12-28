@@ -11,8 +11,8 @@
 | 3   | `ui/src/types.ts`                                   | Add to `EquipmentType` union type (mirror backend)               |
 | 4   | `ui/src/components/equipments/EquipmentForm.tsx`    | Add to `EQUIPMENT_TYPE_KEYS` array with label + i18n key         |
 | 5   | `ui/src/components/equipments/EquipmentCard.tsx`    | Add to `TYPE_ICONS` and `TYPE_LABELS` records                    |
-| 6   | `ui/src/components/equipments/DeviceSelector.tsx`   | Add to `EQUIPMENT_TYPE_CATEGORIES` or `EQUIPMENT_TYPE_DATA_KEYS` |
-| 7   | `src/shared/binding-plan.ts`                        | Add to `RELEVANT_DATA` and `RELEVANT_ORDERS`                     |
+| 6   | `src/shared/equipment-contracts.ts`                 | The type's contract: roles, categories, `offeredFor` (spec 271)  |
+| 7   | `ui/src/components/equipments/device-types.ts`      | A rule in `GUESSES`, so that a new device suggests the type      |
 | 8   | `ui/src/components/equipments/useEquipmentState.ts` | Add `isXxx` boolean flag                                         |
 | 9   | `ui/src/components/home/ZoneEquipmentsView.tsx`     | Add to `EQUIPMENT_GROUPS` (or existing group)                    |
 | 10  | `ui/src/components/home/CompactEquipmentCard.tsx`   | Add compact info card rendering for zone view                    |
@@ -25,7 +25,7 @@
 
 ## DeviceSelector Filtering
 
-- **By category** (`EQUIPMENT_TYPE_CATEGORIES`): when data category is specific (e.g., `on_off_state`)
+- **By category** (`offeredFor` in `equipment-contracts.ts`): when data category is specific (e.g., `on_off_state`)
 - **By data keys** (`EQUIPMENT_TYPE_DATA_KEYS`): when category is too broad (e.g., `generic`). Use specific keys.
 
 ## Zone Info Card (CompactEquipmentCard.tsx)

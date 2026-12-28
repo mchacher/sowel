@@ -12,6 +12,7 @@
  * knows a vendor key or value. Pure TypeScript: the UI bundles it directly.
  */
 
+import { contractNames } from "./equipment-contracts.js";
 import { METERING_CATEGORIES } from "./constants.js";
 import type { DataCategory } from "./types.js";
 
@@ -30,10 +31,7 @@ export const PILOT_WIRE_ORDER_CATEGORY = "set_pilot_wire_mode";
 export const PILOT_WIRE_ALIAS = "pilot_wire_mode";
 
 /** Category → contract alias, for data and orders alike. */
-export const HEATER_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
-  [PILOT_WIRE_DATA_CATEGORY]: PILOT_WIRE_ALIAS,
-  [PILOT_WIRE_ORDER_CATEGORY]: PILOT_WIRE_ALIAS,
-};
+export const HEATER_CATEGORY_ALIASES = contractNames("heater", true);
 
 export function isPilotWireMode(value: unknown): value is PilotWireMode {
   return typeof value === "string" && (PILOT_WIRE_MODES as readonly string[]).includes(value);

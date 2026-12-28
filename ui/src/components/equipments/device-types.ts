@@ -9,9 +9,10 @@ import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
 import { isMediaPlayerDevice } from "../../lib/media-player-contract";
 import { isThermostatDevice } from "../../lib/thermostat-contract";
-import { EQUIPMENT_TYPE_CATEGORIES, TYPE_LABELS } from "./equipment-type-meta";
+import { TYPE_LABELS } from "./equipment-type-meta";
 import { bindsOnOffOf, hasOwnOnOff } from "../../lib/own-on-off";
 import { isCycleMachine } from "../../lib/cycle-machine-contract";
+import { EQUIPMENT_CONTRACTS } from "../../lib/equipment-contracts";
 
 // Which equipment a device can become: asked by type when an equipment is
 // created, and by device when one arrives (spec 243).
@@ -84,7 +85,7 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   }
   const keys = EQUIPMENT_TYPE_DATA_KEYS[type];
   if (keys) return data.some((d) => keys.includes(d.key));
-  const categories = EQUIPMENT_TYPE_CATEGORIES[type];
+  const categories = EQUIPMENT_CONTRACTS[type].offeredFor;
   if (!categories?.length || data.some((d) => categories.includes(d.category))) return true;
   // Spec 264 — a dryer that reports nothing but its on/off, not a relay.
   return (
