@@ -780,6 +780,27 @@ describe("two Zigbee networks", () => {
       expect(devices.getAll()).toHaveLength(1);
     });
 
+    it("follows a replacement that takes back the name it had", async () => {
+      await run([on(A, "a"), on(B, "b"), on(C, "c")]);
+      const lamp = build("Lamp", "switch", "c");
+      await run([on(C, "a"), on(B, "c")]); // C to `a`, whose device is gone
+      expect(await commands(lamp)).toBe("a.state=true");
+      await run([on(B, "a")]); // C is gone too, and B replaces it, leaving `c`
+      expect(await commands(lamp)).toBe("a.state=true");
+      await run([on(B, "c")]);
+      expect(await commands(lamp)).toBe("c.state=true");
+    });
+
+    it("gives its equipment back to a device already waiting under its new name", async () => {
+      await run([on(A, "a"), on(B, "b")]);
+      const lamp = build("Lamp", "switch", "a");
+      await run([on(A, "e"), on(B, "b")]);
+      await run([on(A, "a"), on(B, "b")]);
+      await run([on(B, "a"), on(A, "e")]);
+      expect(await commands(lamp)).toBe("e.state=true");
+      expect(bySource("a")!.ieeeAddress).toBe(B);
+    });
+
     it("never sends an order to a name that no device has", async () => {
       await run([on(A, "a"), on(B, "b"), on(C, "c"), on(D, "d")]);
       const [two, three] = [build("Two", "switch", "b"), build("Three", "switch", "c")];

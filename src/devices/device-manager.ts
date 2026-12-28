@@ -190,6 +190,9 @@ export class DeviceManager {
         `UPDATE devices SET status = 'offline', missing_since = ?, updated_at = datetime('now')
          WHERE id = ?`,
       ),
+      forgetSuccessors: this.db.prepare(
+        "UPDATE devices SET renamed_from = NULL WHERE renamed_from = ? AND ieee_address = ?",
+      ),
       setRenamedFrom: this.db.prepare("UPDATE devices SET renamed_from = ? WHERE id = ?"),
       getRenamedDevices: this.db.prepare<[string]>(
         "SELECT * FROM devices WHERE integration_id = ? AND renamed_from IS NOT NULL",
@@ -555,9 +558,14 @@ export class DeviceManager {
     if (
       !isStableAddress(ieeeAddress) ||
       !model ||
-      (holder && (!isStableAddress(holder.ieee_address) || holder.ieee_address === ieeeAddress))
+      (holder && !isStableAddress(holder.ieee_address))
     ) {
       this.upsertAndTell(integrationId, source, discovered, events);
+      return;
+    }
+    if (holder?.ieee_address === ieeeAddress) {
+      const id = this.upsertAndTell(integrationId, source, discovered, events);
+      this.giveBack(id, integrationId, source, events);
       return;
     }
 
@@ -572,6 +580,11 @@ export class DeviceManager {
     const newcomerIsUsed = known !== null && this.isBound(known.id);
     if (holder && !successor && !newcomerIsUsed) {
       this.replace(holder, integrationId, source, discovered, events);
+      // Its own rows, unused, are from now on names it had before this one.
+      const own = this.stmts.findDevicesByAddress.all(integrationId, ieeeAddress, model);
+      for (const { id } of own as DeviceRow[]) {
+        if (id !== holder.id && !this.isBound(id)) this.stmts.setRenamedFrom.run(holder.id, id);
+      }
       return;
     }
 
@@ -624,6 +637,34 @@ export class DeviceManager {
     } else {
       this.upsertAndTell(integrationId, source, discovered, events);
     }
+  }
+
+  /**
+   * An unused row was announced again under its own name. The used row of the same
+   * device takes its place at once, when nothing is left to wait for: another device
+   * took its name in this list, or it goes back to the name it had.
+   */
+  private giveBack(
+    deviceId: string,
+    integrationId: string,
+    source: DeviceSource,
+    events: EngineEvent[],
+  ): void {
+    if (this.isBound(deviceId)) return;
+    const row = this.stmts.getDeviceById.get(deviceId) as DeviceRow;
+    if (!row.model) return;
+    const replaced = this.takeReplaced(integrationId, row.ieee_address!, row.model);
+    const newcomer = replaced ? this.announcementOf(replaced) : null;
+    const previous = this.stmts.getDeviceById.get(row.renamed_from) as DeviceRow | undefined;
+    const used =
+      replaced ??
+      (previous?.settled_source_id === row.source_device_id &&
+      previous.ieee_address === row.ieee_address &&
+      this.isBound(previous.id)
+        ? previous
+        : null);
+    if (used) this.adoptSourceId(used, row, events);
+    if (newcomer) this.announce(integrationId, source, newcomer, events);
   }
 
   /** The used device `holder` stands for, now under that name. Otherwise `holder`. */
@@ -708,7 +749,10 @@ export class DeviceManager {
     if (!entry) return null;
     this.displaced.replaced.delete(key);
     const row = this.stmts.getDeviceById.get(entry.deviceId) as DeviceRow | undefined;
-    return row?.source_device_id === entry.sourceDeviceId ? row : null;
+    if (row?.source_device_id !== entry.sourceDeviceId) return null;
+    // The newcomer replaces nobody: its own row, if it had one, is its row again.
+    this.stmts.forgetSuccessors.run(row.id, row.ieee_address);
+    return row;
   }
 
   /**

@@ -32,6 +32,8 @@ At `upsertFromDiscovery` the core sees one device and cannot know whether the fo
 
 "Announced under a new name" means after its last announcement under this one: a device that went back to its name no longer has the other. When the holder is itself a row waiting for a used device, that device is settled there first, then the rules apply.
 
+A name held by the same address may be an unused row that a used device left behind or waits under. The used device takes it at once when another device took its place earlier in the list, or when it had that name at the last clean-up. A newcomer that replaces a device leaves its own unused rows waiting the same way.
+
 A holder that leaves without a new name is parked under `<name>#<address>`, missing at once: `dispatchToBinding` refuses its orders. The order confirmation tracker reads this refusal as an order executed on an offline device, which gives the alarm and the replay.
 
 Then `removeStaleDevices` knows what is gone. `settleRenames` reads `renamed_from`, drops each pair that is two present devices, and `adoptSourceId` settles the others: it deletes the new row, gives its source id to the known one, applies the same announcement to it (read back from the rows), and copies the values received in between. `retire` handles what is left: deleted when unused, kept offline when used.
