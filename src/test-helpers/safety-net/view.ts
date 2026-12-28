@@ -20,7 +20,7 @@ import type {
   OrderBindingWithDetails,
   OrderCategory,
 } from "../../shared/types.js";
-import { markPlugOrders } from "../../shared/own-on-off.js";
+import { LAMP_ORDERS, markPlugOrders } from "../../shared/own-on-off.js";
 import { normalizeValue } from "../../shared/value-normalization.js";
 import { type NetDevice, type NetDeviceName, netDevice } from "./devices.js";
 
@@ -254,10 +254,11 @@ export function equipmentView(
       cameraDetection: { dataId: "", kinds: ["person", "animal", "vehicle"], last: null },
     }),
     dataBindings: [...virtual, ...data.sort(byAlias)],
-    orderBindings: markPlugOrders(equipment.type, orders, (device) =>
-      declarationOf(device).data.some((d) =>
+    orderBindings: markPlugOrders(equipment.type, orders.sort(byAlias), (device) => ({
+      measures: declarationOf(device).data.some((d) =>
         METERING_CATEGORIES.has(currentCategory(d.category, d.type)),
       ),
-    ).sort(byAlias),
+      dims: declarationOf(device).orders.some((o) => LAMP_ORDERS.has(o.category ?? "")),
+    })),
   };
 }

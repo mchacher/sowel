@@ -46,7 +46,13 @@ A light on several modules, or on several channels of one module, is one light e
 - The button sends the same order to every module. If one does not answer, the others switch anyway, and Sowel raises its "order not confirmed" alarm for that one.
 - The slider shows the level of the first dimmer. Each of the others takes the same proportion of its own range.
 
-A **metering plug** bound with a bulb does not count as a second module, or every press would cut the power of a smart bulb. The button of such a light drives one of the two, the one bound as `state`, while _All lights off_ switches both.
+A **plug that meters** bound with a bulb is not one of its modules, or every press would cut the power of a smart bulb. A plug is a plain relay that measures; what dims or changes colour is always a module, even if it measures too. When a light has only relays and they all measure, they are all modules.
+
+- When the plug is the one bound as `state`, the button drives the plug alone, however many bulbs stand behind it, and the light shows on when the plug is.
+- When a bulb is bound as `state`, the button drives the bulbs and leaves the plug alone. With two bulbs, it drives both.
+- The zone's _All lights off_ switches the plug and the bulbs in both cases.
+
+A plug that **measures nothing** counts as a module, like a wall lamp on its own relay beside a dimmed ceiling lamp. If such a plug only feeds a smart bulb, turn on [Measures only](devices.md#measures-only) on the plug's page, or do not bind it.
 
 ---
 

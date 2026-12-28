@@ -743,6 +743,8 @@ export type EquipmentStatus = "online" | "degraded" | "offline";
 
 export interface EquipmentStatusReason {
   offlineDevices: string[];
+  /** Their ids: two devices may share a name (spec 266). */
+  offlineDeviceIds?: string[];
   staleBindings: string[];
   offlineSince: string | null;
 }

@@ -321,7 +321,7 @@ Le champ est absent le reste du temps.
 
 `POST /equipments/:id/orders/:alias` pilote la seule liaison qu'il nomme. Pour commander en entier une lampe liée à plusieurs modules, envoyez une intention (`turn_on`, `turn_off`, `toggle`) ou un ordre de zone, ou un ordre par liaison de catégorie `toggle_power`, comme le fait l'interface.
 
-Une entrée de l'`orderBindings[]` d'une lampe porte `ofPlug: true` quand c'est le relais d'une prise qui mesure la lampe, à côté d'un module qui ne mesure rien. L'interface et les helpers de recettes ne la comptent pas comme un module ; les ordres de zone et les intentions la pilotent toujours. Le champ est absent le reste du temps.
+Une entrée de l'`orderBindings[]` d'une lampe porte `ofPlug: true` quand c'est le relais d'une prise qui mesure la lampe : un device qui mesure sans varier ni changer de couleur, à côté d'un autre qui varie ou change de couleur, ou d'un relais qui ne mesure rien. L'interface et les helpers de recettes ne la comptent pas comme un module. Quand c'est le premier ordre `toggle_power` de la lampe, ils envoient cet ordre seul, comme pour une lampe à un device. Les ordres de zone et les intentions la pilotent dans tous les cas. Le champ est absent le reste du temps.
 
 `allLightsBrightness` prend sa valeur sur l'échelle du premier variateur de chaque lampe. Les autres variateurs de la lampe reçoivent la même proportion de la leur.
 

@@ -344,11 +344,22 @@ describe("PowerSubmeterIntegrator", () => {
     integ.stop();
   });
 
-  it("catches up on `power`, not on the average sorted before it (#1623)", () => {
+  it.each([
+    [
+      "the average sorted before it",
+      { alias: "demand_30min", category: "power", value: 100 },
+      "power",
+    ],
+    [
+      "a yes/no named `power`",
+      { alias: "power", category: "on_off_state", value: true },
+      "power_2",
+    ],
+  ])("catches up on the live watts, not on %s (#1623)", (_, other, alias) => {
     const { equipmentManager, influxClient } = makeStubs();
     vi.mocked(equipmentManager.getDataBindingsWithValues).mockReturnValue([
-      { alias: "demand_30min", category: "power", value: 100 },
-      { alias: "power", category: "power", value: 600 },
+      other,
+      { alias, category: "power", value: 600 },
     ] as unknown as ReturnType<EquipmentManager["getDataBindingsWithValues"]>);
     let now = 1_700_000_000_000;
     const integ = new PowerSubmeterIntegrator(db, bus, equipmentManager, influxClient, logger, {

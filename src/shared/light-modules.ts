@@ -4,9 +4,12 @@
  *
  * A module is a device's order, one per alias. Left out: the relay of the plug
  * that meters the light (`ofPlug`, see `own-on-off.ts`), and a device its
- * integration no longer announces (spec 265), as in the zone orders. Below two
- * modules, everything here gives today's single send or no answer, and the
- * caller keeps its own rule.
+ * integration no longer announces (spec 265), as in the zone orders.
+ *
+ * Below two modules, or when that plug is the light's first switch,
+ * everything here gives today's single send or no answer, and the caller keeps
+ * its own rule: a plug that is off could not be turned on again from the button
+ * if the button stopped driving it.
  *
  * Pure TypeScript, no backend dependency: the UI bundles it directly.
  */
@@ -26,11 +29,8 @@ type Order = Pick<
 export interface ModularLight {
   type: string;
   orderBindings: readonly Order[];
-  dataBindings: readonly Pick<
-    DataBindingWithValue,
-    "category" | "deviceId" | "deviceName" | "key" | "value"
-  >[];
-  statusReason?: { offlineDevices: string[] } | null;
+  dataBindings: readonly Pick<DataBindingWithValue, "category" | "deviceId" | "key" | "value">[];
+  statusReason?: { offlineDeviceIds?: string[] } | null;
 }
 
 export interface Send {
@@ -40,6 +40,7 @@ export interface Send {
 
 function modulesOf(light: ModularLight, category: OrderCategory): Order[] {
   if (!isLight(light.type)) return [];
+  if (light.orderBindings.find((o) => o.category === "toggle_power")?.ofPlug) return [];
   const aliases = new Set<string>();
   const modules = light.orderBindings.filter(
     (o) => o.category === category && !o.ofPlug && !aliases.has(o.alias) && aliases.add(o.alias),
@@ -49,8 +50,8 @@ function modulesOf(light: ModularLight, category: OrderCategory): Order[] {
 
 /**
  * What switches the light: `first`, the send of the caller, and the same target
- * to every other module, in its own word. When `first` is no module of the
- * light (its plug, a device that is gone), the modules alone.
+ * to every other module, in its own word. When the device of `first` is gone, the
+ * other modules alone.
  *
  * An OFF ends with `first`: a recipe that follows this one reading then finds
  * the others off already.
@@ -107,7 +108,7 @@ export function lightIsOn(light: ModularLight): boolean | undefined {
     return states.length === 1 ? states : [];
   });
   if (readings.length === 0) return undefined;
-  const offline = light.statusReason?.offlineDevices ?? [];
-  const live = readings.filter((d) => !offline.includes(d.deviceName));
+  const offline = light.statusReason?.offlineDeviceIds ?? [];
+  const live = readings.filter((d) => !offline.includes(d.deviceId));
   return (live.length > 0 ? live : readings).some((d) => saysOn(d.value));
 }

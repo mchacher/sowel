@@ -95,9 +95,10 @@ export function setLightsBrightness(
   ctx: RecipeContext,
   brightness: number,
 ): string[] {
+  const equipments = withCurrentNames(ctx.equipmentManager);
   const errors: string[] = [];
   for (const lightId of lightIds) {
-    const equipment = ctx.equipmentManager.getByIdWithDetails(lightId);
+    const equipment = equipments.getByIdWithDetails(lightId);
     if (!equipment) continue;
     const brightnessOrder = findOrderByCategory(
       equipment.orderBindings,

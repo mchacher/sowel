@@ -262,6 +262,128 @@ export const CASES: readonly NetCase[] = [
     },
   },
   {
+    name: "two bulbs behind their metering plug, the plug first",
+    type: "light_dimmable",
+    devices: ["z2mPlugAlwaysOn", "z2mDimmer", "z2mDimmer"],
+    bindings: {
+      data: [
+        "brightness <- z2mDimmer.brightness (light_brightness)",
+        "brightness_2 <- z2mDimmer#2.brightness (light_brightness)",
+        "state <- z2mPlugAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mDimmer.state (on_off_state)",
+        "state_3 <- z2mDimmer#2.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mDimmer.brightness (set_brightness)",
+        "brightness_2 <- z2mDimmer#2.brightness (set_brightness)",
+        "state <- z2mPlugAlwaysOn.state (toggle_power)",
+        "state_2 <- z2mDimmer.state (toggle_power)",
+        "state_3 <- z2mDimmer#2.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "two bulbs beside their metering plug",
+    type: "light_dimmable",
+    devices: ["z2mDimmer", "z2mDimmer", "z2mPlugAlwaysOn"],
+    bindings: {
+      data: [
+        "brightness <- z2mDimmer.brightness (light_brightness)",
+        "brightness_2 <- z2mDimmer#2.brightness (light_brightness)",
+        "state <- z2mDimmer.state (on_off_state)",
+        "state_2 <- z2mDimmer#2.state (on_off_state)",
+        "state_3 <- z2mPlugAlwaysOn.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mDimmer.brightness (set_brightness)",
+        "brightness_2 <- z2mDimmer#2.brightness (set_brightness)",
+        "state <- z2mDimmer.state (toggle_power)",
+        "state_2 <- z2mDimmer#2.state (toggle_power)",
+        "state_3 <- z2mPlugAlwaysOn.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "dimmable light on three modules, the one that measures first",
+    type: "light_dimmable",
+    devices: ["z2mMeteringDimmer", "z2mDimmer", "z2mDimmer"],
+    bindings: {
+      data: [
+        "brightness <- z2mMeteringDimmer.brightness (light_brightness)",
+        "brightness_2 <- z2mDimmer.brightness (light_brightness)",
+        "brightness_3 <- z2mDimmer#2.brightness (light_brightness)",
+        "state <- z2mMeteringDimmer.state (on_off_state)",
+        "state_2 <- z2mDimmer.state (on_off_state)",
+        "state_3 <- z2mDimmer#2.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mMeteringDimmer.brightness (set_brightness)",
+        "brightness_2 <- z2mDimmer.brightness (set_brightness)",
+        "brightness_3 <- z2mDimmer#2.brightness (set_brightness)",
+        "state <- z2mMeteringDimmer.state (toggle_power)",
+        "state_2 <- z2mDimmer.state (toggle_power)",
+        "state_3 <- z2mDimmer#2.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "dimmable light on three modules, the one that measures last",
+    type: "light_dimmable",
+    devices: ["z2mDimmer", "z2mDimmer", "z2mMeteringDimmer"],
+    bindings: {
+      data: [
+        "brightness <- z2mDimmer.brightness (light_brightness)",
+        "brightness_2 <- z2mDimmer#2.brightness (light_brightness)",
+        "brightness_3 <- z2mMeteringDimmer.brightness (light_brightness)",
+        "state <- z2mDimmer.state (on_off_state)",
+        "state_2 <- z2mDimmer#2.state (on_off_state)",
+        "state_3 <- z2mMeteringDimmer.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mDimmer.brightness (set_brightness)",
+        "brightness_2 <- z2mDimmer#2.brightness (set_brightness)",
+        "brightness_3 <- z2mMeteringDimmer.brightness (set_brightness)",
+        "state <- z2mDimmer.state (toggle_power)",
+        "state_2 <- z2mDimmer#2.state (toggle_power)",
+        "state_3 <- z2mMeteringDimmer.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "bulb that measures, beside its metering plug",
+    type: "light_dimmable",
+    devices: ["z2mMeteringDimmer", "z2mPlugAlwaysOn"],
+    bindings: {
+      data: [
+        "brightness <- z2mMeteringDimmer.brightness (light_brightness)",
+        "state <- z2mMeteringDimmer.state (on_off_state)",
+        "state_2 <- z2mPlugAlwaysOn.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mMeteringDimmer.brightness (set_brightness)",
+        "state <- z2mMeteringDimmer.state (toggle_power)",
+        "state_2 <- z2mPlugAlwaysOn.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "bulb that measures, behind its metering plug, the plug first",
+    type: "light_dimmable",
+    devices: ["z2mPlugAlwaysOn", "z2mMeteringDimmer"],
+    bindings: {
+      data: [
+        "brightness <- z2mMeteringDimmer.brightness (light_brightness)",
+        "state <- z2mPlugAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mMeteringDimmer.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mMeteringDimmer.brightness (set_brightness)",
+        "state <- z2mPlugAlwaysOn.state (toggle_power)",
+        "state_2 <- z2mMeteringDimmer.state (toggle_power)",
+      ],
+    },
+  },
+  {
     name: "dimmable light on a two-channel dimmer",
     type: "light_dimmable",
     devices: ["z2mTwoDimmers"],

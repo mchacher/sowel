@@ -19,7 +19,6 @@ const dimmer = (alias: string, deviceId: string, more: Partial<Order> = {}): Ord
 });
 const reading = (deviceId: string, value: unknown, more: Partial<Reading> = {}): Reading => ({
   deviceId,
-  deviceName: `name of ${deviceId}`,
   key: "state",
   category: "on_off_state",
   value,
@@ -73,46 +72,88 @@ describe("switchSends", () => {
 });
 
 describe("a light beside the plug that meters it", () => {
-  const measures =
-    (...ids: string[]) =>
-    (id: string) =>
-      ids.includes(id);
-  const bulbAndPlug = [relay("state", "bulb"), relay("state_2", "plug")];
+  /** `plug`: a relay that measures. `lamp`: it dims. `meteringLamp`: both. `wall`: neither. */
+  const device = (id: string) => ({
+    measures: /^(plug|meteringLamp)/.test(id),
+    dims: /^(lamp|meteringLamp)/.test(id),
+  });
+  /** One switch per device, in this order, and a dimmer on those that dim. */
+  const on = (...ids: string[]) => {
+    const alias = (name: string, i: number) => (i === 0 ? name : `${name}_${i + 1}`);
+    const orders = [
+      ...ids.filter((id) => device(id).dims).map((id, i) => dimmer(alias("brightness", i), id)),
+      ...ids.map((id, i) => relay(alias("state", i), id)),
+    ];
+    return markPlugOrders("light_dimmable", orders, device);
+  };
+  const driven = (orders: Order[], first = OFF) =>
+    switchSends(light(orders, [], { type: "light_dimmable" }), first, false)
+      .map((s) => orders.find((o) => o.alias === s.alias)?.deviceId)
+      .sort();
 
-  it("keeps today's order, wherever the plug stands", () => {
-    for (const orders of [bulbAndPlug, [relay("state", "plug"), relay("state_2", "bulb")]]) {
-      const marked = light(markPlugOrders("light_onoff", orders, measures("plug")), [
-        reading("plug", "ON"),
-        reading("bulb", "OFF"),
-      ]);
-      expect(switchSends(marked, OFF, false)).toEqual([OFF]);
-      expect(lightIsOn(marked)).toBeUndefined();
-    }
+  it.each([
+    // The plug first: today's order alone, whatever stands beside it.
+    [["plug", "lamp"], ["plug"]],
+    [["plug", "wall"], ["plug"]],
+    [["plug", "lamp1", "lamp2"], ["plug"]],
+    [["plug", "wall1", "wall2"], ["plug"]],
+    [["plug", "meteringLamp"], ["plug"]],
+    // The plug after: the modules without it.
+    [["lamp", "plug"], ["lamp"]],
+    [["meteringLamp", "plug"], ["meteringLamp"]],
+    [
+      ["lamp1", "lamp2", "plug"],
+      ["lamp1", "lamp2"],
+    ],
+    // What dims is never the plug, even when it measures.
+    [
+      ["meteringLamp", "lamp1", "lamp2"],
+      ["lamp1", "lamp2", "meteringLamp"],
+    ],
+    [
+      ["lamp1", "meteringLamp"],
+      ["lamp1", "meteringLamp"],
+    ],
+    // A relay that measures nothing is a lamp of its own.
+    [
+      ["lamp", "wall"],
+      ["lamp", "wall"],
+    ],
+    // Relays alone: all of them measure, or none does.
+    [
+      ["plug1", "plug2"],
+      ["plug1", "plug2"],
+    ],
+    [
+      ["wall1", "wall2"],
+      ["wall1", "wall2"],
+    ],
+  ])("%s: a press drives %s", (ids, expected) => {
+    expect(driven(on(...ids))).toEqual(expected);
   });
 
-  it("drives two modules without their plug, even when the plug comes first", () => {
-    const orders = [relay("state", "plug"), relay("state_2", "a"), relay("state_3", "b")];
-    const marked = light(markPlugOrders("light_onoff", orders, measures("plug")), [
-      reading("plug", "ON"),
-      reading("a", "OFF"),
-      reading("b", "OFF"),
-    ]);
-    expect(switchSends(marked, OFF, false).map((s) => s.alias)).toEqual(["state_2", "state_3"]);
-    expect(lightIsOn(marked)).toBe(false);
+  it("the plug first: the state and the level stay today's too", () => {
+    const orders = on("plug", "lamp1", "lamp2");
+    const lit = light(orders, [reading("plug", "ON"), reading("lamp1", "OFF")], {
+      type: "light_dimmable",
+    });
+    const level = { alias: "brightness", value: 64 };
+    expect(lightIsOn(lit)).toBeUndefined();
+    expect(dimmerSends(lit, level)).toEqual([level]);
   });
 
-  it("counts every module when all measure, or none does", () => {
-    for (const measuring of [[], ["bulb", "plug"]]) {
-      const orders = markPlugOrders("light_onoff", bulbAndPlug, measures(...measuring));
-      expect(orders).toEqual(bulbAndPlug);
-      expect(switchSends(light(orders), ON, true)).toHaveLength(2);
-    }
+  it("a dimmer that measures, first and alone lit, keeps the light on", () => {
+    const readings = ["meteringLamp", "lamp1", "lamp2"].map((id, i) =>
+      reading(id, i === 0 ? "ON" : "OFF"),
+    );
+    expect(lightIsOn(light(on("meteringLamp", "lamp1", "lamp2"), readings))).toBe(true);
   });
 
-  it("marks nothing on another type, nor on a light with one switched device", () => {
-    expect(markPlugOrders("switch", bulbAndPlug, measures("plug"))).toEqual(bulbAndPlug);
-    const alone = [relay("state", "plug"), dimmer("brightness", "bulb")];
-    expect(markPlugOrders("light_dimmable", alone, measures("plug"))).toEqual(alone);
+  it("marks nothing on another type, nor on a light with one device", () => {
+    const orders = [relay("state", "plug"), relay("state_2", "lamp")];
+    expect(markPlugOrders("switch", orders, device)).toEqual(orders);
+    const alone = [relay("state", "plug"), relay("state_2", "plug", { key: "l2" })];
+    expect(markPlugOrders("light_onoff", alone, device)).toEqual(alone);
   });
 });
 
@@ -173,7 +214,7 @@ describe("lightIsOn", () => {
   it("does not count an offline module, unless all are", () => {
     const readings = [reading("a", "OFF"), reading("b", "ON")];
     const offline = (...ids: string[]) =>
-      light(two, readings, { statusReason: { offlineDevices: ids.map((id) => `name of ${id}`) } });
+      light(two, readings, { statusReason: { offlineDeviceIds: ids } });
     expect(lightIsOn(offline("b"))).toBe(false);
     expect(lightIsOn(offline("a"))).toBe(true);
     expect(lightIsOn(offline("a", "b"))).toBe(true);

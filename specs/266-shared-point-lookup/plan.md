@@ -16,7 +16,7 @@ Starts once spec 263 (#1633) and the equipment safety net are on `main`. One com
 - [x] 9. The lint rule, in both configurations
 - [x] 10. Docs, EN and FR: `docs/user/equipments.md`, `docs/user/getting-started.md`, `docs/technical/recipe-development.md`, `docs/technical/data-model/recipes.md`, `docs/technical/api-reference.md`.
 
-For the release notes: "A light bound to several modules is now one light everywhere: it shows on when one of them is, and its button, its slider and the recipes drive them all (#1626). A light bound with a metering plug keeps its behaviour."
+For the release notes: "A light bound to several modules is now one light everywhere: it shows on when one of them is, and its button, its slider and the recipes drive them all (#1626). A light bound with a metering plug keeps its behaviour. The Minuterie recipe must be updated to turn such a light off whole."
 
 Each of tasks 3 to 8 moves its own lines from `known-defects.ts` to `surfaces.ts` and `core.ts`, in the same commit. A task that moves another line of the net stops there. Tasks 7 and 8 can be left out without undoing the others; they go together, or a light would be shown one way and driven another.
 
