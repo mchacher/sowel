@@ -4,7 +4,7 @@
 
 import { findDataByCategory, findOrderByCategory } from "../../shared/binding-lookup.js";
 import { withCurrentNames } from "../../shared/legacy-on-off.js";
-import { dimmerSends, lightIsOn, switchSends } from "../../shared/light-modules.js";
+import { dimmerSends, lightIsOn, switchSends, type Send } from "../../shared/light-modules.js";
 import type { RecipeContext } from "./recipe.js";
 
 /**
@@ -36,14 +36,44 @@ function resolveEnumValue(
   return match ?? target.toUpperCase();
 }
 
-// NOTE: ctx.dispatchOrder returns a rejecting Promise, never throws
-// synchronously. The returned errors[] therefore only captures
-// equipment-not-found / no-binding-resolved cases — async dispatch failures
-// are logged by the dispatcher and best-effort fire-and-forget here.
-// Promoting the helpers to async + Promise<string[]> would surface real
-// dispatch errors but breaks the public RecipeHelpers contract (see
-// src/shared/types.ts:410) consumed by external recipe plugins. Tracked as
-// a spec 110 follow-up.
+type Light = NonNullable<ReturnType<RecipeContext["equipmentManager"]["getByIdWithDetails"]>>;
+
+/** The light's name and, when it has several modules, the one behind this order. */
+function nameOf(light: Light, { alias, category }: Light["orderBindings"][number]): string {
+  const several =
+    category && light.orderBindings.some((o) => o.category === category && o.alias !== alias);
+  if (!several) return light.name;
+  const devices = light.orderBindings.filter((o) => o.alias === alias).map((o) => o.deviceName);
+  return `${light.name} (${[...new Set(devices)].join(", ")}, ${alias})`;
+}
+
+/**
+ * Send one order without waiting for its outcome, and write a refusal in the
+ * log of the recipe instance (#1648).
+ *
+ * The helpers are not async: published recipes read the `string[]` they return
+ * at once (`RecipeHelpers` in src/shared/types.ts), so these errors only name
+ * the lights without a usable order. What happens to an order is known later,
+ * and in two ways: the promise resolves with `success: false` when a connected
+ * integration refuses, and rejects when the order cannot be sent.
+ *
+ * The last catch is for the log itself: by then the instance may be stopped or
+ * deleted, or the database closed.
+ */
+function send(light: Light, { alias, value }: Send, ctx: RecipeContext, action: string): void {
+  const order = light.orderBindings.find((o) => o.alias === alias);
+  const name = order ? nameOf(light, order) : light.name;
+  const refused = (reason: string) => ctx.log(`${name} could not be ${action}: ${reason}`, "error");
+  ctx
+    .dispatchOrder(light.id, alias, value)
+    .then(
+      ({ success, error }) => {
+        if (!success) refused(error ?? "order refused");
+      },
+      (err: unknown) => refused(err instanceof Error ? err.message : String(err)),
+    )
+    .catch(() => {});
+}
 
 /**
  * Switch every light via its toggle order binding, every module of a light that
@@ -61,8 +91,8 @@ function switchLights(lightIds: string[], ctx: RecipeContext, target: "on" | "of
       continue;
     }
     const first = { alias: order.alias, value: resolveEnumValue(order, target) };
-    for (const { alias, value } of switchSends(light, first, target === "on")) {
-      ctx.dispatchOrder(lightId, alias, value).catch(() => {});
+    for (const sent of switchSends(light, first, target === "on")) {
+      send(light, sent, ctx, `turned ${target}`);
     }
   }
   return errors;
@@ -70,7 +100,7 @@ function switchLights(lightIds: string[], ctx: RecipeContext, target: "on" | "of
 
 /**
  * Turn on all lights via their toggle order binding.
- * Returns an array of error messages (empty if all succeeded).
+ * Returns one message per light without one, not the refusals (see `send`).
  */
 export function turnOnLights(lightIds: string[], ctx: RecipeContext): string[] {
   return switchLights(lightIds, ctx, "on");
@@ -78,7 +108,7 @@ export function turnOnLights(lightIds: string[], ctx: RecipeContext): string[] {
 
 /**
  * Turn off all lights via their toggle order binding.
- * Returns an array of error messages (empty if all succeeded).
+ * Returns one message per light without one, not the refusals (see `send`).
  */
 export function turnOffLights(lightIds: string[], ctx: RecipeContext): string[] {
   return switchLights(lightIds, ctx, "off");
@@ -88,7 +118,7 @@ export function turnOffLights(lightIds: string[], ctx: RecipeContext): string[] 
  * Set brightness on all lights that have a brightness order binding. The value
  * is on the scale of a light's first dimmer; its others take the same share.
  * Silently skips lights without brightness capability (light_onoff).
- * Returns an array of error messages (empty if all succeeded).
+ * Always returns an empty array, refusals included (see `send`).
  */
 export function setLightsBrightness(
   lightIds: string[],
@@ -107,8 +137,8 @@ export function setLightsBrightness(
     );
     if (!brightnessOrder) continue;
     const first = { alias: brightnessOrder.alias, value: brightness };
-    for (const { alias, value } of dimmerSends(equipment, first)) {
-      ctx.dispatchOrder(lightId, alias, value).catch(() => {});
+    for (const sent of dimmerSends(equipment, first)) {
+      send(equipment, sent, ctx, `set to brightness ${sent.value}`);
     }
   }
   return errors;

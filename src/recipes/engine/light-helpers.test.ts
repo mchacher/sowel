@@ -17,6 +17,7 @@ function light(modules: Module[], over: object = {}) {
   const at = (i: number) => ({ deviceId: `d${i}`, deviceName: `Module ${i + 1}` });
   return {
     id: "l",
+    name: "Ceiling",
     type: "light_dimmable",
     dataBindings: modules.map(({ on }, i) => ({
       ...at(i),
@@ -61,10 +62,12 @@ function context(equipment: object, legacy = false) {
   };
   const dispatchOrder = vi.fn(async (_id: string, alias: string) => {
     if (alias === "state") throw new Error("offline");
+    return { success: true };
   });
   const ctx = {
     equipmentManager: legacy ? legacyEquipmentView(manager as never) : manager,
     dispatchOrder,
+    log: vi.fn(),
   } as unknown as RecipeContext;
   return { ctx, sent: () => dispatchOrder.mock.calls.map((call) => call.slice(1)) };
 }
@@ -166,5 +169,118 @@ describe("what does not change", () => {
     expect(turnOnLights(["gone", "l"], ctx)).toEqual(["gone: no toggle order binding"]);
     expect(sent()).toHaveLength(1);
     expect(isAnyLightOn(["gone"], ctx)).toBe(false);
+  });
+});
+
+describe("a refused order (#1648)", () => {
+  type Answer = () => Promise<{ success: boolean; error?: string }>;
+  const accepted: Answer = async () => ({ success: true });
+  /** The integration is connected and says no: the order resolves, it does not reject. */
+  const refused: Answer = async () => ({ success: false, error: "Device timeout" });
+  /** The order could not be sent. */
+  const notSent: Answer = async () => {
+    throw new Error("Integration z2m not connected");
+  };
+
+  function answering(modules: Module[], answers: Record<string, Answer>) {
+    const { ctx } = context(light(modules));
+    const log = vi.fn();
+    const sent: string[] = [];
+    ctx.log = log;
+    ctx.dispatchOrder = (_id, alias) => {
+      sent.push(alias);
+      return (answers[alias] ?? accepted)();
+    };
+    return { ctx, log, sent };
+  }
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+  it.each([
+    ["on", turnOnLights, "Ceiling could not be turned on"],
+    ["off", turnOffLights, "Ceiling could not be turned off"],
+  ])("%s: the recipe's log names the light and the reason", async (_, act, message) => {
+    const { ctx, log } = answering([{ on: "ON" }], { state: refused });
+    expect(act(["l"], ctx)).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
+    await settled();
+    expect(log.mock.calls).toEqual([[`${message}: Device timeout`, "error"]]);
+  });
+
+  it("brightness: the same", async () => {
+    const { ctx, log } = answering([{ on: "ON", max: 254 }], { brightness: refused });
+    expect(setLightsBrightness(["l"], ctx, 127)).toEqual([]);
+    await settled();
+    expect(log.mock.calls).toEqual([
+      ["Ceiling could not be set to brightness 127: Device timeout", "error"],
+    ]);
+  });
+
+  it("an order that could not be sent is written too", async () => {
+    const { ctx, log } = answering([{ on: "ON" }], { state: notSent });
+    turnOnLights(["l"], ctx);
+    await settled();
+    expect(log.mock.calls).toEqual([
+      ["Ceiling could not be turned on: Integration z2m not connected", "error"],
+    ]);
+  });
+
+  it("several modules: the one that refuses is named, the others are driven", async () => {
+    const three = [{ on: "OFF" }, { on: "OFF" }, { on: "OFF" }];
+    const { ctx, log, sent } = answering(three, { state_2: refused });
+    expect(turnOnLights(["l"], ctx)).toEqual([]);
+    expect(sent).toEqual(["state", "state_2", "state_3"]);
+    await settled();
+    expect(log.mock.calls).toEqual([
+      ["Ceiling (Module 2, state_2) could not be turned on: Device timeout", "error"],
+    ]);
+  });
+
+  it("several modules, all refused: one line each", async () => {
+    const two = [
+      { on: "ON", max: 254 },
+      { on: "ON", max: 100 },
+    ];
+    const { ctx, log } = answering(two, { brightness: notSent, brightness_2: refused });
+    setLightsBrightness(["l"], ctx, 127);
+    await settled();
+    expect(log.mock.calls).toEqual([
+      [
+        "Ceiling (Module 1, brightness) could not be set to brightness 127: Integration z2m not connected",
+        "error",
+      ],
+      [
+        "Ceiling (Module 2, brightness_2) could not be set to brightness 50: Device timeout",
+        "error",
+      ],
+    ]);
+  });
+
+  it("an accepted order writes nothing", async () => {
+    const { ctx, log } = answering([{ on: "ON", max: 254 }], {});
+    turnOnLights(["l"], ctx);
+    setLightsBrightness(["l"], ctx, 12);
+    await settled();
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["refused", refused],
+    ["not sent", notSent],
+  ])("a log that throws goes nowhere, order %s", async (_, answer) => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      const { ctx, log } = answering([{ on: "ON" }], { state: answer });
+      log.mockImplementation(() => {
+        throw new Error("The database connection is not open");
+      });
+      expect(turnOffLights(["l"], ctx)).toEqual([]);
+      await settled();
+      await settled();
+      expect(log).toHaveBeenCalledOnce();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
   });
 });
