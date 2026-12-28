@@ -421,27 +421,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "#1624",
-    today:
-      "« New bindings available » offers the other channel of the device, which belongs to another light or another panel.",
-    expected: "Only points of the channel the equipment owns, or of no channel.",
-    offered: {
-      "dimmable light on a two-channel dimmer": {
-        data: ["state_2 <- z2mTwoDimmers.state_l1 (on_off_state)"],
-        orders: ["state_2 <- z2mTwoDimmers.state_l1 (toggle_power)"],
-      },
-      "second panel of an inverter": {
-        data: [
-          "ch1_current <- apsystemsInverter.ch1_current (current)",
-          "ch1_energy <- apsystemsInverter.ch1_energy (energy)",
-          "ch1_power <- apsystemsInverter.ch1_power (power)",
-          "ch1_voltage <- apsystemsInverter.ch1_voltage (voltage)",
-        ],
-        orders: [],
-      },
-    },
-  },
-  {
     issue: "#1642",
     today:
       "A valve or a heater on a Tasmota relay gets its reading and no order: it cannot be commanded.",

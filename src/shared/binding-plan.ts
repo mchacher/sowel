@@ -9,6 +9,7 @@
  */
 
 import {
+  type BindingCandidate,
   CANDIDATE_BASED_TYPES,
   computeBindingCandidates,
   isDoorEndStateData,
@@ -746,7 +747,7 @@ export function computeMissingBindings(
   // command — the cross-channel pollution spec 150 exists to prevent — and the
   // count could never reach zero for anyone bound to channel 2. Infer the
   // channel from the keys already bound, and leave the device out when nothing
-  // matches rather than guessing.
+  // says which one it is rather than guessing.
   const candidateByDevice: Record<string, string> = {};
   let planned = devices;
   if (CANDIDATE_BASED_TYPES.has(equipmentType as EquipmentType)) {
@@ -764,9 +765,7 @@ export function computeMissingBindings(
         device.data,
         device.orders,
       );
-      const owned = candidates.find(
-        (c) => c.dataKeys.some((k) => keys.has(k)) || c.orderKeys.some((k) => keys.has(k)),
-      );
+      const owned = ownedCandidate(candidates, keys);
       if (!owned) return false;
       candidateByDevice[device.id] = owned.id;
       return true;
@@ -779,6 +778,28 @@ export function computeMissingBindings(
     usedOrderAliases: orderBindings.map((b) => b.alias),
     skipSourceIds: new Set([...boundData, ...boundOrders]),
   });
+}
+
+/**
+ * The channel an equipment owns: the one with the most of these keys among those
+ * no other channel has. A key they share, the temperature of an inverter or the
+ * contact of a gate, does not tell (spec 267). A single channel: any of its keys.
+ */
+function ownedCandidate(
+  candidates: readonly BindingCandidate[],
+  bound: ReadonlySet<string>,
+): BindingCandidate | undefined {
+  const keysOf = (c: BindingCandidate) => [...new Set([...c.dataKeys, ...c.orderKeys])];
+  let owned: BindingCandidate | undefined;
+  let most = 0;
+  for (const candidate of candidates) {
+    const count = keysOf(candidate).filter(
+      (key) =>
+        bound.has(key) && candidates.every((c) => c === candidate || !keysOf(c).includes(key)),
+    ).length;
+    if (count > most) [owned, most] = [candidate, count];
+  }
+  return owned;
 }
 
 /** Return a unique alias: "battery", "battery_2", "battery_3", etc. */
