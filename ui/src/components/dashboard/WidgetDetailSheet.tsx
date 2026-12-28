@@ -141,6 +141,15 @@ const CameraPanel = lazy(() =>
   })),
 );
 
+/**
+ * What a tap in passing must not reach: siren and spot light. Spec 261: the
+ * arrows, zoom, saved positions and detection switch stay, as on the page.
+ */
+const PASSING_TAP_EXCLUDED: ReadonlySet<string> = new Set([
+  "trigger_camera_siren",
+  "set_camera_light_mode",
+]);
+
 /** The camera's page without what a tap in passing must not reach: siren and spot light. */
 function CameraDetailContent({
   equipment,
@@ -157,7 +166,9 @@ function CameraDetailContent({
         dataBindings={equipment.dataBindings}
         orderBindings={
           equipment.enabled
-            ? equipment.orderBindings.filter((o) => o.category === "set_camera_monitoring")
+            ? equipment.orderBindings.filter(
+                (o) => o.category !== undefined && !PASSING_TAP_EXCLUDED.has(o.category),
+              )
             : []
         }
         equipmentId={equipment.id}
@@ -398,7 +409,15 @@ export function EquipmentDetailSheet({
 
   if (equipment.type === "camera") {
     return (
-      <BottomSheet open onClose={onClose} title={label} footer={pageLink} aside={aside}>
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        aside={aside}
+        // Spec 261: the saved positions would push the switches out of sight.
+        tall={equipment.orderBindings.some((o) => o.category === "go_to_camera_preset")}
+      >
         <div className="p-4">
           <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
             <CameraDetailContent equipment={equipment} onExecuteOrder={execOrder} />

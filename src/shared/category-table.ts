@@ -10,6 +10,7 @@
 // page of the first load: the sentences are for people who write plugins.
 // ============================================================
 
+import { CAMERA_MOVES } from "./camera-contract.js";
 import { UPS_STATUS_VALUES } from "./constants.js";
 import {
   APPLIANCE_DOOR_VALUES,
@@ -374,6 +375,15 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     meaning:
       "What was just detected, written once each time: `person`, `animal`, `vehicle`, `movement`.",
   },
+  camera_detection_enabled: {
+    types: ["boolean"],
+    whenTrue: "it detects",
+    meaning: "The camera's own detection is on. What it detects goes under `camera_detection`.",
+  },
+  camera_presets: {
+    types: ["json"],
+    meaning: "The positions saved in the camera: a list of `{ id, name }`.",
+  },
   // --- Displays and devices
   firmware_version: { types: ["text"], meaning: "The version of the device's software." },
   uptime: {
@@ -531,6 +541,32 @@ export const ORDER_CATEGORIES: Readonly<Record<OrderCategory, OrderCategoryRule>
     meaning: "Set the mode of the camera's light, in the camera's own values.",
   },
   trigger_camera_siren: { types: ANY, reading: null, meaning: "Sound the camera's siren." },
+  move_camera: {
+    types: ["enum"],
+    values: CAMERA_MOVES,
+    reading: null,
+    meaning: "Move or zoom by one small step. Declare in `enumValues` the moves the camera takes.",
+  },
+  go_to_camera_preset: {
+    types: ["text"],
+    reading: null,
+    meaning: "Go to a saved position, given by its `id` in `camera_presets`.",
+  },
+  save_camera_preset: {
+    types: ["text"],
+    reading: null,
+    meaning: "Save the present position under the name given.",
+  },
+  delete_camera_preset: {
+    types: ["text"],
+    reading: null,
+    meaning: "Delete a saved position, given by its `id` in `camera_presets`.",
+  },
+  set_camera_detection_enabled: {
+    types: ["boolean", "enum"],
+    reading: "camera_detection_enabled",
+    meaning: "Turn the camera's own detection on or off.",
+  },
   // --- Electric vehicle and its charger
   set_ev_charge_current: {
     types: ["number"],
