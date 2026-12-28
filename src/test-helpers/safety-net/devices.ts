@@ -180,6 +180,19 @@ export const DEVICES = {
     on: { state: "ON", brightness: 254, color_temp: 370, x: 0.45, y: 0.41 },
     off: { state: "OFF", brightness: 254, color_temp: 370, x: 0.45, y: 0.41 },
   },
+  /** Sunricher SR-ZG9040A: a dimmer that measures what it feeds. */
+  z2mMeteringDimmer: {
+    from: `${Z2M}, declareEnergyAsDelta`,
+    data: [
+      stateData,
+      num("brightness", "light_brightness"),
+      num("power", "power", "W"),
+      num("energy", "energy", "Wh"),
+    ],
+    orders: [stateOrder, order("brightness", "number", "set_brightness", { min: 0, max: 254 })],
+    on: { state: "ON", brightness: 200, power: 40 },
+    off: { state: "OFF", brightness: 200, power: 0 },
+  },
   /** A two-channel dimmer: only the plain `brightness` has a category. */
   z2mTwoDimmers: {
     from: Z2M,

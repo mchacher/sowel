@@ -169,6 +169,7 @@ describe("deriveEquipmentStatus", () => {
     const result = deriveEquipmentStatus([b1, b2], map, NOW);
     expect(result.status).toBe("degraded");
     expect(result.reason?.offlineDevices).toEqual(["Device Two"]);
+    expect(result.reason?.offlineDeviceIds).toHaveLength(1);
   });
 
   it("returns 'offline' when ALL backing devices are offline", () => {
@@ -183,6 +184,7 @@ describe("deriveEquipmentStatus", () => {
     const result = deriveEquipmentStatus([b1, b2], map, NOW);
     expect(result.status).toBe("offline");
     expect(result.reason?.offlineDevices).toEqual(["One", "Two"]);
+    expect(result.reason?.offlineDeviceIds).toEqual(["d1", "d2"]);
   });
 
   it("returns 'degraded' when device is online but a streaming binding is stale", () => {

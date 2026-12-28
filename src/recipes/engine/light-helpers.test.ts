@@ -108,7 +108,7 @@ describe.each([
       );
     expect(on(["OFF", "ON"])).toBe(true);
     expect(on(["OFF", "OFF"])).toBe(false);
-    expect(on(["OFF", "ON"], { statusReason: { offlineDevices: ["Module 2"] } })).toBe(false);
+    expect(on(["OFF", "ON"], { statusReason: { offlineDeviceIds: ["d1"] } })).toBe(false);
   });
 });
 
@@ -125,6 +125,21 @@ it("dims every module by the same share of its own scale", () => {
     ["brightness_2", 50],
   ]);
 });
+
+it.each([false, true])(
+  "the metering plug first: its order alone, and one dimmer (older recipe: %s)",
+  (legacy) => {
+    const plug = { on: "ON", max: 254, extra: { ofPlug: true } };
+    const { ctx, sent } = context(light([plug, { on: "OFF", max: 100 }, { on: "OFF" }]), legacy);
+    turnOffLights(["l"], ctx);
+    setLightsBrightness(["l"], ctx, 127);
+    expect(sent()).toEqual([
+      ["state", "OFF"],
+      ["brightness", 127],
+    ]);
+    expect(isAnyLightOn(["l"], ctx)).toBe(true);
+  },
+);
 
 describe("what does not change", () => {
   it("one module: one order", () => {

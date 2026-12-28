@@ -222,7 +222,147 @@ export const SURFACES: Record<string, SurfaceTable> = {
     ],
     like: "light on two modules",
   },
-  // A plug that meters is no module of the light (spec 266): each surface keeps its first point.
+  // A plug that meters is no module of the light, and when it comes first nothing changes (spec 266).
+  "two bulbs behind their metering plug, the plug first": {
+    tile: '[127] | 50 | % >> slider: brightness=64; Turn off: state="OFF"',
+    phone: "50% | , open details",
+    sheet: '[127] | 50% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
+    row: '[127] | 50% >> slider: brightness=64; Turn off: state="OFF"',
+    card: 'Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn off: state="OFF"',
+    page: 'Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state="OFF"; slider: brightness=64',
+    zone: "Room | [127] | 50 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: "Room | 1/1 | , open details",
+    zoneSheet:
+      "Room | 1 | / | 1 | lights | [127] | 50% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+  },
+  "two bulbs beside their metering plug": {
+    tile: [
+      '[127] | 50 | % >> slider: brightness=64 and brightness_2=64; Turn off: state_2="OFF" and state="OFF"',
+      '[127] | 50 | % >> slider: brightness=64 and brightness_2=64; Turn on: state="ON" and state_2="ON"',
+    ],
+    phone: "50% | , open details",
+    sheet: [
+      '[127] | 50% | On | Open the page | › >> slider: brightness=64 and brightness_2=64; On: state_2="OFF" and state="OFF"',
+      '[127] | 50% | Off | Open the page | › >> slider: brightness=64 and brightness_2=64; Off: state="ON" and state_2="ON"',
+    ],
+    row: [
+      '[127] | 50% >> slider: brightness=64 and brightness_2=64; Turn off: state_2="OFF" and state="OFF"',
+      '[127] | 50% >> slider: brightness=64 and brightness_2=64; Turn on: state="ON" and state_2="ON"',
+    ],
+    card: [
+      'Light (Dimmable) | [127] | 50% >> slider: brightness=64 and brightness_2=64; Turn off: state_2="OFF" and state="OFF"',
+      'Light (Dimmable) | [127] | 50% >> slider: brightness=64 and brightness_2=64; Turn on: state="ON" and state_2="ON"',
+    ],
+    page: [
+      'Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state_2="OFF" and state="OFF"; slider: brightness=64 and brightness_2=64',
+      'Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state="ON" and state_2="ON"; slider: brightness=64 and brightness_2=64',
+    ],
+    zone: "Room | [127] | 50 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | [127] | 50% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | [127] | 50% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "dimmable light on three modules, the one that measures first": {
+    tile: [
+      '[200] | 79 | % >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn off: state_2="OFF" and state_3="OFF" and state="OFF"',
+      '[200] | 79 | % >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn on: state="ON" and state_2="ON" and state_3="ON"',
+    ],
+    phone: "79% | , open details",
+    sheet: [
+      '[200] | 79% | On | Open the page | › >> slider: brightness=64 and brightness_2=64 and brightness_3=64; On: state_2="OFF" and state_3="OFF" and state="OFF"',
+      '[200] | 79% | Off | Open the page | › >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Off: state="ON" and state_2="ON" and state_3="ON"',
+    ],
+    row: [
+      '[200] | 79% >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn off: state_2="OFF" and state_3="OFF" and state="OFF"',
+      '[200] | 79% >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn on: state="ON" and state_2="ON" and state_3="ON"',
+    ],
+    card: [
+      'Light (Dimmable) | [200] | 79% >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn off: state_2="OFF" and state_3="OFF" and state="OFF"',
+      'Light (Dimmable) | [200] | 79% >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn on: state="ON" and state_2="ON" and state_3="ON"',
+    ],
+    page: [
+      'Light (Dimmable) | Controls | On | Brightness | [200] | 79% >> On: state_2="OFF" and state_3="OFF" and state="OFF"; slider: brightness=64 and brightness_2=64 and brightness_3=64',
+      'Light (Dimmable) | Controls | Off | Brightness | [200] | 79% >> Off: state="ON" and state_2="ON" and state_3="ON"; slider: brightness=64 and brightness_2=64 and brightness_3=64',
+    ],
+    zone: "Room | [200] | 79 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | [200] | 79% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | [200] | 79% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "dimmable light on three modules, the one that measures last": {
+    tile: [
+      '[127] | 50 | % >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn off: state_2="OFF" and state_3="OFF" and state="OFF"',
+      '[127] | 50 | % >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn on: state="ON" and state_2="ON" and state_3="ON"',
+    ],
+    phone: "50% | , open details",
+    sheet: [
+      '[127] | 50% | On | Open the page | › >> slider: brightness=64 and brightness_2=64 and brightness_3=64; On: state_2="OFF" and state_3="OFF" and state="OFF"',
+      '[127] | 50% | Off | Open the page | › >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Off: state="ON" and state_2="ON" and state_3="ON"',
+    ],
+    row: [
+      '[127] | 50% >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn off: state_2="OFF" and state_3="OFF" and state="OFF"',
+      '[127] | 50% >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn on: state="ON" and state_2="ON" and state_3="ON"',
+    ],
+    card: [
+      'Light (Dimmable) | [127] | 50% >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn off: state_2="OFF" and state_3="OFF" and state="OFF"',
+      'Light (Dimmable) | [127] | 50% >> slider: brightness=64 and brightness_2=64 and brightness_3=64; Turn on: state="ON" and state_2="ON" and state_3="ON"',
+    ],
+    page: [
+      'Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state_2="OFF" and state_3="OFF" and state="OFF"; slider: brightness=64 and brightness_2=64 and brightness_3=64',
+      'Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state="ON" and state_2="ON" and state_3="ON"; slider: brightness=64 and brightness_2=64 and brightness_3=64',
+    ],
+    zone: "Room | [127] | 50 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | [127] | 50% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | [127] | 50% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "bulb that measures, beside its metering plug": {
+    tile: [
+      '[200] | 79 | % >> slider: brightness=64; Turn off: state="OFF"',
+      '[200] | 79 | % >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    phone: "79% | , open details",
+    sheet: [
+      '[200] | 79% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
+      '[200] | 79% | Off | Open the page | › >> slider: brightness=64; Off: state="ON"',
+    ],
+    row: [
+      '[200] | 79% >> slider: brightness=64; Turn off: state="OFF"',
+      '[200] | 79% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    card: [
+      'Light (Dimmable) | [200] | 79% >> slider: brightness=64; Turn off: state="OFF"',
+      'Light (Dimmable) | [200] | 79% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    page: [
+      'Light (Dimmable) | Controls | On | Brightness | [200] | 79% >> On: state="OFF"; slider: brightness=64',
+      'Light (Dimmable) | Controls | Off | Brightness | [200] | 79% >> Off: state="ON"; slider: brightness=64',
+    ],
+    zone: "Room | [200] | 79 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | [200] | 79% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | [200] | 79% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "bulb that measures, behind its metering plug, the plug first": {
+    tile: '[200] | 79 | % >> slider: brightness=64; Turn off: state="OFF"',
+    phone: "79% | , open details",
+    sheet: '[200] | 79% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
+    row: '[200] | 79% >> slider: brightness=64; Turn off: state="OFF"',
+    card: 'Light (Dimmable) | [200] | 79% >> slider: brightness=64; Turn off: state="OFF"',
+    page: 'Light (Dimmable) | Controls | On | Brightness | [200] | 79% >> On: state="OFF"; slider: brightness=64',
+    zone: "Room | [200] | 79 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: "Room | 1/1 | , open details",
+    zoneSheet:
+      "Room | 1 | / | 1 | lights | [200] | 79% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+  },
   "smart bulb beside its metering plug": {
     tile: [
       '[254] | 100 | % >> slider: brightness=64; Turn off: state="OFF"',

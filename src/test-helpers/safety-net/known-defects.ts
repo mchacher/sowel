@@ -577,6 +577,78 @@ export const API_PLANS: Record<string, Bindings> = {
       "state <- z2mRelay.state (toggle_power)",
     ],
   },
+  "two bulbs behind their metering plug, the plug first": {
+    data: [
+      "brightness <- z2mDimmer.brightness (light_brightness)",
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "state <- z2mPlugAlwaysOn.state (on_off_state)",
+    ],
+    orders: [
+      "brightness <- z2mDimmer.brightness (set_brightness)",
+      "state <- z2mPlugAlwaysOn.state (toggle_power)",
+    ],
+  },
+  "two bulbs beside their metering plug": {
+    data: [
+      "brightness <- z2mDimmer.brightness (light_brightness)",
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "state <- z2mDimmer.state (on_off_state)",
+    ],
+    orders: [
+      "brightness <- z2mDimmer.brightness (set_brightness)",
+      "state <- z2mDimmer.state (toggle_power)",
+    ],
+  },
+  "dimmable light on three modules, the one that measures first": {
+    data: [
+      "brightness <- z2mMeteringDimmer.brightness (light_brightness)",
+      "energy <- z2mMeteringDimmer.energy (energy)",
+      "power <- z2mMeteringDimmer.power (power)",
+      "state <- z2mMeteringDimmer.state (on_off_state)",
+    ],
+    orders: [
+      "brightness <- z2mMeteringDimmer.brightness (set_brightness)",
+      "state <- z2mMeteringDimmer.state (toggle_power)",
+    ],
+  },
+  "dimmable light on three modules, the one that measures last": {
+    data: [
+      "brightness <- z2mDimmer.brightness (light_brightness)",
+      "energy <- z2mMeteringDimmer.energy (energy)",
+      "power <- z2mMeteringDimmer.power (power)",
+      "state <- z2mDimmer.state (on_off_state)",
+    ],
+    orders: [
+      "brightness <- z2mDimmer.brightness (set_brightness)",
+      "state <- z2mDimmer.state (toggle_power)",
+    ],
+  },
+  "bulb that measures, beside its metering plug": {
+    data: [
+      "brightness <- z2mMeteringDimmer.brightness (light_brightness)",
+      "energy <- z2mMeteringDimmer.energy (energy)",
+      "power <- z2mMeteringDimmer.power (power)",
+      "state <- z2mMeteringDimmer.state (on_off_state)",
+    ],
+    orders: [
+      "brightness <- z2mMeteringDimmer.brightness (set_brightness)",
+      "state <- z2mMeteringDimmer.state (toggle_power)",
+    ],
+  },
+  "bulb that measures, behind its metering plug, the plug first": {
+    data: [
+      "brightness <- z2mMeteringDimmer.brightness (light_brightness)",
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "state <- z2mPlugAlwaysOn.state (on_off_state)",
+    ],
+    orders: [
+      "brightness <- z2mMeteringDimmer.brightness (set_brightness)",
+      "state <- z2mPlugAlwaysOn.state (toggle_power)",
+    ],
+  },
   "smart bulb beside its metering plug": {
     data: [
       "brightness <- z2mColorBulb.brightness (light_brightness)",

@@ -47,6 +47,7 @@ import { correctMeasureCategory, measureChoices } from "../shared/measure-catego
 import { currentCategory, currentOrderCategory, FORMER_TOGGLES } from "../shared/legacy-on-off.js";
 import {
   bindsOnOffOf,
+  LAMP_ORDERS,
   markPlugOrders,
   plugRelayAlias,
   withoutPlugRelay,
@@ -250,6 +251,9 @@ export function isKnownEquipmentType(type: string): type is EquipmentType {
 // Equipment Manager
 // ============================================================
 
+const sqlList = (words: ReadonlySet<string>): string =>
+  [...words].map((word) => `'${word}'`).join(", ");
+
 export class EquipmentManager {
   private db: Database.Database;
   private logger: Logger;
@@ -421,10 +425,13 @@ export class EquipmentManager {
            JOIN devices d ON d.id = dd.device_id
            WHERE db.equipment_id = ? AND d.measures_only = 1)`,
       ),
-      // Spec 266 — METERING_CATEGORIES, whatever the equipment binds of it.
-      deviceMeasures: this.db.prepare(
-        `SELECT 1 FROM device_data WHERE device_id = ? AND type = 'number'
-         AND category IN (${[...METERING_CATEGORIES].map((c) => `'${c}'`).join(", ")}) LIMIT 1`,
+      // Spec 266 — what a light's device is, whatever the equipment binds of it.
+      lightDevice: this.db.prepare(
+        `SELECT
+           EXISTS (SELECT 1 FROM device_data WHERE device_id = @id AND type = 'number'
+                   AND category IN (${sqlList(METERING_CATEGORIES)})) AS measures,
+           EXISTS (SELECT 1 FROM device_orders WHERE device_id = @id
+                   AND category IN (${sqlList(LAMP_ORDERS)})) AS dims`,
       ),
       deviceSourceById: this.db.prepare(
         "SELECT integration_id, source_device_id FROM devices WHERE id = ?",
@@ -1686,11 +1693,10 @@ export class EquipmentManager {
     dataBindings?: DataBindingWithValue[],
   ): OrderBindingWithDetails[] {
     const rows = this.stmts.getOrderBindingsWithDetails.all(id) as OrderBindingJoinRow[];
-    const orders = markPlugOrders(
-      type,
-      rows.map(rowToOrderBindingWithDetails),
-      (deviceId) => this.stmts.deviceMeasures.get(deviceId) !== undefined,
-    );
+    const orders = markPlugOrders(type, rows.map(rowToOrderBindingWithDetails), (deviceId) => {
+      const row = this.stmts.lightDevice.get({ id: deviceId }) as Record<string, number>;
+      return { measures: row.measures === 1, dims: row.dims === 1 };
+    });
     return withoutPlugRelay(
       type,
       orders,
@@ -2656,9 +2662,7 @@ export class EquipmentManager {
           // Spec 266 — each dimmer of a light takes the level on its own scale.
           targets = mapping.everyChannel
             ? matching
-            : matching
-                .slice(0, 1)
-                .flatMap((first) => dimmerSends({ ...details, orderBindings }, first));
+            : matching.slice(0, 1).flatMap((first) => dimmerSends(details, first));
         }
 
         if (targets.length === 0) {

@@ -116,7 +116,7 @@ describe("a light on two modules", () => {
   it.each(surfaces)(
     "%s: a module that is offline and frozen on does not keep it on",
     (_, press) => {
-      const statusReason = { offlineDevices: ["Module 2"] };
+      const statusReason = { offlineDeviceIds: ["d2"] };
       press(light([false, true], { status: "degraded", statusReason }));
       expect(sent()).toEqual([
         ["state", "ON"],

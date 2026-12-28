@@ -115,7 +115,7 @@ describe("on / off", () => {
         on(2, order("l2", "boolean", "toggle_power")),
       ],
       [on(1, datum("l1", "on_off_state", false)), on(2, datum("l2", "on_off_state", true))],
-      { statusReason: { offlineDevices: ["Module 2"] } },
+      { statusReason: { offlineDeviceIds: ["d2"] } },
     );
     expect(decide(light, "toggle")).toEqual(sends(["l1", true], ["l2", true]));
   });

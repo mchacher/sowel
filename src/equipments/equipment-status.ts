@@ -158,6 +158,7 @@ export function deriveEquipmentStatus(
       status: "offline",
       reason: {
         offlineDevices: offlineDevices.map((device) => device.name),
+        offlineDeviceIds: offlineDevices.map((device) => device.id),
         staleBindings: staleBindings.map((binding) => binding.alias),
         offlineSince: earliestTimestamp([
           ...offlineDevices.map((device) => device.lastSeen),
@@ -172,6 +173,7 @@ export function deriveEquipmentStatus(
       status: "degraded",
       reason: {
         offlineDevices: offlineDevices.map((device) => device.name),
+        offlineDeviceIds: offlineDevices.map((device) => device.id),
         staleBindings: staleBindings.map((binding) => binding.alias),
         offlineSince: earliestTimestamp([
           ...offlineDevices.map((device) => device.lastSeen),
