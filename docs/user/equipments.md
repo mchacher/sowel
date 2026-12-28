@@ -1,8 +1,8 @@
 # Equipments
 
-Equipments are the core concept in Sowel. An equipment is a **functional unit** that you interact with daily -- "Living Room Spots", "Bedroom Shutters", "Kitchen Sensor".
+Equipments are the core concept in Sowel. An equipment is a **functional unit** that you interact with daily: "Living Room Spots", "Bedroom Shutters", "Kitchen Sensor".
 
-**A Device is what's on the network, an Equipment is what's in the room.** You never think about the Zigbee dimmer module installed behind the wall -- you think about your living room lights.
+**A Device is what's on the network, an Equipment is what's in the room.** You never think about the Zigbee dimmer module installed behind the wall: you think about your living room lights.
 
 ![Equipments admin page grouped by zone and type](../screenshots/equipments-en.png)
 
@@ -20,7 +20,8 @@ Go to **Administration > Equipments** and click **Add Equipment**.
 | Description | No       | A note for yourself                                                    |
 
 !!! info "Type cannot be changed after creation"
-Choose the type carefully -- it determines which devices are compatible and how the equipment is displayed. The one exception: a shutter, an awning, a door and a window can be switched into one another from the equipment's **Edit** form, since they bind the same way (see [Door](#access)).
+
+    Choose the type carefully: it determines which devices are compatible and how the equipment is displayed. The one exception: a shutter, an awning, a door and a window can be switched into one another from the equipment's **Edit** form, since they bind the same way (see [Door](#access)).
 
 ### Step 2: Select devices
 
@@ -32,7 +33,8 @@ Click **Next: Select devices** to see a list of compatible devices. Sowel filter
 **That's it.** Sowel binds the values and commands this type of equipment uses (temperature, humidity, battery...), and they are available on it at once. If something goes wrong, no equipment is created and the form says why.
 
 !!! tip "You can skip device selection"
-You can create an equipment without a device and bind one later from the detail page.
+
+    You can create an equipment without a device and bind one later from the detail page.
 
 ### Multi-device binding
 
@@ -131,7 +133,8 @@ A water heater (and a switch) can also carry a dedicated **solar** on/off channe
 | **Gate** | Open/Close button + state indicator | gate state (open, closed; unknown without a sensor) |
 
 !!! tip "Dashboard icon"
-You can choose a specific icon for gates on the dashboard: standard gate, sliding gate, or garage door.
+
+    You can choose a specific icon for gates on the dashboard: standard gate, sliding gate, or garage door.
 
 A gate can be driven by any on/off relay — a Zigbee dry-contact module (e.g. SONOFF MINI-ZBD), a LoRa relay channel, or a Somfy RTS remote — and the command button triggers it as a momentary action. Configure the pulse behavior (inching / auto-off) on the device itself. If the gate's page says **This command does not move the gate**, first check the modes, recipes and buttons that use it, because they will move it once it is repaired. Then press **Change device** and choose the same device again. If one of them moves the gate today with the order `state`, change it to `command` afterwards: the repair removes `state`. Bind a door contact sensor (e.g. SONOFF SNZB-04P) to the same equipment to get the open/closed state; without one the state shows as unknown.
 
@@ -146,7 +149,8 @@ A **door** is a motorised door that takes explicit Open / Close / Stop orders an
 The pill reads the door's own word first (Open, Closed, Moving, Fault), and its position when it reports no word. In a zone count, a door is open unless it is proven closed: moving or in fault counts as open, an unknown state does not.
 
 !!! tip "Turning a shutter into a door or a window"
-A shutter, an awning, a door and a window can be switched into one another from the equipment's **Edit** form: the type selector offers those four. The equipment keeps its bindings, history, recipes and dashboard tiles. For every other type the selector stays locked. A recipe whose slot only accepts shutters keeps running, but its picker no longer offers the equipment the next time you edit it.
+
+    A shutter, an awning, a door and a window can be switched into one another from the equipment's **Edit** form: the type selector offers those four. The equipment keeps its bindings, history, recipes and dashboard tiles. For every other type the selector stays locked. A recipe whose slot only accepts shutters keeps running, but its picker no longer offers the equipment the next time you edit it.
 
 ### Sensors
 
@@ -268,7 +272,8 @@ The tile and the equipment page show the state, then the phase, the progress and
 **Run state from a metering plug.** A machine that reports no state of its own (a washing machine behind a metering plug) can get one from a recipe that reads its power and publishes the state on the equipment, for instance `off` / `ready` / `running` / `finished`. The card, the panel and the history then show it like a state from the machine. With a plug, the card shows the machine on from 1 W, even without a state.
 
 !!! tip "End-of-cycle notification"
-Use a `state-watch` recipe on the run state, with the value `finished`. A SmartThings washer reports it from version 2.2.0 of its plugin; an alarm already set on `ready` keeps working.
+
+    Use a `state-watch` recipe on the run state, with the value `finished`. A SmartThings washer reports it from version 2.2.0 of its plugin; an alarm already set on `ready` keeps working.
 
 ### Water
 
@@ -305,7 +310,8 @@ right data can bind to it. None of these are required; the detail page only
 shows the controls the bound camera actually offers.
 
 !!! tip "Every feature is opt-in, per camera"
-Whether a given camera shows a live stream, lets you toggle monitoring, or reports detections is entirely down to which data/orders you bind to it — the same binding mechanism used by every other equipment type. Creating a camera from a discovered device auto-binds the snapshot, live stream and monitoring toggle; the spot light control, siren, and detection events are opt-in — add them later from the equipment's detail page ("Add binding") if you want them. A feature you don't bind is unreachable even via the API, not just hidden — this is a deliberate privacy control, not only a display preference.
+
+    Whether a given camera shows a live stream, lets you toggle monitoring, or reports detections is entirely down to which data/orders you bind to it — the same binding mechanism used by every other equipment type. Creating a camera from a discovered device auto-binds the snapshot, live stream and monitoring toggle; the spot light control, siren, and detection events are opt-in — add them later from the equipment's detail page ("Add binding") if you want them. A feature you don't bind is unreachable even via the API, not just hidden — this is a deliberate privacy control, not only a display preference.
 
 Live view and snapshots are proxied through Sowel's backend — your browser
 never talks to the camera directly, and never learns its network address.
@@ -396,9 +402,9 @@ In the list, an equipment whose devices are all unreachable is marked « Disconn
 
 Click on any equipment to see its detail page. It puts what you use first and what you set up last:
 
-- **Use** -- the header names the type and the room (« Thermostat, Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, power for a home battery, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
-- **Energy** -- on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures.
-- **Configuration** (administrators) -- one card at the bottom. Each setting is a folded row with where it stands (« Timed command · Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
+- **Use**: the header names the type and the room (« Thermostat, Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, power for a home battery, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
+- **Energy**: on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures.
+- **Configuration** (administrators): one card at the bottom. Each setting is a folded row with where it stands (« Timed command · Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
 
 The **back** link returns to where you came from: the room, the dashboard, a mode, the equipment list. Opened from a direct link, it goes to the equipment's room (« Back to Living room »). The sidebar and the breadcrumb follow the same rule: the page sits under **Maison › room**, and under Administration only when you opened it from the equipment or device list.
 
@@ -423,9 +429,10 @@ From the detail page, click **Change device** to rebind the equipment to differe
 On a device with several channels, pick the one you want. Otherwise Sowel takes the first one that still has a free command. On a two-channel dimmer, always pick it: a light that only switches channel 1 leaves its brightness free, and Sowel may take channel 1 again.
 
 !!! warning
-This rebuilds the bindings from scratch, so custom aliases and per-binding
-historization settings are lost. To pick up new values without losing them,
-use **Add missing bindings** below.
+
+    This rebuilds the bindings from scratch, so custom aliases and per-binding
+    historization settings are lost. To pick up new values without losing them,
+    use **Add missing bindings** below.
 
 ### When a device is renamed or disappears { #device-gone }
 
@@ -489,7 +496,8 @@ That last press is deliberately not the same thing as cancelling: cancelling sen
 Two to six steps, shortest first. The first one is the duration, so the duration selector follows it rather than claiming a length of its own. Editing the steps while a window is running does not disturb it: the window keeps its own deadline and the next press picks up from the nearest step.
 
 !!! warning "A contact that only certifies one direction"
-A gate's contact usually proves it is closed and only suggests it is open. If you close the gate by hand without the contact seeing it, the window keeps running and will re-open the gate at the deadline. End the window from Sowel rather than by hand when that matters.
+
+    A gate's contact usually proves it is closed and only suggests it is open. If you close the gate by hand without the contact seeing it, the window keeps running and will re-open the gate at the deadline. End the window from Sowel rather than by hand when that matters.
 
 ### Order outcome { #order-outcome }
 
@@ -550,7 +558,8 @@ A disabled equipment behaves as if it weren't there for the engine, while stayin
 
 ### Deleting an equipment
 
-**Delete equipment** is at the foot of the **Configuration** card of the detail page. Deleting removes the equipment from Sowel. The underlying devices are **not** affected -- they remain available for new equipments.
+**Delete equipment** is at the foot of the **Configuration** card of the detail page. Deleting removes the equipment from Sowel. The underlying devices are **not** affected: they remain available for new equipments.
 
 !!! warning
-Deleting an equipment also removes any recipe instances and mode impacts that reference it.
+
+    Deleting an equipment also removes any recipe instances and mode impacts that reference it.

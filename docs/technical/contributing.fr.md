@@ -1,8 +1,7 @@
 # Contribuer à Sowel
 
 Ce guide couvre tout ce qu'un contributeur doit savoir pour mettre en place l'environnement de développement, suivre les conventions du projet et soumettre des changements.
-
----
+{ .sowel-lead }
 
 ## Mise en place du dev
 
@@ -66,8 +65,6 @@ npm test -- --grep "pattern"      # Run specific tests
 
 Les tests utilisent Vitest avec des bases SQLite en mémoire et de faux timers.
 
----
-
 ## Workflow Git
 
 ### Stratégie de branches
@@ -92,8 +89,6 @@ fix(energy): correct HP/HC timestamp offset
 refactor(core): make InfluxDB mandatory
 docs(api): update endpoint documentation
 ```
-
----
 
 ## Conventions de code
 
@@ -197,8 +192,6 @@ Utilisez les rôles de couleur de `ui/src/index.css`, jamais une teinte brute (`
 
 `ui/src/lib/color-roles.test.ts` calcule chaque paire de rôles depuis `design-system/tokens.css`, en clair et en sombre (4,5:1 pour le texte, 3:1 pour le graphique), et échoue sur un nom de classe retiré, parce que Tailwind 4 ignore une classe inconnue sans erreur.
 
----
-
 ## Règles de logging
 
 Logs JSON structurés via pino (par défaut Fastify) avec multistream : ring buffer (UI), pino-pretty (dev), JSON stdout + fichiers pino-roll (prod).
@@ -231,14 +224,14 @@ Logs JSON structurés via pino (par défaut Fastify) avec multistream : ring buf
 | **Devices**      | Découvert, supprimé, statut changé                 | Donnée auto-créée, catégorie inférée             | Chaque mise à jour de donnée    |
 | **Equipments**   | CRUD, ordre dispatché                              | Évaluation de binding, résultat de computed data | Chaque réévaluation de binding  |
 | **Zones**        | CRUD, résumé d'agrégation                          | Champs d'agrégation calculés individuellement    | Chaque déclencheur d'agrégation |
-| **Modes**        | Activé, désactivé, CRUD                            | Chaque action d'impact exécutée                  | --                              |
-| **Recipes**      | Instance créée/supprimée, activée/désactivée       | Étapes d'exécution, évaluation de trigger        | --                              |
+| **Modes**        | Activé, désactivé, CRUD                            | Chaque action d'impact exécutée                  | aucun                           |
+| **Recipes**      | Instance créée/supprimée, activée/désactivée       | Étapes d'exécution, évaluation de trigger        | aucun                           |
 | **Integrations** | Démarré, stoppé, connecté, poll terminé            | Détails de cycle de poll, résultats d'appel API  | Réponses API brutes             |
-| **Auth**         | Login utilisateur, token créé, mot de passe changé | Validation JWT, décisions du middleware          | --                              |
+| **Auth**         | Login utilisateur, token créé, mot de passe changé | Validation JWT, décisions du middleware          | aucun                           |
 | **API**          | Serveur en écoute, route enregistrée               | Détails de traitement de requête                 | Chaque requête/réponse          |
 | **WebSocket**    | Client connecté/déconnecté                         | Souscription topic, message envoyé               | Chaque frame                    |
-| **Event Bus**    | --                                                 | --                                               | Chaque événement émis           |
-| **Database**     | DB ouverte, migration appliquée                    | Exécution de requête, changements de schéma      | --                              |
+| **Event Bus**    | aucun                                              | aucun                                            | Chaque événement émis           |
+| **Database**     | DB ouverte, migration appliquée                    | Exécution de requête, changements de schéma      | aucun                           |
 
 ### Conventions du logger
 
@@ -247,8 +240,6 @@ Logs JSON structurés via pino (par défaut Fastify) avec multistream : ring buf
 - **Contexte structuré** : passez les données comme premier argument objet, le message comme second : `logger.info({ deviceId, status }, "Device status changed")`.
 - **Données sensibles** : auto-redactées par la config pino (mots de passe, tokens, secrets, clés d'API). Ne loggez jamais des credentials manuellement.
 - **Pas d'interpolation de chaîne dans les messages** : utilisez `logger.info({ count }, "Devices discovered")` plutôt que ``logger.info(`Discovered ${count} devices`)``.
-
----
 
 ## Référence du design system
 
@@ -269,8 +260,6 @@ Quand vous ajoutez ou modifiez des composants UI, suivez ces design tokens :
 | **Valeurs de données**    | 28px (lisibles d'un coup d'œil)                                                                                                          |
 | **Icônes**                | Lucide React, stroke 1.5px                                                                                                               |
 
----
-
 ## Fichier de prix de l'électricité
 
 `tariffs/electricity-prices.json` contient les prix de l'électricité publiés par les fournisseurs, par type de contrat, puissance souscrite et période (spec 203). Les instances dont le contrat suit le fichier le lisent sur `main` une fois par jour : ce qui y est fusionné est ce avec quoi les foyers sont valorisés.
@@ -283,8 +272,6 @@ Quand vous ajoutez ou modifiez des composants UI, suivez ces design tokens :
 - Le workflow a besoin du secret `TARIFFS_PR_TOKEN` (un jeton à portée fine pour ce seul dépôt, contenu et pull requests en écriture) : une pull request ouverte avec le jeton par défaut du workflow ne lancerait pas les contrôles obligatoires, et ce dépôt n'autorise pas ce jeton à ouvrir des pull requests. Sans le secret, une nuit où le fichier a changé échoue avec un message qui le dit, et rien n'est ouvert. Le jeton n'est donné qu'à la dernière étape, après l'exécution des dépendances et du script.
 - Le workflow est propriétaire de la branche `chore/tariffs-update` et la réécrit quand la source change de nouveau : corrigez le script ou la source, pas la branche. Une pull request laissée ouverte, ou fermée volontairement, n'est pas rouverte tant que les lignes sont les mêmes.
 
----
-
 ## Catalogue des services gérés
 
 `services/registry.json` liste les services que Sowel installe en un clic (spec 238). Une fiche décrit un programme publié ailleurs : son image, figée par son empreinte, les questions posées, les ports, les volumes et les fichiers à générer. Elle ne contient pas de code. Les instances lisent ce fichier depuis `main` : ce qui y est mergé est proposé aussitôt à tous les foyers, sans release de Sowel.
@@ -295,8 +282,6 @@ Quand vous ajoutez ou modifiez des composants UI, suivez ces design tokens :
 - **À la main** : `npx tsx scripts/services/update.ts` liste les services qui ont une version plus récente, et `npx tsx scripts/services/update.ts <id>` modifie la fiche. `npx tsx scripts/services/check.ts` vérifie le fichier, et tourne en CI quand il change.
 - Une image dont les tags portent plus que la version (`2.1.4-alpine`) a besoin de son suffixe dans `TAG_SUFFIX`, dans `update.ts`. Le script échoue s'il ne trouve pas la version actuelle, plutôt que d'annoncer que tout est à jour.
 - Le workflow utilise le même secret que le fichier de prix, `TARIFFS_PR_TOKEN`.
-
----
 
 ## Variables d'environnement
 
@@ -318,8 +303,6 @@ Tous les réglages sont optionnels avec des valeurs par défaut raisonnables, So
 | `INFLUX_BUCKET`   | `sowel`                 | Bucket principal InfluxDB                               |
 
 Les réglages d'intégration (MQTT, identifiants cloud, intervalles de polling) sont configurés depuis l'UI (Administration > Connexions), pas depuis `.env`.
-
----
 
 ## Repo privé compagnon d'exploitation
 
@@ -344,19 +327,13 @@ Les deux points d'intégration se dégradent proprement : sans `sowel-ops`, les 
 
 Bénéfices : les détails de votre installation sont versionnés et sauvegardés sur GitHub (en privé), tandis que le dépôt public reste réutilisable par tous.
 
----
-
 ## Structure du projet
 
 Pour un schéma complet de la structure du projet et des détails d'architecture, voir [Vue d'ensemble de l'architecture](architecture.md).
 
----
-
 ## Roadmap de développement
 
 V0.1 Devices -> V0.2 Zones -> V0.3 Equipments+Bindings -> V0.4 UI Home -> V0.5 Sensors -> V0.6 Zone Aggregation -> V0.7 Shutters -> V0.8 Recipes -> V0.9 Modes+Calendar -> V0.10 Integration Plugins (Z2M, Panasonic CC, MCZ Maestro, Netatmo HC) -> V0.11 Logging -> V0.12 Computed Data -> V0.13 History (InfluxDB) -> V1.0+ AI Assistant
-
----
 
 ## Checklist avant soumission
 

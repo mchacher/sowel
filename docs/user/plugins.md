@@ -26,7 +26,7 @@ Personal sources let you install **your own plugins and recipes** without publis
 
 ### Requirements
 
-A personal source is a **public GitHub repository** that has at least one release with a `sowel-*.tar.gz` asset -- the standard Sowel plugin packaging. If you are writing your first recipe, the [Recipe Development guide](../technical/recipe-development.md) walks through producing exactly that.
+A personal source is a **public GitHub repository** that has at least one release with a `sowel-*.tar.gz` asset: the standard Sowel plugin packaging. If you are writing your first recipe, the [Recipe Development guide](../technical/recipe-development.md) walks through producing exactly that.
 
 ### Adding a source
 
@@ -45,7 +45,8 @@ When you click **Install** on a personal plugin, Sowel downloads the release, co
 - The dialog appears **wherever you start the update**: the integration's page, or the updates panel in the top bar. A personal package is marked with its **Personal** badge there too, so the extra step is no surprise.
 
 !!! warning "You are trusting the repository owner"
-Nobody reviews the code of a personal plugin. It runs with the same privileges as Sowel itself. Only add repositories you own or fully trust -- the fingerprint guarantees _what_ you install never changes silently, not that the code is safe.
+
+    Nobody reviews the code of a personal plugin. It runs with the same privileges as Sowel itself. Only add repositories you own or fully trust: the fingerprint guarantees _what_ you install never changes silently, not that the code is safe.
 
 ### Removing a source
 
@@ -65,7 +66,7 @@ So: add the renamed source, install it, then uninstall the old package. Recipe i
 
 Want to build one? The technical guides cover the full journey, from scaffolding to publishing:
 
-- [Recipe Development](../technical/recipe-development.md) -- automation templates
-- [Plugin Development](../technical/plugin-development.md) -- device integrations, packaging and releases
+- [Recipe Development](../technical/recipe-development.md): automation templates
+- [Plugin Development](../technical/plugin-development.md): device integrations, packaging and releases
 
 Once your plugin is worth sharing beyond your own home, the community level is the next step: an entry in the official catalogue, so any Sowel user can install it from the store.

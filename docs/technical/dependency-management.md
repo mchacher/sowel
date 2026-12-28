@@ -1,14 +1,13 @@
-# Dependency Management
+# Dependency management
 
 How to triage and merge the Dependabot pull requests on Sowel without breaking
 CI, the runtime, or your afternoon. This is a maintainer playbook, distilled
 from a full pass across the Sowel and passepartout backlogs.
+{ .sowel-lead }
 
 The single most useful habit: **read _why_ a Dependabot PR is red before touching
 it.** Almost every red is one of a few known shapes (peer conflict, engine
 mismatch, new lint rule), not a code bug. Diagnosing the shape tells you the fix.
-
----
 
 ## Principles
 
@@ -32,8 +31,6 @@ mismatch, new lint rule), not a code bug. Diagnosing the shape tells you the fix
    dependency can force a Node upgrade through its `engines` field. That is an
    infrastructure decision (Dockerfiles + CI), not a library bump. Do it
    deliberately, on its own PR, and remember that merging is not deploying.
-
----
 
 ## Dependabot configuration
 
@@ -68,8 +65,6 @@ groups:
       - "major"
 ```
 
----
-
 ## Triage workflow
 
 Sort the open PRs into tiers before merging anything.
@@ -88,8 +83,6 @@ For each PR before merge:
    highest version, close the stale ones with a one-line reason.
 3. **Merge, rebase the next, regenerate the lockfile.** See
    [Merge mechanics](#merge-mechanics).
-
----
 
 ## Coupled clusters
 
@@ -133,8 +126,6 @@ the backend if it runs typescript-eslint) fails `ERESOLVE` on install. **Hold
 the TS 7 PRs** and revisit when typescript-eslint ships native-compiler support.
 Do not burn time forcing it. If the backend has no eslint it may pass in
 isolation, but do not split the repo onto two major compilers for no benefit.
-
----
 
 ## The engines trap
 
@@ -186,8 +177,6 @@ for Node 24's ABI 137, so the runtime stage compiles it from source instead of
 downloading it. That is fine here because the stage already installs the
 toolchain, but it is worth checking before assuming a runtime bump is free.
 
----
-
 ## Merge mechanics
 
 Sowel's `main` is protected by a ruleset: required checks (Backend/Frontend/scan),
@@ -207,8 +196,6 @@ Lockfile churn on a `vitest` major (hundreds of deleted lines) is usually
 legitimate dedup, not corruption: `vitest` 3/4 share a single top-level
 `esbuild`/`vite` instead of `vitest` 2's nested per-package copies.
 
----
-
 ## Verify these in-app
 
 CI does not exercise runtime behavior. Before merging a bump to a library that
@@ -225,8 +212,6 @@ drives live state or math, do a quick manual check, even if CI is green:
 
 Sowel is a production system. When in doubt, verify against a
 [shadow instance](deployment.md), never production.
-
----
 
 ## Checklist
 

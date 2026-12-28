@@ -1,8 +1,7 @@
-# Deployment Guide
+# Deployment guide
 
 This guide covers deploying, updating, backing up, and troubleshooting Sowel in production.
-
----
+{ .sowel-lead }
 
 ## Initial deployment
 
@@ -10,11 +9,11 @@ Sowel ships as a Docker image at `ghcr.io/mchacher/sowel:latest`. A production d
 
 ### Prerequisites
 
-- Linux or macOS host with Docker Engine 20.10+ and `docker compose` v2 (multi-arch images: `linux/amd64` and `linux/arm64` — Raspberry Pi 4/5 supported natively)
+- Linux or macOS host with Docker Engine 20.10+ and `docker compose` v2 (multi-arch images: `linux/amd64` and `linux/arm64`: Raspberry Pi 4/5 supported natively)
 - At least 2 GB RAM, 10 GB disk (InfluxDB data grows over time)
 - Network access to `ghcr.io` for image pulls and `api.github.com` for version checks
 
-### Option A — One-command install (recommended)
+### Option A: one-command install (recommended)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mchacher/sowel/main/scripts/install.sh | sh
@@ -31,9 +30,9 @@ What it does:
 
 Override the host port: `SOWEL_PORT=8080 curl -fsSL ... | sh`.
 
-If a previous install is detected at `$SOWEL_DIR`, the script refuses to overwrite — pick a different directory or remove it first.
+If a previous install is detected at `$SOWEL_DIR`, the script refuses to overwrite: pick a different directory or remove it first.
 
-### Option B — Manual deployment
+### Option B: manual deployment
 
 For full control over each step:
 
@@ -75,7 +74,7 @@ On first boot, Sowel:
 | `sowel-plugins` | `/app/plugins`       | Installed plugin files (`dist/`, `manifest.json`, etc.) |
 | `influxdb-data` | `/var/lib/influxdb2` | Time-series storage                                     |
 
-These are **named Docker volumes**, persistent across container recreation. They are what make self-update and backup/restore work — the stateful data survives.
+These are **named Docker volumes**, persistent across container recreation. They are what make self-update and backup/restore work: the stateful data survives.
 
 ### Container user (spec 105)
 
@@ -130,8 +129,6 @@ services:
 
 Sowel then answers on the host's port 3000 directly, and a broker on the host is `localhost`. Without the `INFLUX_URL` and the InfluxDB port, Sowel loses its history and energy writes. Host networking reaches the LAN's multicast on Linux only: Docker Desktop (macOS, Windows) runs containers in a VM that does not see it. A failure to open the mDNS socket is one `warn` line in the logs, never a stop.
 
----
-
 ## Operations
 
 ### Checking status
@@ -171,13 +168,11 @@ docker compose start
 docker compose up -d --force-recreate sowel
 ```
 
----
-
 ## Updates
 
 Sowel supports **two paths**: self-update from the UI (easy) and manual update via compose (fallback).
 
-### Path 1 — Self-update from UI (preferred)
+### Path 1: self-update from UI (preferred)
 
 1. Sign in as admin
 2. Open **Administration > Version**: if an update is available, a badge shows "vX.Y.Z". The refresh button next to the version checks GitHub now; when nothing newer exists, "Up to date" shows for a few seconds, and a refused check (too soon, GitHub unreachable) shows the reason in the same place.
@@ -194,7 +189,7 @@ Sowel supports **two paths**: self-update from the UI (easy) and manual update v
 
 If any requirement is missing, the Update button is disabled with a tooltip explaining what to do.
 
-### Path 2 — Manual update via docker compose (fallback)
+### Path 2: manual update via docker compose (fallback)
 
 ```bash
 cd /opt/sowel
@@ -208,9 +203,7 @@ Sowel restarts, migrations run automatically, plugins are auto-downloaded if mis
 
 - Self-update UI is disabled (no docker socket, non-compose deployment)
 - Upgrading across a version that itself contains a self-update bug (e.g. from v1.0.6, which had the race condition fixed in v1.0.7)
-- You want to pin a specific version — edit `docker-compose.yml` to `ghcr.io/mchacher/sowel:1.0.7` before `pull`
-
----
+- You want to pin a specific version: edit `docker-compose.yml` to `ghcr.io/mchacher/sowel:1.0.7` before `pull`
 
 ## Managed services (spec 238)
 
@@ -228,9 +221,7 @@ An administrator installs Mosquitto and Zigbee2MQTT from **Administration > Conn
 - **Services that call Sowel** (`"sowelApi": true` in the manifest, spec 240) can use `{{sowel.url}}` in `env` and `files` (not in `provides`): `http://127.0.0.1:<port>` for a host-network service (Sowel's published port, or its own on the host network or outside Docker), `http://<Sowel container>:<port>` for a bridge service. Install is refused (`sowel_unreachable`) when Sowel cannot be reached that way: its port is not published on the loopback (or only on one address), or a bridge service while Sowel runs on the host network or outside Docker. `{{sowel.token}}` (spec 269), also in `env` and `files` only, is an assistant API token (equipments, zones and intents, nothing else) named `service: <name>`, owned by the administrator who installs it (the first active one when nobody asked, at a restore). It is kept across recreate, reconfigure and update; if it was deleted or its owner disabled, restart the service to give it a new one. After a restore of an older backup, Sowel replaces it by itself. Uninstalling revokes it. Keep it in `env` or a managed file: a `seed` file is written once and would keep an old token. In a manual install, `{{sowel.url}}` becomes the address you reached Sowel by, and `{{sowel.token}}` a marker to replace with an assistant token you create (`POST /api/v1/me/tokens` with `"scope": "assistant"`; the Profile page does not offer this scope yet).
 - **Shadow instances** list the services and never change them.
 
----
-
-## Backup & Restore
+## Backup & restore
 
 Backups capture SQLite, InfluxDB data, and all dynamic `data/*` files into a single ZIP.
 
@@ -300,26 +291,24 @@ An instance started with `SOWEL_SHADOW_MODE=1` is a deliberate copy of productio
 
 ### Archive contents
 
-See the "Backup & Restore" section in [architecture.md](architecture.md) for the full format.
-
----
+See [Backup and restore](architecture/operations.md#backup-restore) for the full format.
 
 ## Logging access
 
 ### Three sources
 
-| Source                                       | Retention                           | Use case                                                                              |
-| -------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
-| **Ring buffer** (memory)                     | Lost on restart                     | Live tail via UI Admin → Logs                                                         |
-| **Docker stdout**                            | Capped at 3 × 10 MB per container   | `docker logs sowel`                                                                   |
-| **`pino-roll` files** on `sowel-data` volume | 14 daily files, survives recreation | **Post-incident investigation** — the only source that survives self-update recreates |
+| Source                                       | Retention                           | Use case                                                                             |
+| -------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------ |
+| **Ring buffer** (memory)                     | Lost on restart                     | Live tail via UI Admin → Logs                                                        |
+| **Docker stdout**                            | Capped at 3 × 10 MB per container   | `docker logs sowel`                                                                  |
+| **`pino-roll` files** on `sowel-data` volume | 14 daily files, survives recreation | **Post-incident investigation**: the only source that survives self-update recreates |
 
 ### Docker log size
 
 `docker-compose.yml` caps each container's stdout at `max-size: 10m` /
 `max-file: 3`. Without it, Docker's `json-file` driver is **unbounded**: a chatty
 container quietly grows until the host disk is full, which takes down every
-service on the machine — Sowel included. Compose applies the cap when a container
+service on the machine, Sowel included. Compose applies the cap when a container
 is **created**, so on an existing install it takes effect at the next
 `docker compose up -d` (or the next self-update, which recreates the container).
 
@@ -378,7 +367,7 @@ SOWEL_URL=http://<host>:3000 SOWEL_PASSWORD='<pwd>' \
   python3 scripts/logs/fetch-logs.py recipe-manager debug 50
 ```
 
-This queries the **ring buffer** via the API — so only logs since the last restart.
+This queries the **ring buffer** via the API, so only logs since the last restart.
 
 ### Temporarily raising the log level
 
@@ -389,9 +378,7 @@ curl -s -X PUT http://<host>:3000/api/v1/logs/level \
   -d '{"level":"debug"}'
 ```
 
-This affects the ring buffer only (always at debug by default) — the file transport is at the root level set via `LOG_LEVEL` env var.
-
----
+This affects the ring buffer only (always at debug by default): the file transport is at the root level set via `LOG_LEVEL` env var.
 
 ## Version check
 
@@ -424,8 +411,6 @@ curl -s -X POST http://<host>:3000/api/v1/system/version/check \
   -H "Authorization: Bearer $TOKEN" | jq
 ```
 
----
-
 ## Troubleshooting
 
 ### Container keeps restarting
@@ -436,9 +421,9 @@ docker logs --tail 50 sowel
 
 Common causes:
 
-- Database migration error — check for `migration failed` in logs
-- Missing `/var/run/docker.sock` but self-update is enabled — should only warn, not crash
-- InfluxDB not reachable — check `sowel-influxdb` is up
+- Database migration error: check for `migration failed` in logs
+- Missing `/var/run/docker.sock` but self-update is enabled: should only warn, not crash
+- InfluxDB not reachable: check `sowel-influxdb` is up
 
 ### Integration not connecting
 
@@ -453,7 +438,7 @@ Symptoms: you click "Update", the overlay shows, and the page never reloads.
 The engine watches the helper container it spawned. A successful helper recreates
 Sowel, so this process dies first; if the helper exits while Sowel is still
 running, the swap did not happen. The overlay is then replaced by **Update
-failed**, quoting the helper's last output — most often a registry it could not
+failed**, quoting the helper's last output: most often a registry it could not
 reach (`dial tcp ...:443: i/o timeout`). Only an administrator sees that text:
 the WebSocket layer redacts free-form server strings for other roles, so they
 get the outcome alone. Sowel keeps serving the previous
@@ -463,7 +448,7 @@ A helper that hangs instead of exiting is caught too: after fifteen minutes the
 engine gives up on it, releases the update and says so. Giving up does not kill
 the helper, so if it was merely slow it may still complete the swap on its own.
 
-Recovery: fix the cause and click Update again. There is nothing to clean up —
+Recovery: fix the cause and click Update again. There is nothing to clean up:
 the next attempt removes the leftover helper itself. The one case it refuses is
 a helper from the previous attempt that is **still running**: removing it could
 cut a `docker compose up -d` in half, so the update stops with
@@ -482,13 +467,13 @@ docker compose pull && docker compose up -d   # or upgrade by hand
 
 Investigation:
 
-- `docker logs sowel-updater` — the helper container is deliberately kept after it exits (`AutoRemove: false`) for exactly this
+- `docker logs sowel-updater`: the helper container is deliberately kept after it exits (`AutoRemove: false`) for exactly this
 - Sowel's own logs: `Update helper spawned` is the last line before a successful swap. `Helper finished without restarting Sowel` marks a helper that exited, `Helper did not return within the watchdog window` one that never answered at all
 - If Sowel never came back at all, `docker ps -a` shows whether its container is Exited
 
 ### Database corrupted
 
-SQLite is WAL mode — safe for abrupt shutdowns in most cases. If corruption:
+SQLite is WAL mode: safe for abrupt shutdowns in most cases. If corruption:
 
 ```bash
 # Stop sowel
@@ -509,9 +494,7 @@ If you restore to a fresh machine, InfluxDB may not have buckets yet. The curren
 
 ### Time-based logic broken (shutters at wrong time, HP/HC wrong)
 
-The container defaults to UTC. Set `TZ=Europe/Paris` (or your timezone) in `docker-compose.yml` → restart. See [architecture.md § Timezone handling](architecture.md#timezone-handling) and spec 061 at [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
-
----
+The container defaults to UTC. Set `TZ=Europe/Paris` (or your timezone) in `docker-compose.yml` → restart. See [Time zone](architecture/operations.md#timezone-handling) and spec 061 at [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
 
 ## Reference deployment example
 
@@ -525,7 +508,7 @@ A typical single-host home deployment looks like this:
 - **Current version**: `docker logs sowel | grep "Sowel engine started"`
 - **Backups**: local in `data/backups/` (auto), plus manual downloads kept off-host
 - **MQTT**: `mosquitto`, either [managed by Sowel](#managed-services-spec-238) or run by hand on the same host, used by the `zigbee2mqtt` and `lora2mqtt` plugins
-- **Zigbee2MQTT**: managed by Sowel, or a daemon run by hand on the same host. One instance per Zigbee coordinator — several instances share the broker, each with its own base topic and data directory, and the `zigbee2mqtt` plugin serves them all. See [Several Zigbee coordinators](../user/host-setup.md#several-zigbee-coordinators).
+- **Zigbee2MQTT**: managed by Sowel, or a daemon run by hand on the same host. One instance per Zigbee coordinator: several instances share the broker, each with its own base topic and data directory, and the `zigbee2mqtt` plugin serves them all. See [Several Zigbee coordinators](../user/host-setup.md#several-zigbee-coordinators).
 
 The connectivity graph:
 

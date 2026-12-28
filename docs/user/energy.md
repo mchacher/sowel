@@ -15,7 +15,8 @@ Energy monitoring in Sowel is **integration-agnostic**. Any plugin that reports 
 You can mix and match: a setup with only a main meter is fine, you do not need solar to use the Energy page. Conversely, you can have many submeters without a main meter — you will just lose the "Other" residual on the by-usage view.
 
 !!! info "Power-only submeters"
-Cheap zigbee clamps that report only `power` (W) and not `energy` (Wh) are supported for submeters. Sowel integrates the power signal locally into a Wh stream attributed to the submeter equipment, with the same per-minute cadence as the main meter. State survives restarts. A clamp may report only when its power changes, so Sowel carries the last value for about an hour. After that, a silent clamp counts nothing until it reports again.
+
+    Cheap zigbee clamps that report only `power` (W) and not `energy` (Wh) are supported for submeters. Sowel integrates the power signal locally into a Wh stream attributed to the submeter equipment, with the same per-minute cadence as the main meter. State survives restarts. A clamp may report only when its power changes, so Sowel carries the last value for about an hour. After that, a silent clamp counts nothing until it reports again.
 
 ## How the data flows
 
@@ -30,7 +31,8 @@ Energy meter device (any integration)
 InfluxDB stores raw points in a short-retention bucket, then automatic downsampling tasks aggregate them into hourly and daily buckets with much longer retention. The Energy page picks the right bucket transparently based on the time range you are looking at.
 
 !!! info "InfluxDB is automatic"
-InfluxDB is mandatory and starts with Sowel via Docker Compose. On first launch, Sowel auto-creates the required buckets, downsampling tasks, and energy aggregation tasks. No manual InfluxDB configuration is needed.
+
+    InfluxDB is mandatory and starts with Sowel via Docker Compose. On first launch, Sowel auto-creates the required buckets, downsampling tasks, and energy aggregation tasks. No manual InfluxDB configuration is needed.
 
 ## Setting up energy monitoring
 

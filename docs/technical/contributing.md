@@ -1,10 +1,9 @@
 # Contributing to Sowel
 
 This guide covers everything a contributor needs to know to set up the development environment, follow the project conventions, and submit changes.
+{ .sowel-lead }
 
----
-
-## Development Setup
+## Development setup
 
 ### Prerequisites
 
@@ -41,7 +40,7 @@ npm run dev          # Vite dev server (hot module replacement)
 docker compose up -d     # Starts InfluxDB 2.x
 ```
 
-InfluxDB is mandatory -- Sowel connects on startup and auto-creates buckets, downsampling tasks, and energy aggregation tasks. No manual setup needed.
+InfluxDB is mandatory: Sowel connects on startup and auto-creates buckets, downsampling tasks, and energy aggregation tasks. No manual setup needed.
 
 ### Build
 
@@ -65,24 +64,22 @@ npx vitest run -t "pattern"      # Run specific tests
 
 Tests use Vitest with in-memory SQLite databases and fake timers.
 
----
+## Git workflow
 
-## Git Workflow
-
-### Branch Strategy
+### Branch strategy
 
 - **Feature branches required**: any non-trivial development (new feature, refactoring, multi-file changes) must be done on a dedicated branch, not directly on `main`.
 - Use descriptive branch names: `feat/gate-abstraction`, `fix/rate-limit`, `refactor/influxdb-mandatory-core`.
 - Small, isolated fixes (typo, single-line config change) may go directly on `main`.
 
-### Pull Requests
+### Pull requests
 
 - **PR merge requires explicit user approval**: never merge a pull request without the maintainer's explicit validation.
 - Create the PR, present it, and wait for approval before merging.
-- Keep PRs focused -- one feature or fix per PR.
+- Keep PRs focused: one feature or fix per PR.
 - For Dependabot PRs (bumps, security patches, coupled major upgrades), follow the [Dependency Management](dependency-management.md) playbook.
 
-### Commit Messages
+### Commit messages
 
 Follow conventional commit style:
 
@@ -93,9 +90,7 @@ refactor(core): make InfluxDB mandatory
 docs(api): update endpoint documentation
 ```
 
----
-
-## Coding Conventions
+## Coding conventions
 
 ### TypeScript
 
@@ -104,7 +99,7 @@ docs(api): update endpoint documentation
 - Use TypeScript discriminated unions for the typed Event Bus (`EngineEvent` type).
 - Always run `npx tsc --noEmit` before committing to catch type errors.
 
-### IDs and Data
+### IDs and data
 
 - UUID v4 for all entity IDs: `crypto.randomUUID()`.
 - All dates in ISO 8601 format.
@@ -112,7 +107,7 @@ docs(api): update endpoint documentation
 
 ### Database
 
-- SQLite via `better-sqlite3` synchronous API -- intentionally sync, very fast.
+- SQLite via `better-sqlite3` synchronous API: intentionally sync, very fast.
 - WAL mode: `PRAGMA journal_mode=WAL`.
 - Migrations in `migrations/` directory, run automatically on startup.
 - Use transactions for batch operations.
@@ -130,7 +125,7 @@ docs(api): update endpoint documentation
 - Plugins register with `IntegrationRegistry` which manages lifecycle (start/stop/reconnect).
 - MQTT-based integrations use `mqtt.js` with `connectAsync` for async/await.
 - Cloud-based integrations use polling with configurable intervals.
-- All message/event handlers must never throw -- wrap in try/catch with logging.
+- All message/event handlers must never throw: wrap in try/catch with logging.
 - Settings stored in SQLite `settings` table under `integration.<id>.<key>`, configurable from the UI.
 
 ### Authentication
@@ -144,7 +139,7 @@ docs(api): update endpoint documentation
 
 - **Zustand** stores updated by WebSocket events.
 - Auto-reconnecting WebSocket with state recovery (incremental or full).
-- **Tailwind CSS utility classes only** -- no custom CSS files.
+- **Tailwind CSS utility classes only**: no custom CSS files.
 - **Mobile-first** responsive design (breakpoints: 640px, 1024px).
 - **Dark mode** via Tailwind `class` strategy.
 - **Icons**: Lucide React, stroke 1.5px.
@@ -191,24 +186,22 @@ Use the colour roles of `ui/src/index.css`, never a raw hue (`text-amber-500`, `
 
 `ui/src/lib/color-roles.test.ts` computes every role pair from `design-system/tokens.css` in light and dark (4.5:1 text, 3:1 graphics) and fails on a retired class name, because Tailwind 4 drops an unknown class without an error.
 
----
-
-## Logging Rules
+## Logging rules
 
 Structured JSON logging via pino (Fastify default) with multistream: ring buffer (UI), pino-pretty (dev), JSON stdout + pino-roll files (prod).
 
-### Log Levels
+### Log levels
 
 | Level     | Purpose                                             | Production visible | Examples                                                                     |
 | --------- | --------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------- |
 | **fatal** | Process about to crash, unrecoverable               | Yes                | Uncaught exception, database corruption                                      |
 | **error** | Operation failed, engine continues. Needs attention | Yes                | Integration poll failed, order dispatch error, recipe execution error        |
 | **warn**  | Unexpected situation, handled gracefully            | Yes                | MQTT reconnecting, device offline, token refresh retry, stale device cleanup |
-| **info**  | Significant business events -- one per operation    | Yes                | Engine start/stop, device discovered/removed, equipment CRUD, mode activated |
+| **info**  | Significant business events: one per operation      | Yes                | Engine start/stop, device discovered/removed, equipment CRUD, mode activated |
 | **debug** | Operational detail for troubleshooting              | No (dev/UI only)   | Binding evaluation, aggregation steps, migration applied, config loaded      |
 | **trace** | High-volume hot-path data, deep debugging only      | No (dev/UI only)   | Every event bus emission, every MQTT message, every data point update        |
 
-### Level Assignment Rules
+### Level assignment rules
 
 - **info = admin dashboard**: an operator reading info logs should understand _what happened_ without drowning. One log per business operation, not per item processed.
 - **debug = developer session**: detailed enough to trace a specific problem. One human can read these for a module during a debug session.
@@ -217,7 +210,7 @@ Structured JSON logging via pino (Fastify default) with multistream: ring buffer
 - **warn = self-recovering**: the system handled it, but repeated warnings signal degradation.
 - **Never use `console.log/error/warn`**: always use the structured pino logger. Console calls bypass the ring buffer, file rotation, and redaction.
 
-### What Goes Where (by domain)
+### What goes where (by domain)
 
 | Domain           | info                                        | debug                                    | trace                       |
 | ---------------- | ------------------------------------------- | ---------------------------------------- | --------------------------- |
@@ -225,16 +218,16 @@ Structured JSON logging via pino (Fastify default) with multistream: ring buffer
 | **Devices**      | Discovered, removed, status changed         | Data auto-created, category inferred     | Every data point update     |
 | **Equipments**   | CRUD, order dispatched                      | Binding evaluation, computed data result | Every binding re-evaluation |
 | **Zones**        | CRUD, aggregation summary                   | Individual aggregation fields computed   | Every aggregation trigger   |
-| **Modes**        | Activated, deactivated, CRUD                | Each impact action executed              | --                          |
-| **Recipes**      | Instance created/deleted, enabled/disabled  | Execution steps, trigger evaluation      | --                          |
+| **Modes**        | Activated, deactivated, CRUD                | Each impact action executed              | none                        |
+| **Recipes**      | Instance created/deleted, enabled/disabled  | Execution steps, trigger evaluation      | none                        |
 | **Integrations** | Started, stopped, connected, poll completed | Poll cycle details, API call results     | Raw API responses           |
-| **Auth**         | User login, token created, password changed | JWT validation, middleware decisions     | --                          |
+| **Auth**         | User login, token created, password changed | JWT validation, middleware decisions     | none                        |
 | **API**          | Server listening, route registered          | Request handling details                 | Every request/response      |
 | **WebSocket**    | Client connected/disconnected               | Topic subscription, message sent         | Every frame                 |
-| **Event Bus**    | --                                          | --                                       | Every event emitted         |
-| **Database**     | DB opened, migration applied                | Query execution, schema changes          | --                          |
+| **Event Bus**    | none                                        | none                                     | Every event emitted         |
+| **Database**     | DB opened, migration applied                | Query execution, schema changes          | none                        |
 
-### Logger Conventions
+### Logger conventions
 
 - **Property name**: use `this.logger` in classes, `logger` in standalone functions. Never `this.log`, `log`, or `console`.
 - **Child loggers**: every module creates a child logger with `{ module: "module-name" }` for filtering.
@@ -242,9 +235,7 @@ Structured JSON logging via pino (Fastify default) with multistream: ring buffer
 - **Sensitive data**: automatically redacted by pino config (passwords, tokens, secrets, API keys). Never log credentials manually.
 - **No string interpolation in messages**: use `logger.info({ count }, "Devices discovered")` not ``logger.info(`Discovered ${count} devices`)``.
 
----
-
-## Design System Reference
+## Design system reference
 
 When adding or modifying UI components, follow these design tokens:
 
@@ -263,8 +254,6 @@ When adding or modifying UI components, follow these design tokens:
 | **Data values**    | 28px (readable at a glance)                                                                                            |
 | **Icons**          | Lucide React, stroke 1.5px                                                                                             |
 
----
-
 ## Electricity price file
 
 `tariffs/electricity-prices.json` holds the electricity prices suppliers publish, per contract type, subscribed power and period (spec 203). Instances whose contract follows the file read it from `main` once a day, so what is merged there is what households are priced with.
@@ -277,8 +266,6 @@ When adding or modifying UI components, follow these design tokens:
 - The workflow needs the secret `TARIFFS_PR_TOKEN` (a fine-grained token for this repository only, contents and pull requests: write): a pull request opened with the default workflow token would not start the required checks, and this repository does not let that token open pull requests. Without the secret, a night when the file changed fails with a message saying so, and nothing is opened. The token is given to the last step alone, after the dependencies and the script have run.
 - The workflow owns the branch `chore/tariffs-update` and rewrites it when the source changes again: fix the script or the source, not the branch. A pull request left open, or closed on purpose, is not reopened as long as the rows are the same.
 
----
-
 ## Managed services catalog
 
 `services/registry.json` lists the services Sowel installs in one click (spec 238). An entry describes a program published elsewhere: its image, pinned by digest, the questions asked, the ports, the volumes and the files to generate. It holds no code. Instances read the file from `main`, so what is merged there is offered to every household at once, without a Sowel release.
@@ -290,11 +277,9 @@ When adding or modifying UI components, follow these design tokens:
 - An image whose tags carry more than the version (`2.1.4-alpine`) needs its suffix in `TAG_SUFFIX`, in `update.ts`. The script fails when it does not find the current version, rather than say that all is up to date.
 - The workflow uses the same secret as the price file, `TARIFFS_PR_TOKEN`.
 
----
+## Environment variables
 
-## Environment Variables
-
-All settings are optional with sensible defaults -- Sowel runs zero-config out of the box. Override via `.env` if needed:
+All settings are optional with sensible defaults: Sowel runs zero-config out of the box. Override via `.env` if needed:
 
 | Variable          | Default                 | Notes                                             |
 | ----------------- | ----------------------- | ------------------------------------------------- |
@@ -312,8 +297,6 @@ All settings are optional with sensible defaults -- Sowel runs zero-config out o
 | `INFLUX_BUCKET`   | `sowel`                 | InfluxDB primary bucket                           |
 
 Integration settings (MQTT, cloud credentials, polling intervals) are configured from the UI (Administration > Connections), not from `.env`.
-
----
 
 ## Private ops companion repo
 
@@ -338,26 +321,20 @@ Both integration points degrade gracefully: without `sowel-ops`, the ops scripts
 
 Benefits: your installation details are versioned and backed up on GitHub (privately), while the public repository stays reusable by everyone.
 
----
-
-## Project Structure
+## Project structure
 
 For a complete project structure diagram and architecture details, see [Architecture Overview](architecture.md).
 
----
-
-## Development Roadmap
+## Development roadmap
 
 V0.1 Devices -> V0.2 Zones -> V0.3 Equipments+Bindings -> V0.4 UI Home -> V0.5 Sensors -> V0.6 Zone Aggregation -> V0.7 Shutters -> V0.8 Recipes -> V0.9 Modes+Calendar -> V0.10 Integration Plugins (Z2M, Panasonic CC, MCZ Maestro, Netatmo HC) -> V0.11 Logging -> V0.12 Computed Data -> V0.13 History (InfluxDB) -> V1.0+ AI Assistant
 
----
-
-## Checklist Before Submitting
+## Checklist before submitting
 
 - [ ] `npx tsc --noEmit` passes (backend)
 - [ ] `cd ui && npx tsc --noEmit` passes (frontend, if modified)
 - [ ] `npm test` passes
-- [ ] No `console.log` calls -- use pino logger
+- [ ] No `console.log` calls: use pino logger
 - [ ] Structured logging with proper levels (see rules above)
 - [ ] Migrations added if schema changes
 - [ ] Feature branch with descriptive name

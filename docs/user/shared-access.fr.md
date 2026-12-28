@@ -10,8 +10,9 @@ C'est plus étroit qu'un compte Sowel (qui ouvre tout) et plus sûr qu'une tél�
 reprend pas).
 
 !!! note "Désactivé par défaut"
-Tant que vous ne l'activez pas, Sowel n'affiche ni page, ni panneau, ni adresse publique, et
-rien ne change dans son comportement. Seul un **administrateur** gère les accès.
+
+    Tant que vous ne l'activez pas, Sowel n'affiche ni page, ni panneau, ni adresse publique, et
+    rien ne change dans son comportement. Seul un **administrateur** gère les accès.
 
 ## L'activer
 
@@ -31,8 +32,9 @@ transparence en noir) : elle est recadrée au centre et redimensionnée aux tail
 demandent. Un téléphone déjà installé garde l'ancienne icône jusqu'à ce qu'il réinstalle la page.
 
 !!! warning "Mettez un reverse proxy devant"
-La page du visiteur est la seule partie de Sowel qui répond sans compte. Servez-la en HTTPS
-uniquement, et laissez votre reverse proxy appliquer son propre quota de requêtes (ci-dessous).
+
+    La page du visiteur est la seule partie de Sowel qui répond sans compte. Servez-la en HTTPS
+    uniquement, et laissez votre reverse proxy appliquer son propre quota de requêtes (ci-dessous).
 
 ### Un quota de requêtes au reverse proxy { #reverse-proxy-quota }
 

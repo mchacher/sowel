@@ -3,7 +3,8 @@
 Si vous installez Sowel sur une machine fraîchement préparée (Raspberry Pi, mini-PC, VM Debian/Ubuntu), cette page couvre les deux dépendances que Sowel n'embarque pas : **Docker** et un **broker MQTT** (optionnel, selon les plugins que vous utilisez).
 
 !!! info "Vous avez déjà Docker et/ou un broker MQTT ?"
-Passez directement à [Premiers pas — Installation](getting-started.md#installation).
+
+    Passez directement à [Premiers pas — Installation](getting-started.md#installation).
 
 ## Spécificités Raspberry Pi
 
@@ -54,7 +55,8 @@ docker ps     # doit fonctionner sans sudo
 ```
 
 !!! warning "Ne pas sauter le re-login"
-Si vous lancez le script d'installation Sowel sans re-login, il échoue avec `Error: cannot reach the Docker daemon`. Votre utilisateur est bien dans le groupe `docker`, mais votre **session shell courante** ne le sait pas encore.
+
+    Si vous lancez le script d'installation Sowel sans re-login, il échoue avec `Error: cannot reach the Docker daemon`. Votre utilisateur est bien dans le groupe `docker`, mais votre **session shell courante** ne le sait pas encore.
 
 Activez Docker au boot (normalement fait automatiquement, à vérifier) :
 
@@ -70,7 +72,8 @@ docker run --rm hello-world    # test
 Les étapes ci-dessous s'adressent à ceux qui préfèrent faire tourner leur propre broker.
 
 !!! info "Sowel n'embarque pas de broker MQTT"
-Les plugins basés sur MQTT (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly...) ont besoin d'un broker accessible sur le LAN. Si vous en avez déjà un, passez à la suite. Si vous n'utilisez aucun plugin MQTT, cette section ne vous concerne pas.
+
+    Les plugins basés sur MQTT (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly...) ont besoin d'un broker accessible sur le LAN. Si vous en avez déjà un, passez à la suite. Si vous n'utilisez aucun plugin MQTT, cette section ne vous concerne pas.
 
 Procédure pour Mosquitto, valable sur Raspberry Pi OS, Debian et Ubuntu.
 
@@ -102,7 +105,8 @@ sudo systemctl status mosquitto   # doit afficher "active (running)"
 ```
 
 !!! warning "Sécurité de `allow_anonymous true`"
-Sans authentification, n'importe quelle machine du LAN peut publier et s'abonner. **Acceptable** pour une installation domestique purement LAN derrière la box. **À éviter** si le port 1883 est exposé à Internet, ou sur un LAN partagé non fiable.
+
+    Sans authentification, n'importe quelle machine du LAN peut publier et s'abonner. **Acceptable** pour une installation domestique purement LAN derrière la box. **À éviter** si le port 1883 est exposé à Internet, ou sur un LAN partagé non fiable.
 
     Pour ajouter un mot de passe, voir la [documentation Mosquitto](https://mosquitto.org/man/mosquitto-conf-5.html).
 
@@ -153,7 +157,8 @@ Avec les [Services](services.md#plusieurs-cles), Sowel installe un Zigbee2MQTT p
 Zigbee2MQTT pilote **un coordinateur par instance**. Deux coordinateurs, c'est donc deux instances Z2M — mais toujours **un seul broker MQTT**, et **un seul** plugin Zigbee2MQTT dans Sowel.
 
 !!! warning "Chaque instance a besoin de son propre base topic"
-Ne donnez jamais le même `base_topic` à deux instances. `bridge/devices`, `bridge/info` et `bridge/state` sont des topics retenus : les instances écraseraient mutuellement leur liste d'appareils, et Sowel verrait les réseaux apparaître et disparaître à tour de rôle.
+
+    Ne donnez jamais le même `base_topic` à deux instances. `bridge/devices`, `bridge/info` et `bridge/state` sont des topics retenus : les instances écraseraient mutuellement leur liste d'appareils, et Sowel verrait les réseaux apparaître et disparaître à tour de rôle.
 
 ### Un conteneur par coordinateur
 
@@ -197,7 +202,8 @@ frontend:                        frontend:
 Ces mêmes réglages sont accessibles depuis l'interface web de Z2M, sous **Paramètres → MQTT**, **Avancé** et **Port série**, ce qui évite d'éditer le fichier à la main.
 
 !!! tip "Utilisez des canaux Zigbee différents"
-Deux réseaux sur le même canal et à portée radio l'un de l'autre se partagent le temps d'antenne et se dégradent mutuellement. Choisissez des canaux éloignés — 11, 15, 20 et 25 sont les valeurs habituelles. Réglez le canal **avant d'appairer les appareils** : le changer ensuite peut vous obliger à ré-appairer une partie du réseau.
+
+    Deux réseaux sur le même canal et à portée radio l'un de l'autre se partagent le temps d'antenne et se dégradent mutuellement. Choisissez des canaux éloignés — 11, 15, 20 et 25 sont les valeurs habituelles. Réglez le canal **avant d'appairer les appareils** : le changer ensuite peut vous obliger à ré-appairer une partie du réseau.
 
 ### Déclarer les réseaux dans Sowel
 
@@ -210,7 +216,8 @@ zigbee2mqtt, zigbee2mqtt_annexe
 Le premier réseau conserve les noms d'appareils tels quels. Les appareils des réseaux suivants sont préfixés par leur base topic — `zigbee2mqtt_annexe/lampe_cuisine` — afin que deux réseaux puissent héberger le même nom sans que leurs appareils ne fusionnent dans Sowel.
 
 !!! warning "L'ordre de la liste fait partie de l'identité des appareils"
-Les identifiants d'appareils dérivent de cette liste. La réordonner, ou renommer un base topic, fait passer les appareils concernés pour des nouveaux : leurs équipements restent liés aux anciens, montrés hors ligne, jusqu'à ce que vous changiez leur device. Ajoutez les nouveaux réseaux à la fin.
+
+    Les identifiants d'appareils dérivent de cette liste. La réordonner, ou renommer un base topic, fait passer les appareils concernés pour des nouveaux : leurs équipements restent liés aux anciens, montrés hors ligne, jusqu'à ce que vous changiez leur device. Ajoutez les nouveaux réseaux à la fin.
 
 Si vous savez que les noms sont uniques sur l'ensemble de vos réseaux, vous pouvez supprimer le préfixe d'un réseau donné en terminant son entrée par deux-points :
 
