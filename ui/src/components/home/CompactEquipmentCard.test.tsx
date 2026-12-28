@@ -651,3 +651,26 @@ it("a pilot-wire heater row says its mode and offers the modes (spec 217)", () =
   expect(select.value).toBe("eco");
   expect(select.options).toHaveLength(6);
 });
+
+describe("CompactEquipmentCard: an order and no data bound", () => {
+  // The engine calls it "offline", but no device is lost (#1501).
+  const relay = {
+    id: "ob",
+    alias: "state",
+    key: "state",
+    type: "enum",
+    enumValues: ["ON", "OFF"],
+    category: "toggle_power",
+  };
+
+  it("keeps its button, and is not marked disconnected", () => {
+    renderCard(
+      makeEquipment("light_onoff", [], {
+        status: "offline",
+        orderBindings: [relay] as unknown as EquipmentWithDetails["orderBindings"],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Turn on" })).toBeTruthy();
+    expect(screen.queryByText("Disconnected")).toBeNull();
+  });
+});

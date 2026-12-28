@@ -11,6 +11,7 @@ import { EquipmentForm } from "../components/equipments/EquipmentForm";
 import { LightControl } from "../components/equipments/LightControl";
 import { SolarControl } from "../components/equipments/SolarControl";
 import { useShownOffline } from "../components/equipments/useShownOffline";
+import { shownStatus } from "../lib/shown-status";
 import { findOrderByCategory, findMainOnOffOrder } from "../components/equipments/bindingUtils";
 import { ShutterControl } from "../components/equipments/ShutterControl";
 import { ThermostatCard } from "../components/equipments/ThermostatCard";
@@ -295,6 +296,9 @@ export function EquipmentDetailPage() {
     actionBinding,
   } = equipmentState;
 
+  // The core refuses every order of a disabled equipment.
+  const usableOrders = equipment.enabled ? equipment.orderBindings : [];
+
   return (
     <div className="p-4 sm:p-6">
       {/* Back: to where the page was opened from, else to the equipment's room
@@ -342,7 +346,7 @@ export function EquipmentDetailPage() {
               <h1 className="min-w-0 wrap-anywhere">{equipment.name}</h1>
               {/* Spec 116: availability badge next to the equipment name */}
               <EquipmentStatusBadge
-                status={equipment.status}
+                status={shownStatus(equipment)}
                 reason={equipment.statusReason}
                 size="md"
               />
@@ -520,14 +524,14 @@ export function EquipmentDetailPage() {
       ) : equipment.type === "display" ? (
         <DisplayPanel
           dataBindings={equipment.dataBindings}
-          orderBindings={equipment.orderBindings}
+          orderBindings={usableOrders}
           equipmentId={equipment.id}
           onExecuteOrder={annexOrders.exec}
         />
       ) : equipment.type === "camera" ? (
         <CameraPanel
           dataBindings={equipment.dataBindings}
-          orderBindings={equipment.orderBindings}
+          orderBindings={usableOrders}
           equipmentId={equipment.id}
           detection={equipment.cameraDetection}
           notify={equipment.cameraNotify}

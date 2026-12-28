@@ -213,6 +213,7 @@ export function EquipmentDetailSheet({
   onExecuteOrder,
   onClose,
 }: EquipmentDetailProps) {
+  const { t } = useTranslation();
   const {
     isLight,
     isShutter,
@@ -487,7 +488,11 @@ export function EquipmentDetailSheet({
         aside={aside}
       >
         <div className="p-4">
-          <VmcControl equipment={equipment} onExecuteOrder={execOrder} />
+          {equipment.enabled ? (
+            <VmcControl equipment={equipment} onExecuteOrder={execOrder} />
+          ) : (
+            <p className="text-small text-text-secondary">{t("common.disabled")}</p>
+          )}
         </div>
       </BottomSheet>
     );
@@ -1545,18 +1550,20 @@ function LightDetailContent({
 
       {/* Brightness slider — full width horizontal */}
       {brightness !== null && (
-        <div className="flex items-center gap-3">
-          <input
-            type="range"
-            min={scale.min}
-            max={scale.max}
-            value={brightness}
-            onPointerDown={slider.onStart}
-            onChange={(e) => slider.onChange(Number(e.target.value))}
-            onMouseUp={handleBrightnessCommit}
-            onTouchEnd={handleBrightnessCommit}
-            className="flex-1 h-12 slider-active"
-          />
+        <div className="flex items-center justify-center gap-3">
+          {equipment.enabled && (
+            <input
+              type="range"
+              min={scale.min}
+              max={scale.max}
+              value={brightness}
+              onPointerDown={slider.onStart}
+              onChange={(e) => slider.onChange(Number(e.target.value))}
+              onMouseUp={handleBrightnessCommit}
+              onTouchEnd={handleBrightnessCommit}
+              className="flex-1 h-12 slider-active"
+            />
+          )}
           <span className="text-title font-semibold text-text tabular-nums min-w-[40px] text-right">
             {formatPercent(brightnessPct)}
           </span>
@@ -1696,18 +1703,20 @@ function ShutterDetailContent({
 
       {/* Position slider — full width horizontal */}
       {position !== null && hasPosition && (
-        <div className="flex items-center gap-3">
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={position}
-            onPointerDown={slider.onStart}
-            onChange={(e) => slider.onChange(Number(e.target.value))}
-            onMouseUp={handlePositionCommit}
-            onTouchEnd={handlePositionCommit}
-            className="flex-1 h-12"
-          />
+        <div className="flex items-center justify-center gap-3">
+          {equipment.enabled && (
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={position}
+              onPointerDown={slider.onStart}
+              onChange={(e) => slider.onChange(Number(e.target.value))}
+              onMouseUp={handlePositionCommit}
+              onTouchEnd={handlePositionCommit}
+              className="flex-1 h-12"
+            />
+          )}
           <span className="text-title font-semibold text-text tabular-nums min-w-[40px] text-right">
             {position === 100 ? labelHundred : position === 0 ? labelZero : formatPercent(position)}
           </span>
@@ -1800,7 +1809,7 @@ function PoolHeatPumpDetailContent({
       </div>
 
       {/* Setpoint controls — large */}
-      {setpointOrder && setpoint.value !== null && (
+      {setpointOrder && setpoint.value !== null && equipment.enabled && (
         <SetpointStepper
           size="lg"
           value={setpoint.value}

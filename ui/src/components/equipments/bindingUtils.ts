@@ -4,6 +4,7 @@ import type {
   DataCategory,
   DeviceWithDetails,
   EquipmentWithDetails,
+  OrderBindingWithDetails,
   OrderCategory,
 } from "../../types";
 import {
@@ -159,6 +160,27 @@ export const readingBehind = (
   readings: readonly DataBindingWithValue[],
 ): DataBindingWithValue | undefined =>
   order && readings.find((d) => d.deviceId === order.deviceId && d.key === order.key);
+
+/**
+ * The channel a water heater's tile shows and switches, and its reading: the main
+ * relay, or the solar one when it is alone (spec 152). Without any order, the
+ * reading there is. The computer and the phone both ask here, so what is shown is
+ * always what a press changes.
+ */
+export function waterHeaterChannel({
+  dataBindings,
+  orderBindings,
+}: Pick<EquipmentWithDetails, "dataBindings" | "orderBindings">): {
+  order: OrderBindingWithDetails | undefined;
+  isOn: boolean;
+} {
+  const main = findMainOnOffOrder(orderBindings);
+  const order = main ?? findOrderByCategory(orderBindings, ["solar_toggle"], ["solar"]);
+  const mainReading = relayStateBinding(dataBindings);
+  const solarReading = findDataByCategory(dataBindings, ["solar_state"], ["solar_state"]);
+  const named = main ? mainReading : order ? solarReading : (mainReading ?? solarReading);
+  return { order, isOn: saysOn(named ?? readingBehind(order, dataBindings)) };
+}
 
 type Light = Pick<EquipmentWithDetails, "type" | "dataBindings" | "orderBindings" | "statusReason">;
 

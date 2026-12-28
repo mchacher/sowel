@@ -94,4 +94,21 @@ describe("what each surface shows and sends", () => {
       expectedSurfaces(name),
     );
   });
+
+  // A rule, not a table: the core refuses every order of a disabled equipment,
+  // so a control that sends one can only fail. The orders of a whole zone
+  // (`allLightsOff`) go to the others.
+  it.each(EQUIPMENTS)("$name, disabled, sends nothing", async (equipment) => {
+    vi.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+    const view = equipmentView(equipment, equipment.bindings, "on", equipment.derived?.[0]);
+    const sent = Object.entries(await surfacesOf({ ...view, enabled: false })).flatMap(
+      ([surface, line]) =>
+        (line.split(" >> ")[1]?.split("; ") ?? [])
+          .filter(
+            (control) => !/: all[A-Z]\w*(=.*)?$/.test(control) && !control.endsWith(": nothing"),
+          )
+          .map((control) => `${surface}, ${control}`),
+    );
+    expect(sent).toEqual([]);
+  });
 });

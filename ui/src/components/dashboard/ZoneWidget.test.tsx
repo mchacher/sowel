@@ -16,6 +16,7 @@ import type { DashboardWidget, EquipmentWithDetails, ZoneWithChildren } from "..
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
   executeZoneOrder: vi.fn(),
+  executeEquipmentOrder: vi.fn(async () => {}),
 }));
 
 function thermostat(id: string, setpoint: number): EquipmentWithDetails {
@@ -290,5 +291,32 @@ describe("zone heaters mode", () => {
     expect(screen.getByRole("button", { name: "Eco" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Comfort" }));
     expect(api.executeZoneOrder).toHaveBeenCalledWith("z1", "allHeatersMode", "comfort");
+  });
+});
+
+describe("zone water « Close all »", () => {
+  const valve = (id: string, enabled: boolean) =>
+    ({
+      ...thermostat(id, 0),
+      type: "water_valve",
+      enabled,
+      dataBindings: [{ alias: "state", category: "on_off_state", value: true }],
+      orderBindings: [{ alias: "state", category: "toggle_power", enumValues: ["ON", "OFF"] }],
+    }) as unknown as EquipmentWithDetails;
+  const closeAll = (valves: EquipmentWithDetails[]) => {
+    render(<ZoneWidget widget={{ ...WIDGET, family: "water" }} zone={ZONE} equipments={valves} />);
+    return screen.getByRole("button", { name: "Close all" }) as HTMLButtonElement;
+  };
+
+  it("leaves out a disabled valve, whose order the core refuses", async () => {
+    const button = closeAll([valve("garden", true), valve("disabled", false)]);
+    fireEvent.click(button);
+    await flushPromises();
+    expect(vi.mocked(api.executeEquipmentOrder).mock.calls).toEqual([["garden", "state", "OFF"]]);
+    expect(screen.getByText("2/2")).toBeTruthy();
+  });
+
+  it("offers nothing when only disabled valves are open", () => {
+    expect(closeAll([valve("disabled", false)]).disabled).toBe(true);
   });
 });

@@ -55,6 +55,7 @@ import {
 } from "../../lib/appliance";
 import { formatRelative } from "../../lib/format-relative";
 import { homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import { shownStatus } from "../../lib/shown-status";
 import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import type { DataBindingWithValue } from "../../types";
@@ -203,10 +204,12 @@ export function CompactEquipmentCard({
     </span>
   ) : null;
 
+  const status = shownStatus(equipment);
+
   // Spec 116: when the equipment is fully offline, render a minimal row —
   // just icon (muted) + name + badge — instead of stale controls + values.
   // Spec 230: so is an annex's equipment while its annex is unreachable.
-  if (equipment.status === "offline" || annexOrders.down) {
+  if (status === "offline" || annexOrders.down) {
     return (
       <EquipmentRow>
         <div
@@ -218,7 +221,7 @@ export function CompactEquipmentCard({
         <RowSpacer />
         {annexNote && <span className="flex flex-shrink-0 ml-2">{annexNote}</span>}
         {/* Above the stretched link, so its tooltip (spec 116) can be hovered */}
-        {equipment.status === "offline" && (
+        {status === "offline" && (
           <span className="relative flex flex-shrink-0 ml-2">
             <EquipmentStatusBadge status="offline" reason={equipment.statusReason} size="sm" />
           </span>
@@ -256,9 +259,9 @@ export function CompactEquipmentCard({
         state={linkState}
         name={equipment.name}
         badge={
-          equipment.status === "degraded" || annexNote ? (
+          status === "degraded" || annexNote ? (
             <>
-              {equipment.status === "degraded" && (
+              {status === "degraded" && (
                 <EquipmentStatusBadge
                   status="degraded"
                   reason={equipment.statusReason}

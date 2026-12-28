@@ -15,14 +15,14 @@ import { mediaPlayerOnBinding } from "../../../lib/media-player-contract";
 import { findDataByCategory, findOrderByCategory } from "../../equipments/bindingUtils";
 
 // Spec 149 (issue #325) — single source of truth for a widget type's
-// icon/state/controls. Returns null for types not yet migrated: callers fall
-// back to their legacy per-type path. The resolver and the legacy paths
-// coexist until the last type is migrated.
+// icon/state/controls, for the three types below. It returns null for the
+// others, which callers draw themselves: they share their state through one
+// module per type instead (`waterHeaterChannel`, `lib/home-battery.ts`, …), and
+// the equipment safety net compares the screens. Not meant to be extended: see
+// « Decision of 2026-12-28 » in specs/149-dashboard-presentation-resolver/spec.md.
 //
 // Pure function on purpose (no hooks): it can be exercised by plain unit
-// tests and called from non-component code (the mobile tap action). Types
-// that need store-derived context (e.g. sensor battery alerts) will receive
-// it as an explicit argument when they migrate.
+// tests and called from non-component code (the mobile tap action).
 
 /**
  * Custom widget icon (#318) wins over the type default on every surface —
@@ -117,8 +117,7 @@ function resolvePoolPump(equipment: EquipmentWithDetails, t: TFunction): WidgetP
 
 /**
  * Resolve the presentation descriptor for a dashboard equipment widget.
- * Returns null when the equipment type has not been migrated yet — the
- * caller must then use its legacy per-type rendering path.
+ * Returns null for the other equipment types, which the caller draws itself.
  */
 export function resolveWidgetPresentation(
   widget: DashboardWidget,

@@ -19,9 +19,6 @@ export interface IconCtx {
  * Declarative control — the resolver owns WHICH control exists and the exact
  * order alias/values (single source of truth); each surface owns only the
  * pixels (desktop 40px button, mobile direct tap, sheet full-width button).
- *
- * A "slider" kind (brightness/position/setpoint) is reserved for the phases
- * that migrate the light/shutter/thermostat families.
  */
 export type WidgetControl =
   | {
