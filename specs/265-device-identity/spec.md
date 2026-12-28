@@ -24,7 +24,7 @@ Read in the sources of the 47 published packages on 2026-12-28.
 | ---------------------------------- | --------------------------------------------------- | --------------------------------------------- |
 | `zigbee2mqtt`                      | The EUI-64, `0x` + 16 digits                        | Yes                                           |
 | `zigbee2mqtt`, PJ-1203A meter      | The EUI-64 of the meter, on both of its channels    | Yes, with the model, which names the channel  |
-| `lora2mqtt`                        | The node number (`"12"`), set by hand on the node   | No                                            |
+| `lora2mqtt`                        | The node number (`"12"`)                            | No                                            |
 | `tasmota`, `displays`, `somfy_rts` | The topic or the remote's name: the source id again | No, it changes with the name                  |
 | `solite` (an annex)                | What the box says                                   | No, the mirror decides from the box's own ids |
 | All the others                     | Nothing                                             | No                                            |

@@ -11,7 +11,7 @@ A row from before the migration that is bound and not announced is marked at the
 
 ## The Zigbee2MQTT sequence
 
-On a rename, Zigbee2MQTT clears `<old>/availability`, publishes `<new>/availability`, then the whole `bridge/devices` list, then `<new>` with the state. The plugin calls `upsertFromDiscovery` for each device of the list, then `removeStaleDevices` with the names of all its networks, once each has answered.
+On a rename, Zigbee2MQTT (`renameEntity`, read on 2026-12-28) clears the retained `<old>`, then clears `<old>/availability` and publishes `<new>/availability` and the whole `bridge/devices` list, in no guaranteed order, then `<new>` with the state. The plugin calls `upsertFromDiscovery` for each device of the list, then `removeStaleDevices` with the names of all its networks, once each has answered.
 
 At `upsertFromDiscovery` the core sees one device and cannot know whether the former name is still in the list. So:
 

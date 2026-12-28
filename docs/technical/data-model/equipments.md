@@ -244,6 +244,8 @@ CREATE TABLE data_bindings (
 
 A binding's effective category is `COALESCE(user_category, category_override, device_data.category)`. When the owner chose one, `defaultCategory` carries the category without that choice.
 
+A binding read with its value also carries `missing: "device" | "key"` when its device, or the value it is bound to, is no longer announced (spec 265).
+
 ---
 
 ## Order Binding
@@ -270,6 +272,7 @@ interface OrderBindingWithDetails extends OrderBinding {
   max?: number;
   enumValues?: string[];
   unit?: string;
+  missing?: "device" | "key"; // what is no longer announced (spec 265); absent otherwise
 }
 ```
 
