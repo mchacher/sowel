@@ -5,6 +5,7 @@ import { connect, createServer } from "node:net";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm, statfs, writeFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
+import type { AuthService } from "../auth/auth-service.js";
 import type { ServiceDataExporter, ServiceExport } from "../backup/backup-manager.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
@@ -41,7 +42,14 @@ import {
 import type { DockerHost } from "./docker-host.js";
 import { LOG_FOLLOW_LINES, LOG_SCAN_LINES, readLogEntries } from "./log-entries.js";
 import { imageRef, validateCatalogEntry } from "./manifest.js";
-import { generateSecrets } from "./secrets.js";
+import {
+  generateSecrets,
+  serviceSecrets,
+  SOWEL_TOKEN,
+  SOWEL_TOKEN_ID,
+  SOWEL_TOKEN_USER,
+  sowelSecrets,
+} from "./secrets.js";
 import { listSerialDevices } from "./serial-devices.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import {
@@ -55,7 +63,7 @@ import {
 import { ServiceError } from "./service-error.js";
 import { deriveState, hasClosedPort, isDeviceMissing, RestartCounter } from "./service-state.js";
 import { ServiceStore } from "./service-store.js";
-import { fillTemplate } from "./templates.js";
+import { fillTemplate, placeholdersOf } from "./templates.js";
 
 const SERVICES_NETWORK = "sowel-services";
 const DOCKER_OWN_NETWORKS = ["bridge", "host", "none"];
@@ -173,6 +181,11 @@ export interface ServiceManagerDeps {
   healthPollMs?: number;
   /** Port of Sowel's API inside its own container (spec 240). */
   sowelPort?: number;
+  /** Makes and revokes the API token of a service that calls Sowel (spec 265). */
+  tokens?: Pick<
+    AuthService,
+    "createAssistantToken" | "holdsAssistantToken" | "deleteApiToken" | "assistantTokenOwner"
+  >;
 }
 
 /** A published port answers on the host's loopback when bound to every address or to 127.0.0.1 (spec 240). */
@@ -209,6 +222,9 @@ export class ServiceManager implements ServiceDataExporter {
 
   /** How Sowel reaches the host, learned from its own container; null until then (spec 240). */
   private hostAddress: string | null = null;
+
+  /** Who asked for the running operation, to own a token it makes (spec 265). */
+  private actor: string | null = null;
 
   constructor(private deps: ServiceManagerDeps) {
     this.store = new ServiceStore(deps.db);
@@ -516,7 +532,9 @@ export class ServiceManager implements ServiceDataExporter {
   /** The secrets of an instance, without the hashes derived from them. */
   revealSecrets(id: string): Record<string, string> {
     return Object.fromEntries(
-      Object.entries(this.require(id).secrets).filter(([key]) => !key.endsWith(".hash")),
+      Object.entries(serviceSecrets(this.require(id).secrets)).filter(
+        ([key]) => !key.endsWith(".hash"),
+      ),
     );
   }
 
@@ -581,7 +599,7 @@ export class ServiceManager implements ServiceDataExporter {
     return entry;
   }
 
-  async install(request: InstallRequest): Promise<StartedOperation> {
+  async install(request: InstallRequest, userId?: string): Promise<StartedOperation> {
     const entry = await this.installable(request.serviceId);
     const name = this.checkName(request.name);
     const inputs = resolveInputs(entry.manifest, request.inputs ?? {});
@@ -610,6 +628,7 @@ export class ServiceManager implements ServiceDataExporter {
     };
 
     return this.operate(instance.id, "install", `${name} install`, {
+      by: userId,
       before: () => {
         this.store.insert(instance, links);
         this.eventBus.emit({
@@ -643,6 +662,7 @@ export class ServiceManager implements ServiceDataExporter {
           }
         } catch (err) {
           try {
+            this.revokeToken(instance.id);
             await this.removeOwnContainer(instance);
             // Only what this install created: a volume found from a previous one
             // carries data.
@@ -1010,6 +1030,7 @@ export class ServiceManager implements ServiceDataExporter {
       (port) => `${instance.containerName}:${port}`,
       manifest,
       sowelUrl,
+      this.sowelToken(instance),
     );
     const spec = buildContainerSpec({
       manifest,
@@ -1026,6 +1047,52 @@ export class ServiceManager implements ServiceDataExporter {
       files.push(file);
     }
     await this.docker.putFiles(id, files);
+  }
+
+  /**
+   * The assistant token of a service whose templates ask for one (spec 265): the
+   * one it holds while it works, else a new one once the old is revoked.
+   */
+  private sowelToken({ id, name, entry }: ServiceInstance): string | undefined {
+    const { manifest } = entry;
+    const wanted =
+      manifest.sowelApi &&
+      [...Object.values(manifest.env), ...manifest.files.map((f) => f.content)].some((text) =>
+        placeholdersOf(text).includes("sowel.token"),
+      );
+    const held = this.require(id).secrets[SOWEL_TOKEN];
+    if (wanted && held && this.deps.tokens?.holdsAssistantToken(held)) return held;
+    this.revokeToken(id);
+    if (!wanted) return undefined;
+    const owner = this.deps.tokens?.assistantTokenOwner(this.actor);
+    if (!owner) {
+      throw new ServiceError(409, "no_token_owner", "No active administrator to own its API token");
+    }
+    const { token, id: tokenId } = this.deps.tokens!.createAssistantToken(
+      owner,
+      `service: ${name}`,
+    );
+    this.store.update(id, {
+      secrets: {
+        ...this.require(id).secrets,
+        [SOWEL_TOKEN]: token,
+        [SOWEL_TOKEN_ID]: tokenId,
+        [SOWEL_TOKEN_USER]: owner,
+      },
+    });
+    return token;
+  }
+
+  private revokeToken(id: string): void {
+    const secrets = this.store.get(id)?.secrets;
+    if (!secrets?.[SOWEL_TOKEN_ID]) return;
+    this.deps.tokens?.deleteApiToken(secrets[SOWEL_TOKEN_ID], secrets[SOWEL_TOKEN_USER]);
+    this.store.update(id, { secrets: serviceSecrets(secrets) });
+  }
+
+  /** Settings from elsewhere, with the token the instance holds now. */
+  private withToken(id: string, secrets: Record<string, string>): Record<string, string> {
+    return { ...serviceSecrets(secrets), ...sowelSecrets(this.require(id).secrets) };
   }
 
   /** How a container of this service reaches Sowel's API (spec 240), or why it cannot. */
@@ -1251,7 +1318,11 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   /** New name, inputs or sources: the container is replaced, its data kept. */
-  async reconfigure(id: string, request: ReconfigureRequest): Promise<StartedOperation> {
+  async reconfigure(
+    id: string,
+    request: ReconfigureRequest,
+    userId?: string,
+  ): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
     if (instance.rollback) this.requireSettled(instance);
@@ -1278,6 +1349,7 @@ export class ServiceManager implements ServiceDataExporter {
     }
 
     return this.operate(id, "reconfigure", `${instance.name} reconfigure`, {
+      by: userId,
       undoes: true,
       before: () => this.setState(id, "updating", null),
       work: async (step) => {
@@ -1318,7 +1390,11 @@ export class ServiceManager implements ServiceDataExporter {
    * once it is stopped: a new version may rewrite them in a form the previous
    * one does not read, and going back would then start on nothing it knows.
    */
-  async update(id: string, request: UpdateRequest = {}): Promise<StartedOperation> {
+  async update(
+    id: string,
+    request: UpdateRequest = {},
+    userId?: string,
+  ): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
     this.requireSettled(instance);
@@ -1355,6 +1431,7 @@ export class ServiceManager implements ServiceDataExporter {
     const resolved = this.resolveRequires(entry, sources, id);
 
     return this.operate(id, "update", `${instance.name} update`, {
+      by: userId,
       undoes: true,
       before: () => this.setState(id, "updating", null),
       work: async (step) => {
@@ -1553,17 +1630,25 @@ export class ServiceManager implements ServiceDataExporter {
     }
   }
 
-  private restore(given: ServiceInstance): StartedOperation {
+  private restore(given: ServiceInstance, userId?: string): StartedOperation {
     const { id, rollback } = given;
     if (rollback) {
       // Saved in the middle of an update, with the data from before it.
       const { name, entry, inputs, secrets, external, links } = rollback;
-      this.store.update(id, { name, entry, inputs, secrets, external, rollback: null });
+      this.store.update(id, {
+        name,
+        entry,
+        inputs,
+        secrets: this.withToken(id, secrets),
+        external,
+        rollback: null,
+      });
       this.store.setRequires(id, links);
     }
     const instance = this.require(id);
     const { backup, preciousData } = instance.entry.manifest;
     return this.operate(id, "restore", `${instance.name} restore`, {
+      by: userId,
       before: () => this.setState(id, "installing", null),
       work: async (step) => {
         const created: string[] = [];
@@ -1637,11 +1722,16 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   /** Make the container of an instance again: it was removed, or never made. */
-  async recreate(id: string, options: { newData?: boolean } = {}): Promise<StartedOperation> {
+  async recreate(
+    id: string,
+    options: { newData?: boolean } = {},
+    userId?: string,
+  ): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
     if (options.newData) {
       return this.operate(id, "reconfigure", `${instance.name} recreate`, {
+        by: userId,
         before: () => this.setState(id, "updating", null),
         work: async (step) => {
           // Gives up the copies, and stays on the current version. Only here,
@@ -1654,6 +1744,7 @@ export class ServiceManager implements ServiceDataExporter {
     }
     if (instance.rollback) {
       return this.operate(id, "reconfigure", `${instance.name} recreate`, {
+        by: userId,
         before: () => this.setState(id, "updating", null),
         work: async (step) => {
           const state = await step("create", () => this.goBack(id));
@@ -1667,10 +1758,11 @@ export class ServiceManager implements ServiceDataExporter {
       existsSync(this.restoreOf(id)) &&
       (this.restoreStarted(id) || !(await this.docker.inspect(instance.containerName)))
     ) {
-      return this.restore(instance);
+      return this.restore(instance, userId);
     }
     await this.requireData(instance);
     return this.operate(id, "reconfigure", `${instance.name} recreate`, {
+      by: userId,
       before: () => this.setState(id, "updating", null),
       work: (step) => this.replace(instance, instance, step, () => this.checkDevice(instance)),
     });
@@ -1744,7 +1836,7 @@ export class ServiceManager implements ServiceDataExporter {
       name: settings.name,
       entry: settings.entry,
       inputs: settings.inputs,
-      secrets: settings.secrets,
+      secrets: this.withToken(current.id, settings.secrets),
       external: settings.external,
     });
     this.store.setRequires(current.id, links);
@@ -1788,7 +1880,16 @@ export class ServiceManager implements ServiceDataExporter {
     }
     const { name, entry, inputs, secrets, external } = current;
     this.store.update(current.id, {
-      rollback: { name, entry, inputs, secrets, external, links, wasStopped },
+      // Without the token: there is one live at a time, and going back keeps it.
+      rollback: {
+        name,
+        entry,
+        inputs,
+        secrets: serviceSecrets(secrets),
+        external,
+        links,
+        wasStopped,
+      },
     });
   }
 
@@ -1909,6 +2010,7 @@ export class ServiceManager implements ServiceDataExporter {
               }
             }
           }
+          this.revokeToken(id);
           this.store.delete(id);
           await rm(this.snapshotOf(id), { recursive: true, force: true });
           await this.forgetRestore(id);
@@ -1937,12 +2039,16 @@ export class ServiceManager implements ServiceDataExporter {
     run: {
       before?: () => void;
       work: (step: Step) => Promise<ServiceState | null>;
+      /** The user who asked, if one did. */
+      by?: string;
       /** A change asked for, put back when it fails: its page says so. */
       undoes?: boolean;
     },
   ): StartedOperation {
     const release = this.docker.lock.acquire(holder);
     this.busy.add(id);
+    // One operation at a time under the lock: a field is enough.
+    this.actor = run.by ?? null;
     let view: ServiceInstanceView;
     try {
       run.before?.();

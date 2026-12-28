@@ -3,6 +3,7 @@ import type { ServiceInputValue, ServiceInstance, ServiceManifest } from "../sha
 import { ALLOWED_CAPABILITIES, validateManifest } from "./manifest.js";
 import { fillEnv, fillTemplate, type TemplateValues } from "./templates.js";
 import type { ContainerFile } from "./docker-host.js";
+import { serviceSecrets } from "./secrets.js";
 import { ServiceError } from "./service-error.js";
 
 export const LABEL_MANAGED = "org.sowel.managed";
@@ -86,14 +87,18 @@ export function templateValues(
   address: (port: number) => string,
   manifest: ServiceManifest,
   sowelUrl?: string,
+  sowelToken?: string,
 ): TemplateValues {
   const values: TemplateValues = { "instance.id": instance.id, "instance.name": instance.name };
   if (manifest.sowelApi && sowelUrl !== undefined) values["sowel.url"] = sowelUrl;
+  if (manifest.sowelApi && sowelToken !== undefined) values["sowel.token"] = sowelToken;
   for (const { port } of manifest.ports) values[`instance.address.${port}`] = address(port);
   for (const [key, value] of Object.entries(instance.inputs)) {
     values[`inputs.${key}`] = String(value);
   }
-  for (const [key, value] of Object.entries(instance.secrets)) values[`secrets.${key}`] = value;
+  for (const [key, value] of Object.entries(serviceSecrets(instance.secrets))) {
+    values[`secrets.${key}`] = value;
+  }
   for (const need of manifest.requires) {
     for (const { key } of need.fields) {
       values[`requires.${need.capability}.${key}`] = capabilities[need.capability]?.[key] ?? "";

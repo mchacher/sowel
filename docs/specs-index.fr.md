@@ -385,6 +385,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 257 | Type d'équipement Fenêtre motorisée                               | 🟡     | Nouveau type `window` pour les fenêtres motorisées (Velux), frère de `shutter` comme la porte de la spec 190, avec `windowsOpen`/`windowsTotal`, commandes de zone `allWindowsOpen/Stop/Close` et famille de widget `windows`. Unreleased.                  |
 | 258 | Batterie domestique                                               | 🚧     | Nouveau type `home_battery` (`battery_power`, `home_battery_level`), classé dans l'arbitre de surplus, compté à part en consommation, coûts, Bilan, recharges et En direct (`splitHomeFlows`), avec une maison simulée en test (#1593). Unreleased.         |
 | 264 | Une seule catégorie allumé/éteint                                 | 🟡     | `on_off_state` remplace `light_state` et le `power` booléen sur tout équipement, lampes comprises ; anciens plugins, recettes, boîtiers Solite et sauvegardes sont traduits dans `legacy-on-off.ts` seul (#1613). Amende 176, 246, 256. Unreleased.         |
+| 265 | Un jeton assistant pour un service qui appelle Sowel              | 🟡     | Un service du catalogue avec `sowelApi` reçoit `{{sowel.token}}` : un jeton assistant créé à l'installation, conservé aux mises à jour, révoqué à la désinstallation                                                                                        |
 
 ---
 

@@ -406,6 +406,7 @@ Specs are grouped by theme and annotated with status:
 | 257 | Motorised window equipment type                          | 🟡     | New `window` EquipmentType for motorised windows (Velux), sibling of `shutter` like spec 190's door, with `windowsOpen`/`windowsTotal`, zone commands `allWindowsOpen/Stop/Close` and a `windows` widget family. Unreleased.                                    |
 | 258 | Home battery                                             | 🚧     | New `home_battery` type (`battery_power`, `home_battery_level`), ranked in the surplus arbiter, counted apart in consumption, costs, Bilan, EV sessions and Live (`splitHomeFlows`), with a simulated house as test bench (#1593). Unreleased.                  |
 | 264 | One on/off category for every equipment                  | 🟡     | `on_off_state` replaces `light_state` and the boolean `power` on every equipment, lamps included; older plugins, recipes, Solite boxes and backups are translated in `legacy-on-off.ts` alone (#1613). Amends 176, 246, 256. Unreleased.                        |
+| 265 | An assistant token for a service that calls Sowel        | 🟡     | A `sowelApi` catalog service gets `{{sowel.token}}`: an assistant token made at install, kept across updates, revoked at uninstall                                                                                                                              |
 
 ---
 

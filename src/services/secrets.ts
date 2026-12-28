@@ -25,3 +25,19 @@ export function generateSecrets(
   }
   return secrets;
 }
+
+/**
+ * Keys of an instance's secrets that are Sowel's own (its API token, spec 265). A manifest
+ * cannot declare a `$` key, and nothing shows or templates them.
+ */
+export const SOWEL_TOKEN = "$sowel.token";
+export const SOWEL_TOKEN_ID = "$sowel.tokenId";
+export const SOWEL_TOKEN_USER = "$sowel.tokenUser";
+
+const pick = (secrets: Record<string, string>, sowels: boolean): Record<string, string> =>
+  Object.fromEntries(Object.entries(secrets).filter(([key]) => key.startsWith("$") === sowels));
+
+/** Without Sowel's own keys. */
+export const serviceSecrets = (secrets: Record<string, string>) => pick(secrets, false);
+/** Only Sowel's own keys. */
+export const sowelSecrets = (secrets: Record<string, string>) => pick(secrets, true);

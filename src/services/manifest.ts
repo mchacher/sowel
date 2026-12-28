@@ -138,7 +138,7 @@ function checkManifest(check: Check, value: unknown): void {
 
   // Every placeholder a template may use, collected as the manifest declares it.
   const known = new Set(["instance.id", "instance.name"]);
-  if (value.sowelApi === true) known.add("sowel.url");
+  if (value.sowelApi === true) known.add("sowel.url").add("sowel.token");
 
   const volumePaths: string[] = [];
   const volumeNames: string[] = [];
