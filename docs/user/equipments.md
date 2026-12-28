@@ -280,13 +280,19 @@ Designed for devices like the SONOFF SWV. Standard aliases: `state`, `flow`, `ba
 
 ### Pool
 
-| Type               | Controls                               | Expected data                                   |
-| ------------------ | -------------------------------------- | ----------------------------------------------- |
-| **Pool Pump**      | Toggle On/Off + daily runtime display  | pump state, daily runtime                       |
-| **Pool Cover**     | Open / Stop / Close + position display | cover position (0% = closed, 100% = open)       |
-| **Pool Heat Pump** | Power on/off, target water temperature | water temperature, target setpoint, power state |
+| Type               | Controls                               | Expected data                                                          |
+| ------------------ | -------------------------------------- | ---------------------------------------------------------------------- |
+| **Pool Pump**      | Toggle On/Off + daily runtime display  | pump state, daily runtime                                              |
+| **Pool Cover**     | Open / Stop / Close + position display | cover position (0% = closed, 100% = open)                              |
+| **Pool Heat Pump** | Target water temperature               | water temperature, target setpoint, mode, relay of the filtration pump |
 
 Pool equipments work with the **Pool Pump Schedule** recipe (daily runtime tied to water temperature) and feed the pool widgets on the dashboard.
+
+#### Water temperature of a pool heat pump
+
+The probe only measures the pool while the water flows. When the filtration pump stops, every screen keeps the last temperature measured in flowing water. After 24 hours without a new reading, a dash replaces it.
+
+Sowel knows that the water flows from the relay of the filtration pump, the one you choose when you create the equipment. When the pump starts, the temperature is refreshed with the first reading that follows. If several relays are bound, or none, or if the relay belongs to the same device as the probe, Sowel goes by the mode of the heat pump.
 
 ### Cameras
 

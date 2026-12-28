@@ -11,22 +11,24 @@
  * The tracker therefore caches the **last active** water temperature sample
  * per equipment and exposes it as `effective_water_temperature`:
  *
- *   - filtration_state alias bound + ON  → live water_temperature, cache updated
- *   - filtration_state alias bound + OFF → cached value (within 24h) or null
- *   - filtration_state not bound, mode != OFF → live water_temperature
- *   - filtration_state not bound, mode == OFF → cached value (within 24h) or null
- *   - filtration_state not bound, mode not bound → live water_temperature (no gating)
+ *   - filtration pump known + ON  → live water temperature, cache updated
+ *   - filtration pump known + OFF → cached value (within 24h) or null
+ *     A reading older than the start of the pump was taken in still water: the
+ *     cached value stays until the probe speaks again.
+ *   - pump unknown, mode != OFF → live water temperature
+ *   - pump unknown, mode == OFF → cached value (within 24h) or null
+ *   - pump unknown, mode not bound → live water temperature (no gating)
  *
- * Aliases consumed (must come from the equipment's own bindings):
- *   - `temperature`        — the live water temperature reading from the PAC
- *   - `filtration_state`   — optional: ON/OFF signal of the filtration pump
- *   - `mode`               — optional: heat pump operating mode (OFF | SMART | BOOST | ECO | …)
+ * The 24 h run from the reading itself: a probe that went silent expires too.
+ *
+ * What it reads comes from the equipment's own bindings: see `poolWaterSources`.
  */
 
 import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
-import type { ComputedDataEntry } from "../shared/types.js";
+import { findDataByCategory, pointsOf } from "../shared/binding-lookup.js";
+import type { ComputedDataEntry, DataBindingWithValue, DataCategory } from "../shared/types.js";
 import type { EquipmentManager } from "./equipment-manager.js";
 
 interface PoolWaterTempRow {
@@ -42,8 +44,6 @@ interface InMemoryState {
 }
 
 const FRESHNESS_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-const TRACKED_ALIASES = new Set(["temperature", "filtration_state", "mode"]);
 
 export class PoolWaterTempTracker {
   private readonly db: Database.Database;
@@ -90,9 +90,7 @@ export class PoolWaterTempTracker {
     this.unsubscribe = this.eventBus.on((event) => {
       if (event.type !== "equipment.data.changed") return;
       try {
-        if (!TRACKED_ALIASES.has(event.alias)) return;
-        if (event.alias === "effective_water_temperature") return; // safety guard
-        this.recompute(event.equipmentId);
+        this.recompute(event.equipmentId, event.alias);
       } catch (err) {
         this.logger.error(
           { err, equipmentId: event.equipmentId },
@@ -143,7 +141,7 @@ export class PoolWaterTempTracker {
   // ────────────────────────────────────────────────────────────────
 
   /**
-   * Read the latest values of (temperature, filtration_state, mode) from the
+   * Read the latest water temperature, filtration state and mode from the
    * equipment's bindings, update the active cache if appropriate, then return
    * the current `effective_water_temperature`.
    */
@@ -152,40 +150,34 @@ export class PoolWaterTempTracker {
     if (!eq || eq.type !== "pool_heat_pump") return null;
 
     const bindings = this.equipmentManager.getDataBindingsWithValues(equipmentId);
-    const water = pickAliasNumber(bindings, "temperature");
-    const filtState = pickAlias(bindings, "filtration_state");
-    const mode = pickAlias(bindings, "mode");
-
-    const isActive = decideActive(filtState, mode);
-
-    if (isActive && water !== null) {
-      let s = this.state.get(equipmentId);
-      if (!s) {
-        s = { equipmentId, lastActiveValue: null, lastActiveTs: null };
-        this.state.set(equipmentId, s);
-      }
-      s.lastActiveValue = water;
-      s.lastActiveTs = now;
-      this.persist(s);
-      return water;
+    const { water, filtration, mode } = poolWaterSources(bindings);
+    const prior = this.state.get(equipmentId) ?? { lastActiveValue: null, lastActiveTs: null };
+    const { effective, next } = evaluateEffectiveWaterTemperature({
+      water: numberOf(water?.value),
+      waterAt: timeOf(water?.lastUpdated),
+      filtration: filtration?.value,
+      filtrationSince: timeOf(filtration?.lastChanged),
+      mode: mode?.value,
+      prior,
+      now,
+    });
+    if (next !== prior) {
+      const state = { equipmentId, ...next };
+      this.state.set(equipmentId, state);
+      this.persist(state);
     }
-
-    const s = this.state.get(equipmentId);
-    if (s && s.lastActiveTs && s.lastActiveValue !== null) {
-      if (now - s.lastActiveTs < FRESHNESS_WINDOW_MS) {
-        return s.lastActiveValue;
-      }
-    }
-    return null;
+    return effective;
   }
 
   /**
    * Re-evaluate one equipment in response to an equipment.data.changed event,
    * and emit the resulting `effective_water_temperature` so the UI can refresh.
    */
-  private recompute(equipmentId: string): void {
+  private recompute(equipmentId: string, alias: string): void {
     const eq = this.equipmentManager.getById(equipmentId);
     if (!eq || eq.type !== "pool_heat_pump") return;
+    const sources = poolWaterSources(this.equipmentManager.getDataBindingsWithValues(equipmentId));
+    if (!Object.values(sources).some((source) => source?.alias === alias)) return;
     const value = this.computeEffective(equipmentId, Date.now());
     this.eventBus.emit({
       type: "equipment.data.changed",
@@ -241,28 +233,55 @@ export class PoolWaterTempTracker {
 // Pure helpers (exported for unit testing)
 // ────────────────────────────────────────────────────────────────
 
-interface AliasedBinding {
-  alias: string;
-  value: unknown;
+type Reading = Pick<
+  DataBindingWithValue,
+  "alias" | "category" | "deviceId" | "value" | "lastUpdated" | "lastChanged"
+>;
+
+/**
+ * The readings the rule needs, by category, then by alias.
+ *
+ * The filtration pump is the reading named `filtration_state`, else the only
+ * on/off reading of another device than the heat pump: the form binds the relay
+ * under its usual name, `state` (#1642). Among several relays none is chosen,
+ * and the mode decides. A reading without a device is a recipe's, not a relay.
+ */
+export function poolWaterSources(bindings: readonly Reading[]) {
+  const water = findDataByCategory(
+    bindings,
+    ["pool_water_temperature", "temperature_water"],
+    ["temperature"],
+  );
+  const relays = pointsOf<DataCategory, Reading>(bindings, { categories: ["on_off_state"] }).filter(
+    (b) => b.deviceId !== "" && b.deviceId !== water?.deviceId,
+  );
+  return {
+    water,
+    filtration:
+      findDataByCategory(bindings, [], ["filtration_state"]) ??
+      (relays.length === 1 ? relays[0] : undefined),
+    mode: findDataByCategory(bindings, ["appliance_state"], ["mode"]),
+  };
 }
 
-export function pickAlias(bindings: readonly AliasedBinding[], alias: string): unknown {
-  const b = bindings.find((x) => x.alias === alias);
-  return b ? b.value : undefined;
-}
-
-export function pickAliasNumber(bindings: readonly AliasedBinding[], alias: string): number | null {
-  const v = pickAlias(bindings, alias);
-  if (typeof v === "number") return v;
-  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
+export function numberOf(value: unknown): number | null {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) {
+    return Number(value);
+  }
   return null;
 }
+
+const timeOf = (date: string | null | undefined): number | null => {
+  const time = date ? Date.parse(date) : NaN;
+  return Number.isNaN(time) ? null : time;
+};
 
 /**
  * Decide whether the heat pump's water sensor reading is "active" — i.e. water
  * is flowing past the sensor and the temperature can be trusted.
  *
- * Priority: filtration_state if bound; then mode if bound; otherwise default
+ * Priority: the filtration pump if known; then mode if bound; otherwise default
  * to active (the user has not provided any gating signal).
  */
 export function decideActive(filtration: unknown, mode: unknown): boolean {
@@ -284,12 +303,16 @@ export function decideActive(filtration: unknown, mode: unknown): boolean {
 }
 
 /**
- * Pure evaluator used by unit tests: given the inputs and prior state,
+ * The rule itself: given the inputs and prior state,
  * return the new state and the effective value to expose.
  */
 export function evaluateEffectiveWaterTemperature(args: {
   water: number | null;
+  /** When the probe last spoke; null when unknown, taken as now. */
+  waterAt?: number | null;
   filtration: unknown;
+  /** Since when the filtration pump is in its present state. */
+  filtrationSince?: number | null;
   mode: unknown;
   prior: { lastActiveValue: number | null; lastActiveTs: number | null };
   now: number;
@@ -298,19 +321,11 @@ export function evaluateEffectiveWaterTemperature(args: {
   next: { lastActiveValue: number | null; lastActiveTs: number | null };
 } {
   const { water, filtration, mode, prior, now } = args;
-  const isActive = decideActive(filtration, mode);
-  if (isActive && water !== null) {
-    return {
-      effective: water,
-      next: { lastActiveValue: water, lastActiveTs: now },
-    };
-  }
-  if (
-    prior.lastActiveTs !== null &&
-    prior.lastActiveValue !== null &&
-    now - prior.lastActiveTs < FRESHNESS_WINDOW_MS
-  ) {
-    return { effective: prior.lastActiveValue, next: prior };
-  }
-  return { effective: null, next: prior };
+  // The probe's clock and Sowel's may differ: a reading is never in the future.
+  const at = Math.min(args.waterAt ?? now, now);
+  const inFlowingWater = decideActive(filtration, mode) && at >= (args.filtrationSince ?? at);
+  const next =
+    water !== null && inFlowingWater ? { lastActiveValue: water, lastActiveTs: at } : prior;
+  const fresh = next.lastActiveTs !== null && now - next.lastActiveTs < FRESHNESS_WINDOW_MS;
+  return { effective: fresh ? next.lastActiveValue : null, next };
 }

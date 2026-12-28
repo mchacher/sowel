@@ -184,9 +184,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         page: 'Door | Controls | Open | Stop | Close >> Open: door="OPEN"; Stop: door="STOP"; Close: door="CLOSE"',
       },
       "water valve on a relay, created by the API": { zone: "Room | 0 | / | 1 | Close all" },
-      "pool heat pump, created by the API": {
-        phone: ["– → 28.0° | , open details", "off | , open details"],
-      },
     },
     core: {
       "air conditioner, created by the API": {
@@ -342,24 +339,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
       "relay with a metering clamp": {
         data: ["state <- z2mRelay.state (on_off_state)"],
         orders: ["state <- z2mRelay.state (toggle_power)"],
-      },
-    },
-  },
-  {
-    issue: "#1642",
-    today:
-      "The dashboard tile and the phone sheet of a pool heat pump show no water temperature; its page and its row do.",
-    expected: "They all show it.",
-    surfaces: {
-      "pool heat pump": {
-        tile: "– | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
-        sheet:
-          "– | Target | 28.0 °C | Open the page | › >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
-      },
-      "pool heat pump, created by the API": {
-        tile: "– | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
-        sheet:
-          "– | Target | 28.0 °C | Open the page | › >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
       },
     },
   },

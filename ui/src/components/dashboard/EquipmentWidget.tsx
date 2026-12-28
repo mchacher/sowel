@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
+import { poolWaterTemperature } from "../equipments/pool-water";
 import { isHeaterRunning, resolveHeaterState } from "../../lib/heater-contract";
 import { VmcControl } from "../equipments/VmcControl";
 import { EvVehicleBadge } from "../equipments/EvChargerControl";
@@ -967,17 +968,12 @@ function ThermostatEquipmentWidget({
 
   const modeBinding = equipment.dataBindings.find((b) => b.alias === "mode");
   const insideTempBinding = equipment.dataBindings.find((b) => b.alias === "temperature");
-  const effectiveWaterTemp = equipment.computedData?.find(
-    (c) => c.alias === "effective_water_temperature",
-  );
 
   const isOn = isPoolHeatPump
     ? typeof modeBinding?.value === "string" && modeBinding.value.toUpperCase() !== "OFF"
     : thermostatPowerStateBinding(equipment.dataBindings)?.value === true;
   const insideTemp = isPoolHeatPump
-    ? typeof effectiveWaterTemp?.value === "number"
-      ? effectiveWaterTemp.value
-      : null
+    ? poolWaterTemperature(equipment)
     : typeof insideTempBinding?.value === "number"
       ? insideTempBinding.value
       : null;

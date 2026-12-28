@@ -19,6 +19,7 @@ import { CapacityArbiter } from "../../energy/capacity-arbiter.js";
 import { PowerSubmeterIntegrator } from "../../energy/power-submeter-integrator.js";
 import { EquipmentManager } from "../../equipments/equipment-manager.js";
 import { IntentService } from "../../equipments/intents.js";
+import { PoolWaterTempTracker } from "../../equipments/pool-water-temp-tracker.js";
 import {
   isAnyLightOn,
   setLightsBrightness,
@@ -75,6 +76,7 @@ export class House {
   readonly zones = new ZoneManager(this.db, this.bus, logger);
   readonly equipments: EquipmentManager;
   readonly zoneId: string;
+  private readonly poolWater: PoolWaterTempTracker;
   private sent: string[] = [];
 
   constructor(private readonly names: readonly string[]) {
@@ -91,6 +93,11 @@ export class House {
       this.devices,
       logger,
     );
+    this.poolWater = new PoolWaterTempTracker(this.db, this.bus, this.equipments, logger);
+    this.equipments.registerComputedDataProvider((id) =>
+      this.poolWater.getComputedDataForEquipment(id),
+    );
+    this.poolWater.start();
     this.zoneId = this.zones.create({ name: "Room" }).id;
     for (const name of names) {
       const { data, orders } = declarationOf(name);
@@ -107,6 +114,7 @@ export class House {
   }
 
   close(): void {
+    this.poolWater.stop();
     this.equipments.destroy();
     this.db.close();
   }
