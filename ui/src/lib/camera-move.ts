@@ -3,8 +3,15 @@
  * offers, read from its bindings. Pure: no React, no request.
  */
 
-export const CAMERA_DIRECTIONS = ["up", "down", "left", "right"] as const;
-export type CameraDirection = (typeof CAMERA_DIRECTIONS)[number];
+import { CAMERA_MOVES, type CameraMove } from "./camera-contract";
+
+type CameraZoomMove = Extract<CameraMove, `zoom_${string}`>;
+export type CameraDirection = Exclude<CameraMove, CameraZoomMove>;
+
+/** The moves that turn the camera, in the order of the contract. */
+export const CAMERA_DIRECTIONS = CAMERA_MOVES.filter(
+  (m): m is CameraDirection => !m.startsWith("zoom_"),
+);
 
 /** The arrows to draw: the four when the list is missing or empty, unknown words ignored. */
 export function cameraMoveDirections(enumValues?: readonly string[] | null): CameraDirection[] {

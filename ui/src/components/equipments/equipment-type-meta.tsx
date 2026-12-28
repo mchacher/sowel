@@ -107,7 +107,7 @@ export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCatego
     "camera_light_mode",
     "camera_detection",
     "camera_presets",
-    "camera_alerts",
+    "camera_detection_enabled",
   ],
   // Spec 156 — UPS. Only the three UPS-specific categories discriminate:
   // `battery` and `voltage` would match every Zigbee sensor in the house.

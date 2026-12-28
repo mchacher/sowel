@@ -6,7 +6,7 @@
 press on an arrow, optical +/-, or a position (CameraPanel)
   → onExecuteOrder(alias of the bound order, value)
     → POST /api/v1/equipments/:id/orders/:alias {value}               (existing route)
-      → EquipmentManager.executeOrder: binding, shape check, plugin    (unchanged)
+      → EquipmentManager.executeOrder: binding, shape check, plugin    (one attempt)
         → plugin.executeOrder(device, orderKey, value)                 (moves, zooms, recalls, saves, deletes)
           → plugin publishes camera_presets after a save or a delete   (existing data path)
   ← success: snapshot shown → refresh after 1 s (3 s for a position); live → nothing
@@ -15,7 +15,17 @@ press on an arrow, optical +/-, or a position (CameraPanel)
 digital +/-  → CameraView state only (scale, offset): CSS transform on the <img>/<video>
 ```
 
-No new route, event, table or migration. The backend only learns category names.
+No new route, event, table or migration. The backend learns the category names, and that four of the
+orders are presses:
+
+- `src/shared/camera-contract.ts`: `CAMERA_MOVES`, the six values of `move_camera`, and
+  `CAMERA_PRESET_ORDER_CATEGORIES`. The UI re-exports it (`ui/src/lib/camera-contract.ts`).
+- `PRESS_ORDER_CATEGORIES` (`order-confirmation-tracker.ts`): `media_key` (spec 256) and these four.
+  `EquipmentManager` gives them one attempt; the tracker neither follows, holds nor replays them.
+- `ActivityBuffer` skips `move_camera`, and words the three others by their category (`momentary`).
+
+The texts only the camera's panel shows live in `i18n/locales/equipment.*.json`, loaded with it, so
+the first load does not grow.
 
 ## Components
 
@@ -38,7 +48,7 @@ Props: `directions`, `busy`, `onMove(direction)`. Lucide `ChevronUp/Down/Left/Ri
 
 ### New: `ui/src/components/cameras/CameraZoom.tsx`
 
-The `−` / level / `+` group in the bottom-right corner. Props: `level` (null for optical),
+`−` / `+` in the bottom-right corner, the level in the top-right one. Props: `level` (null for optical),
 `canOut`, `canIn`, `busy`, `onZoom(±1)`.
 
 ### New: `ui/src/components/cameras/CameraPresets.tsx`
@@ -52,19 +62,20 @@ Finds the new bindings; one `busy` state and one `send(alias, value, refreshAfte
 arrows, optical zoom and positions (failure → `setFailure`). `CameraView` gets `move` props, draws
 the arrows and the zoom over the picture, applies the digital zoom as a CSS transform on the
 `<img>` and `<video>` (pointer drag to pan), and exposes a delayed snapshot refresh. The positions
-row sits under the picture. A second `Switch` for `set_camera_alerts` sits next to
+row sits under the picture. A second `Switch` for `set_camera_detection_enabled` sits next to
 the monitoring one, with its own pending value (it moves nothing, so it does not share the busy
 state).
 
 ## Files changed
 
-| Domain | File | Change |
-| --- | --- | --- |
-| Types | `src/shared/types.ts` | 5 order categories, 2 data categories, commented spec 261 |
-| UI types | `ui/src/types.ts` | Same |
-| Bindings | `ui/src/components/equipments/bindingUtils.ts` | The 4 orders in `RELEVANT_ORDER_CATEGORIES.camera`, `camera_presets` in the camera data list |
-| Type meta | `ui/src/components/equipments/equipment-type-meta.tsx` | `camera_presets` among the camera signals |
-| UI | `CameraPanel.tsx`, `cameras/CameraMoveArrows.tsx`, `cameras/CameraZoom.tsx`, `cameras/CameraPresets.tsx`, `lib/camera-move.ts` | As above |
-| i18n | `ui/src/i18n/locales/{en,fr}.json` | `cameras.move.*`, `cameras.zoom.*`, `cameras.presets.*`, `category.camera_presets` |
-| Docs | user equipments EN/FR, plugin development EN/FR | Docs delta |
-| Index | `docs/specs-index.md` + `.fr.md` | Row 261 |
+| Domain    | File                                                                                                                           | Change                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Types     | `src/shared/types.ts`, `camera-contract.ts`                                                                                    | 5 order categories, 2 data categories, the values of `move_camera`                           |
+| Orders    | `order-confirmation-tracker.ts`, `equipment-manager.ts`, `activity-buffer.ts`                                                  | Sent once, never late; the feed                                                              |
+| UI types  | `ui/src/types.ts`                                                                                                              | Same                                                                                         |
+| Bindings  | `ui/src/components/equipments/bindingUtils.ts`                                                                                 | The 4 orders in `RELEVANT_ORDER_CATEGORIES.camera`, `camera_presets` in the camera data list |
+| Type meta | `ui/src/components/equipments/equipment-type-meta.tsx`                                                                         | `camera_presets` among the camera signals                                                    |
+| UI        | `CameraPanel.tsx`, `cameras/CameraMoveArrows.tsx`, `cameras/CameraZoom.tsx`, `cameras/CameraPresets.tsx`, `lib/camera-move.ts` | As above                                                                                     |
+| i18n      | `ui/src/i18n/locales/{en,fr}.json`                                                                                             | `cameras.move.*`, `cameras.zoom.*`, `cameras.presets.*`, `category.camera_presets`           |
+| Docs      | user equipments EN/FR, plugin development EN/FR                                                                                | Docs delta                                                                                   |
+| Index     | `docs/specs-index.md` + `.fr.md`                                                                                               | Row 261                                                                                      |

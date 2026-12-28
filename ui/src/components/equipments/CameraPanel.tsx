@@ -1,3 +1,4 @@
+import "../../i18n/equipment";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
@@ -31,6 +32,7 @@ import {
   type CameraDirection,
   type PanOffset,
 } from "../../lib/camera-move";
+import type { CameraMove } from "../../lib/camera-contract";
 import { CameraMoveArrows } from "../cameras/CameraMoveArrows";
 import { CameraZoom } from "../cameras/CameraZoom";
 import { CameraPresets } from "../cameras/CameraPresets";
@@ -110,8 +112,8 @@ export function CameraPanel({
   const goToPresetOrder = orderByCategory.get("go_to_camera_preset");
   const savePresetOrder = orderByCategory.get("save_camera_preset");
   const deletePresetOrder = orderByCategory.get("delete_camera_preset");
-  const alertsBinding = dataByCategory.get("camera_alerts");
-  const alertsOrder = orderByCategory.get("set_camera_alerts");
+  const ownDetectionBinding = dataByCategory.get("camera_detection_enabled");
+  const ownDetectionOrder = orderByCategory.get("set_camera_detection_enabled");
   // Bound, or read for the notifications: either way the house asked for it.
   const lastDetection = detectionBinding
     ? { value: detectionBinding.value, at: detectionBinding.lastUpdated }
@@ -153,20 +155,23 @@ export function CameraPanel({
   };
   const cameraOff = monitoringBinding?.value === false;
 
-  // Spec 261 (FR6b) — detection and alerts: its own switch, which never hides
-  // the picture. Like monitoring, it shows the value asked until the camera
+  // Spec 261 (FR6b) — the detection the camera does itself: its own switch, which
+  // never hides the picture. Like monitoring, it shows the value asked until the camera
   // reports it (a polled camera answers with its next poll).
-  const alerts = useCameraMonitoring(alertsBinding?.value, async (on) => {
-    if (!alertsOrder) return;
+  const ownDetection = useCameraMonitoring(ownDetectionBinding?.value, async (on) => {
+    if (!ownDetectionOrder) return;
     setFailure(null);
     try {
-      await onExecuteOrder(alertsOrder.alias, on);
+      await onExecuteOrder(ownDetectionOrder.alias, on);
     } catch (err) {
       if (!annexId) setFailure(apiErrorText(err, t));
       throw err;
     }
   });
-  const shownNote = note ?? (alerts.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
+  const shownNote = note ?? (ownDetection.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
+  const ownDetectionLabel = t(
+    ownDetection.known ? "cameras.detectionEnabled.label" : "cameras.detectionEnabled.unknown",
+  );
   const move: CameraMoveControls | undefined = moveOrder
     ? {
         directions: cameraMoveDirections(moveOrder.enumValues),
@@ -182,7 +187,7 @@ export function CameraPanel({
     monitoringBinding ||
     lightModeBinding ||
     sirenOrder ||
-    alertsOrder ||
+    ownDetectionOrder ||
     detectionBinding;
 
   if (!hasAnything) {
@@ -241,7 +246,7 @@ export function CameraPanel({
         monitoring.known ||
         (lightModeOrder && lightModeBinding) ||
         sirenOrder ||
-        alertsOrder) && (
+        ownDetectionOrder) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {(monitoringOrder || monitoring.known) && (
             <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small">
@@ -258,14 +263,14 @@ export function CameraPanel({
             </div>
           )}
 
-          {alertsOrder && (
+          {ownDetectionOrder && (
             <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small text-text-secondary">
               <Switch
-                checked={alerts.on}
-                onChange={alerts.toggle}
-                label={t("cameras.alerts.label")}
+                checked={ownDetection.on}
+                onChange={ownDetection.toggle}
+                label={ownDetectionLabel}
               />
-              <span aria-hidden="true">{t("cameras.alerts.label")}</span>
+              <span aria-hidden="true">{ownDetectionLabel}</span>
             </div>
           )}
 
@@ -334,7 +339,7 @@ interface CameraMoveControls {
   /** The camera zooms by itself: `+` / `−` send `zoom_in` / `zoom_out`. */
   opticalZoom: boolean;
   busy: boolean;
-  onMove: (value: CameraDirection | "zoom_in" | "zoom_out") => void;
+  onMove: (value: CameraMove) => void;
 }
 
 interface CameraViewProps {

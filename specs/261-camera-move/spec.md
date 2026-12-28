@@ -1,4 +1,4 @@
-# Spec 261 — Move, zoom, saved positions and alerts on a camera's page
+# Spec 261 — Move, zoom, saved positions and own detection on a camera's page
 
 ## Context
 
@@ -17,7 +17,7 @@ the garden.
 3. Every camera picture can be zoomed: by the camera when it zooms, otherwise in the browser.
 4. The saved positions show under the picture: a press goes there; the current view can be saved
    under a name; a position can be deleted.
-5. The camera's own detection and alerts can be turned on and off from its page, without hiding
+5. The camera's own detection can be turned on and off from its page, without hiding
    the picture.
 
 ## Non-Goals
@@ -29,8 +29,8 @@ the garden.
 - Arrows, zoom and positions on the dashboard tile and on the Cameras page (spec 248). They open
   the camera's page or sheet, which have them.
 - Keyboard arrows, pinch-to-zoom gestures.
-- Any change to the backend's order path: the existing order route, its checks and its rights
-  apply. The core does not check enum membership (`order-value-shape.ts`): the plugin refuses a
+- A new order route: the existing one, its checks and its rights apply. Only the retries change
+  (FR8). The core does not check enum membership (`order-value-shape.ts`): the plugin refuses a
   value it does not know.
 
 ## Functional Requirements
@@ -74,14 +74,18 @@ with a label for screen readers ("Move the camera left").
 ### FR5 — Zoom
 
 Every camera picture has a `−` and a `+` button in its bottom-right corner, with the zoom level
-between them when it is not ×1.
+in the top-right corner when it is not ×1 (between the buttons, it would push `−` under the down
+arrow on a phone).
 
 - When the bound `move_camera` order accepts `zoom_in` and `zoom_out`, they send those orders
   (optical zoom); no level is shown, the camera knows it.
 - Otherwise the zoom is done in the browser (digital zoom): ×1, ×2, ×4. Above ×1 the picture can
   be dragged to look at another part of it, never past its edges. `−` at ×1 and `+` at ×4 are
   disabled. The level resets to ×1 when the camera is turned off. It does not move the camera and
-  sends nothing.
+  sends nothing. In the phone's sheet, a drag that starts on a zoomed picture never moves nor closes
+  the sheet; at ×1 it does, as anywhere on the sheet.
+
+From 320 px wide, page and sheet, no two buttons on the picture touch.
 
 ### FR6 — Saved positions under the picture
 
@@ -95,17 +99,20 @@ position, by name (a position with an empty name shows "Saved position <id>"). A
   for confirmation ("Delete the position <name>?"), then sends its id.
 - With no position saved, the row says so and still offers "Save this view".
 
-### FR6b — Detection and alerts switch
+### FR6b — The switch of the camera's own detection
 
-Many cameras turn their detection and alerts on and off apart from the camera itself (EZVIZ "alarm
-notify", Reolink "push"...). The `camera_monitoring` switch cannot carry it: off, it means the
+Many cameras turn their detection on and off apart from the camera itself (EZVIZ "alarm notify",
+Reolink "push"...). The `camera_monitoring` switch cannot carry it: off, it means the
 camera is off, and the page hides the picture (spec 248). Two new categories carry it:
 
-- data `camera_alerts` (`boolean`): the camera detects and alerts;
-- order `set_camera_alerts` (`boolean`).
+- data `camera_detection_enabled` (`boolean`): the camera's own detection is on. A state, not to be
+  confused with `camera_detection` (spec 133), which is one detection;
+- order `set_camera_detection_enabled` (`boolean`).
 
-When `set_camera_alerts` is bound, the panel shows a second switch, "Detection and alerts", next to
-the monitoring one. It behaves as the monitoring switch does (spec 248, `useCameraMonitoring`): it
+When `set_camera_detection_enabled` is bound, the panel shows a second switch, "Detection by the
+camera", next to the monitoring one: the label tells it from Sowel's own notifications (spec 251),
+which may stop with it since the camera reports nothing any more. Without a reading, it says
+"Detection by the camera: unknown", as monitoring does. It behaves as the monitoring switch does (spec 248, `useCameraMonitoring`): it
 moves at once and shows the value asked until the camera reports it, which a polled camera does
 at its next poll; without a report within 70 s it goes back to the reported value and says so. A
 failure shows its reason in the message line and the switch goes back. It never hides the picture, and it stays shown when monitoring is off. Both are bound when
@@ -128,6 +135,17 @@ also hidden while the picture area shows an error; the positions row stays, sinc
 position can be what brings the view back. The positions row is in every place that shows the camera's panel: the equipment's
 page and the sheet of its dashboard tile (spec 252), like the arrows and the zoom.
 
+### FR8 — Sent once, never late
+
+`move_camera` and the three orders on saved positions are presses, as a remote key is (spec 256):
+
+- one attempt: a failure is not tried again 2 s later, the first attempt may have moved the camera;
+- never held for an integration or a device that comes back, never followed, no alarm on them;
+- in the activity feed, a step leaves no line; going to a position, saving and deleting one leave a
+  line that names the action, not the id.
+
+`set_camera_detection_enabled` is a state: it is retried and confirmed as monitoring is.
+
 ## Acceptance Criteria
 
 - [x] `move_camera`, `go_to_camera_preset`, `save_camera_preset`, `delete_camera_preset` are
@@ -138,11 +156,14 @@ page and the sheet of its dashboard tile (spec 252), like the arrows and the zoo
       without the binding (no change for the cameras of today).
 - [x] Optical zoom when `zoom_in` and `zoom_out` are accepted; otherwise digital ×1/×2/×4 with drag.
 - [x] Positions: one button per position; go, save (name checked), delete (confirmed).
-- [x] "Detection and alerts" switch: shown with `set_camera_alerts`, sends the value asked, shows
+- [x] "Detection by the camera" switch: shown with `set_camera_detection_enabled`, sends the value asked, shows
       the asked value while it runs, goes back on failure, never hides the picture.
 - [x] One busy state; a fresh snapshot 1 s after a step or zoom, 3 s after a position; a failure
       shows its reason.
 - [x] Monitoring off: no arrow, no zoom, no positions; digital zoom back to ×1.
+- [x] A step or a position order that failed is never sent again: not after 2 s, not when the
+      integration or the camera comes back.
+- [x] A zoomed picture dragged down does not close the phone's sheet.
 - [x] User docs (EN, FR) and plugin docs (EN, FR) describe them.
 
 ## Edge Cases
@@ -158,9 +179,9 @@ page and the sheet of its dashboard tile (spec 252), like the arrows and the zoo
 
 ## Docs Delta
 
-| Page (EN and FR) | Change |
-| --- | --- |
-| `docs/user/equipments.md` + `.fr.md`, Cameras | Move, zoom, saved positions and the detection and alerts switch in the controls; how the arrows, the zoom and the positions work; bound at creation |
-| `docs/technical/plugin-development.md` + `.fr.md` | A paragraph "Moving cameras": `move_camera` and its six words, `enumValues`, one small step per order; `camera_presets` and the three preset orders, distinct names; `camera_alerts` / `set_camera_alerts` |
+| Page (EN and FR)                                  | Change                                                                                                                                                                                                                           |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/user/equipments.md` + `.fr.md`, Cameras     | Move, zoom, saved positions and the switch of the camera's own detection in the controls; how the arrows, the zoom and the positions work; bound at creation                                                                     |
+| `docs/technical/plugin-development.md` + `.fr.md` | A paragraph "Moving cameras": `move_camera` and its six words, `enumValues`, one small step per order; `camera_presets` and the three preset orders, distinct names; `camera_detection_enabled` / `set_camera_detection_enabled` |
 
 Screenshots to retake: none (the camera pages of the docs have no screenshot).

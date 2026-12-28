@@ -273,9 +273,9 @@ Pool equipments work with the **Pool Pump Schedule** recipe (daily runtime tied 
 
 ### Cameras
 
-| Type       | Controls                                                                                                                    | Expected data                                                                                                   |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **Camera** | Live view, snapshot refresh, monitoring on/off, detection and alerts on/off, spot light, siren, move, zoom, saved positions | snapshot, live stream, monitoring state, detection and alerts, spot light mode, last detection, saved positions |
+| Type       | Controls                                                                                                                       | Expected data                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| **Camera** | Live view, snapshot refresh, monitoring on/off, detection by the camera on/off, spot light, siren, move, zoom, saved positions | snapshot, live stream, monitoring state, detection by the camera, spot light mode, last detection, saved positions |
 
 The **Camera** type is vendor-agnostic — any camera plugin that reports the
 right data can bind to it. None of these are required; the detail page only
@@ -287,18 +287,25 @@ Whether a given camera shows a live stream, lets you toggle monitoring, or repor
 Live view and snapshots are proxied through Sowel's backend — your browser
 never talks to the camera directly, and never learns its network address.
 
-#### Detection and alerts
+#### Detection by the camera
 
-When the camera turns its own detection and alerts on and off, its page has a **Detection and
-alerts** switch next to the monitoring one. Unlike monitoring, turning it off keeps the picture:
-the camera still films, it just stops detecting and sending alerts. Like the monitoring switch, it is
-bound when the camera is created, and it moves at once, then waits for the camera to confirm.
+When the camera can turn its own detection on and off, its page has a **Detection by the camera**
+switch next to the monitoring one. Unlike monitoring, turning it off keeps the picture: the camera
+still films, it just stops looking for movement, people or animals, and its maker's app stops
+alerting you. Like the monitoring switch, it is bound when the camera is created, and it moves at
+once, then waits for the camera to confirm. It shows « unknown » when the camera does not say whether
+it is on.
+
+Do not confuse it with **Receive notifications** (see [Be notified of a detection](#be-notified-of-a-detection)),
+which only chooses what Sowel tells your phones. The two are linked: with its detection off, the camera
+may no longer report anything to Sowel, and Sowel's own notifications for this camera stop too.
 
 #### Move, zoom and saved positions
 
 A camera that turns shows arrows on the edges of its picture, live or not: each press turns it one
 small step that way, and the picture is read again a second later. Only the directions the camera
-accepts have an arrow. While a move runs, the arrows wait, so that presses do not pile up.
+accepts have an arrow. While a move runs, the arrows wait, so that presses do not pile up. A press the
+camera could not follow is not tried again later: the camera never turns on its own minutes after.
 
 The `−` and `+` buttons in the corner zoom. When the camera zooms by itself, they ask it to. Otherwise
 Sowel enlarges the picture on your screen, ×2 then ×4: drag it to look at another part. This zoom

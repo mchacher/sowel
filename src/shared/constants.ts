@@ -142,7 +142,7 @@ export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
   on_off_state: "boolean",
   camera_monitoring: "boolean",
   // Spec 261.
-  camera_alerts: "boolean",
+  camera_detection_enabled: "boolean",
   camera_presets: "json",
   media_mute: "boolean",
   temperature: "number",

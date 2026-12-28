@@ -256,7 +256,7 @@ describe("CameraPanel — saved positions (spec 261)", () => {
   });
 });
 
-describe("CameraPanel — detection and alerts switch (spec 261)", () => {
+describe("CameraPanel — the camera's own detection (spec 261)", () => {
   it("sends the value asked and shows it while the order runs", async () => {
     let finish: () => void = () => {};
     const exec = vi.fn(
@@ -265,12 +265,16 @@ describe("CameraPanel — detection and alerts switch (spec 261)", () => {
           finish = resolve;
         }),
     );
-    renderPanel([data("camera_alerts", false)], [order("set_camera_alerts", "alerts")], exec);
-    const alerts = screen.getByRole("switch", { name: "Detection and alerts" });
-    expect(alerts.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(alerts);
-    expect(exec).toHaveBeenCalledWith("alerts", true);
-    expect(alerts.getAttribute("aria-checked")).toBe("true");
+    renderPanel(
+      [data("camera_detection_enabled", false)],
+      [order("set_camera_detection_enabled", "detect")],
+      exec,
+    );
+    const detects = screen.getByRole("switch", { name: "Detection by the camera" });
+    expect(detects.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(detects);
+    expect(exec).toHaveBeenCalledWith("detect", true);
+    expect(detects.getAttribute("aria-checked")).toBe("true");
     await act(async () => finish());
   });
 
@@ -278,42 +282,52 @@ describe("CameraPanel — detection and alerts switch (spec 261)", () => {
     const exec = vi.fn(async () => {
       throw new Error("refused");
     });
-    renderPanel([data("camera_alerts", false)], [order("set_camera_alerts", "alerts")], exec);
-    const alerts = screen.getByRole("switch", { name: "Detection and alerts" });
+    renderPanel(
+      [data("camera_detection_enabled", false)],
+      [order("set_camera_detection_enabled", "detect")],
+      exec,
+    );
+    const detects = screen.getByRole("switch", { name: "Detection by the camera" });
     await act(async () => {
-      fireEvent.click(alerts);
+      fireEvent.click(detects);
     });
-    expect(alerts.getAttribute("aria-checked")).toBe("false");
+    expect(detects.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("status").textContent).toBe("An error occurred");
   });
 
   it("keeps the value asked after a success, until the camera reports it", async () => {
     const exec = vi.fn(async () => {});
     const view = renderPanel(
-      [data("camera_alerts", false)],
-      [order("set_camera_alerts", "alerts")],
+      [data("camera_detection_enabled", false)],
+      [order("set_camera_detection_enabled", "detect")],
       exec,
     );
-    const alerts = screen.getByRole("switch", { name: "Detection and alerts" });
+    const detects = screen.getByRole("switch", { name: "Detection by the camera" });
     await act(async () => {
-      fireEvent.click(alerts);
+      fireEvent.click(detects);
     });
-    expect(alerts.getAttribute("aria-checked")).toBe("true");
+    expect(detects.getAttribute("aria-checked")).toBe("true");
     view.rerender(
       <CameraPanel
-        dataBindings={[snapshotBinding, data("camera_alerts", true)]}
-        orderBindings={[order("set_camera_alerts", "alerts")]}
+        dataBindings={[snapshotBinding, data("camera_detection_enabled", true)]}
+        orderBindings={[order("set_camera_detection_enabled", "detect")]}
         equipmentId="eq-1"
         onExecuteOrder={exec}
       />,
     );
-    expect(alerts.getAttribute("aria-checked")).toBe("true");
+    expect(detects.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("keeps the picture when the alerts are off", () => {
+  it("says that it is unknown when the camera does not report it, as monitoring does", () => {
+    renderPanel([], [order("set_camera_detection_enabled", "detect")]);
+    expect(screen.getByRole("switch", { name: "Detection by the camera: unknown" })).toBeTruthy();
+    expect(screen.getByText("Detection by the camera: unknown")).toBeTruthy();
+  });
+
+  it("keeps the picture when it is off", () => {
     renderPanel(
-      [data("camera_alerts", false), data("camera_monitoring", true)],
-      [order("set_camera_alerts", "alerts")],
+      [data("camera_detection_enabled", false), data("camera_monitoring", true)],
+      [order("set_camera_detection_enabled", "detect")],
     );
     expect(document.querySelector("img")).not.toBeNull();
   });

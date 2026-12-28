@@ -382,21 +382,23 @@ Vanne d'arrosage connectée pour le jardin. Conçue pour des devices comme la SO
 
 Type générique, indépendant du fabricant : tout plugin caméra qui remonte les bonnes données peut s'y lier.
 
-- **Contrôles (si liés) :** vue en direct, actualisation de l'aperçu, activer/désactiver la surveillance, activer/désactiver la détection et les alertes, spot lumineux, sirène, orientation, zoom, positions mémorisées
-- **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, détection et alertes, mode du spot, dernière détection, positions mémorisées
+- **Contrôles (si liés) :** vue en direct, actualisation de l'aperçu, activer/désactiver la surveillance, activer/désactiver la détection par la caméra, spot lumineux, sirène, orientation, zoom, positions mémorisées
+- **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, détection par la caméra, mode du spot, dernière détection, positions mémorisées
 
 !!! tip "Chaque fonctionnalité est activée à la carte, par caméra"
 Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte des détections dépend uniquement des données/ordres que vous liez — le même mécanisme de liaison que pour tous les autres types d'équipement. Créer une caméra à partir d'un device détecté lie automatiquement l'aperçu, le flux en direct et la bascule de surveillance ; le spot, la sirène et les détections restent à activer manuellement depuis la page de détail ("Ajouter une liaison") si vous le souhaitez. Une fonctionnalité non liée reste inaccessible même via l'API, pas seulement masquée dans l'interface — c'est un choix de confidentialité délibéré, pas qu'une préférence d'affichage.
 
 L'aperçu et le flux en direct passent par le backend de Sowel — votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
 
-##### Détection et alertes
+##### Détection par la caméra
 
-Quand la caméra active et coupe elle-même sa détection et ses alertes, sa page a un interrupteur **Détection et alertes** à côté de celui de la surveillance. Contrairement à la surveillance, le couper garde l'image : la caméra filme toujours, elle cesse seulement de détecter et d'envoyer des alertes. Comme l'interrupteur de surveillance, il est lié à la création de la caméra, et il bouge tout de suite, puis attend que la caméra confirme.
+Quand la caméra peut activer et couper sa propre détection, sa page a un interrupteur **Détection par la caméra** à côté de celui de la surveillance. Contrairement à la surveillance, le couper garde l'image : la caméra filme toujours, elle cesse seulement de chercher des mouvements, des personnes ou des animaux, et l'application de son fabricant ne vous alerte plus. Comme l'interrupteur de surveillance, il est lié à la création de la caméra, et il bouge tout de suite, puis attend que la caméra confirme. Il affiche « inconnue » quand la caméra ne dit pas si sa détection est active.
+
+Ne le confondez pas avec **Recevoir des notifications** (voir [Être prévenu d'une détection](#etre-prevenu-dune-detection)), qui choisit seulement ce que Sowel dit à vos téléphones. Les deux sont liés : quand sa détection est coupée, la caméra peut ne plus rien signaler à Sowel, et les notifications de Sowel pour cette caméra s'arrêtent aussi.
 
 ##### Orienter, zoomer, positions mémorisées
 
-Une caméra qui pivote affiche des flèches sur les bords de son image, en direct ou non : chaque appui la fait tourner d'un petit pas dans ce sens, et l'image est relue une seconde après. Seules les directions que la caméra accepte ont une flèche. Pendant un mouvement, les flèches attendent, pour que les appuis ne s'empilent pas.
+Une caméra qui pivote affiche des flèches sur les bords de son image, en direct ou non : chaque appui la fait tourner d'un petit pas dans ce sens, et l'image est relue une seconde après. Seules les directions que la caméra accepte ont une flèche. Pendant un mouvement, les flèches attendent, pour que les appuis ne s'empilent pas. Un appui que la caméra n'a pas pu suivre n'est pas renvoyé plus tard : la caméra ne tourne jamais seule quelques minutes après.
 
 Les boutons `−` et `+` dans le coin zooment. Quand la caméra zoome elle-même, ils le lui demandent. Sinon, Sowel agrandit l'image sur votre écran, ×2 puis ×4 : faites-la glisser pour regarder une autre partie. Ce zoom n'envoie rien à la caméra et revient à ×1 quand la caméra est éteinte.
 

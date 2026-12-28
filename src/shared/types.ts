@@ -83,9 +83,10 @@ export type DataCategory =
   | "camera_detection"
   // Spec 261 — the camera's saved positions: json, `[{ id, name }]`.
   | "camera_presets"
-  // Spec 261 — the camera detects and alerts. Unlike camera_monitoring, false
-  // does not mean the camera is off: the picture stays.
-  | "camera_alerts"
+  // Spec 261 — whether the camera's own detection is on: a state, not a
+  // detection (camera_detection). Unlike camera_monitoring, false does not mean
+  // the camera is off: the picture stays.
+  | "camera_detection_enabled"
   // Spec 156 — UPS. `ups_status` is a closed, severity-ordered enum
   // (UPS_STATUS_VALUES); `battery_runtime` is the remaining autonomy in
   // seconds; `ups_load` is the output load as a percentage of nominal power.
@@ -175,13 +176,14 @@ export type OrderCategory =
   | "set_camera_monitoring"
   | "set_camera_light_mode"
   | "trigger_camera_siren"
-  // Spec 261 — one step of a camera that turns or zooms (enum: up, down, left,
-  // right, zoom_in, zoom_out), and its saved positions (text: an id, a name).
+  // Spec 261 — one step of a camera that turns or zooms (values: CAMERA_MOVES,
+  // camera-contract.ts), its saved positions (text: an id, a name), and its own
+  // detection on or off.
   | "move_camera"
   | "go_to_camera_preset"
   | "save_camera_preset"
   | "delete_camera_preset"
-  | "set_camera_alerts"
+  | "set_camera_detection_enabled"
   // Spec 152 — solar force command channel: a second, dedicated on/off distinct
   // from the equipment's main on/off (`toggle_power`). Reserved
   // so the solar channel resolves independently (category-first) and never

@@ -121,12 +121,12 @@ describe("camera tile (spec 252)", () => {
     expect(screen.queryByRole("switch")).toBeNull();
   });
 
-  it("its sheet holds the arrows and the alerts switch, never the spot light (spec 261)", async () => {
+  it("its sheet holds the arrows and the detection switch, never the spot light (spec 261)", async () => {
     const eq = camera(true, {
       orderBindings: [
         { alias: "monitoring", category: "set_camera_monitoring", type: "boolean" },
         { alias: "ptz", category: "move_camera", type: "enum", enumValues: ["left", "right"] },
-        { alias: "alerts", category: "set_camera_alerts", type: "boolean" },
+        { alias: "detect", category: "set_camera_detection_enabled", type: "boolean" },
         { alias: "spot", category: "set_camera_light_mode", type: "enum" },
       ] as never,
     });
