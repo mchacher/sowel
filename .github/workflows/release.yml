@@ -137,9 +137,31 @@ jobs:
           npx tsc -b --noEmit
           npm run test
 
+  # The house of the previous release, updated to this one: see
+  # scripts/upgrade-trial/README.md.
+  upgrade-trial:
+    if: github.event_name != 'workflow_dispatch' || inputs.restore_latest_from == ''
+    needs: verify-release-notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the previous tag, and the way to it
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci && npm run test:upgrade
+
   # ── Docker build + push (amd64, priority) ────────────────
   docker:
-    needs: [ci-backend, ci-ui]
+    needs: [ci-backend, ci-ui, upgrade-trial]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -232,7 +254,7 @@ jobs:
   # dispatching the workflow on the tag: the dispatch path builds :<test_tag>
   # images and publishes nothing under the tag's own version.
   docker-arm64:
-    needs: [ci-backend, ci-ui]
+    needs: [ci-backend, ci-ui, upgrade-trial]
     runs-on: ubuntu-24.04-arm
     permissions:
       packages: write

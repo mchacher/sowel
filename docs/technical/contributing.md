@@ -62,7 +62,7 @@ npm test                          # Run all tests
 npx vitest run -t "pattern"      # Run specific tests
 ```
 
-Tests use Vitest with in-memory SQLite databases and fake timers.
+Tests use Vitest with in-memory SQLite databases and fake timers. [Testing strategy](testing.md) says which level catches what.
 
 ## Git workflow
 

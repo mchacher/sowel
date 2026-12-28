@@ -1,0 +1,144 @@
+{
+  "since": "1.109.0",
+  "renames": [
+    {
+      "kind": "data",
+      "from": "pool_water_temperature",
+      "to": "temperature_water"
+    },
+    {
+      "kind": "data",
+      "from": "pool_temperature_setpoint",
+      "to": "setpoint"
+    },
+    {
+      "kind": "data",
+      "from": "home_battery_level",
+      "to": "battery_level"
+    },
+    {
+      "kind": "data",
+      "from": "ev_battery_level",
+      "to": "battery_level"
+    },
+    {
+      "kind": "data",
+      "from": "cycle_energy",
+      "to": "session_energy"
+    },
+    {
+      "kind": "data",
+      "from": "ev_session_energy",
+      "to": "session_energy"
+    },
+    {
+      "kind": "data",
+      "from": "gate_state",
+      "to": "opening_state"
+    },
+    {
+      "kind": "data",
+      "from": "cover_state",
+      "to": "opening_state"
+    },
+    {
+      "kind": "data",
+      "from": "uv",
+      "to": "generic"
+    },
+    {
+      "kind": "data",
+      "from": "solar_radiation",
+      "to": "generic"
+    },
+    {
+      "kind": "data",
+      "from": "appliance_state",
+      "to": "on_off_state",
+      "valueType": "boolean"
+    },
+    {
+      "kind": "data",
+      "from": "appliance_state",
+      "to": "operation_mode",
+      "types": ["pool_heat_pump"]
+    },
+    {
+      "kind": "order",
+      "from": "set_pool_temperature_setpoint",
+      "to": "set_setpoint"
+    },
+    {
+      "kind": "order",
+      "from": "display_wake",
+      "to": "wake"
+    },
+    {
+      "kind": "order",
+      "from": "ev_wake",
+      "to": "wake"
+    },
+    {
+      "kind": "data",
+      "from": "generic",
+      "to": "opening_state",
+      "on": "equipment",
+      "types": ["door", "window"],
+      "roles": ["state"]
+    }
+  ],
+  "allowed": [
+    {
+      "path": "> computed > effective_water_temperature > value$",
+      "after": "null",
+      "why": "#1662: no water temperature while the filtration pump is stopped"
+    },
+    {
+      "path": "> zone [^>]+ > shutters(Total|Open)$",
+      "why": "#1660: a shutter with two motors counts once"
+    },
+    {
+      "path": "^zone order > .* > allShuttersStop > .*=\"STOP\"$",
+      "why": "#1660: no STOP to a motor that lists its commands without it"
+    },
+    {
+      "path": "^history > .* > operationMode > category$",
+      "why": "#1664: the mode of an air conditioning is kept in the history"
+    },
+    {
+      "path": "^history > .* > category$",
+      "after": "\"battery_level\"",
+      "why": "spec 271: kept in the history by default, the battery of a car"
+    },
+    {
+      "path": "^history > .*heat pump.* > category$",
+      "after": "\"temperature_water\"",
+      "why": "spec 271: kept in the history by default, the water of a pool heat pump"
+    },
+    {
+      "path": "^history > .*pool_heat_pump > temperature > category$",
+      "after": "\"temperature_water\"",
+      "why": "spec 271: kept in the history by default, the water of a pool heat pump"
+    },
+    {
+      "path": "^history > .*heat pump.* > mode > category$",
+      "after": "\"operation_mode\"",
+      "why": "spec 271: kept in the history by default, the mode of a pool heat pump"
+    },
+    {
+      "path": "^history > .*charger > state > category$",
+      "after": "\"on_off_state\"",
+      "why": "spec 271: kept in the history by default, the state of an EV charger"
+    },
+    {
+      "path": "^error > recipe-manager: Failed to restore recipe instance: Display .* has no order of category \"display_wake\"",
+      "back": true,
+      "why": "spec 271: back on 1.109.0, presence-display needs a second restart"
+    },
+    {
+      "path": "^at the start > sent > .*energyDisplay.wake=true$",
+      "back": true,
+      "why": "spec 271: the same presence-display, not started"
+    }
+  ]
+}

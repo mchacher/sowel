@@ -24,6 +24,11 @@ Catalogue des services gérés (spec 238), à lancer avec `npx tsx` :
 - `update.ts` : cherche les nouvelles versions des programmes et modifie leur fiche (lancé chaque lundi par le workflow `Services`).
 - `check.ts` : vérifie le fichier commité et les images qu'il désigne, lancé en CI.
 
+## `upgrade-trial/`
+
+Essai de mise à jour : la même maison sur la dernière version publiée et sur celle-ci, comparées (`npm run test:upgrade`).
+Voir [upgrade-trial/README.md](upgrade-trial/README.md).
+
 ## Shadow instance
 
 - `shadow-deploy.sh` — lifecycle d'une instance shadow (build, seed depuis prod, destroy).

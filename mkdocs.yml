@@ -126,6 +126,7 @@ plugins:
             Building on Sowel: Construire sur Sowel
             Running Sowel: Faire tourner Sowel
             Working on the Code: Travailler sur le code
+            Testing Strategy: Stratégie de tests
             Deployment: Déploiement
             API Reference: Référence API
             Plugin Development: Développement de plugins
@@ -202,6 +203,7 @@ nav:
           - Deployment: technical/deployment.md
       - Contributing:
           - Working on the Code: technical/contributing.md
+          - Testing Strategy: technical/testing.md
           - Dependency Management: technical/dependency-management.md
           - Specs Index: specs-index.md
 extra:

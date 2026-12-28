@@ -91,6 +91,9 @@ cd ui && npx eslint .
 # Full validate — THE verdict, the CI set in one command (also run by the husky pre-push hook)
 npm run validate
 
+# Upgrade trial: a house of the last release, updated to this code (docs/technical/testing.md)
+npm run test:upgrade         # before a release, or when stored names or data change
+
 # Docker
 docker compose up -d         # Local docker deployment
 ```
