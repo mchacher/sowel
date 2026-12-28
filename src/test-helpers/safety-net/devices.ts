@@ -55,6 +55,9 @@ const num = (key: string, category: string, unit?: string): NetData => ({
   category,
   ...(unit ? { unit } : {}),
 });
+/** No package published today. The core and the interface still serve this shape (spec 110). */
+const BEFORE_CATEGORIES = "the first packages, whose orders had no category";
+
 const bool = (key: string, category: string, extra: Extra = {}): NetData => ({
   key,
   type: "boolean",
@@ -403,8 +406,28 @@ export const DEVICES = {
     off: { R1: "OFF" },
   },
   /** The same node before its bridge gave categories: nothing says it switches a light. */
+  dimmerBeforeCategories: {
+    from: BEFORE_CATEGORIES,
+    data: [bool("state", "generic"), num("brightness", "generic")],
+    orders: [
+      order("state", "boolean"),
+      order("brightness", "number", undefined, { min: 0, max: 254 }),
+    ],
+    on: { state: true, brightness: 127 },
+    off: { state: false, brightness: 127 },
+  },
+  coverBeforeCategories: {
+    from: BEFORE_CATEGORIES,
+    data: [num("shutter_position", "generic", "%")],
+    orders: [
+      order("shutter_state", "enum", undefined, { enumValues: ["OPEN", "CLOSE", "STOP"] }),
+      order("shutter_position", "number", undefined, { min: 0, max: 100, unit: "%" }),
+    ],
+    on: { shutter_position: 80 },
+    off: { shutter_position: 0 },
+  },
   relayBeforeCategories: {
-    from: "no package published today: the shape of the first ones, which `findMainOnOffOrder` still serves",
+    from: BEFORE_CATEGORIES,
     data: [bool("on", "generic")],
     orders: [order("on", "boolean")],
     on: { on: true },
@@ -1032,6 +1055,18 @@ export const DEVICES = {
     ],
     on: { water_temperature: 26, outdoor_temperature: 22, mode: "SMART", setpoint: 28 },
     off: { water_temperature: 24, outdoor_temperature: 22, mode: "OFF", setpoint: 28 },
+  },
+  netatmoIndoor: {
+    from: `${NETATMO_WEATHER} (NAModule4)`,
+    data: [
+      num("battery", "battery", "%"),
+      num("temperature", "temperature", "°C"),
+      num("humidity", "humidity", "%"),
+      num("co2", "co2", "ppm"),
+    ],
+    orders: [],
+    on: { battery: 55, temperature: 20.7, humidity: 45, co2: 600 },
+    off: { battery: 55, temperature: 17.2, humidity: 52, co2: 420 },
   },
   netatmoOutdoor: {
     from: `${NETATMO_WEATHER} (NAModule1)`,

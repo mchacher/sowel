@@ -802,6 +802,26 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Weather Station | netatmoOutdoor | 70% | 3 | °C | Temperature | Humidity | 90 | % | netatmoWind | 60% | 0 | km/h | Speed | , | N | Gusts | 0 | km/h | Gust dir. | 0 | °",
     ],
   },
+  "weather station with its indoor module": {
+    tile: ["Outdoor | 12.4° | Indoor | 20.7°", "Outdoor | 3.0° | Indoor | 17.2°"],
+    phone: [
+      "Out. | 12.4° | In. | 20.7° | , open details",
+      "Out. | 3.0° | In. | 17.2° | , open details",
+    ],
+    sheet: [
+      "netatmoOutdoor | 70% | Temperature | 12.4 | °C | Humidity | 71 | % | netatmoIndoor | 55% | Temperature | 20.7 | °C | Humidity | 45 | % | Open the page | ›",
+      "netatmoOutdoor | 70% | Temperature | 3 | °C | Humidity | 90 | % | netatmoIndoor | 55% | Temperature | 17.2 | °C | Humidity | 52 | % | Open the page | ›",
+    ],
+    row: ["20.7° | 45%", "17.2° | 52%"],
+    card: [
+      "Weather Station | 45% | 71% | 20.7° | 12.4°",
+      "Weather Station | 52% | 90% | 17.2° | 3.0°",
+    ],
+    page: [
+      "Weather Station | netatmoIndoor | 55% | 20.7 | °C | Temperature | Humidity | 45 | % | netatmoOutdoor | 70% | 12.4 | °C | Temperature | Humidity | 71 | %",
+      "Weather Station | netatmoIndoor | 55% | 17.2 | °C | Temperature | Humidity | 52 | % | netatmoOutdoor | 70% | 3 | °C | Temperature | Humidity | 90 | %",
+    ],
+  },
   "weather forecast": {
     tile: "16 | ° | 6 | ° | Sunny | 10% | 20 km/h",
     phone: "16° / 6° – 💧10% | , open details",
@@ -1128,6 +1148,30 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Electric vehicle | Controls | 80 | % | 300 km | , limit 80 % | Unplugged | Away | Wake up | Start charging | Charge limit | Charge limit | 80% | Mileage | 12,010 km | Charge power | 0 W | Home charging | December 2026 >> Read the car now: refresh=null; Wake up: wake=null; Start charging: charge_start=null; Lower the charge limit: charge_limit=75; Raise the charge limit: charge_limit=80",
     ],
   },
+  "dimmable light bound before the order categories": {
+    tile: [
+      '[127] | 50 | % >> slider: brightness=64; Turn off: state="OFF"',
+      '[127] | 50 | % >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    phone: "50% | , open details",
+    sheet: [
+      '[127] | 50% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
+      '[127] | 50% | Off | Open the page | › >> slider: brightness=64; Off: state="ON"',
+    ],
+    row: [
+      '[127] | 50% >> slider: brightness=64; Turn off: state="OFF"',
+      '[127] | 50% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    card: [
+      'Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn off: state="OFF"',
+      'Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    page: [
+      'Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state="OFF"; slider: brightness=64',
+      'Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state="ON"; slider: brightness=64',
+    ],
+  },
+  "pool cover bound before the order categories": { card: "Pool cover" },
   "relay whose clamp was bound by hand": {
     like: "metering plug",
     sheet: [

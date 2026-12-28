@@ -814,6 +814,11 @@ export const CORE: Record<string, CoreTable> = {
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
     energy: "not in the breakdown, no energy derived",
   },
+  "weather station with its indoor module": {
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
   "weather forecast": {
     zoneTotals: "",
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
@@ -1097,6 +1102,48 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light bound before the order categories": {
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "dimmable light bound before the order categories": {
+    orders: [
+      "brightness=64 -> dimmerBeforeCategories.brightness=64",
+      'state="OFF" -> dimmerBeforeCategories.state="OFF"',
+      'state="ON" -> dimmerBeforeCategories.state="ON"',
+    ],
+    intents: [
+      'turn_on -> dimmerBeforeCategories.state="ON"',
+      'turn_off -> dimmerBeforeCategories.state="OFF"',
+      'toggle -> dimmerBeforeCategories.state="OFF" when on, dimmerBeforeCategories.state="ON" when off',
+      "set_brightness=25 -> dimmerBeforeCategories.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> dimmerBeforeCategories.state="ON"',
+      'turnOffLights -> dimmerBeforeCategories.state="OFF"',
+      "setLightsBrightness(64) -> dimmerBeforeCategories.brightness=64",
+    ],
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "shutter bound before the order categories": {
+    intents: [
+      'open -> coverBeforeCategories.shutter_state="OPEN"',
+      'close -> coverBeforeCategories.shutter_state="CLOSE"',
+      'stop -> coverBeforeCategories.shutter_state="STOP"',
+      "set_position=25 -> coverBeforeCategories.shutter_position=25",
+    ],
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "pool cover bound before the order categories": {
+    intents: [
+      'open -> coverBeforeCategories.shutter_state="OPEN"',
+      'close -> coverBeforeCategories.shutter_state="CLOSE"',
+      'stop -> coverBeforeCategories.shutter_state="STOP"',
+      "set_position=25 -> coverBeforeCategories.shutter_position=25",
+    ],
+    zoneTotals: "",
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
     energy: "not in the breakdown, no energy derived",
   },

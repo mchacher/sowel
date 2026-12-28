@@ -155,7 +155,7 @@ export function equipmentView(
   bindings: Bindings,
   state: State,
   /** The reading Sowel adds by itself to a gate and to a pool cover. */
-  derived?: string,
+  derived?: string | null,
 ): EquipmentWithDetails {
   const id = equipment.name;
   const now = NOW();

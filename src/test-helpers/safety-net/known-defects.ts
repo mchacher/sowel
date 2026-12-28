@@ -209,6 +209,12 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         zoneSheet:
           "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
       },
+      "dimmable light bound before the order categories": {
+        zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+        zonePhone: "Room | 0/1 | , open details",
+        zoneSheet:
+          "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+      },
       "light bound before the order categories": {
         card: "Light (On/Off) >> Turn on: on=true",
         page: "Light (On/Off) | Controls | Off >> Off: on=true",
@@ -234,6 +240,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
     core: {
       "light on a relay without a category": { zoneOrders: [], zoneTotals: "" },
+      "dimmable light bound before the order categories": { zoneOrders: [], zoneTotals: "" },
       "light bound before the order categories": {
         orders: ["on=true -> relayBeforeCategories.on=true"],
         zoneOrders: [],
@@ -256,6 +263,53 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
           "setLightsBrightness(64) -> nothing",
         ],
         zoneTotals: "",
+      },
+    },
+  },
+  {
+    issue: "#1623",
+    today:
+      "A shutter or a pool cover bound without a category shows no position and has no slider, though it is driven by its buttons. The zone neither counts the shutter nor drives it.",
+    expected: "Its position is found by its alias, as its orders are, and the zone drives it.",
+    surfaces: {
+      "shutter bound before the order categories": {
+        tile: '– >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+        phone: ", open details",
+        sheet:
+          'Open the page | › >> button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
+        row: ' >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+        card: 'Shutter >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+        page: 'Shutter | Controls | Open | Stop | Close >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+        zone: "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+        zonePhone: "Room | , open details",
+        zoneSheet:
+          "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+      },
+      "pool cover bound before the order categories": {
+        tile: '– >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+        phone: ", open details",
+        sheet:
+          'Open the page | › >> button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
+        row: ' >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+        page: 'Pool cover | Controls | Open | Stop | Close >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+      },
+    },
+    core: {
+      "shutter bound before the order categories": {
+        orders: [
+          'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
+          'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
+          'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
+        ],
+        zoneOrders: [],
+        zoneTotals: "",
+      },
+      "pool cover bound before the order categories": {
+        orders: [
+          'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
+          'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
+          'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
+        ],
       },
     },
   },
@@ -1105,6 +1159,15 @@ export const API_PLANS: Record<string, Bindings> = {
       "temperature <- netatmoOutdoor.temperature (temperature_outdoor)",
       "wind_angle <- netatmoWind.wind_angle (wind)",
       "wind_strength <- netatmoWind.wind_strength (wind)",
+    ],
+    orders: [],
+  },
+  "weather station with its indoor module": {
+    data: [
+      "battery <- netatmoIndoor.battery (battery)",
+      "co2 <- netatmoIndoor.co2 (co2)",
+      "humidity <- netatmoIndoor.humidity (humidity)",
+      "temperature <- netatmoIndoor.temperature (temperature)",
     ],
     orders: [],
   },

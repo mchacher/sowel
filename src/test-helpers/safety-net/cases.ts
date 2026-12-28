@@ -13,8 +13,8 @@ export interface NetEquipment {
   type: EquipmentType;
   /** How it stands in the database. Never rewrite it: such installations exist. */
   bindings: Bindings;
-  /** What Sowel derives for a gate or a pool cover: on, then off. */
-  derived?: readonly [on: string, off: string];
+  /** What Sowel derives for a gate or a pool cover, on, then off: null when it cannot tell. */
+  derived?: readonly [on: string | null, off: string | null];
 }
 
 export interface NetCase extends NetEquipment {
@@ -649,6 +649,22 @@ export const CASES: readonly NetCase[] = [
     },
   },
   {
+    name: "weather station with its indoor module",
+    type: "weather",
+    devices: ["netatmoIndoor", "netatmoOutdoor"],
+    bindings: {
+      data: [
+        "battery <- netatmoIndoor.battery (battery)",
+        "battery_2 <- netatmoOutdoor.battery (battery)",
+        "humidity <- netatmoIndoor.humidity (humidity)",
+        "humidity_2 <- netatmoOutdoor.humidity (humidity_outdoor)",
+        "temperature <- netatmoIndoor.temperature (temperature)",
+        "temperature_2 <- netatmoOutdoor.temperature (temperature_outdoor)",
+      ],
+      orders: [],
+    },
+  },
+  {
     name: "weather forecast",
     type: "weather_forecast",
     devices: ["openMeteo"],
@@ -1163,6 +1179,43 @@ export const CASES: readonly NetCase[] = [
 
 /** Shapes no form produces today, or that only the API does, as they stand in databases. */
 export const INSTALLED: readonly NetEquipment[] = [
+  {
+    name: "dimmable light bound before the order categories",
+    type: "light_dimmable",
+    bindings: {
+      data: [
+        "brightness <- dimmerBeforeCategories.brightness (generic)",
+        "state <- dimmerBeforeCategories.state (generic)",
+      ],
+      orders: [
+        "brightness <- dimmerBeforeCategories.brightness (no category)",
+        "state <- dimmerBeforeCategories.state (no category)",
+      ],
+    },
+  },
+  {
+    name: "shutter bound before the order categories",
+    type: "shutter",
+    bindings: {
+      data: ["shutter_position <- coverBeforeCategories.shutter_position (generic)"],
+      orders: [
+        "shutter_position <- coverBeforeCategories.shutter_position (no category)",
+        "shutter_state <- coverBeforeCategories.shutter_state (no category)",
+      ],
+    },
+  },
+  {
+    name: "pool cover bound before the order categories",
+    type: "pool_cover",
+    derived: [null, null],
+    bindings: {
+      data: ["shutter_position <- coverBeforeCategories.shutter_position (generic)"],
+      orders: [
+        "shutter_position <- coverBeforeCategories.shutter_position (no category, stored as pool_cover_position)",
+        "shutter_state <- coverBeforeCategories.shutter_state (no category, stored as pool_cover_move)",
+      ],
+    },
+  },
   {
     name: "light bound before the order categories",
     type: "light_onoff",
