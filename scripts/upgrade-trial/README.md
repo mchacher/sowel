@@ -42,5 +42,5 @@ A recipe that is not in the registry of the old version is not installed: its in
 - The interface. See `ui/src/safety-net/`.
 - The code of the integration plugins, only their declarations.
 - A chart drawn from InfluxDB: it checks what is written. `npm run test:e2e` runs a real one.
-- Recipes that wait for an hour or a duration: they are started, and most of their timers do not elapse.
+- What waits for more than five seconds: the clock moves with the trial, not with the timers. Recipes are started, their delays do not elapse.
 - Versions older than the last release, unless asked with `--old` and a table of their own.

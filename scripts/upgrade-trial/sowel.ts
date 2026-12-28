@@ -1,5 +1,6 @@
 /** One start of a built Sowel on the trial's folder, as its container would run it. */
 import { type ChildProcess, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { cpSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -19,7 +20,8 @@ export interface Answer {
   body: unknown;
 }
 
-export const USER = { username: "upgrade-trial", password: "Upgrade-trial-1" };
+/** Another one at each run: the account lives and dies with the house. */
+export const USER = { username: "upgrade-trial", password: `Aa1-${randomUUID()}` };
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 

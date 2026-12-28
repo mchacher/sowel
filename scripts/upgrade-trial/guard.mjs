@@ -83,6 +83,15 @@ if (clock) {
       return clock;
     }
   };
+  // A day takes half a minute or more, as the machine goes: what is due later than
+  // a few seconds would run in one version and not in the other.
+  for (const name of ["setTimeout", "setInterval"]) {
+    const real = globalThis[name];
+    globalThis[name] = Object.assign(
+      (act, delay, ...args) => real(act, delay >= 5000 ? 2 ** 31 - 1 : delay, ...args),
+      real,
+    );
+  }
 }
 
 // -------------------------------------------------------------------- Pings

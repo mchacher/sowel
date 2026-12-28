@@ -295,6 +295,7 @@ export async function liveOneDay(sowel: Sowel, around: Around): Promise<DayRecor
     }
   }
 
+  const errors = sowel.errors();
   await sowel.stop();
   for (const [series, category] of seriesOf(influx.take())) {
     const [id, ...alias] = series.split("/");
@@ -303,7 +304,7 @@ export async function liveOneDay(sowel: Sowel, around: Around): Promise<DayRecor
       JSON.stringify(category),
     );
   }
-  for (const error of sowel.errors()) record.set(`error > ${error}`, '"logged"');
+  for (const error of errors) record.set(`error > ${error}`, '"logged"');
   return record;
 }
 
