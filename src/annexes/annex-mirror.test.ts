@@ -211,6 +211,8 @@ describe("the reconcile", () => {
     expect(JSON.stringify(box.snapshot)).toContain('"light_state"');
     expect(lamp.dataBindings.map((b) => b.category)).toEqual(["on_off_state"]);
     expect(lamp.orderBindings.map((b) => b.alias)).toEqual(["state"]);
+    expect(JSON.stringify(box.snapshot)).toContain('"light_toggle"');
+    expect(lamp.orderBindings.map((b) => b.category)).toEqual(["toggle_power"]);
     expect(lamp.dataBindings[0].deviceId).toBe(deviceOf(annexId, RECORDED_IDS.lampDevice)!.id);
 
     expect(mirroredDevices()).toHaveLength(8);

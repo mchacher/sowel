@@ -32,7 +32,7 @@ function open(data: object[], orders: object[]) {
   return send;
 }
 const state = (value: boolean) => ({ id: "s", alias: "state", category: "on_off_state", value });
-const toggle = { id: "t", alias: "state", category: "light_toggle", type: "boolean" };
+const toggle = { id: "t", alias: "state", category: "toggle_power", type: "boolean" };
 
 describe("heater sheet", () => {
   it("pilot: the mode buttons, no relay toggle even with a state bound", async () => {

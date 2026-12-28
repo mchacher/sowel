@@ -26,14 +26,14 @@ export function isAnyLightOn(lightIds: string[], ctx: RecipeContext): boolean {
 
 /**
  * Resolve the toggle order binding for a light. Category-first
- * (`light_toggle`/`toggle_power`) so manually-rebound lights (alias = device
+ * (`toggle_power`) so manually-rebound lights (alias = device
  * key) keep working. Returns `undefined` when the equipment has no compatible
  * binding so callers can skip the dispatch silently.
  */
 function resolveToggleOrder(lightId: string, ctx: RecipeContext) {
-  const equipment = ctx.equipmentManager.getByIdWithDetails(lightId);
+  const equipment = withCurrentNames(ctx.equipmentManager).getByIdWithDetails(lightId);
   if (!equipment) return undefined;
-  return findOrderByCategory(equipment.orderBindings, ["light_toggle", "toggle_power"], ["state"]);
+  return findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
 }
 
 /**

@@ -34,11 +34,7 @@ export function WaterValveFlow({ equipment }: { equipment: EquipmentWithDetails 
   const stateBinding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
   const flowBinding = equipment.dataBindings.find((b) => b.alias === "flow");
   const isOn = stateBinding?.value === true || stateBinding?.value === "ON";
-  const hasStateOrder = !!findOrderByCategory(
-    equipment.orderBindings,
-    ["valve_toggle", "light_toggle"],
-    ["state"],
-  );
+  const hasStateOrder = !!findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
   const flow = flowBinding && typeof flowBinding.value === "number" ? flowBinding.value : null;
   if (!hasStateOrder || flow === null || !isOn) return null;
   return <FlowReading flow={flow} />;
@@ -90,7 +86,7 @@ export function WaterValveControl({
 
   const stateOrderBinding = findOrderByCategory(
     equipment.orderBindings,
-    ["valve_toggle", "light_toggle"],
+    ["toggle_power"],
     ["state"],
   );
   const hasStateOrder = !!stateOrderBinding;

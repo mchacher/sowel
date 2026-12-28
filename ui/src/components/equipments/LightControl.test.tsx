@@ -58,7 +58,7 @@ describe("LightControl — offline (#1578)", () => {
       type: "switch",
       status,
       dataBindings: [{ id: "s", alias: "state", category: "on_off_state", type: "boolean", value }],
-      orderBindings: [{ id: "o", alias: "state", category: "light_toggle", type: "boolean" }],
+      orderBindings: [{ id: "o", alias: "state", category: "toggle_power", type: "boolean" }],
     }) as unknown as EquipmentWithDetails;
 
   it.each([

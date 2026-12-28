@@ -19,7 +19,7 @@ const measure = (category: string, value: number, unit: string, lastUpdated = no
   lastUpdated,
   deviceId: "dev",
 });
-const toggle = { id: "t", alias: "state", category: "light_toggle", type: "boolean" };
+const toggle = { id: "t", alias: "state", category: "toggle_power", type: "boolean" };
 
 async function open(data: object[], over: Partial<EquipmentWithDetails> = {}) {
   const send = vi.fn().mockResolvedValue(undefined);

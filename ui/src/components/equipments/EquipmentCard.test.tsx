@@ -16,7 +16,7 @@ const READINGS: Partial<Record<EquipmentType, object[]>> = {
 const TOGGLE = {
   id: "o",
   alias: "state",
-  category: "light_toggle",
+  category: "toggle_power",
   type: "enum",
   enumValues: ["ON", "OFF"],
 };

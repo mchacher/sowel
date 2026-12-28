@@ -918,11 +918,7 @@ function ZoneWaterWidget({
           if (!isOpen) return;
           // Category-first resolver so close-all works on manually-bound
           // valves whose alias defaults to the device key (spec 110).
-          const order = findOrderByCategory(
-            eq.orderBindings,
-            ["valve_toggle", "light_toggle"],
-            ["state"],
-          );
+          const order = findOrderByCategory(eq.orderBindings, ["toggle_power"], ["state"]);
           if (!order) return;
           try {
             const offVal = order.enumValues?.find((v) => /^off$/i.test(v)) ?? false;

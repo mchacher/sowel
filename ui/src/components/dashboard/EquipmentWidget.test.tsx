@@ -923,7 +923,7 @@ describe("EquipmentWidget — heater", () => {
     return { onOpenDetail, onExecuteOrder };
   };
   const state = { alias: "state", category: "on_off_state", value: false };
-  const toggle = { alias: "state", category: "light_toggle", type: "boolean" };
+  const toggle = { alias: "state", category: "toggle_power", type: "boolean" };
 
   it("opens the sheet of a pilot-wire heater and sends nothing", async () => {
     const { onOpenDetail, onExecuteOrder } = tile(

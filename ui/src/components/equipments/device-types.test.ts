@@ -19,7 +19,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
         ]),
       ),
     ).toBe("sensor");
-    expect(first(device([["state", "on_off_state"]], [["state", "light_toggle"]]))).toBe("switch");
+    expect(first(device([["state", "on_off_state"]], [["state", "toggle_power"]]))).toBe("switch");
     expect(first(device([["position", "shutter_position"]]))).toBe("shutter");
     expect(first(device([["action", "action"]]))).toBe("button");
     expect(
@@ -49,7 +49,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
         ["state", "on_off_state"],
         ["power", "power"],
       ],
-      [["state", "light_toggle"]],
+      [["state", "toggle_power"]],
     );
     const types = suggestedTypes(plug);
     expect(types[0]).toBe("switch");
@@ -64,7 +64,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
       ["energy", "energy"],
     ];
     expect(suggestedTypes(device(readings))).toContain("solar_panel");
-    expect(suggestedTypes(device(readings, [["state", "light_toggle"]]))).not.toContain(
+    expect(suggestedTypes(device(readings, [["state", "toggle_power"]]))).not.toContain(
       "solar_panel",
     );
   });
@@ -107,7 +107,7 @@ describe("whose on/off it is (spec 264)", () => {
   });
 
   it("a relay is no machine", () => {
-    const relay = device([["state", "on_off_state"]], [["state", "light_toggle"]]);
+    const relay = device([["state", "on_off_state"]], [["state", "toggle_power"]]);
     expect(isCompatibleDevice("appliance", relay)).toBe(false);
   });
 
