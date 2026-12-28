@@ -87,13 +87,13 @@ The option proposed was approved on 2026-12-28, D2 excepted, which is written as
 
 ## Acceptance criteria
 
-- [ ] AC1. On each of the 8 queries, the stated order returns the rows as before and with the same plan, on a database of today and on one from before 1.0.
-- [ ] AC2. `pointsOf(...)[0]` gives the answer of the two former resolvers on every case of the net.
-- [ ] AC3. A light on two modules: one press sends one order to each, from the page, row, tile, sheet and phone, and through the recipe helpers.
-- [ ] AC4. It shows on when only the second module is on, and off when the only module on is offline.
-- [ ] AC4b. A light bound with its metering plug, in either order, shows and sends exactly what it does today, on every screen, in the recipe helpers, the zone orders and the intents.
-- [ ] AC5. A slider at 64 of 254 sends 25 to a dimmer of 0 to 100.
-- [ ] AC6. One module refuses: the other is driven, and the screen shows the error.
-- [ ] AC7. A zone order sends each module's order once, as today, and `allLightsBrightness` reaches every dimmer once.
-- [ ] AC8. Only the lines listed above move in the net.
-- [ ] AC9. The first load of the interface stays within its budget.
+- [x] AC1. On each of the 8 queries, the stated order returns the rows as before and with the same plan, on a database of today and on one from before 1.0.
+- [x] AC2. `pointsOf(...)[0]` gives the answer of the two former resolvers on every case of the net.
+- [x] AC3. A light on two modules: one press sends one order to each, from the page, row, tile, sheet and phone, and through the recipe helpers.
+- [x] AC4. It shows on when only the second module is on, and off when the only module on is offline.
+- [x] AC4b. A light bound with its metering plug, in either order, shows and sends exactly what it does today, on every screen, in the recipe helpers, the zone orders and the intents.
+- [x] AC5. A slider at 64 of 254 sends 25 to a dimmer of 0 to 100.
+- [x] AC6. One module refuses: the other is driven, and the screen shows the error.
+- [x] AC7. A zone order sends each module's order once, as today, and `allLightsBrightness` reaches every dimmer once.
+- [x] AC8. Only the lines listed above move in the net.
+- [x] AC9. The first load of the interface stays within its budget.
