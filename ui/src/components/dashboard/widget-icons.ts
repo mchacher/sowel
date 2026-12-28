@@ -1,4 +1,4 @@
-import { createElement, type ComponentType, type ReactElement } from "react";
+import { createElement, lazy, type ComponentType, type ReactElement } from "react";
 import {
   Lightbulb,
   LampDesk,
@@ -51,9 +51,12 @@ import {
   Settings,
   Radio,
   Monitor,
+  Tv,
   type LucideIcon,
 } from "lucide-react";
 import type { EquipmentType, WidgetFamily } from "../../types";
+import { importWithReload } from "../../lib/lazy-page";
+import { LazyDrawing } from "./LazyDrawing";
 import {
   LightBulbIcon,
   ShutterWidgetIcon,
@@ -125,6 +128,23 @@ export interface CustomIconEntry {
   fromState?: (state: IconStateProps) => IconStateProps;
   /** Categories this icon applies to (for filtering in picker) */
   types: string[];
+}
+
+/**
+ * A drawing fetched the first time it shows (spec 260), so that the first load
+ * does not carry it for the homes that never pick it (#1187). `failed` stands
+ * in for it when it cannot be fetched.
+ */
+function lazyDrawing(
+  name: keyof typeof import("./AudioEnergyIcons"),
+  failed: LucideIcon,
+): ComponentType<IconStateProps> {
+  const Drawing = lazy(() =>
+    importWithReload(() => import("./AudioEnergyIcons")).then((m) => ({
+      default: m[name] as ComponentType<IconStateProps>,
+    })),
+  );
+  return (props) => createElement(LazyDrawing, { failed }, createElement(Drawing, props));
 }
 
 export const CUSTOM_ICON_REGISTRY: Record<string, CustomIconEntry> = {
@@ -288,6 +308,37 @@ export const CUSTOM_ICON_REGISTRY: Record<string, CustomIconEntry> = {
     component: WashingMachineWidgetIcon as ComponentType<Record<string, unknown>>,
     previewProps: { on: true },
     types: ["washing_machine", "appliance", "switch"],
+  },
+  // Spec 260 — a home cinema and a home energy system.
+  av_receiver: {
+    label: "Ampli home cinéma",
+    component: lazyDrawing("AvReceiverIcon", Tv),
+    previewProps: { on: true },
+    types: ["media_player"],
+  },
+  speaker: {
+    label: "Enceinte",
+    component: lazyDrawing("SpeakerIcon", Tv),
+    previewProps: { on: true },
+    types: ["media_player"],
+  },
+  house_battery: {
+    label: "Batterie maison",
+    component: lazyDrawing("HouseBatteryIcon", BatteryCharging),
+    previewProps: { chargePct: 70, charging: true },
+    // On a type that is not a battery, the type's own on/off is all there is:
+    // the battery then charges while it is on.
+    fromState: (state) =>
+      state.charging === undefined && state.discharging === undefined
+        ? { ...state, charging: Boolean(state.on) }
+        : state,
+    types: ["home_battery", "ups"],
+  },
+  inverter_charger: {
+    label: "Onduleur / chargeur",
+    component: lazyDrawing("InverterChargerIcon", Zap),
+    previewProps: { on: true },
+    types: ["sensor", "sensors", "ups"],
   },
 };
 
@@ -490,4 +541,19 @@ export function renderWidgetStateIcon(
   const entry = iconKey ? CUSTOM_ICON_REGISTRY[iconKey] : undefined;
   if (!entry) return typeIcon;
   return createElement(entry.component, customIconProps(entry, typeIcon.props as IconStateProps));
+}
+
+/**
+ * Same as `renderWidgetStateIcon`, for a type whose own icon is a plain Lucide
+ * element (spec 260, the UPS and the home battery): its state cannot ride on that element's props,
+ * which would reach the DOM, so it is handed over beside it.
+ */
+export function renderWidgetIconWithState(
+  iconKey: string | undefined,
+  typeIcon: ReactElement,
+  state: IconStateProps,
+): ReactElement {
+  const entry = iconKey ? CUSTOM_ICON_REGISTRY[iconKey] : undefined;
+  if (!entry) return typeIcon;
+  return createElement(entry.component, customIconProps(entry, state));
 }

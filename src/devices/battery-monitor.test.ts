@@ -8,7 +8,8 @@ import {
   isBatteryData,
   isBatteryPowered,
 } from "./battery-monitor.js";
-import { PROPERTY_TO_CATEGORY, CATEGORY_EXPECTED_TYPE } from "../shared/constants.js";
+import { DATA_CATEGORIES } from "../shared/category-table.js";
+import { PROPERTY_TO_CATEGORY } from "../shared/constants.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
@@ -192,7 +193,7 @@ describe("isBatteryData", () => {
     // list render the flag instead of a level for sensors whose numeric
     // battery stays null. The key match above is what keeps it monitored.
     expect(PROPERTY_TO_CATEGORY.battery_low).toBe("generic");
-    expect(CATEGORY_EXPECTED_TYPE.battery).toBe("number");
+    expect(DATA_CATEGORIES.battery.types).toEqual(["number"]);
   });
 
   it("ignores anything else", () => {

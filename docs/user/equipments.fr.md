@@ -194,7 +194,7 @@ Capteur générique qui affiche une ou plusieurs valeurs mesurées. Sowel adapte
 - **Contrôles :** Affichage en lecture seule avec icônes et unités appropriées
 - **Données typiques :** température, humidité, pression, CO2, COV, luminosité, bruit, batterie
 
-- **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée
+- **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée. Un capteur qui n'a encore rien envoyé affiche un tiret (–), jamais « OK » ni « Fermé » : si un détecteur de fumée ou de fuite garde ce tiret, Sowel ne l'a jamais entendu depuis son ajout
 
 **Ce que mesure le capteur.** Un équipement qui lit la température ou l'humidité d'une pièce a une ligne **Ce que mesure le capteur** dans sa carte Configuration (admins uniquement). Elle indique **Air de la pièce** par défaut, et la mesure compte dans la moyenne de la zone. Choisissez **Extérieur**, **Eau**, **Sol**, **L'appareil lui-même** ou **Autre chose** (un congélateur, une boîte fermée) pour l'en sortir.
 

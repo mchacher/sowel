@@ -794,7 +794,7 @@ class MyDevicePlugin implements IntegrationPlugin {
         manufacturer: "My Company",
         model: "Sensor v2",
         data: [
-          { key: "temperature", type: "number", category: "temperature", unit: "C" },
+          { key: "temperature", type: "number", category: "temperature", unit: "°C" },
           { key: "humidity", type: "number", category: "humidity", unit: "%" },
         ],
         orders: [],
@@ -928,8 +928,8 @@ interface DiscoveredDevice {
     // Data points this device exposes
     key: string; // Data point key (e.g. "temperature", "j1_condition")
     type: string; // "number" | "boolean" | "text" | "enum"
-    category: string; // "temperature" | "humidity" | "motion" | "battery" | etc.
-    unit?: string; // Unit of measurement (e.g. "C", "%", "km/h")
+    category: string; // What it means: see the category reference
+    unit?: string; // Unit of measurement (e.g. "°C", "%", "km/h")
   }[];
   orders: {
     // Commands this device accepts
@@ -941,10 +941,20 @@ interface DiscoveredDevice {
     //               l'échelle du variateur dans l'UI ; 0–254 (Zigbee) seulement s'il n'en déclare pas (#933)
     step?: number; // Ordres numériques : résolution, > 0 (ex. 0.1 pour une consigne) ; les steppers de consigne l'utilisent, sinon 0,5 (spec 236)
     enumValues?: string[]; // For enum orders: allowed values
-    unit?: string; // Unit (e.g. "C")
+    unit?: string; // Unit (e.g. "°C")
   }[];
 }
 ```
+
+**Catégories** (spec 268). La catégorie dit ce qu'une donnée signifie, et Sowel la lit selon les règles de sa catégorie : type, unité, sens et valeurs sont dans la [référence des catégories](data-model/devices.md#data-categories) (en anglais). Sowel ne convertit rien : convertissez dans l'unité de la référence, dans votre plugin. Ces règles sont faciles à manquer :
+
+- **Un contact vaut `true` quand il est fermé.** `contact_door` et `contact_window` disent que le contact est établi, comme en Zigbee. Si votre protocole envoie `true` pour ouvert, inversez.
+- **Une position de 100 est un volet entièrement ouvert, 0 un volet entièrement fermé**, pour `shutter_position` comme pour l'ordre `set_shutter_position`. Il en va de même pour une porte, une fenêtre ou un volet de piscine. Si votre protocole compte la fermeture, publiez `100 - valeur` et convertissez l'ordre en retour. Un store banne à 100 est déployé, et son moteur va dans l'autre sens : `OPEN` le rétracte, vers 0, et `CLOSE` le déploie, vers 100.
+- **`energy` est un incrément en Wh** : l'énergie depuis votre envoi précédent, jamais le total du compteur. Sowel additionne les envois. Gardez le dernier total lu et publiez la différence. Quand un compteur qui ne peut que monter baisse, il a été remis à zéro : ne publiez rien et repartez du nouveau total. Donnez au total lui-même la catégorie `generic` s'il mérite d'être montré, ou les clés `energy_forward` (importé) et `energy_reverse` (exporté) sous `energy`, les deux seuls totaux que Sowel y accepte.
+- **`power` et `energy` sont signés sur un compteur réseau** : positifs quand la maison importe, négatifs quand elle exporte. Avec deux compteurs, publiez la différence de l'import moins celle de l'export. Avec un seul compteur net, qui recule quand la maison exporte, une baisse est un export : publiez-la comme une `energy` négative, et ne prenez pour une remise à zéro qu'une chute qu'aucun export n'explique. Un compteur de production publie ce qu'il produit en positif.
+- **Une luminosité en % a besoin de son échelle** : déclarez `min: 0` et `max: 100` sur l'ordre `set_brightness`. Sowel lit le niveau sur l'échelle de l'ordre, et de 0 à 254 quand l'ordre n'en donne pas : 100 % s'afficherait 39 %.
+
+Quand il découvre un appareil, Sowel compare la déclaration à la référence et se contente de l'écrire dans les logs, une fois par donnée : un avertissement quand il ignore la donnée ou la lit de travers, une ligne `debug` quand elle sort de la référence et fonctionne quand même. Rien n'est refusé ni modifié.
 
 **Modules fil pilote** (spec 217). Un module qui porte l'ordre d'un fil pilote le publie comme une donnée `enum` de catégorie `pilot_wire_mode` et un ordre `enum` de catégorie `set_pilot_wire_mode`, quelle que soit la clé. Traduisez les valeurs de votre protocole vers `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, dans les payloads, les ordres et `enumValues`, et ne déclarez que les modes acceptés par le module. Un simple relais sur un fil pilote reste un relais : la convention ON = éco appartient à Sowel.
 
@@ -989,8 +999,8 @@ const WEATHER_DISCOVERED_DEVICE: DiscoveredDevice = {
   model: "Forecast API",
   data: [
     { key: "j1_condition", type: "enum", category: "weather_condition" },
-    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "C" },
-    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "C" },
+    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "°C" },
+    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "°C" },
     { key: "j1_rain_prob", type: "number", category: "rain", unit: "%" },
     { key: "j1_wind_gusts", type: "number", category: "wind", unit: "km/h" },
     // ... j2 through j5

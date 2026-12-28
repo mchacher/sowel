@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Power,
@@ -30,7 +30,13 @@ import {
 import { EvCarGauge } from "../icons/EvCarGauge";
 import { LightControl } from "../equipments/LightControl";
 import { vmcSpeedOf } from "../equipments/vmcSpeed";
-import { formatRuntime, upsSeverityOf, upsStatusKey, upsStatusOf } from "../equipments/upsStatus";
+import {
+  formatRuntime,
+  upsIconState,
+  upsSeverityOf,
+  upsStatusKey,
+  upsStatusOf,
+} from "../equipments/upsStatus";
 import type { DashboardWidget } from "../../types";
 import { useEquipmentState, formatValue } from "../equipments/useEquipmentState";
 import { Link } from "react-router-dom";
@@ -59,7 +65,12 @@ import { resolvePowerReading } from "../../lib/power-reading";
 import { pickLivePowerBinding } from "../../lib/energy-meter-display";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { formatRelative } from "../../lib/format-relative";
-import { HOME_BATTERY_COLOR, homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import {
+  HOME_BATTERY_COLOR,
+  homeBatteryIconState,
+  homeBatteryWords,
+  readHomeBattery,
+} from "../../lib/home-battery";
 import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
 import { HomeBatteryBar } from "../equipments/HomeBatteryBar";
 import {
@@ -102,7 +113,13 @@ import { TimedEquipmentWidget } from "./TimedEquipmentWidget";
 import { OfflineTile } from "./OfflineTile";
 import { useTileOffline } from "./offline-tile";
 import { getMobileClickAction } from "./mobile-click-action";
-import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
+import {
+  CUSTOM_ICON_REGISTRY,
+  renderWidgetIconWithState,
+  renderWidgetStateIcon,
+  shutterLevel,
+  type IconStateProps,
+} from "./widget-icons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { PresentationWidget } from "./presentation/PresentationWidget";
 import { tileOpensPanel } from "./widget-utils";
@@ -300,9 +317,23 @@ function EquipmentWidgetBody({
       />
     );
   if (equipment.type === "home_battery")
-    return <HomeBatteryWidget label={label} sublabel={sublabel} equipment={equipment} />;
+    return (
+      <HomeBatteryWidget
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        iconKey={widget.icon}
+      />
+    );
   if (equipment.type === "ups")
-    return <UpsEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
+    return (
+      <UpsEquipmentWidget
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        iconKey={widget.icon}
+      />
+    );
   if (equipment.type === "electric_vehicle")
     return (
       <ElectricVehicleEquipmentWidget
@@ -1721,6 +1752,35 @@ function EvChargerEquipmentWidget({
 }
 
 // ============================================================
+// Picked drawing on a battery tile (spec 260): the home battery and the UPS
+// ============================================================
+
+/** With a picked drawing, the body may not outgrow the card: the drawing gives way. */
+function batteryTileBody(iconKey: string | undefined): string {
+  return iconKey && CUSTOM_ICON_REGISTRY[iconKey]
+    ? "flex-1 min-h-0 flex flex-col items-center justify-center gap-2"
+    : "flex-1 flex flex-col items-center justify-center gap-3";
+}
+
+/** The picked drawing, 80 px high or what the lines under it leave, else the type's own icon. */
+function BatteryTileIcon({
+  iconKey,
+  state,
+  children,
+}: {
+  iconKey?: string;
+  state: IconStateProps;
+  children: ReactElement;
+}) {
+  if (!iconKey || !CUSTOM_ICON_REGISTRY[iconKey]) return children;
+  return (
+    <div className="w-20 h-20 min-h-0 flex [&>svg]:w-full [&>svg]:h-full">
+      {renderWidgetIconWithState(iconKey, children, state)}
+    </div>
+  );
+}
+
+// ============================================================
 // Home battery widget (spec 258)
 // ============================================================
 
@@ -1732,23 +1792,27 @@ function HomeBatteryWidget({
   label,
   sublabel,
   equipment,
+  iconKey,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
+  iconKey?: string;
 }) {
   const { t } = useTranslation();
   const battery = readHomeBattery(equipment, useStalenessClock());
   const words = homeBatteryWords(battery, t);
   return (
     <WidgetCard label={label} sublabel={sublabel}>
-      <div className="flex-1 flex flex-col items-center justify-center gap-3">
-        <HomeBatteryIcon
-          battery={battery}
-          strokeWidth={1.5}
-          className="w-[52px] h-[52px]"
-          style={{ color: HOME_BATTERY_COLOR }}
-        />
+      <div className={batteryTileBody(iconKey)}>
+        <BatteryTileIcon iconKey={iconKey} state={homeBatteryIconState(battery)}>
+          <HomeBatteryIcon
+            battery={battery}
+            strokeWidth={1.5}
+            className="w-[52px] h-[52px]"
+            style={{ color: HOME_BATTERY_COLOR }}
+          />
+        </BatteryTileIcon>
         <div className="flex flex-col items-center">
           <span
             className={`text-lead font-semibold tabular-nums ${battery.fresh ? "text-text" : "text-text-tertiary"}`}
@@ -1787,10 +1851,12 @@ function UpsEquipmentWidget({
   label,
   sublabel,
   equipment,
+  iconKey,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
+  iconKey?: string;
 }) {
   const { t } = useTranslation();
   const { status, raw } = upsStatusOf(equipment);
@@ -1828,8 +1894,10 @@ function UpsEquipmentWidget({
 
   return (
     <WidgetCard label={label} sublabel={sublabel}>
-      <div className="flex-1 flex flex-col items-center justify-center gap-3">
-        <BatteryCharging strokeWidth={1.5} className={`${tone} w-[52px] h-[52px]`} />
+      <div className={batteryTileBody(iconKey)}>
+        <BatteryTileIcon iconKey={iconKey} state={upsIconState(equipment)}>
+          <BatteryCharging strokeWidth={1.5} className={`${tone} w-[52px] h-[52px]`} />
+        </BatteryTileIcon>
         <span className={`text-lead font-semibold ${tone}`}>
           {status ? t(upsStatusKey(status)) : (raw ?? t(upsStatusKey(null)))}
         </span>

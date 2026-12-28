@@ -29,7 +29,7 @@ import {
   WashingMachineWidgetIcon,
 } from "./WidgetIcons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
-import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
+import { renderWidgetIconWithState, renderWidgetStateIcon, shutterLevel } from "./widget-icons";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { EvCarGauge } from "../icons/EvCarGauge";
 import { solarWidgetState } from "./solarWidget";
@@ -94,11 +94,17 @@ import { CardModePills } from "./CardModePills";
 import {
   formatRuntime,
   isOnBattery,
+  upsIconState,
   upsSeverityOf,
   upsStatusKey,
   upsStatusOf,
 } from "../equipments/upsStatus";
-import { HOME_BATTERY_COLOR, homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import {
+  HOME_BATTERY_COLOR,
+  homeBatteryIconState,
+  homeBatteryWords,
+  readHomeBattery,
+} from "../../lib/home-battery";
 import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
 
 interface MobileWidgetCardProps {
@@ -695,16 +701,19 @@ function useMobileState(
       ? t("reading.ago", { age: formatRelative(battery.reportedAt, t) })
       : null;
     const detail = [age, words.level].filter(Boolean).join(", ");
+    const typeIcon = (
+      <HomeBatteryIcon
+        battery={battery}
+        size={96}
+        strokeWidth={1.2}
+        style={{ color: HOME_BATTERY_COLOR }}
+      />
+    );
+    const icon = renderWidgetIconWithState(widget.icon, typeIcon, homeBatteryIconState(battery));
     return {
-      icon: renderWidgetStateIcon(
-        widget.icon,
-        <HomeBatteryIcon
-          battery={battery}
-          size={96}
-          strokeWidth={1.2}
-          style={{ color: HOME_BATTERY_COLOR }}
-        />,
-      ),
+      // Spec 260: a picked drawing, set smaller. At its 120 px it would run over
+      // the zone and the two lines.
+      icon: icon === typeIcon ? icon : <div className="[&>svg]:size-20">{icon}</div>,
       stateLines: [],
       footer: (
         <>
@@ -746,9 +755,10 @@ function useMobileState(
         ? formatPercent(Number(charge))
         : "";
     return {
-      icon: renderWidgetStateIcon(
+      icon: renderWidgetIconWithState(
         widget.icon,
         <BatteryCharging size={96} strokeWidth={1.2} className={tone} />,
+        upsIconState(equipment),
       ),
       stateLines: [
         status ? t(upsStatusKey(status)) : (raw ?? t(upsStatusKey(null))),
