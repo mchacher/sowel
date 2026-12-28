@@ -60,20 +60,17 @@ export function HomePage() {
   const isAdmin = user?.role === "admin";
   const aggregationData = useZoneAggregation((s) => s.data);
   const fetchAggregation = useZoneAggregation((s) => s.fetchAggregation);
-  const [showEquipmentForm, setShowEquipmentForm] = useState(false);
-  // The room the form was asked for in, while its file is on its way. Leaving
-  // that room drops the request, instead of opening the form over another one.
-  const [formAwaitedIn, setFormAwaitedIn] = useState<string | null>(null);
+  // The room the form was asked for in. Leaving it drops the form, on screen or
+  // still on its way: it must not open over another room.
+  const [formRoom, setFormRoom] = useState<string | null>(null);
+  useEffect(() => () => setFormRoom(null), [zoneId]);
   const [formLoading, startFormLoading] = useTransition();
-  if (formAwaitedIn !== null) {
-    setFormAwaitedIn(null);
-    if (formAwaitedIn === zoneId) setShowEquipmentForm(true);
-  }
   // The page stays as it is while the form arrives, its button turning. Once
   // here the form opens within the press: a phone only shows its keyboard then.
   const openEquipmentForm = () => {
-    if (formLoaded) setShowEquipmentForm(true);
-    else startFormLoading(() => setFormAwaitedIn(zoneId ?? null));
+    const open = () => setFormRoom(zoneId ?? null);
+    if (formLoaded) open();
+    else startFormLoading(open);
   };
 
   // Check if history (InfluxDB) is enabled — used for sparklines
@@ -307,7 +304,7 @@ export function HomePage() {
 
       {/* Always there: a boundary mounted with the form would show its fallback at once. */}
       <Suspense fallback={null}>
-        {showEquipmentForm && zoneId && (
+        {zoneId && formRoom === zoneId && (
           <EquipmentForm
             title={t("equipments.createEquipment")}
             defaultZoneId={zoneId}
@@ -336,7 +333,7 @@ export function HomePage() {
                 await fetchEquipments();
               }
             }}
-            onClose={() => setShowEquipmentForm(false)}
+            onClose={() => setFormRoom(null)}
           />
         )}
       </Suspense>

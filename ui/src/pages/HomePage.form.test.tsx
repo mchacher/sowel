@@ -31,6 +31,7 @@ beforeEach(async () => {
   render(
     <MemoryRouter initialEntries={["/home/garage"]}>
       <Link to="/home/cellar">to the cellar</Link>
+      <Link to="/home/garage">to the garage</Link>
       <Routes>
         <Route path="/home/:zoneId" element={<HomePage />} />
       </Routes>
@@ -88,4 +89,12 @@ it("drops the request when the room changes before the form arrives", async () =
   fireEvent.click(addButtons()[0]!);
   expect(await screen.findByRole("heading", { name: "Create equipment" })).toBeTruthy();
   expect(chosenZone()).toBe("cellar");
+
+  // Nor does an open form follow to another room, or wait in its own.
+  fireEvent.click(screen.getByText("to the garage"));
+  expect(await screen.findByRole("heading", { name: "Garage" })).toBeTruthy();
+  expect(title()).toBeNull();
+  fireEvent.click(screen.getByText("to the cellar"));
+  expect(await screen.findByRole("heading", { name: "Cellar" })).toBeTruthy();
+  expect(title()).toBeNull();
 });
