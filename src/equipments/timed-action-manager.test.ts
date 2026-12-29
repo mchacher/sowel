@@ -564,8 +564,11 @@ describe("TimedActionManager", () => {
       h.contactReports(false);
       await vi.advanceTimersByTimeAsync(65_000);
       expect(h.dispatches).toHaveLength(0);
+      // The next one may be the gate starting to move: one travel, then read it.
       h.contactReports(false);
-      await vi.advanceTimersByTimeAsync(3_000);
+      await vi.advanceTimersByTimeAsync(55_000);
+      expect(h.dispatches).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(10_000);
 
       expect(h.dispatches.map((d) => d.value)).toEqual([null]);
       expect(h.rows()).toHaveLength(0);
@@ -603,7 +606,7 @@ describe("TimedActionManager", () => {
       await vi.advanceTimersByTimeAsync(65_000);
       expect(h.dispatches).toHaveLength(0);
       h.contactReports(false);
-      await vi.advanceTimersByTimeAsync(3_000);
+      await vi.advanceTimersByTimeAsync(65_000);
       expect(h.dispatches).toHaveLength(1);
       expect(resolved()).toHaveLength(1);
     });
@@ -739,6 +742,41 @@ describe("TimedActionManager", () => {
       await h.manager.arm(h.gateId, PULSE);
       await vi.advanceTimersByTimeAsync(10 * MIN);
       expect(h.dispatches).toHaveLength(3);
+    });
+
+    it("a bridge that restarts repeats its cache: that is never the second report", async () => {
+      const deviceStatus = (value: string) =>
+        h.db.prepare("UPDATE devices SET status = ?").run(value);
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(30 * MIN);
+      deviceStatus("offline");
+      await vi.advanceTimersByTimeAsync(10_000);
+      deviceStatus("online");
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(30 * MIN);
+
+      expect(h.dispatches).toHaveLength(0);
+      expect(h.rows()).toHaveLength(1);
+      expect(raised()).toHaveLength(1);
+    });
+
+    it("a gate seen closing ends the window at once", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      h.contactReports(true);
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(h.dispatches).toHaveLength(0);
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([]);
     });
 
     it("says that the position is missing once the connection is back, and only once", async () => {

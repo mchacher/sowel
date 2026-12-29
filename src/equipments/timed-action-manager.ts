@@ -82,6 +82,10 @@ interface HeldRevert {
    * What counts is the next, one gate travel later.
    */
   heardAt?: number;
+  /** When that next report came. The gate may be moving: one more travel, then read it. */
+  confirmedAt?: number;
+  /** Heard open. Closed after that is a movement, which no cached state repeats. */
+  heardOpen?: true;
   /** What the alarm standing for this revert says. */
   alarmed?: "disconnected" | "state_unknown";
 }
@@ -107,6 +111,8 @@ function heldFromNow(): HeldRevert {
 function outOfSight(held: HeldRevert): void {
   held.unseenUntil = wholeSecond(Date.now());
   delete held.heardAt;
+  delete held.confirmedAt;
+  delete held.heardOpen;
 }
 
 interface TimedActionRow {
@@ -637,23 +643,42 @@ export class TimedActionManager {
       };
     }
     if (!this.areConnected(sensors)) return { kind: "hold", why: "disconnected" };
+    // A device goes offline with its bridge, which repeats its cache on the way
+    // back while the integration stays connected: start again from there.
+    if (!sensors.every((s) => this.equipmentManager.isDeviceReachable(s.deviceId))) {
+      outOfSight(held);
+      return { kind: "hold", why: "state_unknown" };
+    }
+
     const now = Date.now();
     const heardSince = (at: number): boolean =>
       sensors.every((s) => Date.parse(s.lastUpdated ?? "") >= at);
-    if (held.heardAt === undefined && heardSince(held.unseenUntil)) held.heardAt = wholeSecond(now);
-    if (
-      state !== null &&
-      held.heardAt !== undefined &&
-      heardSince(held.heardAt + GATE_CLOSE_WINDOW_MS)
-    ) {
-      return { kind: state === "closed" ? "done" : "send" };
+    if (held.heardAt === undefined) {
+      if (heardSince(held.unseenUntil)) held.heardAt = wholeSecond(now);
+    } else if (held.confirmedAt === undefined && heardSince(held.heardAt + GATE_CLOSE_WINDOW_MS)) {
+      held.confirmedAt = now;
     }
-    // One travel time for the first report, one more for the next: a contact
-    // that repeats itself every minute raises no alarm.
+
+    if (state === "closed" && (held.confirmedAt !== undefined || held.heardOpen)) {
+      return { kind: "done" };
+    }
+    if (state === "open" && held.heardAt !== undefined) held.heardOpen = true;
+    if (
+      state === "open" &&
+      held.confirmedAt !== undefined &&
+      now - held.confirmedAt >= GATE_CLOSE_WINDOW_MS
+    ) {
+      return { kind: "send" };
+    }
+
+    // One travel for the first report, two for the next: a contact that repeats
+    // itself every minute raises no alarm.
     const quietUntil =
-      held.heardAt === undefined
-        ? held.unseenUntil + GATE_CLOSE_WINDOW_MS
-        : held.heardAt + 2 * GATE_CLOSE_WINDOW_MS;
+      held.confirmedAt !== undefined
+        ? held.confirmedAt + GATE_CLOSE_WINDOW_MS
+        : held.heardAt !== undefined
+          ? held.heardAt + 2 * GATE_CLOSE_WINDOW_MS
+          : held.unseenUntil + GATE_CLOSE_WINDOW_MS;
     return { kind: "hold", why: now < quietUntil ? "settling" : "state_unknown" };
   }
 
