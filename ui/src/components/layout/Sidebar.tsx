@@ -27,7 +27,7 @@ import { SidebarSeparator } from "./SidebarSeparator";
 import { SowelLogo } from "./SowelLogo";
 import { useAuth } from "../../store/useAuth";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
-import { useEnergy } from "../../store/useEnergy";
+import { energyMetersKey, useEnergy } from "../../store/useEnergy";
 import { usePluginUpdates } from "./usePluginUpdates";
 import { packageUpdates } from "../../lib/package-updates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
@@ -54,6 +54,7 @@ export function Sidebar() {
   const hasProduction = useEnergy((s) => s.hasProduction);
   const hasCameras = useEquipments((s) => s.equipments.some(isUsedCamera));
   const checkEnergyAvailability = useEnergy((s) => s.checkAvailability);
+  const energyMeters = useEquipments((s) => energyMetersKey(s.equipments));
   const pluginUpdates = usePluginUpdates(isAdmin ?? false);
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(isAdmin ?? false);
@@ -76,9 +77,11 @@ export function Sidebar() {
     setExpandedSection((prev) => (prev === section ? null : section));
   };
 
+  // On mount, then whenever a meter comes or goes (#1685). The phone bar reads
+  // the same store, and this sidebar is mounted there too, only hidden.
   useEffect(() => {
     checkEnergyAvailability();
-  }, [checkEnergyAvailability]);
+  }, [checkEnergyAvailability, energyMeters]);
 
   // Spec 196 — an equipment page opened from Maison, the dashboard, a mode…
   // belongs to Maison, its room highlighted in the tree.
