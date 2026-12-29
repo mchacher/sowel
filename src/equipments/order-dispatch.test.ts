@@ -188,6 +188,7 @@ describe("an integration that never answers (#1700)", () => {
     expect(await sent).toEqual({
       success: false,
       error: expect.stringContaining("may still have been carried out"),
+      noAnswer: true,
     });
     expect(orderEvents()).toEqual(["equipment.order.failed"]);
     expect(events).toContainEqual(

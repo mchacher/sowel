@@ -373,7 +373,7 @@ describe("an order on an annex's equipment", () => {
     const lamp = sowelIdOf(RECORDED_IDS.lamp)!;
     box.resetNext = 1;
     const result = await equipments.executeOrder(lamp, "state", true);
-    expect(result).toEqual({ success: false, error: ORDER_NO_ANSWER });
+    expect(result).toEqual({ success: false, error: ORDER_NO_ANSWER, noAnswer: true });
     expect(manager.getById(annexId)?.status).toBe("connected");
   });
 
@@ -485,7 +485,7 @@ describe("an order on an annex's equipment", () => {
 
     const result = await equipments.executeOrder(lamp, "state", true);
 
-    expect(result).toEqual({ success: false, error: ORDER_NO_ANSWER });
+    expect(result).toEqual({ success: false, error: ORDER_NO_ANSWER, noAnswer: true });
     await sleep(600);
     expect(statuses).toEqual([]);
     expect(manager.getById(annexId)?.status).toBe("connected");

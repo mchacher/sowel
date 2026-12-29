@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type Database from "better-sqlite3";
-import { EquipmentManager } from "./equipment-manager.js";
+import { EquipmentManager, type OrderResult } from "./equipment-manager.js";
 import { TimedActionManager, TimedActionError } from "./timed-action-manager.js";
 import { createMigratedTestDb } from "../test-helpers/migrations.js";
 import { DeviceManager } from "../devices/device-manager.js";
@@ -47,7 +47,9 @@ function buildHarness() {
   const events: EngineEvent[] = [];
   eventBus.on((event) => events.push(event));
 
-  let outcome: { success: boolean; error?: string } = { success: true };
+  let outcome: OrderResult = { success: true };
+  /** #1713 — runs while the order waits for its answer. */
+  let whileWaiting: (() => Promise<void>) | null = null;
   let throws: Error | null = null;
 
   const equipmentManager = {
@@ -62,7 +64,11 @@ function buildHarness() {
     executeOrder: async (equipmentId: string, alias: string, value: unknown, source?: never) => {
       dispatches.push({ equipmentId, alias, value, source });
       if (throws) throw throws;
-      return outcome;
+      const answer = outcome;
+      const wait = whileWaiting;
+      whileWaiting = null;
+      await wait?.();
+      return answer;
     },
   } as unknown as EquipmentManager;
 
@@ -142,13 +148,19 @@ function buildHarness() {
     stateDataId,
     realEquipments,
     rows: () => db.prepare("SELECT * FROM timed_actions").all() as { equipment_id: string }[],
-    failDispatch: (error: string) => {
+    failDispatch: (error: string, during?: () => Promise<void>) => {
       outcome = { success: false, error };
+      whileWaiting = during ?? null;
+    },
+    noAnswer: (during?: () => Promise<void>) => {
+      outcome = { success: false, error: "No answer from zigbee2mqtt within 65 s", noAnswer: true };
+      whileWaiting = during ?? null;
     },
     throwDispatch: (error: Error) => {
       throws = error;
     },
     heal: () => {
+      outcome = { success: true };
       throws = null;
     },
     of: <T extends EngineEvent["type"]>(type: T) => events.filter((e) => e.type === type),
@@ -855,6 +867,178 @@ describe("TimedActionManager", () => {
   // The gesture the reference installation asked for, in one place: press to
   // open for a quarter of an hour, press again for half, again for a full one,
   // and once more to stop counting altogether — with the gate left where it is.
+
+  // ── #1713: the action itself got no answer ───────────────────
+
+  describe("#1713 — an action that got no answer is still put back", () => {
+    const PULSE = { alias: "command", value: null, revertValue: null, durationMs: 10 * 60_000 };
+    const PLUG = { alias: "state", value: true, revertValue: false, durationMs: 10 * 60_000 };
+    const MIN = 60_000;
+    let revived: TimedActionManager | null = null;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      h.manager.start();
+    });
+    afterEach(() => {
+      revived?.stop();
+      revived = null;
+    });
+
+    const values = () => h.dispatches.map((d) => d.value);
+    const raised = () =>
+      h.of("system.alarm.raised").map((e) => (e.type === "system.alarm.raised" ? e.message : ""));
+
+    const alarms = () => h.of("system.alarm.raised").length - h.of("system.alarm.resolved").length;
+
+    /** Arm without an answer, then the integration answers again. */
+    async function unanswered(id: string, input: typeof PULSE | typeof PLUG, says: RegExp) {
+      h.noAnswer();
+      await expect(h.manager.arm(id, input)).rejects.toMatchObject({
+        statusCode: 502,
+        message: expect.stringMatching(says),
+      });
+      h.heal();
+      h.dispatches.length = 0;
+    }
+    const PUT_BACK = /^No answer .* It will be put back at the deadline$/;
+
+    it("a switch goes off at the deadline, across a restart too", async () => {
+      await unanswered(h.plugId, PLUG, PUT_BACK);
+      expect(h.of("equipment.timed_action.armed")).toHaveLength(1);
+      h.manager.stop();
+      revived = h.newManager();
+      revived.start();
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      expect(values()).toEqual([false]);
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([]);
+    });
+
+    it("an order that certainly failed arms nothing", async () => {
+      h.failDispatch("refused");
+      await expect(h.manager.arm(h.plugId, PLUG)).rejects.toThrow("could not be sent");
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([]);
+    });
+
+    it.each(["open", "closed"])(
+      "an impulse is never followed by another, a contact says %s: an alarm asks to check",
+      async (contact) => {
+        h.contactReports(contact === "closed");
+        await unanswered(h.gateId, PULSE, /It will not be put back, check it$/);
+        expect(h.rows()).toHaveLength(0);
+        expect(raised()).toEqual([expect.stringContaining("got no answer from Portail")]);
+        await vi.advanceTimersByTimeAsync(60 * MIN);
+        expect(values()).toEqual([]);
+
+        // Pressed again and answered: the alarm ends.
+        await h.manager.arm(h.gateId, PULSE);
+        expect(alarms()).toBe(0);
+      },
+    );
+
+    it("pressing again sends the action again, and the answer makes it ordinary", async () => {
+      await unanswered(h.plugId, PLUG, PUT_BACK);
+      await h.manager.arm(h.plugId, PLUG);
+      expect(values()).toEqual([true]);
+      // Answered now: the next press is a request for more time (rule 3).
+      await h.manager.arm(h.plugId, PLUG);
+      expect(values()).toEqual([true]);
+    });
+
+    it("a guarded equipment is not moved again by a press that asked no confirmation", async () => {
+      h.realEquipments.update(h.plugId, { requireConfirmation: true });
+      await unanswered(h.plugId, PLUG, PUT_BACK);
+      await h.manager.arm(h.plugId, PLUG);
+      expect(values()).toEqual([]);
+    });
+
+    it("a plug that repeats 'off' keeps its deadline until it was seen on", async () => {
+      const reports = (value: boolean) =>
+        h.eventBus.emit({
+          type: "equipment.data.changed",
+          equipmentId: h.plugId,
+          alias: "state",
+          value,
+          previous: null,
+        } as never);
+      await unanswered(h.plugId, PLUG, PUT_BACK);
+      reports(false);
+      expect(h.rows()).toHaveLength(1);
+      reports(true);
+      expect(h.rows()).toHaveLength(1);
+      // Seen on: "off" is now somebody's hand (rule 2).
+      reports(false);
+      expect(h.rows()).toHaveLength(0);
+      expect(values()).toEqual([]);
+    });
+
+    it("a press or a cancel while a revert or a retry waits sends nothing", async () => {
+      await h.manager.arm(h.gateId, PULSE);
+      h.dispatches.length = 0;
+      let press: Promise<unknown> | undefined;
+      h.noAnswer(async () => {
+        press = expect(h.manager.arm(h.gateId, PULSE)).rejects.toMatchObject({ statusCode: 409 });
+        await press;
+      });
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      expect(press).toBeDefined();
+      await press;
+      expect(h.dispatches).toHaveLength(1);
+
+      h.heal();
+      await unanswered(h.plugId, PLUG, PUT_BACK);
+      h.noAnswer(async () => {
+        await expect(h.manager.revertNow(h.plugId, "cancel")).rejects.toMatchObject({
+          statusCode: 409,
+        });
+      });
+      await expect(h.manager.arm(h.plugId, PLUG)).rejects.toThrow(PUT_BACK);
+      expect(values()).toEqual([true]);
+    });
+
+    it("a second press during the wait sends nothing", async () => {
+      h.noAnswer(async () => {
+        await expect(h.manager.arm(h.gateId, PULSE)).rejects.toMatchObject({ statusCode: 409 });
+      });
+      await expect(h.manager.arm(h.gateId, PULSE)).rejects.toThrow("No answer");
+      expect(h.dispatches).toHaveLength(1);
+    });
+
+    it("a deadline that falls while a new action is on its way waits for it", async () => {
+      await h.manager.arm(h.plugId, PLUG);
+      await vi.advanceTimersByTimeAsync(9.5 * MIN);
+      h.dispatches.length = 0;
+      const BRIEF = { ...PLUG, value: false, revertValue: true };
+      h.noAnswer(() => vi.advanceTimersByTimeAsync(MIN).then(() => {}));
+      await expect(h.manager.arm(h.plugId, BRIEF)).rejects.toThrow(PUT_BACK);
+      expect(values()).toEqual([false]);
+      h.heal();
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      expect(values()).toEqual([false, true]);
+
+      // The new action certainly failed: the older window still ends.
+      await h.manager.arm(h.plugId, PLUG);
+      await vi.advanceTimersByTimeAsync(9.5 * MIN);
+      h.dispatches.length = 0;
+      h.failDispatch("refused", () => vi.advanceTimersByTimeAsync(MIN).then(() => {}));
+      await expect(h.manager.arm(h.plugId, BRIEF)).rejects.toThrow("could not be sent");
+      h.heal();
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(values()).toEqual([false, false]);
+      expect(h.rows()).toHaveLength(0);
+    });
+
+    it("an equipment removed during the wait has nothing to put back", async () => {
+      h.noAnswer(async () => {
+        h.realEquipments.delete(h.plugId);
+      });
+      await expect(h.manager.arm(h.plugId, PLUG)).rejects.toMatchObject({ statusCode: 502 });
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([]);
+    });
+  });
 
   describe("spec 178 — pressing again asks for longer, then gives up", () => {
     const LADDER = [15 * 60_000, 30 * 60_000, 60 * 60_000];

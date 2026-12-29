@@ -209,6 +209,13 @@ interface UpdateEquipmentInput {
 }
 
 /** Spec 230 — an equipment as the annex mirror writes it. */
+export interface OrderResult {
+  success: boolean;
+  error?: string;
+  /** Sent, and never answered: it may have been carried out (#1700, #1713). */
+  noAnswer?: boolean;
+}
+
 export interface MirrorEquipmentInput {
   /** Sowel's id of the equipment; null to create it. */
   id: string | null;
@@ -2052,7 +2059,7 @@ export class EquipmentManager {
     alias: string,
     value: unknown,
     source?: OrderSource,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<OrderResult> {
     return this.runOrder(equipmentId, alias, value, source);
   }
 
@@ -2087,7 +2094,7 @@ export class EquipmentManager {
     value: unknown,
     source?: OrderSource,
     partOf?: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<OrderResult> {
     const equipment = this.getById(equipmentId);
     if (!equipment) {
       throw new EquipmentError("Equipment not found", 404);
@@ -2206,7 +2213,7 @@ export class EquipmentManager {
     });
 
     if (successes === 0 && lastError) {
-      return { success: false, error: lastError };
+      return { success: false, error: lastError, ...(noAnswer ? { noAnswer } : {}) };
     }
     return { success: true };
   }
@@ -2226,7 +2233,7 @@ export class EquipmentManager {
     value: unknown,
     source?: OrderSource,
     partOf?: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<OrderResult> {
     const startedAt = Date.now();
     const result: AnnexOrderResult = this.annexOrders
       ? await this.annexOrders.sendOrder(equipment.id, alias, value)
@@ -2250,7 +2257,12 @@ export class EquipmentManager {
       partOf,
     });
     if (!result.ok && result.unreachable) throw new EquipmentError(result.error, 503);
-    return result.ok ? { success: true } : { success: false, error: result.error };
+    if (result.ok) return { success: true };
+    return {
+      success: false,
+      error: result.error,
+      ...(result.noAnswer ? { noAnswer: true } : {}),
+    };
   }
 
   /**
@@ -2575,7 +2587,7 @@ export class EquipmentManager {
     equipmentId: string,
     value: unknown,
     source?: OrderSource,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<OrderResult> {
     const target = normalizeVmcSpeed(value);
     if (target === null) {
       throw new EquipmentError(`Invalid VMC speed: ${String(value)} (expected off, v1 or v2)`, 400);
