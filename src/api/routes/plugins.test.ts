@@ -255,6 +255,19 @@ describe("the release status of a personal source", () => {
     const list = await app.inject({ method: "GET", url: SOURCES });
     expect(list.json()).toMatchObject([{ releaseStatus: "unavailable", latestVersion: "1.2.0" }]);
   });
+
+  it("is not asked again by each opening of a page, only by the button", async () => {
+    // The registry is unreachable too, so the 10 minutes of spec 249 do not apply.
+    const asked = vi.fn(refused);
+    github = asked;
+    app = await buildRealApp();
+    await app.inject({ method: "POST", url: SOURCES, payload: { repo: "me/plug" } });
+    const refresh = "/api/v1/plugins/store/refresh";
+    for (let i = 0; i < 3; i++) await app.inject({ method: "POST", url: `${refresh}?auto=true` });
+    expect(asked).toHaveBeenCalledTimes(1);
+    await app.inject({ method: "POST", url: refresh });
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("POST /api/v1/plugins/sources/remove", () => {

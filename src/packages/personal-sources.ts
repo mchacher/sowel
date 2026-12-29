@@ -241,12 +241,17 @@ export class PersonalSourceManager {
     this.remember(repo, "unavailable", this.releaseCache.get(repo)?.release);
   }
 
-  /** Refresh all sources' release info. `force` ignores the cache TTL. */
-  async refreshAll(force = false): Promise<void> {
+  /**
+   * Refresh all sources' release info. `force` ignores the cache TTL.
+   * `spareFailed` still leaves out the sources whose last lookup failed less
+   * than 10 minutes ago, for a check nobody asked for (#1686).
+   */
+  async refreshAll(force = false, { spareFailed = false } = {}): Promise<void> {
     const rows = this.stmts.getAll.all() as SourceRow[];
     for (const row of rows) {
       const entry = this.releaseCache.get(row.repo);
-      if (!force && this.isFresh(entry)) continue;
+      const failed = entry?.status === "unavailable";
+      if ((!force || (spareFailed && failed)) && this.isFresh(entry)) continue;
       await this.fetchLatestRelease(row.repo);
     }
   }

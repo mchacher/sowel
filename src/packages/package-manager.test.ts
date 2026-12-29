@@ -1260,14 +1260,12 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
     // refresh): the raw lookup still reports it, the update check must not.
     const cache = (
       manager.sources as unknown as {
-        releaseCache: Map<
-          string,
-          { release: { version: string; assetName: string }; time: number }
-        >;
+        releaseCache: Map<string, { release: { version: string }; status: string; time: number }>;
       }
     ).releaseCache;
     cache.set(PERSONAL_REPO, {
-      release: { version: "0.9.0", assetName: "sowel-plugin-mytest-0.9.0.tar.gz" },
+      release: { version: "0.9.0" },
+      status: "available",
       time: Date.now(),
     });
 
