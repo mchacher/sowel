@@ -208,7 +208,7 @@ Every event is a member of `EngineEvent`, a TypeScript discriminated union in `s
 
 Their alarms (source `order-confirmation`) carry `messageKey` / `messageParams` (`alarms.orderOutcome.*`). The banner and the Activity feed word them in the viewer's language, and Web Push in each recipient's `preferences.language`. `message` is the same text in English (Telegram, logs).
 
-The other orders' alarms ("Order not confirmed: …") and every recovery carry a key too (`alarms.orderOutcome.notConfirmed*`, `recovered`, `superseded`, #1151), while their `message` keeps its legacy English line. The exception is an EV charger's start that the car declines (`vehicleNotAsking`, #1522), worded like the tracked ones. The UI names the source "Order follow-up" rather than its id. A key on any other source is ignored, and stripped from plugin-emitted alarms.
+The other orders' alarms ("Order not confirmed: …") and every recovery carry a key too (`alarms.orderOutcome.notConfirmed*`, `recovered`, `superseded`, #1151), while their `message` keeps its legacy English line. The exception is an EV charger's start that the car declines (`vehicleNotAsking`, #1522), worded like the tracked ones. The UI names the source "Order follow-up" rather than its id. A key on any other source is ignored, and stripped from plugin-emitted alarms. One exception: the banner also honours the key of the history database alarm (source `history`, `alarms.history.*`, #1701), whose feed line and push stay in English.
 
 ### Recipe
 

@@ -516,6 +516,22 @@ describe("connect", () => {
     expect(fallback?.messageKey).toBeUndefined();
   });
 
+  it("words the history database alarm in the viewer's language (#1701)", () => {
+    const ws = connect();
+    ws.simulateMessage({
+      type: "system.alarm.raised",
+      alarmId: "history-writes:refused",
+      level: "error",
+      source: "history",
+      message: "The history database (InfluxDB) refuses what Sowel sends (error 401).",
+      messageKey: "alarms.history.refused",
+      messageParams: { bucket: "sowel", status: 401 },
+    });
+    const alarm = useWebSocket.getState().alarms.get("history-writes:refused");
+    expect(alarm?.messageKey).toBe("alarms.history.refused");
+    expect(alarm?.messageParams).toEqual({ bucket: "sowel", status: 401 });
+  });
+
   it("ignores a message key on an alarm from any other source (a plugin's)", () => {
     const ws = connect();
     ws.simulateMessage({

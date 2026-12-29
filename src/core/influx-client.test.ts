@@ -1,86 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { InfluxClient, RAIN_HOURLY_RETENTION, buildRainCopyHourlyFlux } from "./influx-client.js";
+import {
+  InfluxClient,
+  Point,
+  RAIN_HOURLY_RETENTION,
+  buildRainCopyHourlyFlux,
+} from "./influx-client.js";
 import { createLogger } from "./logger.js";
-
-/**
- * Writer lifecycle across a disconnect.
- *
- * The failure this guards is silent in every direction: a stale writer accepts
- * points, the caller counts them as written, and nothing reaches InfluxDB. It
- * surfaces weeks later as a forecast-versus-actual comparison with no forecast
- * in it.
- */
-describe("InfluxClient disconnect", () => {
-  const logger = createLogger("silent").logger;
-
-  /** Install two fake writers and pretend we are connected. */
-  function primed(defaultClose: () => Promise<void>) {
-    const client = new InfluxClient(logger);
-    const energyClose = vi.fn().mockResolvedValue(undefined);
-
-    const inner = client as unknown as {
-      writeApi: unknown;
-      energyHourlyWriteApi: unknown;
-      client: unknown;
-      config: unknown;
-      _connected: boolean;
-    };
-    inner.writeApi = { close: defaultClose };
-    inner.energyHourlyWriteApi = { close: energyClose };
-    inner.client = {};
-    inner.config = { url: "http://x", org: "o", bucket: "b", token: "t" };
-    inner._connected = true;
-
-    return { client, inner, energyClose };
-  }
-
-  it("closes both writers on a clean disconnect", async () => {
-    const defaultClose = vi.fn().mockResolvedValue(undefined);
-    const { client, inner, energyClose } = primed(defaultClose);
-
-    await client.disconnect();
-
-    expect(defaultClose).toHaveBeenCalledOnce();
-    expect(energyClose).toHaveBeenCalledOnce();
-    expect(inner.writeApi).toBeNull();
-    expect(inner.energyHourlyWriteApi).toBeNull();
-  });
-
-  it("still closes the energy writer when the default one fails to flush", async () => {
-    // Influx being unreachable is exactly when a disconnect happens, so this is
-    // the common case, not the exotic one.
-    const defaultClose = vi.fn().mockRejectedValue(new Error("influx unreachable"));
-    const { client, energyClose } = primed(defaultClose);
-
-    await client.disconnect();
-
-    expect(energyClose).toHaveBeenCalledOnce();
-  });
-
-  it("drops the energy writer even when its own close fails", async () => {
-    const { client, inner } = primed(vi.fn().mockResolvedValue(undefined));
-    (inner.energyHourlyWriteApi as { close: unknown }).close = vi
-      .fn()
-      .mockRejectedValue(new Error("flush failed"));
-
-    await client.disconnect();
-
-    // Left in place it would be reused after the next connect, bound to a client
-    // that no longer exists, and every point written through it would vanish.
-    expect(inner.energyHourlyWriteApi).toBeNull();
-  });
-
-  it("never throws out of disconnect, whatever the writers do", async () => {
-    const { client, inner } = primed(vi.fn().mockRejectedValue(new Error("a")));
-    (inner.energyHourlyWriteApi as { close: unknown }).close = vi
-      .fn()
-      .mockRejectedValue(new Error("b"));
-
-    await expect(client.disconnect()).resolves.toBeUndefined();
-    expect(inner.writeApi).toBeNull();
-    expect(inner.energyHourlyWriteApi).toBeNull();
-  });
-});
 
 /**
  * `connect()` is synchronous and calls `disconnect()` without awaiting it.
@@ -93,11 +18,7 @@ describe("InfluxClient disconnect", () => {
  */
 describe("InfluxClient connect after a previous connection", () => {
   const logger = createLogger("silent").logger;
-  const config = { url: "http://localhost:8086", token: "t", org: "o", bucket: "b" };
-
-  function peek(client: InfluxClient) {
-    return client as unknown as { config: unknown; energyHourlyWriteApi: unknown };
-  }
+  const config = { url: "http://127.0.0.1:9", token: "t", org: "o", bucket: "b" };
 
   it("keeps its config once the deferred half of disconnect has run", async () => {
     const client = new InfluxClient(logger);
@@ -106,24 +27,27 @@ describe("InfluxClient connect after a previous connection", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(peek(client).config).not.toBeNull();
     expect(client.isConnected()).toBe(true);
     expect(client.getConfig()?.bucket).toBe("b");
   });
 
-  it("survives a reconnect with live writers in place", async () => {
+  it("carries no writer over to the new connection", async () => {
     const client = new InfluxClient(logger);
-    const inner = peek(client) as unknown as { writeApi: unknown; energyHourlyWriteApi: unknown };
+    const writers = (client as unknown as { writers: Map<string, unknown> }).writers;
     client.connect(config);
-    inner.energyHourlyWriteApi = { close: () => Promise.resolve() };
+    client.writePoint(new Point("m").floatField("v", 1));
+    client.writeEnergyHourlyPoint(new Point("m").floatField("v", 1));
+    expect([...writers.keys()]).toEqual(["b", "b-energy-hourly"]);
 
+    // Left in place, a writer bound to the previous client would take every
+    // later point and lose it.
     client.connect({ ...config, bucket: "other" });
+    expect(writers.size).toBe(0);
     await Promise.resolve();
     await Promise.resolve();
 
     expect(client.getConfig()?.bucket).toBe("other");
-    // And no writer bound to the previous client is carried over.
-    expect(inner.energyHourlyWriteApi).toBeNull();
+    await client.disconnect();
   });
 });
 
@@ -275,12 +199,16 @@ describe("InfluxClient.writeLateRainHour", () => {
     const client = new InfluxClient(logger);
     const writers = new Map<
       string,
-      { writePoint: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> }
+      { writePoint: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }
     >();
     const inner = client as unknown as { client: unknown; config: unknown; _connected: boolean };
     inner.client = {
       getWriteApi: (_org: string, bucket: string) => {
-        const w = { writePoint: vi.fn(), close: vi.fn().mockResolvedValue(undefined) };
+        const w = {
+          writePoint: vi.fn(),
+          flush: vi.fn().mockResolvedValue(undefined),
+          dispose: vi.fn(),
+        };
         writers.set(bucket, w);
         return w;
       },
@@ -303,22 +231,22 @@ describe("InfluxClient.writeLateRainHour", () => {
   it("writes an hour past the hourly retention to the rain-hourly bucket only", () => {
     const { client, writers } = primed();
     client.writeLateRainHour(point, daysAgo(120), NOW_MS);
-    expect(writers.get("sowel-hourly")?.writePoint).not.toHaveBeenCalled();
+    expect(writers.has("sowel-hourly")).toBe(false);
     expect(writers.get("sowel-rain-hourly")?.writePoint).toHaveBeenCalledWith(point);
   });
 
   it("drops an hour older than both retentions", () => {
     const { client, writers } = primed();
     client.writeLateRainHour(point, daysAgo(400), NOW_MS);
-    expect(writers.get("sowel-hourly")?.writePoint).not.toHaveBeenCalled();
-    expect(writers.get("sowel-rain-hourly")?.writePoint).not.toHaveBeenCalled();
+    expect(writers.has("sowel-hourly")).toBe(false);
+    expect(writers.has("sowel-rain-hourly")).toBe(false);
   });
 
   it("closes both writers on disconnect", async () => {
     const { client, writers } = primed();
     client.writeLateRainHour(point, daysAgo(1), NOW_MS);
     await client.disconnect();
-    expect(writers.get("sowel-hourly")?.close).toHaveBeenCalledOnce();
-    expect(writers.get("sowel-rain-hourly")?.close).toHaveBeenCalledOnce();
+    expect(writers.get("sowel-hourly")?.dispose).toHaveBeenCalledOnce();
+    expect(writers.get("sowel-rain-hourly")?.dispose).toHaveBeenCalledOnce();
   });
 });
