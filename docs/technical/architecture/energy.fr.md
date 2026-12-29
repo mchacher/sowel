@@ -3,7 +3,7 @@
 Comment Sowel partage l'énergie entre ses sources, choisit quelle charge tourne au soleil, met un prix sur tout et compte chaque recharge de voiture.
 { .sowel-lead }
 
-Pour les mêmes sujets vus par le propriétaire, lire [Où va l'énergie](../../deep-dives/energy-tour.md) et [L'arbitre du surplus](../../deep-dives/surplus-arbiter.md). Les buckets et les enregistreurs sont dans [Stockage](storage.md#influxdb).
+Ce que ces sujets donnent à l'écran est dans le [guide utilisateur](../../user/energy.md). Deux pages détaillent les algorithmes : [Arbitre de surplus](surplus-arbiter.md) et [Santé des panneaux](pv-health.md). Les buckets et les enregistreurs sont dans [Stockage](storage.md#influxdb).
 
 | Partie               | Code                                                     | Rôle                                                              |
 | -------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -118,7 +118,7 @@ Un ordre donné à la main, ou une charge allumée au mur, suspend l'arbitrage p
 - **Une demande en attente ne retire pas cette protection**, elle la retarde seulement d'une suspension. Sinon, avec une recette qui demande toute la journée, une charge allumée par quelqu'un pourrait être arrêtée.
 - Une fois passée cette seule suspension, la charge est notée `unclaimed-run`, pour que la frise et les mesures du jour ne la lisent pas comme inactive.
 
-Chaque décision est notée, dans une liste de taille bornée (`GET /api/v1/energy/arbiter`), et montrée sous **Énergie > En direct** : barre de répartition, frise du jour, journal. La conception complète est dans la [spec 140](https://github.com/mchacher/sowel/tree/main/specs/140-energy-capacity-arbiter).
+Chaque décision est notée, dans une liste de taille bornée (`GET /api/v1/energy/arbiter`), et montrée sous **Énergie > En direct** : barre de répartition, frise du jour, journal. L'algorithme et chaque réglage sont dans [Arbitre de surplus](surplus-arbiter.md), la conception d'origine dans la [spec 140](https://github.com/mchacher/sowel/tree/main/specs/140-energy-capacity-arbiter).
 
 ## Mesures quotidiennes de l'arbitre { #daily-metrics-spec-158 }
 

@@ -32,7 +32,7 @@ Sowel is an open-source home automation engine. It groups your devices into equi
 
 <div class="grid cards" markdown>
 
--   **[Energy](deep-dives/energy-tour.md)**
+-   **[Energy](user/energy.md)**
 
     Where the energy goes, the surplus arbiter and the monitoring of the panels.
 

@@ -110,15 +110,13 @@ plugins:
           site_name: Documentation Sowel
           nav_translations:
             Home: Accueil
-            In Depth: En profondeur
-            Where the Energy Goes: Où va l'énergie
-            The Surplus Arbiter: L'arbitre de surplus
-            Watching Over the Panels: Veiller sur les panneaux
             Technical Guide: Guide technique
             Architecture: Architecture
             Plugins and Packages: Plugins et paquets
             Storage: Stockage
             Energy: Énergie
+            Surplus Arbiter: Arbitre de surplus
+            Panel Health: Santé des panneaux
             Access and Security: Accès et sécurité
             Solite and Services: Solite et services
             Interface: Interface
@@ -174,10 +172,6 @@ nav:
       - Solite: user/annexes.md
       - Remote Access: user/remote-access.md
       - Release Notes: release-notes.md
-  - In Depth:
-      - Where the Energy Goes: deep-dives/energy-tour.md
-      - The Surplus Arbiter: deep-dives/surplus-arbiter.md
-      - Watching Over the Panels: deep-dives/pv-health.md
   - Technical Guide:
       - technical/index.md
       - Architecture:
@@ -185,6 +179,8 @@ nav:
           - Plugins and Packages: technical/architecture/plugins.md
           - Storage: technical/architecture/storage.md
           - Energy: technical/architecture/energy.md
+          - Surplus Arbiter: technical/architecture/surplus-arbiter.md
+          - Panel Health: technical/architecture/pv-health.md
           - Access and Security: technical/architecture/security.md
           - Solite and Services: technical/architecture/annexes-services.md
           - Interface: technical/architecture/frontend.md

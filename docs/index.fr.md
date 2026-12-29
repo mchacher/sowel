@@ -32,7 +32,7 @@ Sowel est un moteur domotique open source. Il regroupe vos appareils en équipem
 
 <div class="grid cards" markdown>
 
--   **[Énergie](deep-dives/energy-tour.md)**
+-   **[Énergie](user/energy.md)**
 
     Où va l'énergie, l'arbitre de surplus et la surveillance des panneaux.
 

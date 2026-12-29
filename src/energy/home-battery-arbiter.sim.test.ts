@@ -445,8 +445,8 @@ describe("two loads, two sides", () => {
  * S7, the known limit. A load below the battery, granted on a real export, keeps
  * running while the sun drops, as long as the battery still charges. A battery
  * that would not have filled that day ends lower than its rank suggests. The
- * figures are in docs/deep-dives/surplus-arbiter.md; the test holds their order
- * of magnitude, so that a change of rule shows.
+ * figures are in docs/technical/architecture/surplus-arbiter.md; the test holds
+ * their order of magnitude, so that a change of rule shows.
  */
 describe("S7: what a load below takes from the battery's charge", () => {
   const stored = (loads: SimLoadOptions[], capacityWh: number, soc: number) => {

@@ -1,59 +1,13 @@
-# The surplus arbiter
+# Surplus arbiter
 
-_How Sowel decides, every ten seconds, which of your appliances deserves the solar surplus, and why one referee beats four clever automations._
+How the arbiter decides which load runs on the solar surplus: the algorithm, every setting, and what happens when something fails.
+{ .sowel-lead }
 
----
+To set it up and read it on screen, see [Surplus arbitration](../../user/energy.md#surplus-arbitration) in the user guide. Why a house needs one arbiter is told in the article [Optimise your solar power production](https://sowel.org/en/articles/optimise-your-solar-power-production/). The code, the daily metrics and the gain meter are in [Energy](energy.md#energy-capacity-arbiter-spec-140).
 
-## Part 1: What it does for you
+Feature history: specs 140 (core arbiter), 148 (timeline), 158 (baseline metrics), 164 (granted-but-idle), 165 (one load state model), 166 (claimant-declared need), 258 (home battery), 270 (handover) in the [specs index](../../specs-index.md).
 
-### The problem it solves
-
-A house with solar panels and a few big flexible loads (a pool pump, a water heater, one or two heat pumps) faces the same question all day long: **there is spare solar power right now; who should get it?**
-
-The naive answer is to give each appliance its own "run on solar" automation. It fails in a predictable way: every automation sees the _same_ surplus and claims it at the same time. Three loads switch on for 800 W of spare power, the house starts importing, all three automations see the import and switch off, the surplus reappears, and the cycle starts again. Each automation is locally right and the house is globally wrong.
-
-Sowel's answer is a single referee: the **surplus arbiter**. Automations don't switch loads on solar anymore: they _ask for capacity_. The arbiter knows the one true surplus, your priority order, and what every load actually draws, and it grants or revokes capacity one decision at a time. Recipes request; **you own the order**.
-
-### What you see
-
-The Energy › Live page answers "who has the surplus right now, and why" at a glance:
-
-![The surplus arbitration card: current states, the day's timeline, and the decision journal](../screenshots/arbiter-live-en.png)
-
-Three layers, top to bottom:
-
-- **The state table**: each flexible load with its live state (_Granted_, _Granted, idle_, _Waiting_, _At rest_), what it asked for, what it actually draws, and how much grid import it is allowed to tolerate. The table and the ribbon use the same word for the same state: they are two views of one reading.
-- **The timeline**: the day in 15-minute slots per load, against the surplus/deficit curve. You can see the pool pump picking up the morning surplus, the water heater joining at noon, the pool heat pump waiting its turn. The solid green says the load actually consumed the surplus it was granted; a lighter green says it held the grant and its own power measurement shows nothing: a water heater whose breaker was left open, a pump that never started. It takes five minutes without any draw to go lighter, so a thermostat that cycles does not make the ribbon flicker, and a little over a minute of draw to go solid again. A load with no power measurement used to stay solid green, on the principle that Sowel does not display what it does not know. Since spec 166 the recipe holding the grant can say whether its load actually needs current, so an unmetered load that declares it needs nothing is drawn as not consuming too. A measurement, when there is one, always overrules the declaration.
-- **The decision journal**: every grant and revoke, timestamped, in plain words. When you wonder "why did the heat pump stop at 15:04", the answer is written there.
-
-### What you configure
-
-Three touchpoints, in increasing order of "you will probably never need this":
-
-**1. Declare a flexible load.** On the equipment page, tick _Flexible load_ and give the nominal power. That is all it takes:
-
-![The per-equipment energy profile](../screenshots/arbiter-energy-profile-en.png)
-
-**2. Order your priorities.** In Administration › Solar installation, drag your loads into the order that matches your life. The top load gets the surplus first; the bottom one is shed first. This list is the most important decision you make here, and it is yours:
-
-![The arbiter settings: priority order and advanced thresholds](../screenshots/arbiter-settings-en.png)
-
-**3. Advanced thresholds.** Seven knobs with sensible defaults, explained in Part 2. Most installations never touch them.
-
-### The behaviors you get for free
-
-- **Your hand always wins.** Switch a load on or off manually and the arbiter steps aside for that load for two hours, then quietly resumes.
-- **No short-cycling.** A granted load runs a minimum duration before it can be revoked, and rests a minimum duration before it can be re-granted. Compressors and pump seals are expensive, too expensive to wear out chasing clouds.
-- **Real power, not declared power.** The arbiter learns what each load actually draws across its runs and budgets with the measured figure, so a pump declared at 600 W that really pulls 650 W doesn't silently push the house into import.
-- **It fails safe.** If the grid meter goes silent, the arbiter stops granting. If a load's real state contradicts its decision, because someone used the wall switch, it backs off. The timeline says so in its own colour, **manual control**: a load the arbiter has stepped aside from is not the same thing as a load simply running outside arbitration, and only the first one clears with "resume control now".
-
----
-
-## Part 2: How it works, precisely
-
-_This section documents the actual algorithm and every setting, with the design decisions and their reasons. Feature history: specs 140 (core arbiter), 148 (timeline), 158 (baseline metrics), 164 (granted-but-idle), 165 (one load state model), 166 (claimant-declared need), 258 (home battery), 270 (handover) in the [specs index](../specs-index.md)._
-
-### Architecture
+## Architecture
 
 One `CapacityArbiter` runs in the Sowel engine. Recipes and equipment-level automations never command "on because solar" directly; they submit a **capacity request** (load, wanted watts). The arbiter owns the whole decide-act loop:
 
@@ -65,11 +19,11 @@ grid meter ──► smoothed surplus ──► decision loop ──► grant / 
 
 Decisions are events on the engine bus, persisted to the timeline store, pushed to the UI over WebSocket, and journaled. The Live card is a pure read model: everything it shows is what the arbiter actually did, not a parallel estimate.
 
-### What "surplus" means: one number, measured
+## What "surplus" means: one number, measured
 
 The arbiter's surplus is the **signed grid exchange measured at the main meter**: positive when exporting, negative when importing. It is deliberately _not_ "production minus consumption" computed from separate meters (two meters drift; per-minute clamping makes their difference lie), and the user-facing surplus everywhere in Sowel (the pill, the curve, the recipe API) is this same measured number. Internal reservation accounting (how much of the surplus is already promised to granted loads) exists but is never displayed as "surplus": showing the residual made the pill contradict the meter on the wall, and the meter wins.
 
-### With a home battery
+## With a home battery
 
 A battery in self-consumption mode charges and discharges to hold the grid meter near zero. The meter alone then hides both the surplus and the deficit. When a `home_battery` equipment exists (spec 258), the arbiter reads both and works on their **balance**:
 
@@ -99,7 +53,7 @@ The rules that follow from it:
 
 **Known limit.** A load below the battery, started on a real export, keeps running while the sun drops for as long as the battery is still charging, even slowly. It never makes the battery discharge beyond the release hold, but the battery ends the day lower than its place suggests. In simulation, on a clear day with a battery too large to fill, a 2 kW pump costs it 3.8 kWh and an EV charger 5.5 kWh. The cost is zero on a day the battery fills. In the same way, moving the battery above a load that is already running does not stop it: the new place counts from its next start.
 
-### The decision loop
+## The decision loop
 
 Every meter tick, the arbiter:
 
@@ -123,7 +77,7 @@ A water heater that keeps drawing for 20 minutes after its stop therefore delays
 
 Priority is strict and yours: the list on the Solar installation page, top first for grants, bottom first for sheds. Two load classes refine what a grant means: a **deferrable** load (pool pump, water heater) is switched on and off outright; a **comfort** load (a heat pump already running for the household) is never switched off by the arbiter: a grant only _boosts_ it, and a revoke returns it to its normal setpoint.
 
-### Every setting, documented
+## Every setting, documented
 
 **Per load** (equipment page › Energy management):
 
@@ -148,13 +102,13 @@ Priority is strict and yours: the list on the Solar installation page, top first
 | Meter stale after (s)   | 300     | If the meter stays silent this long, readings are considered stale and granting stops. Fail-safe.                    |
 | Switch confirmation (s) | 60      | How long a load's real state must contradict the arbiter's decision before it steps aside. The wall-switch detector. |
 
-### Failure modes and their answers
+## Failure modes and their answers
 
 - **Meter silence** → _stale after_ stops all granting and withdraws the grants in force: with no reading, the arbiter can no longer tell a surplus from an import. With a home battery, a silent battery does the same. The journal names the missing reading, and granting resumes with it.
 - **A human at the wall switch** → _switch confirmation_ detects sustained divergence between decision and reality and suspends arbitration for that load; the journal says so. A suspension answers that **event**, not the standing state it leaves behind: a load left running outside arbitration earns one suspension, and the same unchanged state never arms another. Otherwise the manual-override delay expired into an identical suspension a minute later, for ever, and the load could never be taken back. Even "resume control now" was undone 62 s after every press. A claim waiting on that load changes nothing: a recipe claiming through the whole solar day would otherwise leave a load somebody switched on unprotected for the day, and the arbiter would revoke it out from under them on the first deficit. The protection is deferred by one delay, never removed. Once it lapses the load is journaled as running outside arbitration, so the timeline and the day report say what it is actually doing instead of calling it idle. The same holds for any load handed back while it is still running, when the delay runs out or on "resume control now": the load list and the timeline both read it running outside arbitration, until it stops.
 - **The load that lies about its power** → learned power replaces the declaration after a few runs (the profile card shows "Measured: N W over K runs").
 - **The 15:00 flapping band**, surplus hovering exactly around one load's need, is damped three times over: smoothing flattens the noise, holds demand persistence, min-run/min-rest floor the cycle length.
 
-### What it deliberately does not do
+## What it deliberately does not do
 
 No price optimization, no forecasting in the loop, no machine-learned priorities. The arbiter applies the household's stated order to the measured surplus, and every decision it takes can be read back in one line of the journal. Predictive scheduling on top of it (pre-heating before a cloudy afternoon, tariff-aware deferral) is a separate, measured roadmap, with this arbiter's decision journal as its baseline.

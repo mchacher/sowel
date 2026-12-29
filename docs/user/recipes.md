@@ -1,6 +1,6 @@
 # Recipes
 
-Recipes automate your home without scripting. Each recipe is a reusable automation template ("Motion Light", "Presence Heater", "Pool Pump Schedule"): you apply it to a zone, fill in a few values, and it runs. There is no code to write and no flow to wire.
+A recipe is a reusable automation template ("Motion Light", "Presence Heater", "Pool Pump Schedule"): you apply it to a zone, fill in a few values, and it runs. The article [Simply optimise the comfort of your home](https://sowel.org/en/articles/simply-optimise-the-comfort-of-your-home/) explains why Sowel uses recipes rather than rules.
 
 ---
 
@@ -34,10 +34,14 @@ Sowel ships several recipes through the official plugin registry, and new ones a
 | **Socket Heating**          | Heats a room through smart sockets from the room's temperature: comfort on presence, eco after a timeout, optional night setpoint, cocoon boost from the tile or a button, cuts at 28 °C |
 | **Presence Thermostat**     | Same idea, for thermostats with a writable target temperature; presence can come from the rooms you tick (« Presence zones ») instead of the thermostat's zone                           |
 | **Auto Watering**           | Schedules irrigation by zone, with rain skip and weather-aware reduction                                                                                                                 |
-| **Freecooling**             | Opens shutters or windows when outside is cooler than inside (and no rain in forecast)                                                                                                   |
+| **Freecooling**             | Closes every shutter before sunrise, so you can sleep with the windows open without being woken by daylight                                                                              |
 | **Pool Pump Schedule**      | Runs the pool pump for a daily duration tied to water temperature                                                                                                                        |
 | **State Watch**             | Monitors a data point and raises an alarm when it stays in a watched state too long                                                                                                      |
 | **Auto-off timer**          | Turns an equipment back off a set time after it was turned on, whoever turned it on; a pilot-wire heater goes back to eco                                                                |
+
+!!! example "What one recipe handles"
+
+    **Motion Light (Dimmable)** combines several motion sensors into one signal, changes the brightness with the time of day, stays off when the room is bright enough, leaves the light alone when you dim it yourself, accepts a button to turn everything off, and picks up again when the bridge reconnects after a Zigbee outage.
 
 Browse the full list in **Administration > Recipes**, under **Store**.
 
@@ -146,34 +150,6 @@ A mode impact on a zone can do three things to a recipe instance:
 - nothing: leave it untouched
 
 The same instance can then behave differently in the day, the evening and the night, without you maintaining three separate instances.
-
----
-
-## Why a recipe is not a script
-
-In a typical hand-rolled setup, you write rules:
-
-```yaml
-- alias: kitchen_motion_light
-  trigger:
-    - platform: state
-      entity_id: binary_sensor.kitchen_motion
-      to: "on"
-  action:
-    - service: light.turn_on
-      target:
-        entity_id: light.kitchen_spots
-      data:
-        brightness_pct: 80
-```
-
-Every room needs its own rules, and so does every time-of-day variation, every "but only if no one is sleeping" and every "except during dinner". You end up with hundreds of YAML rules held together with templates and conditions, and adding a new room means rewriting them.
-
-A recipe encodes the **complete pattern**, including the edge cases its author has already worked through. You set the brightness, the duration and the rooms. When you add a new room, you create a new instance of the same recipe instead of writing new rules.
-
-!!! example "What one recipe handles"
-
-    **Motion Light (Dimmable)** handles, without any extra rule: multiple PIR sensors aggregated as a single signal, a brightness target that changes by time of day, manual brightness override detection (so dimming the light yourself doesn't get instantly overridden), a lux threshold (so it doesn't turn on at noon), button toggles to force-cancel, and recovery when the bridge reconnects after a Zigbee outage.
 
 ---
 

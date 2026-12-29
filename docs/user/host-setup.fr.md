@@ -6,6 +6,10 @@ Si vous installez Sowel sur une machine fraîchement préparée (Raspberry Pi, m
 
     Passez directement à [Premiers pas : Installation](getting-started.md#installation).
 
+!!! tip "Un tutoriel pas à pas pour le Raspberry Pi"
+
+    [Installer Sowel sur un Raspberry Pi](https://sowel.org/fr/tutoriels/installer-sowel-sur-un-raspberry-pi/), sur sowel.org, va du disque vide à la première connexion, avec une image à chaque étape. Cette page est la référence : tous les cas, toutes les options.
+
 ## Spécificités Raspberry Pi
 
 Cette section ne concerne **que les Raspberry Pi** (3, 4, 5). Sur un PC/serveur Debian ou Ubuntu standard, sautez à [Installer Docker](#installer-docker).

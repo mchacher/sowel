@@ -1,22 +1,18 @@
 # Devices
 
-Devices are everything wired to Sowel: a Zigbee bulb, a Shelly relay, a Netatmo weather station, a LoRa sensor, a Panasonic heat pump talking to a cloud API. Sowel auto-discovers them through **integration plugins** and turns them all into the same shape.
+Devices are everything wired to Sowel: a Zigbee bulb, a Shelly relay, a Netatmo weather station, a LoRa sensor, a Panasonic heat pump talking to a cloud API. Sowel discovers them through **integration plugins**.
 
 **A Device is what's on the network. An [Equipment](equipments.md) is what's in the room.**
 
-You will rarely manipulate devices directly: they are the technical layer that everything else in Sowel sits on top of. Knowing what Sowel does to them explains why the rest works without glue code.
+You will rarely handle devices directly, since you work with equipments. The article [Organise the knowledge of your home](https://sowel.org/en/articles/organise-the-knowledge-of-your-home/) explains why the two are separate.
 
 ![Devices admin page: auto-discovered hardware across integrations](../screenshots/devices-en.png)
 
 ---
 
-## One data model for the whole house
+## Categories { #one-data-model-for-the-whole-house }
 
-Every protocol describes its hardware differently. A Zigbee thermometer sends its temperature one way; a Netatmo cloud API sends it another; an ESPHome device sends it a third. If you have ever wired up a "smart home" by hand, you know the cost: every new device means more YAML and more templates.
-
-Sowel defines a **single, normalized data model**, and the plugins do the translation work.
-
-The data model is a closed list of about eighty **semantic categories** that match what a home measures:
+Each value a device sends has a **category**, which says what it means, whatever the brand or the protocol. The list is closed. Its main categories:
 
 | Theme    | Categories                                                                     |
 | -------- | ------------------------------------------------------------------------------ |
@@ -29,11 +25,9 @@ The data model is a closed list of about eighty **semantic categories** that mat
 | Outdoors | `temperature_outdoor`, `humidity_outdoor`, `wind`, `rain`, `weather_condition` |
 | Water    | `temperature_water`, `water_flow`                                              |
 
-The full list lives in the [technical reference](../technical/data-model/devices.md).
+The full list is in the [technical reference](../technical/data-model/devices.md).
 
 A `temperature` is always a number in °C, and always the air inside a room. Water, soil, a device's own chip or a freezer have their own categories (`temperature_water`, `temperature_soil`, `temperature_device`, `temperature_other`), so they never blur a room's average. A `motion` is always a boolean. A `light_brightness` is always normalized to the same scale, regardless of whether the underlying device speaks 0 to 255 or 0 to 100.
-
-The rest of Sowel therefore doesn't care where the data comes from. A zone that aggregates "average temperature" works whether the underlying sensors are Zigbee, LoRa, or a cloud API. A recipe that triggers on motion doesn't need to know which integration provided the signal.
 
 ---
 
@@ -123,30 +117,6 @@ They carry the names, data and orders set on Solite, and their values arrive liv
 Their source id is `<id of the Solite in Sowel>/<the device id on Solite>`. They are marked **Solite: <name>**,
 and cannot be renamed, deleted or bound to another equipment in Sowel: pairing, naming and binding
 happen on Solite. A device renamed on Solite takes its new name at the next reconnection.
-
----
-
-## Why it matters
-
-Most home automation tools ask you to write rules against raw protocol-specific events:
-
-```yaml
-# A typical hand-rolled setup
-- alias: motion_kitchen_light
-  trigger:
-    platform: mqtt
-    topic: zigbee2mqtt/aqara_motion_kitchen
-    payload_path: $.occupancy
-  action: ...
-```
-
-That works, until you replace the Aqara sensor with a Tuya one, add a second sensor, or split the kitchen into a zone with three motion points. You then have several rules to maintain, with MQTT topics in your code, and the work grows with your hardware.
-
-Sowel sits one layer above that. Recipes and zones reference **categories and aliases** (`motion`, `temperature`, `state`), not topics or vendor-specific identifiers. The plugin does the translation work once, and everything you build on top (equipments, zones, recipes) keeps working when the hardware changes.
-
-!!! example "Same data, three sources"
-
-    A Zigbee bulb, a Shelly relay, and a Netatmo station all expose `temperature` the same way: same category, same unit, same equipment binding. Swap any one of them out and nothing else needs to change.
 
 ---
 
