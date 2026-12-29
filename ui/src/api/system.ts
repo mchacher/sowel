@@ -65,21 +65,36 @@ export interface LocalBackup {
   createdAt: string;
 }
 
-export async function listLocalBackups(): Promise<{ backups: LocalBackup[] }> {
-  return fetchJSON(`${API_BASE}/backup/local`);
+/** The restore that waits for a restart, and how the last one ended (#1703). */
+export interface RestoreStatus {
+  pending: { stagedAt: string } | null;
+  last: {
+    status: "restored" | "partial" | "failed";
+    finishedAt: string;
+    error: string | null;
+  } | null;
 }
 
-export async function restoreLocalBackup(filename: string): Promise<{
+/** Nothing is restored yet when this comes back: Sowel does it as it starts. */
+export interface RestoreAccepted {
   success: boolean;
-  restoredAt: string;
-  influxPointsRestored: number;
-  filesRestored: number;
-  /** Entries the restore refused: unlisted extension, symlink, path escape. */
+  restartRequired: boolean;
+  /** Sowel restarts by itself; otherwise someone has to do it. */
+  restarting: boolean;
+  /** Entries the restore refuses: unlisted extension, symlink, path escape. */
   filesSkipped: number;
   /** Backup keys the running schema has no column for; not restored (#939). */
   columnsSkipped: { table: string; columns: string[] }[];
-  restartRequired: boolean;
+}
+
+export async function listLocalBackups(): Promise<{
+  backups: LocalBackup[];
+  restore: RestoreStatus;
 }> {
+  return fetchJSON(`${API_BASE}/backup/local`);
+}
+
+export async function restoreLocalBackup(filename: string): Promise<RestoreAccepted> {
   return fetchJSON(`${API_BASE}/backup/restore-local`, {
     method: "POST",
     body: JSON.stringify({ filename }),
@@ -120,7 +135,7 @@ export async function exportBackup(): Promise<{ blob: Blob }> {
   return { blob };
 }
 
-export async function importBackup(file: File): Promise<{ success: boolean }> {
+export async function importBackup(file: File): Promise<RestoreAccepted> {
   const formData = new FormData();
   formData.append("file", file);
   const headers: Record<string, string> = {};
@@ -136,7 +151,7 @@ export async function importBackup(file: File): Promise<{ success: boolean }> {
     const body = await response.json().catch(() => ({}));
     throw new Error((body as { error?: string }).error ?? response.statusText);
   }
-  return response.json() as Promise<{ success: boolean }>;
+  return response.json() as Promise<RestoreAccepted>;
 }
 
 // ============================================================

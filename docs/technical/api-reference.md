@@ -1054,10 +1054,14 @@ Admin-only log access from the in-memory ring buffer.
 
 Admin-only full configuration backup and restore.
 
-| Method | Path             | Description                                                                                       |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/backup` | Export full configuration. Returns ZIP (SQLite JSON + InfluxDB CSVs) or JSON if no InfluxDB data. |
-| `POST` | `/api/v1/backup` | Restore configuration from JSON backup. Body: backup payload with `{ version: 1, tables }`.       |
+| Method | Path                           | Description                                                                                                                                                                     |
+| ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/backup`               | Export full configuration. Returns ZIP (SQLite JSON + InfluxDB CSVs) or JSON if no InfluxDB data.                                                                               |
+| `POST` | `/api/v1/backup`               | Check a backup ZIP (multipart field `file`) and restore it at the next start. See below.                                                                                        |
+| `GET`  | `/api/v1/backup/local`         | The backups kept on the server, and `restore`: the one that waits for a restart (`pending`) and how the last one ended (`last`: `status` is `restored`, `partial` or `failed`). |
+| `POST` | `/api/v1/backup/restore-local` | The same restore, from a backup kept on the server. Body: `{ filename }`.                                                                                                       |
+
+A restore answers `{ success, restartRequired: true, restarting, columnsSkipped, filesSkipped }` before anything is restored: the data is there once Sowel has restarted. It restarts by itself when `restarting` is true, otherwise it has to be restarted. An archive that cannot be restored answers 400 and changes nothing. During another restore, an update or a service operation, the answer is 409. See [What happens during a restore](deployment.md#restore-restart).
 
 ## Health
 

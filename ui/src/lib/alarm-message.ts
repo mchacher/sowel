@@ -35,6 +35,7 @@ export const KEYED_ALARM_SOURCES: ReadonlySet<string> = new Set([
 const CORE_ALARM_SOURCE_KEYS: Record<string, string> = {
   [ORDER_OUTCOME_ALARM_SOURCE]: "alarms.source.orderConfirmation",
   history: "alarms.source.history",
+  backup: "alarms.source.backup",
   "price-file": "alarms.source.priceFile",
   "shared-access": "alarms.source.sharedAccess",
   "timed-action": "alarms.source.timedAction",

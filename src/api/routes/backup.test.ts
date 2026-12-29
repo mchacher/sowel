@@ -1,10 +1,12 @@
 import Fastify from "fastify";
+import multipart from "@fastify/multipart";
 import type { AddressInfo } from "node:net";
 import type { Archiver } from "archiver";
 import { describe, it, expect, afterEach } from "vitest";
 import { createLogger } from "../../core/logger.js";
 import { registerBackupRoutes } from "./backup.js";
 import { installValidationErrorHandler, validationAjvOptions } from "../error-handler.js";
+import { OperationLock } from "../../services/operation-lock.js";
 import type { UserRole } from "../../shared/types.js";
 
 // Characterization tests for the #482 schema-validation conversion of the backup
@@ -17,10 +19,15 @@ const logger = createLogger("silent").logger;
 interface BuildOpts {
   authed?: boolean;
   role?: UserRole;
+  /** What `checkArchive` throws: the archive cannot be restored. */
+  refusal?: string;
+  comesBack?: boolean;
+  busy?: string;
 }
 
 async function buildApp(opts: BuildOpts = {}) {
   const app = Fastify({ logger: false, ajv: validationAjvOptions });
+  await app.register(multipart);
   installValidationErrorHandler(app);
 
   if (opts.authed) {
@@ -29,21 +36,39 @@ async function buildApp(opts: BuildOpts = {}) {
     });
   }
 
-  const restored: string[] = [];
+  const lock = new OperationLock();
+  if (opts.busy) lock.acquire(opts.busy);
+  const heldDuringCheck: (string | null)[] = [];
+  const staged: string[] = [];
+  const restarts: string[] = [];
   registerBackupRoutes(app, {
     backupManager: {
       listLocalBackups: () => [{ filename: "b1.zip" }],
-      restoreFromFile: async (filename: string) => {
-        restored.push(filename);
-        return { restored: true };
+      readLocalBackup: (filename: string) => {
+        if (filename !== "b1.zip") throw new Error(`Backup file not found: ${filename}`);
+        return Buffer.from(filename);
+      },
+      checkArchive: async () => {
+        heldDuringCheck.push(lock.holder);
+        if (opts.refusal) throw new Error(opts.refusal);
+        return { columnsSkipped: [], filesSkipped: 0 };
       },
     } as never,
+    pendingRestore: {
+      stage: (archive: Buffer) => staged.push(archive.toString()),
+      status: () => ({ pending: null, last: null }),
+    } as never,
+    updateManager: {
+      hold: (operation) => lock.acquire(operation),
+      restartsOnExit: async () => opts.comesBack ?? true,
+    },
+    requestRestart: (reason) => restarts.push(reason),
     auditLogger: { log: () => {} } as never,
     userManager: { getById: () => ({ username: "admin" }) } as never,
     logger,
   });
   await app.ready();
-  return { app, restored };
+  return { app, staged, restarts, lock, heldDuringCheck };
 }
 
 describe("backup routes (schema validation, #482)", () => {
@@ -66,7 +91,10 @@ describe("backup routes (schema validation, #482)", () => {
     app = built.app;
     const res = await app.inject({ method: "GET", url: "/api/v1/backup/local" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ backups: [{ filename: "b1.zip" }] });
+    expect(res.json()).toEqual({
+      backups: [{ filename: "b1.zip" }],
+      restore: { pending: null, last: null },
+    });
   });
 
   it("403s a non-admin BEFORE body validation on restore-local (precedence)", async () => {
@@ -92,17 +120,82 @@ describe("backup routes (schema validation, #482)", () => {
     expect(typeof res.json().error).toBe("string");
   });
 
-  it("restores a named local backup for an admin", async () => {
-    const built = await buildApp({ authed: true, role: "admin" });
-    app = built.app;
-    const res = await app.inject({
+  const restoreLocal = (filename = "b1.zip") =>
+    app!.inject({
       method: "POST",
       url: "/api/v1/backup/restore-local",
-      payload: { filename: "b1.zip" },
+      payload: { filename },
     });
+
+  // #1703: the running engine restores nothing itself.
+  it("puts a checked backup aside, and restarts to restore it", async () => {
+    const built = await buildApp({ authed: true });
+    app = built.app;
+    const res = await restoreLocal();
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ restored: true });
-    expect(built.restored).toEqual(["b1.zip"]);
+    expect(res.json()).toEqual({
+      success: true,
+      restartRequired: true,
+      restarting: true,
+      columnsSkipped: [],
+      filesSkipped: 0,
+    });
+    expect(built.staged).toEqual(["b1.zip"]);
+    expect(built.restarts).toEqual(["backup restore"]);
+    // No update or service operation can start under it, down to the restart.
+    expect(built.heldDuringCheck).toEqual(["Restore"]);
+    expect(built.lock.holder).toBe("Restore");
+  });
+
+  it("does the same with an uploaded archive", async () => {
+    const built = await buildApp({ authed: true });
+    app = built.app;
+    const form = new FormData();
+    form.append("file", new Blob(["uploaded"]), "b.zip");
+    const res = await app.inject({ method: "POST", url: "/api/v1/backup", payload: form });
+    expect(res.statusCode).toBe(200);
+    expect(built.staged).toEqual(["uploaded"]);
+    expect(built.restarts).toHaveLength(1);
+  });
+
+  it("asks for the restart, and keeps running, when nothing would bring Sowel back", async () => {
+    const built = await buildApp({ authed: true, comesBack: false });
+    app = built.app;
+    const res = await restoreLocal();
+    expect(res.json()).toMatchObject({ restartRequired: true, restarting: false });
+    expect(built.staged).toEqual(["b1.zip"]);
+    expect(built.restarts).toEqual([]);
+    // Nothing is in progress any more: another backup can take its place.
+    expect((await restoreLocal()).statusCode).toBe(200);
+  });
+
+  it("changes nothing for a backup it refuses", async () => {
+    const built = await buildApp({ authed: true, refusal: "FK integrity check failed" });
+    app = built.app;
+    const res = await restoreLocal();
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "FK integrity check failed" });
+    expect(built.lock.holder).toBeNull();
+    expect(built.staged).toEqual([]);
+    expect(built.restarts).toEqual([]);
+
+    expect((await restoreLocal("missing.zip")).statusCode).toBe(400);
+  });
+
+  it("refuses a second restore once Sowel is restarting, and one during a Docker operation", async () => {
+    const built = await buildApp({ authed: true });
+    app = built.app;
+    await restoreLocal();
+    expect((await restoreLocal()).statusCode).toBe(409);
+    expect(built.restarts).toHaveLength(1);
+    await app.close();
+
+    const busy = await buildApp({ authed: true, busy: "Sowel update" });
+    app = busy.app;
+    const res = await restoreLocal();
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toContain("Sowel update");
+    expect(busy.staged).toEqual([]);
   });
 });
 
@@ -123,6 +216,9 @@ describe("GET /api/v1/backup — the download", () => {
     });
     registerBackupRoutes(server, {
       backupManager: { buildArchive } as never,
+      pendingRestore: {} as never,
+      updateManager: {} as never,
+      requestRestart: () => {},
       auditLogger: { log: () => {} } as never,
       userManager: { getById: () => ({ username: "admin" }) } as never,
       logger,

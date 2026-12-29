@@ -129,8 +129,10 @@ until curl -sf "$DOCS/api/v1/auth/status" >/dev/null; do sleep 2; done
 
 # Setup first admin via POST /api/v1/auth/setup, then log in for a token
 # Restore showroom-fr.zip via POST /api/v1/backup (multipart) — for FR shoot
+# Restart: the restore is done by the next start, then wait for the API as above
+#   docker compose -f docker-compose.docs.yml restart
 # Take FR screenshots on $DOCS (set localStorage sowel_language=fr, reload)
-# Restore showroom-en.zip via POST /api/v1/backup — for EN shoot
+# Restore showroom-en.zip via POST /api/v1/backup — for EN shoot, restart and wait again
 # Take EN screenshots
 ```
 

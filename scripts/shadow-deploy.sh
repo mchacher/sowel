@@ -506,17 +506,19 @@ cmd_seed() {
   ok "Restore result: $restore_response"
   rm -f "$backup_file"
 
-  # 6. Restart shadow container so plugins / aggregators pick up the
-  #    restored DB. SOWEL_SHADOW_MODE=1 stays in the container env, so
+  # 6. Restart shadow container: the restore is done as it starts (#1703),
+  #    before the banner, and takes minutes with a long history.
+  #    SOWEL_SHADOW_MODE=1 stays in the container env, so
   #    the inert invariant survives the restart.
   log "Restarting shadow container..."
   cat <<EOF | run_on_target
 set -euo pipefail
+since=\$(date +%s)
 docker restart $SHADOW_SOWEL_CONTAINER >/dev/null
 
-# Wait up to 30s for the safety banner to reappear after restart.
-for _ in {1..30}; do
-  if docker logs --since 30s $SHADOW_SOWEL_CONTAINER 2>&1 | grep -q "SHADOW MODE ACTIVE"; then
+# Wait up to 15 min for the safety banner to reappear after restart.
+for _ in {1..900}; do
+  if docker logs --since "\$since" $SHADOW_SOWEL_CONTAINER 2>&1 | grep -q "SHADOW MODE ACTIVE"; then
     echo "Safety banner re-confirmed after restart."
     exit 0
   fi

@@ -38,12 +38,14 @@ Overhaul the backup system to provide a complete, restorable backup of all Sowel
 - Selective backup (choose what to include)
 - Scheduled/automatic backups
 - Hot reload of managers post-restore (manual server restart required)
+  - 2026-12-29 (#1703): the running engine only checks the archive. The next start restores it before anything runs, and Sowel restarts by itself when Docker brings it back.
 - Plugin source code in ZIP (reinstall from GitHub via repo field)
 
 ## Edge Cases
 
 - InfluxDB not connected at export time: export ZIP without .lp files (SQLite + data files only)
 - InfluxDB not connected at restore time: restore SQLite + data files, skip InfluxDB, log warning
+  - 2026-12-29 (#1703): also shown on the Backup page and raised as an alarm.
 - Token files don't exist at export time: skip them (no error)
 - Bucket doesn't exist at restore time: create it or skip with warning
 - Empty .lp file: skip writing to that bucket

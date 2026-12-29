@@ -817,7 +817,7 @@ export class RecipeManager {
     const onChanged = () => {
       this.eventBus.emit({ type: "recipe.instance.state.changed", instanceId, recipeId });
     };
-    const stateStore = new RecipeStateStore(this.db, instanceId, onChanged);
+    const stateStore = new RecipeStateStore(this.db, instanceId, this.logger, onChanged);
     const recipeName = this.registry.get(recipeId)?.info.name ?? recipeId;
     const orderSource: OrderSource = { kind: "recipe", instanceId, recipeName, recipeId };
     return {

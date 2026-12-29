@@ -101,6 +101,40 @@ describe("DockerHost.self", () => {
   });
 });
 
+// #1703: Sowel ends its own process to restart, so it has to know it comes back.
+describe("DockerHost.restartsOnExit", () => {
+  const withPolicy = (Name?: string) => {
+    const docker = host({
+      listContainers: async () => [{ Id: `${hostname()}abc` }],
+      getContainer: () => ({ inspect: async () => ({ HostConfig: { RestartPolicy: { Name } } }) }),
+    });
+    vi.spyOn(docker, "isAvailable").mockReturnValue(true);
+    return docker;
+  };
+
+  it("is true only for a policy that restarts a clean exit", async () => {
+    expect(await withPolicy("unless-stopped").restartsOnExit()).toBe(true);
+    expect(await withPolicy("always").restartsOnExit()).toBe(true);
+    expect(await withPolicy("on-failure").restartsOnExit()).toBe(false);
+    expect(await withPolicy("no").restartsOnExit()).toBe(false);
+    expect(await withPolicy(undefined).restartsOnExit()).toBe(false);
+  });
+
+  it("is false when nothing can tell: no socket, no container, no answer", async () => {
+    const noSocket = withPolicy("always");
+    vi.spyOn(noSocket, "isAvailable").mockReturnValue(false);
+    expect(await noSocket.restartsOnExit()).toBe(false);
+
+    const notInDocker = host({ listContainers: async () => [{ Id: "zzz" }] });
+    vi.spyOn(notInDocker, "isAvailable").mockReturnValue(true);
+    expect(await notInDocker.restartsOnExit()).toBe(false);
+
+    const broken = host({ listContainers: () => Promise.reject(new Error("EACCES")) });
+    vi.spyOn(broken, "isAvailable").mockReturnValue(true);
+    expect(await broken.restartsOnExit()).toBe(false);
+  });
+});
+
 describe("DockerHost: what is already done is not an error", () => {
   const container = {
     start: vi.fn(async () => Promise.reject(status(304))),

@@ -20,7 +20,7 @@ interface SystemDeps {
   /** Issue #401 — true when the database was restored from another deployment. */
   takeoverPending: boolean;
   confirmTakeover: () => void;
-  requestRestart: () => void;
+  requestRestart: (reason: string) => void;
   logger: Logger;
 }
 
@@ -157,7 +157,7 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemDeps): vo
     }
     logger.warn({ userId: request.auth.userId }, "Takeover confirmed via API");
     confirmTakeover();
-    requestRestart();
+    requestRestart("takeover");
     return { ok: true, restarting: true };
   });
 

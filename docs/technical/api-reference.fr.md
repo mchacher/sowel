@@ -1006,10 +1006,14 @@ Accès aux logs du ring buffer en mémoire, réservé aux admins.
 
 Backup et restauration complète de la configuration, réservés aux admins.
 
-| Method | Path             | Description                                                                                                                 |
-| ------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/backup` | Exporte la configuration complète. Retourne un ZIP (JSON SQLite + CSV InfluxDB) ou JSON s'il n'y a pas de données InfluxDB. |
-| `POST` | `/api/v1/backup` | Restaure la configuration depuis un backup JSON. Body : payload de backup avec `{ version: 1, tables }`.                    |
+| Method | Path                           | Description                                                                                                                                                                    |
+| ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/api/v1/backup`               | Exporte la configuration complète. Retourne un ZIP (JSON SQLite + CSV InfluxDB) ou JSON s'il n'y a pas de données InfluxDB.                                                    |
+| `POST` | `/api/v1/backup`               | Vérifie un backup ZIP (champ multipart `file`) et le restaure au prochain démarrage. Voir ci-dessous.                                                                          |
+| `GET`  | `/api/v1/backup/local`         | Les backups gardés sur le serveur, et `restore` : celui qui attend un redémarrage (`pending`) et la fin du dernier (`last` : `status` vaut `restored`, `partial` ou `failed`). |
+| `POST` | `/api/v1/backup/restore-local` | La même restauration, depuis un backup gardé sur le serveur. Body : `{ filename }`.                                                                                            |
+
+Une restauration répond `{ success, restartRequired: true, restarting, columnsSkipped, filesSkipped }` avant que quoi que ce soit soit restauré : les données sont là une fois Sowel redémarré. Il redémarre tout seul quand `restarting` est vrai, sinon il faut le redémarrer. Une archive qui ne peut pas être restaurée répond 400 et ne change rien. Pendant une autre restauration, une mise à jour ou une opération sur un service, la réponse est 409. Voir [Ce qui se passe pendant une restauration](deployment.md#restore-restart).
 
 ## Health
 

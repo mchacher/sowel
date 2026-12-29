@@ -267,11 +267,27 @@ curl -s -X POST http://<host>:3000/api/v1/backup \
   -F "file=@sowel-backup.zip"
 ```
 
-Après restauration, Sowel renvoie `{ restartRequired: true }`. Vous devez redémarrer le conteneur pour que l'état restauré prenne pleinement effet :
+### Ce qui se passe pendant une restauration { #restore-restart }
+
+Une restauration demande un redémarrage, que le backup soit local ou envoyé depuis un fichier (issue #1703). Le Sowel qui tourne ne fait que vérifier l'archive, en entier. Si l'archive est abîmée ou incohérente, il répond 400 et continue comme avant. Sinon, il met l'archive de côté dans `data/restore/`, et le démarrage suivant la restaure avant que quoi que ce soit d'autre tourne : aucune recette, aucune intégration et aucune requête d'API ne peut toucher aux données pendant ce temps.
+
+- **Sowel redémarre tout seul** quand son conteneur a accès au socket Docker et la politique de redémarrage `unless-stopped` ou `always`, comme dans le `docker-compose.yml` du projet. La réponse contient `"restarting": true`, et la page attend le retour de Sowel.
+- **Sinon**, la réponse contient `"restarting": false`, et la page demande le redémarrage. D'ici là, Sowel continue avec ses données actuelles. Une archive pour laquelle personne n'a redémarré Sowel dans les 24 heures est abandonnée.
 
 ```bash
 docker compose restart sowel
 ```
+
+Sowel ne répond pas tant que la restauration n'est pas finie. Avec un long historique, cela peut prendre plusieurs minutes.
+
+La page Sauvegarde dit ensuite comment la restauration s'est terminée, tout comme `GET /api/v1/backup/local`. Une alarme est levée quand elle n'est pas allée au bout :
+
+- **incomplète** : la configuration est restaurée, mais InfluxDB n'a pas pris tout l'historique, ou un fichier n'a pas pu être écrit. Les points plus anciens que ce qu'un bucket garde ne comptent pas comme manquants.
+- **échouée** : rien n'a changé, et Sowel tourne avec les données qu'il avait avant.
+
+Un démarrage interrompu (coupure de courant, arrêt) reprend la restauration au suivant, trois fois au plus.
+
+### Ce qui est restauré { #restored-columns }
 
 Chaque ligne de table est restaurée avec les colonnes qu'elle porte : une archive aux lignes hétérogènes (construite à la main ou transformée) conserve toute valeur pour laquelle le schéma courant a une colonne. Une colonne absente d'une ligne, ou laissée à `null` alors qu'elle est `NOT NULL` avec une valeur par défaut, prend cette valeur par défaut pour cette ligne seulement. Une colonne que le schéma courant n'a pas, typiquement dans un backup fait par un Sowel plus récent, **ne peut pas** être restaurée : ses valeurs sont écartées, nommées dans une ligne de log `warn` et listées par table dans le champ `columnsSkipped` de la réponse, au lieu de faire échouer la restauration. Une ligne qui n'est pas un objet, ou qui ne porte aucune colonne connue du schéma, fait échouer la restauration en nommant sa table et son index (issue #939).
 

@@ -2,7 +2,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, Upload, Loader2, RotateCcw, HardDrive } from "lucide-react";
 import { exportBackup, importBackup, listLocalBackups, restoreLocalBackup } from "../api";
-import type { LocalBackup } from "../api";
+import type { LocalBackup, RestoreAccepted, RestoreStatus } from "../api";
+import { useWebSocket } from "../store/useWebSocket";
 import { localDateStr } from "../lib/local-date";
 import { currentLocale, formatBytes } from "../lib/format";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
@@ -17,6 +18,8 @@ export function BackupPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [localBackups, setLocalBackups] = useState<LocalBackup[]>([]);
+  const [restore, setRestore] = useState<RestoreStatus | null>(null);
+  const setRestoreInProgress = useWebSocket((s) => s.setRestoreInProgress);
   const [loadingLocal, setLoadingLocal] = useState(true);
   const [restoringLocal, setRestoringLocal] = useState<string | null>(null);
   const [confirmRestore, setConfirmRestore] = useState<LocalBackup | null>(null);
@@ -26,6 +29,7 @@ export function BackupPage() {
     try {
       const data = await listLocalBackups();
       setLocalBackups(data.backups);
+      setRestore(data.restore);
     } catch {
       // ignore — section just stays empty
     } finally {
@@ -36,6 +40,13 @@ export function BackupPage() {
   useEffect(() => {
     loadLocalBackups();
   }, [loadLocalBackups]);
+
+  // Sowel restores as it starts (#1703): wait for it to come back when it
+  // restarts by itself, otherwise show the notice that asks for the restart.
+  const handleAccepted = async ({ restarting }: RestoreAccepted) => {
+    if (restarting) setRestoreInProgress(true);
+    else await loadLocalBackups();
+  };
 
   const handleExport = async () => {
     setError("");
@@ -66,9 +77,7 @@ export function BackupPage() {
     setSuccess("");
     setImporting(true);
     try {
-      await importBackup(file);
-      setSuccess(t("backup.imported"));
-      setTimeout(() => window.location.reload(), 1500);
+      await handleAccepted(await importBackup(file));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
     } finally {
@@ -82,9 +91,7 @@ export function BackupPage() {
     setSuccess("");
     setRestoringLocal(backup.filename);
     try {
-      await restoreLocalBackup(backup.filename);
-      setSuccess(t("backup.restored"));
-      setTimeout(() => window.location.reload(), 1500);
+      await handleAccepted(await restoreLocalBackup(backup.filename));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
     } finally {
@@ -122,6 +129,12 @@ export function BackupPage() {
             </div>
           )}
 
+          {restore?.pending && (
+            <div className="mb-4 p-3 bg-warning/10 border border-warning/30 rounded-sm">
+              <p className="text-small text-text">{t("backup.pending")}</p>
+            </div>
+          )}
+
           <div className="flex items-center gap-3">
             <button onClick={handleExport} disabled={exporting} className={btnSecondary}>
               {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
@@ -143,6 +156,17 @@ export function BackupPage() {
               className="hidden"
             />
           </div>
+
+          {restore?.last && !restore.pending && (
+            <div className="mt-4 text-caption text-text-tertiary">
+              <p className={restore.last.status === "restored" ? undefined : "text-error"}>
+                {t(`backup.last.${restore.last.status}`, {
+                  date: formatDate(restore.last.finishedAt),
+                })}
+              </p>
+              {restore.last.error && <p className="mt-0.5">{restore.last.error}</p>}
+            </div>
+          )}
         </section>
 
         {/* Local backups (auto-created before updates) */}

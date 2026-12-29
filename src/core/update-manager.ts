@@ -158,6 +158,20 @@ export class UpdateManager {
     return this.docker.lock.holder;
   }
 
+  /**
+   * Keep updates, restarts and service operations out while another operation
+   * runs. Throws `OperationInProgressError` when one already does; returns what
+   * lets them in again.
+   */
+  hold(operation: string): () => void {
+    return this.docker.lock.acquire(operation);
+  }
+
+  /** Whether Sowel comes back by itself once its process has ended. */
+  restartsOnExit(): Promise<boolean> {
+    return this.docker.restartsOnExit();
+  }
+
   /** Mark an operation as running. Refused while a service operation runs. */
   private begin(operation: HelperOperation): void {
     this.releaseLock = this.docker.lock.acquire(
