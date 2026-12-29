@@ -4,7 +4,7 @@ import type { EventBus } from "../core/event-bus.js";
 import type { EquipmentWithDetails, OrderSource, TimedAction } from "../shared/types.js";
 import type { DeviceManager } from "../devices/device-manager.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";
-import type { EquipmentManager } from "./equipment-manager.js";
+import type { EquipmentManager, OrderResult } from "./equipment-manager.js";
 import { gateSensors, knownGateState } from "./intent-handlers.js";
 import { GATE_CLOSE_WINDOW_MS, valuesMatch } from "./order-confirmation-tracker.js";
 import { mayRetry } from "./order-repeat.js";
@@ -50,6 +50,12 @@ import { isTimedCommandEligible, nextStep, resolveStep } from "../shared/timed-c
 // tried, the row stays, and the revert goes out once the integration connects.
 // A command that toggles goes out late only if the gate has confirmed, since the
 // outage, that it is still open: closed by hand meanwhile, it would be re-opened.
+//
+// #1713 — the ACTION may be the order nobody answered. It may have been carried
+// out, so an absolute revert (OFF, CLOSE) is owed all the same: it does no harm
+// to an equipment that never moved. A command that toggles would open a gate
+// that never opened, and a contact read through an integration that no longer
+// answers proves nothing: nothing is armed, and an alarm asks to check it.
 // ============================================================
 
 /** Shortest window worth persisting; below it, this is just an order. */
@@ -166,6 +172,13 @@ export class TimedActionManager {
   private readonly held = new Map<string, HeldRevert>();
   /** `equipmentId:alias` of the alarms standing; they end with the next good arm or revert. */
   private readonly failedAlarms = new Set<string>();
+  /** The equipments whose action is on its way, up to 65 s without an answer. */
+  private readonly sending = new Set<string>();
+  /**
+   * #1713 — the equipments armed by an action that got no answer. In memory:
+   * after a restart, the next press only asks for more time.
+   */
+  private readonly unanswered = new Set<string>();
   private readonly unsubscribes: (() => void)[] = [];
   private readonly stmts;
   private started = false;
@@ -259,6 +272,7 @@ export class TimedActionManager {
       }),
       this.eventBus.onType("equipment.removed", (event) => {
         this.clearTimer(event.equipmentId);
+        this.unanswered.delete(event.equipmentId);
         for (const key of [...this.failedAlarms]) {
           if (key.startsWith(`${event.equipmentId}:`)) this.resolveFailed(key);
         }
@@ -414,10 +428,14 @@ export class TimedActionManager {
     }
 
     const existing = this.stmts.getOne.get(equipmentId) as TimedActionRow | undefined;
+    // After an action that got no answer, a press is a retry: sent again. Not on
+    // a guarded equipment, whose tile asks no confirmation while a window runs.
+    const retrying = this.unanswered.has(equipmentId) && !equipment.requireConfirmation;
     const extending =
       existing !== undefined &&
       existing.alias === input.alias &&
-      valuesMatch(JSON.parse(existing.action_value), input.value);
+      valuesMatch(JSON.parse(existing.action_value), input.value) &&
+      !retrying;
 
     // Spec 178 — a further press walks up the ladder, and past its top it gives
     // the deadline up. Only the WINDOW LENGTH changes here: spec 174 rule 3
@@ -445,21 +463,29 @@ export class TimedActionManager {
       }
     }
 
+    let noAnswer: string | undefined;
     if (!extending) {
       // executeOrder throws on an unknown alias or a disabled equipment, which
       // is what should happen: nothing is persisted for an order that cannot go.
-      const result = await this.equipmentManager.executeOrder(
-        equipmentId,
-        input.alias,
-        input.value,
-        source,
-      );
+      const result = await this.sendAction(equipmentId, input, source);
       if (!result.success) {
-        throw new TimedActionError(
-          `The action could not be sent: ${result.error ?? "dispatch failed"}`,
-          502,
-        );
+        const error = result.error ?? "dispatch failed";
+        if (!result.noAnswer) {
+          throw new TimedActionError(`The action could not be sent: ${error}`, 502);
+        }
+        // Removed during the wait: there is nothing left to put back.
+        if (!this.equipmentManager.getById(equipmentId)) throw new TimedActionError(error, 502);
+        if (isToggle(details, input.alias, input.value, input.revertValue)) {
+          this.raiseFailed(
+            `${equipmentId}:${input.alias}`,
+            `Timed action got no answer from ${equipment.name} (${input.alias}): it may have been carried out, and Sowel will not put it back. Check it`,
+          );
+          throw new TimedActionError(`${error}. It will not be put back, check it`, 502);
+        }
+        noAnswer = error;
       }
+      if (noAnswer === undefined) this.unanswered.delete(equipmentId);
+      else this.unanswered.add(equipmentId);
     }
 
     const now = Date.now();
@@ -505,6 +531,7 @@ export class TimedActionManager {
         durationMs,
         stepIndex,
         extended: extending,
+        ...(noAnswer !== undefined ? { noAnswer: true } : {}),
       },
       extending ? "Timed action extended" : "Timed action armed",
     );
@@ -520,7 +547,27 @@ export class TimedActionManager {
       ...(source !== undefined ? { source } : {}),
     });
 
+    if (noAnswer !== undefined) {
+      throw new TimedActionError(`${noAnswer}. It will be put back at the deadline`, 502);
+    }
     return this.toView(row);
+  }
+
+  /** One action at a time: a second press during the wait would be a second impulse. */
+  private async sendAction(
+    equipmentId: string,
+    { alias, value }: ArmTimedActionInput,
+    source: OrderSource | undefined,
+  ): Promise<OrderResult> {
+    if (this.sending.has(equipmentId)) {
+      throw new TimedActionError("An action is already on its way: wait for its answer", 409);
+    }
+    this.sending.add(equipmentId);
+    try {
+      return await this.equipmentManager.executeOrder(equipmentId, alias, value, source);
+    } finally {
+      this.sending.delete(equipmentId);
+    }
   }
 
   // ── Disarming ────────────────────────────────────────────────
@@ -589,6 +636,8 @@ export class TimedActionManager {
   /** The deadline has come: send the revert, hold it back, or end the window. */
   private async settle(row: TimedActionRow, reason: string): Promise<void> {
     const equipmentId = row.equipment_id;
+    // A new action is on its way: it replaces this window, or fails and leaves it.
+    if (this.sending.has(equipmentId)) return this.lookAgain(row, reason);
     let verdict: Verdict;
     try {
       verdict = this.judge(row, this.held.get(equipmentId));
@@ -627,7 +676,9 @@ export class TimedActionManager {
     if (!equipment.annexId && !this.areConnected(targets)) {
       return { kind: "hold", why: "disconnected" };
     }
-    if (!isToggle(equipment, row)) return { kind: "send" };
+    const action = JSON.parse(row.action_value) as unknown;
+    const revert = JSON.parse(row.revert_value) as unknown;
+    if (!isToggle(equipment, row.alias, action, revert)) return { kind: "send" };
 
     const state =
       equipment.type === "gate"
@@ -727,12 +778,16 @@ export class TimedActionManager {
       );
     }
 
+    this.lookAgain(row, reason);
+  }
+
+  private lookAgain(row: TimedActionRow, reason: string): void {
     const timer = setTimeout(() => {
-      this.timers.delete(equipmentId);
+      this.timers.delete(row.equipment_id);
       void this.settle(row, reason);
     }, HELD_RECHECK_MS);
     timer.unref?.();
-    this.timers.set(equipmentId, timer);
+    this.timers.set(row.equipment_id, timer);
   }
 
   /**
@@ -840,12 +895,16 @@ export class TimedActionManager {
  * as the action, or an order that is never sent twice, like a gate impulse (the
  * shared rule of issue #1699).
  */
-function isToggle(equipment: EquipmentWithDetails, row: TimedActionRow): boolean {
-  const revert = JSON.parse(row.revert_value) as unknown;
-  if (valuesMatch(JSON.parse(row.action_value), revert)) return true;
+function isToggle(
+  equipment: EquipmentWithDetails,
+  alias: string,
+  action: unknown,
+  revert: unknown,
+): boolean {
+  if (valuesMatch(action, revert)) return true;
   return !mayRetry({
     equipmentType: equipment.type,
-    bindings: equipment.orderBindings.filter((b) => b.alias === row.alias),
+    bindings: equipment.orderBindings.filter((b) => b.alias === alias),
     value: revert,
   });
 }

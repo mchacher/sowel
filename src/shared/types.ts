@@ -2856,7 +2856,10 @@ export interface AnnexAutomations {
  * `unreachable`: nothing reached the box (the link is down, or it did not
  * answer); the order fails at once and is never kept for later.
  */
-export type AnnexOrderResult = { ok: true } | { ok: false; error: string; unreachable: boolean };
+export type AnnexOrderResult =
+  | { ok: true }
+  /** `noAnswer`: it was sent, and may have been carried out. */
+  | { ok: false; error: string; unreachable: boolean; noAnswer?: true };
 
 /**
  * Spec 230 (FR11) — sends an order on an annex's equipment to its box. Given

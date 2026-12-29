@@ -270,7 +270,10 @@ export class AnnexManager implements AnnexOrderDispatcher {
         unreachable: false,
       };
     } catch (err) {
-      if (err instanceof AnnexOrderNotSentError || err instanceof AnnexOrderNoAnswerError) {
+      if (err instanceof AnnexOrderNoAnswerError) {
+        return { ok: false, error: err.message, unreachable: false, noAnswer: true };
+      }
+      if (err instanceof AnnexOrderNotSentError) {
         return { ok: false, error: err.message, unreachable: false };
       }
       this.logger.debug(
