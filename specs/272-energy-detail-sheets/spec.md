@@ -70,6 +70,13 @@ The contract of the three meters takes the maker's readings published as `generi
 
 By default a meter therefore shows what its own device can give. For anything else, a reading of another device for instance, the owner adds it by hand as today and chooses its name. A reading without a role in the contract then shows with the others.
 
+An extra reading that Sowel binds by itself never takes one of these names on a meter, **even when the name is free**:
+
+- `power`, `energy`, `voltage`, `current`: the names of the four roles;
+- `energy_hour`, `energy_day`, `energy_month`, `energy_year`, `production`: the names of what Sowel works out.
+
+It gets a number instead, `energy_2`. This holds for a new meter and for the missing readings offered to an existing one. A name the owner chooses by hand stays theirs.
+
 Extra readings are not recorded in the history unless the owner asks, as any `generic` reading.
 
 ### FR6: Names
@@ -94,12 +101,16 @@ In edit mode a click or a tap on the tile opens nothing.
 - [ ] AC6. Offline: the sheet opens, its extra readings show a dash.
 - [ ] AC7. The tiles of a solar panel and a UPS still open nothing.
 - [ ] AC8. Checked on a real hybrid inverter with its battery and its grid meter.
+- [ ] AC9. On a meter, an extra reading never takes one of the reserved names (FR5), new or existing meter; one that only reports power keeps counting its energy.
 
 ## Edge Cases
 
 - **Disabled equipment**: the sheet opens, since it only reads.
 - **A device that publishes its settings as `generic`** (a plug's `power_on_behavior`): a new meter binds them too. The owner removes what is of no use on the page.
-- **An extra reading named like a role** (`energy`, `power`): when Sowel binds by itself, it never takes the name from the real one. With two devices on a meter, the energy totals, which are read by that name, would be lost. The extra gets a number, `energy_2`.
+- **A meter that only reports power, with an extra reading named `energy`**: the extra is `energy_2`. Otherwise Sowel would take it for a real counter, stop working out the energy from the power, and no longer count the meter's consumption.
+- **An extra reading named `power`**: it is `power_2`. The Live page reads the power by that name, and the history records it by default.
+- **An extra reading named like a figure Sowel works out** (`energy_day`, `production`): it is `energy_day_2`. These figures are sent by name: a binding of the same name would receive the value, and the total on screen would stop moving.
+- **Two devices on a meter, the first with an extra reading named `energy`**: the real energy keeps its name, whatever the order of the devices.
 - **Two devices on one equipment** with the same key: the second one is named `frequency_2`, as today.
 - **A second reading of a category that is a role** (a half-hour average in `power`, an imported total in `energy`): not listed, as today. Its category already gives it a meaning, and it would look like a second live value.
 - **A metering relay** (plug, water heater, charger): nothing changes, on its tile or on its page.
