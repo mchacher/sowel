@@ -102,7 +102,7 @@ Pour ajouter un déclencheur d'événement :
 
     Un seul bouton peut déclencher différents modes pour différentes actions. Par exemple : appui simple pour "Nuit", double appui pour "Absence".
 
-### Planification calendaire
+### Selon un horaire
 
 Les modes peuvent être activés automatiquement selon une grille hebdomadaire. Voir [Planification calendaire](#planification-calendaire) ci-dessous.
 

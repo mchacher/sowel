@@ -24,7 +24,7 @@ Ce guide explique comment mettre en place l'environnement de développement, sui
 git clone <repo-url>
 cd sowel
 npm install
-npm run dev          # Development with hot reload (ts-node + nodemon)
+npm run dev          # Development with hot reload (tsx watch)
 ```
 
 ### Frontend
@@ -60,7 +60,7 @@ npm start
 
 ```bash
 npm test                          # Run all tests
-npm test -- --grep "pattern"      # Run specific tests
+npx vitest run -t "pattern"      # Run specific tests
 ```
 
 Les tests utilisent Vitest avec des bases SQLite en mémoire et de faux timers. La [stratégie de tests](testing.md) dit quelles erreurs chaque niveau détecte.
@@ -71,7 +71,7 @@ Les tests utilisent Vitest avec des bases SQLite en mémoire et de faux timers. 
 
 - **Feature branches obligatoires** : tout développement non trivial (nouvelle fonctionnalité, refactoring, changements multi-fichiers) doit se faire sur une branche dédiée, pas directement sur `main`.
 - Utilisez des noms de branche descriptifs : `feat/gate-abstraction`, `fix/rate-limit`, `refactor/influxdb-mandatory-core`.
-- Les petits correctifs isolés (typo, changement de config sur une ligne) peuvent aller directement sur `main`.
+- `main` est protégée : tout changement, même une faute de frappe, passe par une pull request dont les contrôles sont verts.
 
 ### Pull Requests
 
@@ -97,7 +97,7 @@ docs(api): update endpoint documentation
 - Le **strict mode** est activé sur tout le projet.
 - Tous les types sont définis dans `src/shared/types.ts` et partagés entre les modules backend.
 - Utilisez les unions discriminées TypeScript pour l'Event Bus typé (type `EngineEvent`).
-- Exécutez toujours `npx tsc --noEmit` avant de committer pour détecter les erreurs de type.
+- Lancez `npm run typecheck` avant de committer pour détecter les erreurs de type. Pour l'interface, la commande est `npx tsc -b --noEmit` dans `ui/` : sans `-b`, elle ne vérifie aucun fichier.
 
 ### IDs et données
 
@@ -132,14 +132,8 @@ docs(api): update endpoint documentation
 
 - bcrypt (cost 12) pour les mots de passe, `jsonwebtoken` (HS256) pour les JWT.
 - Tokens d'API : préfixe `swl_`, hash SHA-256 stocké, généré via `crypto.randomBytes(32)`.
-- Middleware d'auth : essaie d'abord le décodage JWT, puis le lookup de token d'API.
-- Rôles : `admin` > `standard` > `viewer` (permissions hiérarchiques).
-
-### Moteur d'expressions
-
-- Parser d'expressions sûr (pas `eval`) : envisager `expr-eval` ou un parser maison.
-- Références : `binding.<alias>`, `equipment.<id>.<key>`, `zone.<zoneId>.<key>`.
-- Opérateurs : `OR`, `AND`, `NOT`, `AVG`, `MIN`, `MAX`, `SUM`, `IF`, `THRESHOLD`.
+- L'authentification est active par défaut : un hook `onRequest` contrôle toutes les routes, sauf celles de `PUBLIC_ROUTES` (spec 105).
+- Rôles : `admin` > `standard` (permissions hiérarchiques). Il n'y a pas de rôle `viewer`.
 
 ### Frontend
 
@@ -337,9 +331,7 @@ V0.1 Devices -> V0.2 Zones -> V0.3 Equipments+Bindings -> V0.4 UI Home -> V0.5 S
 
 ## Checklist avant soumission
 
-- [ ] `npx tsc --noEmit` passe (backend)
-- [ ] `cd ui && npx tsc --noEmit` passe (frontend, si modifié)
-- [ ] `npm test` passe
+- [ ] `npm run validate` passe : types, lint, formatage et tests, pour le backend et l'interface, comme en CI
 - [ ] Aucun appel `console.log` : utilisez le logger pino
 - [ ] Logging structuré avec les bons niveaux (voir règles ci-dessus)
 - [ ] Migrations ajoutées si changement de schéma

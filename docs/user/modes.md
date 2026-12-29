@@ -102,7 +102,7 @@ To add an event trigger:
 
     A single button can trigger different modes for different actions. For example: single press for "Night", double press for "Away".
 
-### Calendar scheduling
+### On a schedule
 
 Modes can be activated automatically on a weekly schedule. See [Calendar scheduling](#calendar-scheduling) below.
 

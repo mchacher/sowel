@@ -520,4 +520,4 @@ A few values that no device reports are injected at read time into `dataBindings
 
 The recipe ones live in memory (`src/equipments/recipe-outputs.ts`) from the instance's start to its stop, `null` until the recipe publishes; a device binding with the same alias wins. Each publish that changes the value emits `equipment.data.changed`. See [recipe development](../recipe-development.md#publishing-data-on-an-equipment-spec-214).
 
-> **Removed from the data model**: the legacy expression language (`OR()`, `AVG()`, `IF()`, `binding.<alias>`, etc.) and the `internal_rules` table mentioned in earlier versions of this document. They were never implemented. Automation logic now lives in **Recipes** (section 10).
+> **Removed from the data model**: the legacy expression language (`OR()`, `AVG()`, `IF()`, `binding.<alias>`, etc.) and the `internal_rules` table mentioned in earlier versions of this document. They were never implemented. Automation logic lives in [recipes](recipes.md).

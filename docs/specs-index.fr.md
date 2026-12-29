@@ -119,20 +119,20 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Refactoring du dispatch d'ordre (migration progressive)
 
-| #   | Title                                              | Status  | Résumé                                                                                                                                                           |
-| --- | -------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 063 | Auto-watering recipe plugin                        | ✅      | Livrée en v1.1.0. Voir `specs/063-auto-watering-recipe/`.                                                                                                        |
-| 064 | Weather computed rain data + cumulative bar charts | ✅      | Livrée en v1.1.0. Voir `specs/064-weather-computed-rain/`.                                                                                                       |
-| 065 | Freecooling recipe plugin                          | ✅      | Livrée en v1.1.2. Voir `specs/065-freecooling-recipe/`.                                                                                                          |
-| 066 | Registry independence from Sowel releases          | ✅      | Livrée en v1.2.0. Voir `specs/066-registry-independence/`.                                                                                                       |
-| 067 | Order dispatch: core + lora2mqtt                   | ✅      | Nouvelle signature `executeOrder(device, orderKey, value)` avec rétro-compat v1. Première migration : lora2mqtt v2.0.0. Résolution d'enum insensible à la casse. |
-| 068 | Order dispatch: zigbee2mqtt                        | ✅      | Migration du plugin z2m vers v2.0.0 (apiVersion 2). Support des payloads composites préservé.                                                                    |
-| 069 | Order dispatch: legrand-control                    | Planned | Migration de legrand-control (IDs API cloud stockés en mémoire du plugin).                                                                                       |
-| 070 | Order dispatch: panasonic-cc                       | Planned | Migration de panasonic-cc (guid/param stockés en mémoire du plugin).                                                                                             |
-| 071 | Order dispatch: mcz-maestro                        | Planned | Migration de mcz-maestro (commandId stocké en mémoire du plugin).                                                                                                |
-| 072 | Order dispatch: netatmo-security                   | Planned | Migration de netatmo-security (paramètre unique : monitoring).                                                                                                   |
-| 073 | Order dispatch: smartthings                        | Planned | Migration de smartthings (noms de commande stockés en mémoire du plugin).                                                                                        |
-| 074 | Order dispatch: cleanup                            | Planned | Suppression de la rétro-compat v1. Suppression de la colonne `dispatch_config` de `device_orders`.                                                               |
+| #   | Title                                              | Status   | Résumé                                                                                                                                                           |
+| --- | -------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 063 | Auto-watering recipe plugin                        | ✅       | Livrée en v1.1.0. Voir `specs/063-auto-watering-recipe/`.                                                                                                        |
+| 064 | Weather computed rain data + cumulative bar charts | ✅       | Livrée en v1.1.0. Voir `specs/064-weather-computed-rain/`.                                                                                                       |
+| 065 | Freecooling recipe plugin                          | ✅       | Livrée en v1.1.2. Voir `specs/065-freecooling-recipe/`.                                                                                                          |
+| 066 | Registry independence from Sowel releases          | ✅       | Livrée en v1.2.0. Voir `specs/066-registry-independence/`.                                                                                                       |
+| 067 | Order dispatch: core + lora2mqtt                   | ✅       | Nouvelle signature `executeOrder(device, orderKey, value)` avec rétro-compat v1. Première migration : lora2mqtt v2.0.0. Résolution d'enum insensible à la casse. |
+| 068 | Order dispatch: zigbee2mqtt                        | ✅       | Migration du plugin z2m vers v2.0.0 (apiVersion 2). Support des payloads composites préservé.                                                                    |
+| 069 | Order dispatch: legrand-control                    | ✅       | Migration de legrand-control (IDs API cloud stockés en mémoire du plugin). Livrée en v1.2.9.                                                                     |
+| 070 | Order dispatch: panasonic-cc                       | ✅       | Migration de panasonic-cc (guid/param stockés en mémoire du plugin). Livrée en v1.2.10.                                                                          |
+| 071 | Order dispatch: mcz-maestro                        | ✅       | Migration de mcz-maestro (commandId stocké en mémoire du plugin). Livrée en v1.2.11.                                                                             |
+| 072 | Order dispatch: netatmo-security                   | Rejected | Migration de netatmo-security (paramètre unique : monitoring). Non faite : le plugin a été retiré en août 2026, remplacé par le type d'équipement caméra.        |
+| 073 | Order dispatch: smartthings                        | ✅       | Migration de smartthings (noms de commande stockés en mémoire du plugin). Livrée en v1.2.11.                                                                     |
+| 074 | Order dispatch: cleanup                            | ✅       | Suppression de la rétro-compat v1. Suppression de la colonne `dispatch_config` de `device_orders`. Livrée en v1.2.13.                                            |
 
 ---
 
@@ -152,13 +152,13 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Refactor énergétique Shelly (multi-itérations)
 
-| #   | Title                                | Status   | Résumé                                                                                                                              |
-| --- | ------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 084 | Shelly energy: overview              | Planned  | Principes directeurs pour la migration en 4 itérations de Legrand vers Shelly Pro 3EM                                               |
-| 085 | Iteration 1: shelly-em plugin (live) | Planned  | Plugin Sowel : `act_power` live et compteurs par canal, en parallèle de Legrand                                                     |
-| 086 | Iteration 2: Shelly drives roles     | Planned  | Promotion des canaux Shelly en `main_energy_meter` + `energy_production_meter`, retrait de Legrand                                  |
-| 087 | Iteration 3: energydata-stack        | Rejected | Remplacé par l'archive native du Shelly Pro 3EM (60 j in-device) ; voir 088 pour le correctif réel                                  |
-| 088 | Iteration 4: Shelly gap backfill     | Planned  | Le plugin interroge la RPC `EM1Data.GetData` au boot et toutes les heures pour rejouer les minutes manquantes dans le pipeline live |
+| #   | Title                                | Status   | Résumé                                                                                                                                                 |
+| --- | ------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 084 | Shelly energy: overview              | ✅       | Principes directeurs pour la migration en 4 itérations de Legrand vers Shelly Pro 3EM. Livrée par 085, 086 et 088 ; 087 rejetée.                       |
+| 085 | Iteration 1: shelly-em plugin (live) | ✅       | Plugin Sowel : `act_power` live et compteurs par canal, en parallèle de Legrand. Livrée en v1.5.0.                                                     |
+| 086 | Iteration 2: Shelly drives roles     | ✅       | Promotion des canaux Shelly en `main_energy_meter` + `energy_production_meter`, retrait de Legrand. Livrée en v1.5.1.                                  |
+| 087 | Iteration 3: energydata-stack        | Rejected | Remplacé par l'archive native du Shelly Pro 3EM (60 j in-device) ; voir 088 pour le correctif réel                                                     |
+| 088 | Iteration 4: Shelly gap backfill     | ✅       | Le plugin interroge la RPC `EM1Data.GetData` au boot et toutes les heures pour rejouer les minutes manquantes dans le pipeline live. Livrée en v1.5.4. |
 
 ## V1.5 : graphique par usage, bascules MQTT, recette state-trigger
 
@@ -207,11 +207,11 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## V1.15 : navigateur calendrier Analyse + répartition sous-compteurs en direct
 
-| #   | Titre                               | Statut       | Résumé                                                                                                                                                                                                                    |
-| --- | ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 116 | Disponibilité des équipements       | 📝 Brouillon | Propager la disponibilité (hors ligne / dégradé / en ligne) de l'état des appareils vers les équipements, avec badges UI et statut agrégé par zone. Rédigée le 2026-05-24, non démarrée.                                  |
-| 117 | Calendrier Analyse + sous-compteurs | ✅           | Navigateur calendrier (jour/sem/mois/année) sur la vue Analyse remplaçant le sélecteur de plage, donut de répartition des sous-compteurs en direct sur la page Énergie, et burger mobile pour Analyse. Livrée en v1.15.0. |
-| 118 | Améliorations graphiques Analyse    | 📝 Brouillon | Enveloppe min/max sur les courbes `1h`/`1d`, barres pour les sélections pluie/énergie (`isCumulativeBarChart`), total de pluie journalier correct dans le backfill Netatmo et garde-fous du backfill (`--only=<filter>`). |
+| #   | Titre                               | Statut | Résumé                                                                                                                                                                                                                                       |
+| --- | ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 116 | Disponibilité des équipements       | ✅     | Propager la disponibilité (hors ligne / dégradé / en ligne) de l'état des appareils vers les équipements, avec badges UI et statut agrégé par zone. Livrée en v1.14.0.                                                                       |
+| 117 | Calendrier Analyse + sous-compteurs | ✅     | Navigateur calendrier (jour/sem/mois/année) sur la vue Analyse remplaçant le sélecteur de plage, donut de répartition des sous-compteurs en direct sur la page Énergie, et burger mobile pour Analyse. Livrée en v1.15.0.                    |
+| 118 | Améliorations graphiques Analyse    | ✅     | Enveloppe min/max sur les courbes `1h`/`1d`, barres pour les sélections pluie/énergie (`isCumulativeBarChart`), total de pluie journalier correct dans le backfill Netatmo et garde-fous du backfill (`--only=<filter>`). Livrée en v1.16.0. |
 
 ## V1.17 - V1.19 : API historique énergie + afficheurs supervisés
 
@@ -356,13 +356,13 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 245 | `temperature` désigne l'air d'une pièce                               | 🟡     | Une zone moyenne `temperature` et `humidity` sur la seule catégorie, quel que soit l'alias ; cinq nouvelles catégories (eau, sol, autre), migration 055, et le choix de ce que mesure un capteur (#1498). Livrée en v1.102.1.                                                 |
 | 246 | Lave-linge                                                            | 🟡     | Nouveau type `washing_machine` et contrat des machines à cycle : catégories `cycle_*` et `appliance_door`, listes fermées d'états et de phases, panneau ouvert depuis la tuile ; `appliance` conservé, rien n'est converti (#1503). Livrée en v1.102.1.                       |
 
-## Annexes Solite (brouillon)
+## Annexes Solite
 
 | #   | Titre                                                               | Statut | Résumé                                                                                                                                                                                                                                                                    |
 | --- | ------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 🟡     | Tranches A à E construites : un admin rattache un boîtier Solite (`AnnexClient`, mDNS `annexes/discovered`) ; pièces, équipements, appareils repris en lecture seule (`AnnexMirror`, `annexId`, 409) ; ordres au boîtier ; recettes et modes affichés. Livrée en v1.93.0. |
 
-## Services gérés (brouillon)
+## Services gérés
 
 | #   | Titre                                                             | Statut | Résumé                                                                                                                                                                                                                                                                 |
 | --- | ----------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

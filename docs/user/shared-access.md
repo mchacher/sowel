@@ -154,7 +154,7 @@ use. From the line you can:
 - **Change the code**: this also renews the link. Choose whether the phones already set up keep
   working (a lost email) or are cut off (a lost phone);
 - read **this access's journal**: every opening, refusal and change, kept a year;
-- click **N phones** to see each phone set up, named like _iPhone · 7K3F_, and **cut** one on its
+- click **N phones** to see each phone set up, named like _iPhone 7K3F_, and **cut** one on its
   own: it goes back to the code screen, the others keep working;
 - **Revoke**, then **delete** once revoked or ended. The journal outlives the access.
 

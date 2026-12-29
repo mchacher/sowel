@@ -47,7 +47,7 @@ Tout le pipeline (les fonctions livrées, pas une re-dérivation) a été rejou�
 
 | Événement (vérité terrain du propriétaire)                                      | Comportement du détecteur                                                                                           |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Une voie du micro-onduleur meurt, un panneau sur six devient muet, automne 2025 | Alerte levée après **2 jours clairs** (13 oct. 2025)                                                                |
+| Une voie du micro-onduleur meurt, un panneau sur six devient muet, automne 2025 | Alerte levée le 13 oct. 2025, au **troisième jour clair** de suite sous la marge                                    |
 | La panne persiste tout l'hiver                                                  | Alerte tenue 8 mois pleins, sans battement                                                                          |
 | Voie réparée, fin juin 2026                                                     | Alerte résolue à la réparation (25 juin 2026) ; marche de +23 % mesurée contre +20 % prédit pour un panneau sur six |
 | Extension de +1 kWc, déclarée                                                   | Aucune fausse alerte ; référence reconstruite depuis la date déclarée ; +36 % mesuré contre +33 % attendu           |

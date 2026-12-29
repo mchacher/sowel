@@ -70,7 +70,7 @@ Tests use Vitest with in-memory SQLite databases and fake timers. [Testing strat
 
 - **Feature branches required**: any non-trivial development (new feature, refactoring, multi-file changes) must be done on a dedicated branch, not directly on `main`.
 - Use descriptive branch names: `feat/gate-abstraction`, `fix/rate-limit`, `refactor/influxdb-mandatory-core`.
-- Small, isolated fixes (typo, single-line config change) may go directly on `main`.
+- `main` is protected: every change, even a typo, goes through a pull request with its checks green.
 
 ### Pull requests
 
@@ -97,7 +97,7 @@ docs(api): update endpoint documentation
 - **Strict mode** is enabled project-wide.
 - All types are defined in `src/shared/types.ts` and shared across backend modules.
 - Use TypeScript discriminated unions for the typed Event Bus (`EngineEvent` type).
-- Always run `npx tsc --noEmit` before committing to catch type errors.
+- Run `npm run typecheck` before committing to catch type errors. For the UI, the command is `npx tsc -b --noEmit` in `ui/`: without `-b`, it checks no file.
 
 ### IDs and data
 
@@ -331,9 +331,7 @@ V0.1 Devices -> V0.2 Zones -> V0.3 Equipments+Bindings -> V0.4 UI Home -> V0.5 S
 
 ## Checklist before submitting
 
-- [ ] `npx tsc --noEmit` passes (backend)
-- [ ] `cd ui && npx tsc --noEmit` passes (frontend, if modified)
-- [ ] `npm test` passes
+- [ ] `npm run validate` passes: types, lint, formatting and tests, for the backend and the UI, as in CI
 - [ ] No `console.log` calls: use pino logger
 - [ ] Structured logging with proper levels (see rules above)
 - [ ] Migrations added if schema changes

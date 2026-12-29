@@ -47,7 +47,7 @@ The entire pipeline (the shipped functions, not a re-derivation) was replayed ov
 
 | Event (ground truth from the owner)                                      | Detector behaviour                                                                                      |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| A microinverter channel fails, one panel of six goes silent, autumn 2025 | Alert raised after **2 clear days** (13 Oct 2025)                                                       |
+| A microinverter channel fails, one panel of six goes silent, autumn 2025 | Alert raised on 13 Oct 2025, at the **third clear day** in a row below the margin                       |
 | Fault persists through winter                                            | Alert held for the full 8 months, no flapping                                                           |
 | The channel repaired, late June 2026                                     | Alert resolved on the repair (25 Jun 2026); measured +23 % step vs +20 % predicted for one panel of six |
 | +1 kWc extension added, declared                                         | No false alert; reference rebuilt from the declared date; measured +36 % vs +33 % expected              |

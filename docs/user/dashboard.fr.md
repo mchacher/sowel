@@ -1,6 +1,6 @@
 # Accueil
 
-L'Accueil est la page qui s'ouvre au lancement de Sowel, votre écran personnalisé : une grille de widgets configurable qui affiche les informations et les contrôles les plus importants pour vous.
+L'Accueil est la page qui s'ouvre au lancement de Sowel, une grille de widgets avec les informations et les commandes les plus utiles à votre foyer.
 
 ## Vue d'ensemble
 
@@ -149,7 +149,7 @@ Le mode édition est réservé aux administrateurs. Sur ordinateur, il se bascul
 
 !!! tip
 
-    L'Accueil est personnel : chaque utilisateur a sa propre disposition de widgets. Les utilisateurs admin et les utilisateurs réguliers voient chacun leur propre Accueil.
+    Il y a un seul Accueil pour toute la maison : tous les utilisateurs voient les mêmes widgets, dans le même ordre. Seul un administrateur peut le modifier ; les autres utilisateurs ne voient pas le bouton d'édition.
 
 ## Astuces
 

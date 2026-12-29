@@ -211,7 +211,7 @@ Ces mêmes réglages sont accessibles depuis l'interface web de Z2M, sous **Para
 
 ### Déclarer les réseaux dans Sowel
 
-Dans **Administration → Intégrations → Zigbee2MQTT**, listez les base topics dans le champ **Zigbee2MQTT Base Topic(s)**, séparés par des virgules :
+Dans **Administration > Connexions**, ouvrez **Zigbee2MQTT** et listez les base topics dans le champ **Zigbee2MQTT Base Topic(s)**, séparés par des virgules :
 
 ```
 zigbee2mqtt, zigbee2mqtt_annexe
