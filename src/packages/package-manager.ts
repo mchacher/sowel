@@ -1162,18 +1162,23 @@ export class PackageManager {
     // carrying a traversal or an `@` points it at another host. The install
     // route validates the shape too, but a schema is not a barrier anything
     // downstream can see, and this method is also reached from the store.
-    const headers = { Accept: "application/vnd.github+json" };
-    if (version === undefined) {
-      const res = await fetch(PersonalSourceManager.latestReleaseUrl(repo), { headers });
-      if (res.status !== 404) return res;
-      throw new ReleaseNotFoundError(`No release of ${repo} was found on GitHub`);
+    const urls =
+      version === undefined
+        ? [PersonalSourceManager.latestReleaseUrl(repo)]
+        : [`v${version}`, version]
+            .filter((tag) => PersonalSourceManager.isValidTag(tag)) // no release can carry another
+            .map((tag) => PersonalSourceManager.taggedReleaseUrl(repo, tag));
+    for (const apiUrl of urls) {
+      const releaseRes = await fetch(apiUrl, {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (releaseRes.status !== 404) return releaseRes;
     }
-    for (const tag of [`v${version}`, version]) {
-      if (!PersonalSourceManager.isValidTag(tag)) continue; // no release can carry it
-      const res = await fetch(PersonalSourceManager.taggedReleaseUrl(repo, tag), { headers });
-      if (res.status !== 404) return res;
-    }
-    throw new ReleaseNotFoundError(`Release ${version} of ${repo} was not found on GitHub`);
+    throw new ReleaseNotFoundError(
+      version === undefined
+        ? `No release of ${repo} was found on GitHub`
+        : `Release ${version} of ${repo} was not found on GitHub`,
+    );
   }
 
   /**
