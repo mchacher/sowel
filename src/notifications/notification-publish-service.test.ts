@@ -18,7 +18,7 @@ vi.mock("./channels/web-push.js", () => ({
 
 import { NotificationPublishService, isActiveValue } from "./notification-publish-service.js";
 import { createLogger } from "../core/logger.js";
-import type { EngineEvent } from "../shared/types.js";
+import type { EngineEvent, ZoneAggregatedData } from "../shared/types.js";
 
 const logger = createLogger("silent").logger;
 
@@ -38,8 +38,11 @@ describe("isActiveValue", () => {
 // ── Repeat lifecycle harness ─────────────────────────────────
 
 const INSTANCE = "inst-1";
+const ZONE = "zone-1";
 
 function makeService(mapping: {
+  /** The instance above, or a zone. */
+  sourceType?: "recipe" | "zone";
   sourceKey: string;
   repeatMs?: number | null;
   repeatMax?: number | null;
@@ -59,8 +62,8 @@ function makeService(mapping: {
         id: "map-1",
         publisherId: "pub-1",
         message: "Alarm",
-        sourceType: "recipe" as const,
-        sourceId: INSTANCE,
+        sourceType: mapping.sourceType ?? "recipe",
+        sourceId: mapping.sourceType === "zone" ? ZONE : INSTANCE,
         sourceKey: mapping.sourceKey,
         throttleMs: mapping.throttleMs ?? 300_000,
         repeatMs: mapping.repeatMs ?? null,
@@ -95,6 +98,13 @@ function makeService(mapping: {
     },
     fire() {
       handler?.({ type: "recipe.instance.state.changed", instanceId: INSTANCE, recipeId: "r" });
+    },
+    zoneChanges(aggregatedData: Partial<ZoneAggregatedData>) {
+      handler?.({
+        type: "zone.data.changed",
+        zoneId: ZONE,
+        aggregatedData: aggregatedData as ZoneAggregatedData,
+      });
     },
   };
 }
@@ -189,7 +199,7 @@ describe("boolean simple mappings notify on activation only", () => {
 
     // Start of next cycle: alarm clears → must stay silent (this used to
     // re-send the same "done" message on the falling edge).
-    vi.advanceTimersByTime(2000); // past the 1s recipe-event burst dedup
+    vi.advanceTimersByTime(2000);
     h.setState("alarm", false);
     h.fire();
     expect(telegramSend).toHaveBeenCalledTimes(1);
@@ -215,11 +225,80 @@ describe("boolean simple mappings notify on activation only", () => {
     h.setState("status", "running");
     h.fire();
     expect(telegramSend).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(2000); // past the 1s recipe-event burst dedup
+    vi.advanceTimersByTime(2000);
     h.setState("status", "done");
     h.fire();
     expect(telegramSend).toHaveBeenCalledTimes(2);
     h.svc.destroy();
+  });
+});
+
+describe("events of the same source close together (#1709)", () => {
+  beforeEach(() => {
+    telegramSend.mockClear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-29T10:00:00.000Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("notifies the smoke that comes just after a temperature in the same zone", () => {
+    const h = makeService({ sourceType: "zone", sourceKey: "smoke" });
+    h.zoneChanges({ temperature: 20, smoke: false });
+    vi.advanceTimersByTime(400);
+    h.zoneChanges({ temperature: 20, smoke: true });
+    expect(telegramSend).toHaveBeenCalledTimes(1);
+    h.svc.destroy();
+  });
+
+  it("notifies a recipe alarm that comes back half a second after it cleared", () => {
+    const h = makeService({ sourceKey: "alarm" });
+    h.setState("alarm", true);
+    h.fire();
+    vi.advanceTimersByTime(60_000);
+    h.setState("alarm", false);
+    h.fire();
+    vi.advanceTimersByTime(500);
+    h.setState("alarm", true);
+    h.fire();
+    expect(telegramSend).toHaveBeenCalledTimes(2);
+    h.svc.destroy();
+  });
+
+  it("stops the reminders of an alarm that clears at once", () => {
+    const h = makeService({ sourceKey: "alarm", repeatMs: 60_000 });
+    h.setState("alarm", true);
+    h.fire();
+    vi.advanceTimersByTime(300);
+    h.setState("alarm", false);
+    h.fire();
+    vi.advanceTimersByTime(300);
+    h.setState("alarm", true);
+    h.fire();
+    // Two alarms: the second is not taken for the first one going on.
+    expect(telegramSend).toHaveBeenCalledTimes(2);
+    h.svc.destroy();
+  });
+
+  it("sends one notification for events that repeat the same value", () => {
+    const zone = makeService({ sourceType: "zone", sourceKey: "smoke" });
+    for (let i = 0; i < 5; i++) {
+      zone.zoneChanges({ temperature: 20 + i, smoke: true });
+      vi.advanceTimersByTime(100);
+    }
+    expect(telegramSend).toHaveBeenCalledTimes(1);
+    zone.svc.destroy();
+
+    telegramSend.mockClear();
+    // The three writes the former one-second filter was added for.
+    const recipe = makeService({ sourceKey: "alarm" });
+    recipe.setState("alarm", true);
+    recipe.fire();
+    recipe.setState("alarmCount", 1);
+    recipe.fire();
+    recipe.setState("alarmSince", "2026-12-29T10:00:00.000Z");
+    recipe.fire();
+    expect(telegramSend).toHaveBeenCalledTimes(1);
+    recipe.svc.destroy();
   });
 });
 
