@@ -40,7 +40,7 @@ import {
   type Headroom,
 } from "./arbiter-balance.js";
 import { buildLoadTimelines, sustainedAfter } from "./arbiter-timeline.js";
-import { RETRY_CHANNEL } from "../equipments/order-confirmation-tracker.js";
+import { RETRY_CHANNEL } from "../equipments/order-repeat.js";
 import { findArbiterMeter } from "./household-inputs.js";
 import {
   HOME_BATTERY_OFFLINE_GRACE_MS,

@@ -6,8 +6,8 @@ import {
   GATE_OPEN_WINDOW_MS,
   GATE_CLOSE_WINDOW_MS,
   END_STATE_WINDOW_MS,
-  RETRY_CHANNEL,
 } from "./order-confirmation-tracker.js";
+import { RETRY_CHANNEL } from "./order-repeat.js";
 import type { EquipmentManager } from "./equipment-manager.js";
 import type { DeviceManager } from "../devices/device-manager.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";
@@ -658,6 +658,7 @@ describe("OrderConfirmationTracker — spec 188 outcomes", () => {
 
     it("a gate's OPEN, held while the integration is down, keeps its single replay", () => {
       gate(true);
+      orderBindings = orderBindings.map((b) => ({ ...b, enumValues: ["OPEN", "CLOSE", "STOP"] }));
       integrationStatus = "disconnected";
       eventBus.emit({
         type: "equipment.order.failed",

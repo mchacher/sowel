@@ -97,6 +97,17 @@ export class ChecksumMismatchError extends Error {
   }
 }
 
+/**
+ * Thrown when GitHub answered and the release to download does not exist, or
+ * holds no package (#1702). A refusal or a network error is not one.
+ */
+export class ReleaseNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ReleaseNotFoundError";
+  }
+}
+
 /** Thrown when the registry entry is missing required security fields. */
 export class RegistryEntryInvalidError extends Error {
   constructor(

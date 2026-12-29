@@ -41,6 +41,7 @@ L'intégration apparaît alors dans la liste avec le badge bleu **Perso**. Une r
 Quand vous cliquez sur **Installer** pour un plugin personnel, Sowel télécharge la release, calcule son **empreinte SHA256**, et l'affiche dans une boîte de confirmation avec le dépôt et la version.
 
 - Confirmer installe exactement le contenu correspondant à cette empreinte et l'**épingle**. Si le fichier change un jour derrière la même version, Sowel le refuse.
+- Après une restauration sur une nouvelle machine, Sowel télécharge la version que vous aviez validée, même s'il en existe une plus récente. Gardez sa release sur GitHub.
 - Chaque **mise à jour** ultérieure réaffiche la même boîte avec la nouvelle version et la nouvelle empreinte, parce que le contenu a changé depuis votre dernière validation.
 - La boîte s'affiche **là où vous lancez la mise à jour** : la page de l'intégration, ou le panneau de mises à jour de la barre du haut. Le badge **Perso** y figure aussi.
 

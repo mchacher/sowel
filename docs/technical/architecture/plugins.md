@@ -54,7 +54,7 @@ Each package has its own GitHub repository, such as `mchacher/sowel-plugin-zigbe
 
 Installing a package from **Administration > Connections**, or from **Recipes**, goes like this:
 
-1. `PackageManager` asks GitHub for the latest release of the repository.
+1. `PackageManager` asks GitHub for the release of the version named by the registry, even when the repository has a newer one.
 2. It downloads the archive and checks its SHA-256 against the registry.
 3. It extracts it to `plugins/<id>/`, on the `sowel-plugins` volume.
 4. It adds a row to the `plugins` table.
@@ -72,7 +72,7 @@ Where a package comes from decides what proves its integrity (specs 089 and 136)
 
 A **personal source** (spec 136) is a public GitHub repository that an admin adds, outside the central registry. `PersonalSourceManager` (`src/packages/personal-sources.ts`) keeps the `plugin_sources` table and a cached view of each repository's latest release.
 
-- **The first install is trusted.** Sowel downloads the archive, shows its SHA-256 in a confirmation, then pins it in `plugins.pinned_sha256`. An update whose archive differs asks for a new confirmation. A restore checks its downloads against the pinned hash.
+- **The first install is trusted.** Sowel downloads the archive, shows its SHA-256 in a confirmation, then pins it in `plugins.pinned_sha256`. An update whose archive differs asks for a new confirmation. A restore downloads the release of the installed version and checks it against the pinned hash. If that release is missing, holds no package or is not the pinned archive, the latest one is tried under the same hash.
 - **The checks of spec 089 apply unchanged**: hash, extraction flags, refusal of symbolic links that leave the folder.
 - **Three more checks** apply to these packages only: the manifest's `repo` must match the source, the id must not be one of the registry's, and `sowelVersion` must accept this Sowel.
 - An installed package carries `plugins.source`, `registry` or `personal`. The versions of a personal package are read in its own releases, never in the registry.
@@ -88,6 +88,14 @@ An order sent to a disconnected integration never leaves Sowel. The order confir
 Some orders are never sent again: the impulse of a gate (spec 188), the keys of a remote (`media_key`), a volume (`set_volume`, spec 256), a camera's steps (`move_camera`) and the orders on its saved positions (spec 261).
 
 Recipe instances start last at boot, because an instance evaluates and sends its orders as soon as it starts. Sowel first waits for the integrations to report connected, for a limited time, so that one unreachable cloud service cannot hold every automation. An order that still leaves too early is caught by the rule above. The API and the list of recipes do not wait.
+
+### A failed or unanswered order { #a-failed-or-unanswered-order }
+
+`EquipmentManager` tries an order that failed once more, 2 s later, except a gate impulse, a remote key, a camera's step or saved position: a plugin that reports an error may still have sent the first one. What may be sent again, here and when a device comes back, is decided in one place, `src/equipments/order-repeat.ts`.
+
+Sowel waits 65 s for `executeOrder`, longer than any published plugin waits for one of its own calls. After that the order counts as failed, with an alarm on the integration, and `noAnswer: true` on `equipment.order.failed`. It may still have been carried out, so it is never sent again, whatever it is. An answer that comes later is only logged.
+
+A zone order sends to all the integrations at the same time. Within one integration, the orders keep their sequence and each waits for the one before, 20 s at most.
 
 ### Where an order's effect is observed { #where-an-orders-effect-is-observed }
 

@@ -18,8 +18,14 @@ import { localDayToDate } from "./local-date";
 import { INTEGRATION_LABELS } from "../constants";
 import type { Translate } from "../i18n/translate";
 
-/** The only alarm source whose `messageKey` the UI honours (spec 188 order outcomes). */
+/** The order outcomes (spec 188): the source worded from its key in the activity feed too. */
 export const ORDER_OUTCOME_ALARM_SOURCE = "order-confirmation";
+
+/** The core sources whose `messageKey` the banner honours. A key on any other is ignored. */
+export const KEYED_ALARM_SOURCES: ReadonlySet<string> = new Set([
+  ORDER_OUTCOME_ALARM_SOURCE,
+  "history",
+]);
 
 /**
  * The engine's own alarm sources, named in the viewer's language (#1151). Any
@@ -28,6 +34,7 @@ export const ORDER_OUTCOME_ALARM_SOURCE = "order-confirmation";
  */
 const CORE_ALARM_SOURCE_KEYS: Record<string, string> = {
   [ORDER_OUTCOME_ALARM_SOURCE]: "alarms.source.orderConfirmation",
+  history: "alarms.source.history",
   backup: "alarms.source.backup",
   "price-file": "alarms.source.priceFile",
   "shared-access": "alarms.source.sharedAccess",

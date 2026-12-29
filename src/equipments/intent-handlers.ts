@@ -22,6 +22,7 @@ import type {
 } from "../shared/types.js";
 import { findDataByCategory, findOrderByCategory, pointsOf } from "../shared/binding-lookup.js";
 import { gateStateReading } from "../shared/gate-state.js";
+import { takesImpulseOnly } from "./order-repeat.js";
 
 // ============================================================
 // Spec 239 — what each equipment type can be asked, and the orders each intent
@@ -244,18 +245,15 @@ const awning = cover({ open: "CLOSE", close: "OPEN" });
 const isGateTrigger = (order: OrderBindingWithDetails): boolean =>
   order.category === "gate_trigger" || order.alias === "command";
 
-const isImpulse = (trigger: OrderBindingWithDetails): boolean =>
-  (trigger.enumValues?.length ?? 0) <= 1;
-
 /**
  * Whether an order under this alias moves the gate blindly. Any trigger counts,
  * not only the one intents use: a second relay may open one leaf.
  */
 export const isGateImpulse = (orders: Orders, alias: string): boolean =>
-  orders.some((o) => o.alias === alias && isGateTrigger(o) && isImpulse(o));
+  orders.some((o) => o.alias === alias && isGateTrigger(o) && takesImpulseOnly(o));
 
 /** The physical readings behind the state Sowel computes: reed switches and contacts. */
-const gateSensors = (data: Data) =>
+export const gateSensors = (data: Data) =>
   data.filter(
     (d) => d.deviceId !== "" && (d.category === "contact_door" || d.key.startsWith("RS")),
   );
@@ -266,7 +264,7 @@ const gateSensors = (data: Data) =>
  * enough before an impulse: it keeps the last word of a dead sensor, and reads
  * « open » from two contacts that disagree.
  */
-function knownGateState({ dataBindings }: IntentSubject, isReachable: IsReachable) {
+export function knownGateState({ dataBindings }: IntentSubject, isReachable: IsReachable) {
   const sensors = gateSensors(dataBindings);
   if (sensors.some((d) => d.stale || (d.value ?? null) === null || !isReachable(d.deviceId))) {
     return null;
@@ -285,7 +283,7 @@ const gate: Resolver = (eq) => {
   const guard = (handler: IntentHandler): IntentHandler =>
     eq.requireConfirmation ? { ...handler, blocked: "confirmation_required" } : handler;
 
-  if (!isImpulse(trigger)) {
+  if (!takesImpulseOnly(trigger)) {
     const open = matching(trigger.enumValues, "OPEN");
     const close = matching(trigger.enumValues, "CLOSE");
     const stop = matching(trigger.enumValues, "STOP");

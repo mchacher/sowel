@@ -1,5 +1,7 @@
-import { InfluxDB, Point } from "@influxdata/influxdb-client";
-import type { WriteApi } from "@influxdata/influxdb-client";
+import { InfluxDB, Point, setLogger } from "@influxdata/influxdb-client";
+import type { EventBus } from "./event-bus.js";
+import { InfluxWriter } from "./influx-writer.js";
+import type { InfluxWriterEvents, InfluxWriterTuning, WriteFailure } from "./influx-writer.js";
 import type { Logger } from "../core/logger.js";
 
 export interface InfluxConfig {
@@ -37,6 +39,47 @@ export const RAIN_HOURLY_RETENTION = 365 * 86_400;
  */
 const RAIN_BACKFILL_DAYS = 364;
 
+/**
+ * Most points kept in memory per bucket while InfluxDB is away (#1701). One
+ * point takes about 280 bytes, so the raw bucket's bound is about 55 MB and
+ * the four writers together stay under 75 MB. A normal house writes 1 to 3
+ * points a second: 200 000 points are 18 hours or more. Past the bound the
+ * library drops the oldest 30 %.
+ */
+export const MAX_BUFFERED_POINTS = { raw: 200_000, other: 20_000 } as const;
+
+/**
+ * How long writes must have failed before the alarm. Long enough for InfluxDB
+ * to restart, be updated, or start after Sowel on a slow machine.
+ */
+export const WRITE_ALARM_GRACE_MS = 5 * 60_000;
+
+/** Time given to the last flush, inside the 8 s of the whole shutdown. */
+const DISCONNECT_FLUSH_MS = 2_000;
+
+/** An unstable InfluxDB is logged at most this often per bucket, in ms. */
+const FAILING_LOG_INTERVAL_MS = 60_000;
+
+/** Named in the viewer's language by the UI, like the other core sources. */
+const HISTORY_ALARM_SOURCE = "history";
+
+/** Timings and bounds, shortened by the tests. */
+export interface InfluxClientTuning extends InfluxWriterTuning {
+  maxBufferedPoints?: number;
+  alarmGraceMs?: number;
+}
+
+/** A writer whose last request failed. */
+interface FailingWriter {
+  /** Monotonic: a clock set at boot must not count as an outage. */
+  sinceMs: number;
+  failure: WriteFailure;
+  lost: number;
+  /** It failed for longer than the grace: it holds the alarm of its kind. */
+  alarmed: boolean;
+  logged: boolean;
+}
+
 export interface RetentionStatus {
   buckets: {
     raw: { name: string; retentionSeconds: number } | null;
@@ -57,11 +100,8 @@ export interface RetentionStatus {
 export class InfluxClient {
   private logger: Logger;
   private client: InfluxDB | null = null;
-  private writeApi: WriteApi | null = null;
-  /** Long-lived writer for the energy-hourly bucket (spec 160). */
-  private energyHourlyWriteApi: WriteApi | null = null;
-  /** Writers for late rain hours, hourly then rain-hourly bucket (#1036). */
-  private rainHourWriteApis: [WriteApi, WriteApi] | null = null;
+  /** One long-lived writer per bucket written to, opened at its first point. */
+  private writers = new Map<string, InfluxWriter>();
   private config: InfluxConfig | null = null;
   private _connected = false;
 
@@ -70,13 +110,43 @@ export class InfluxClient {
   private errors24h = 0;
   private counterResetAt = Date.now();
 
-  constructor(logger: Logger) {
+  /** Writers whose last request failed, and the alarms raised for them (#1701). */
+  private failing = new Map<InfluxWriter, FailingWriter>();
+  private alarms = new Map<WriteFailure["kind"], { bucket: string; lost: number }>();
+  private failingLoggedAt = new Map<string, number>();
+
+  private readonly writerEvents: InfluxWriterEvents = {
+    onWritten: (writer, points) => {
+      this.maybeResetCounters();
+      this.pointsWritten24h += points;
+      this.onWriteRecovered(writer);
+    },
+    onError: (writer, err, failure) => {
+      this.tickError();
+      if (failure) this.onWriteFailing(writer, err, failure);
+    },
+    onLost: (writer, points) => {
+      const state = this.failing.get(writer);
+      if (state) state.lost += points;
+    },
+  };
+
+  constructor(
+    logger: Logger,
+    private readonly eventBus: EventBus | null = null,
+    private readonly tuning: InfluxClientTuning = {},
+  ) {
     this.logger = logger.child({ module: "influx-client" });
+    // The library writes to the console by default. What matters is logged by
+    // the writers; the rest, one line per failed try, is for debugging.
+    setLogger({
+      error: (message, err) => this.logger.debug({ err }, message),
+      warn: (message, err) => this.logger.debug({ err }, message),
+    });
   }
 
   /**
    * Connect to InfluxDB with the given config.
-   * Initializes the write API with batch settings.
    */
   connect(config: InfluxConfig): void {
     this.disconnect();
@@ -86,18 +156,6 @@ export class InfluxClient {
       url: config.url,
       token: config.token,
     });
-
-    this.writeApi = this.client.getWriteApi(config.org, config.bucket, "s", {
-      batchSize: 100,
-      flushInterval: 5000,
-      maxRetries: 3,
-      retryJitter: 200,
-    });
-
-    // Never inherit a writer bound to the previous client, whatever happened on
-    // the way out of it.
-    this.energyHourlyWriteApi = null;
-    this.rainHourWriteApis = null;
 
     this._connected = true;
     this.logger.info(
@@ -114,39 +172,25 @@ export class InfluxClient {
     // the new config — and would null the config it had just set. That is not
     // hypothetical: it happened here, and the symptom was every bucket and
     // downsampling task failing at startup with "cannot read properties of null".
-    const pending: Array<[WriteApi, string]> = [];
-    if (this.writeApi) pending.push([this.writeApi, "default"]);
-    if (this.energyHourlyWriteApi) pending.push([this.energyHourlyWriteApi, "energy-hourly"]);
-    if (this.rainHourWriteApis) {
-      pending.push(
-        [this.rainHourWriteApis[0], "hourly"],
-        [this.rainHourWriteApis[1], "rain-hourly"],
-      );
-    }
-
-    this.writeApi = null;
-    this.energyHourlyWriteApi = null;
-    this.rainHourWriteApis = null;
+    const writers = [...this.writers.values()];
+    this.writers.clear();
+    this.failing.clear();
     this.client = null;
     this._connected = false;
     this.config = null;
 
-    // Each writer is flushed on its own. Sharing one `try` meant a failure
-    // flushing the first — Influx down during a settings change, exactly when a
-    // disconnect happens — skipped the second and left it non-null, bound to a
-    // discarded client. Every later `writeEnergyHourlyPoint` then took the
-    // "already have a writer" path and dropped the forecast curve while counting
-    // it as written.
-    for (const [api, what] of pending) {
-      try {
-        await api.close();
-      } catch (err) {
-        this.logger.warn(
-          { err, writer: what },
-          "Error flushing InfluxDB write buffer on disconnect",
-        );
-      }
-    }
+    // All at once and bounded: with InfluxDB down, a stop must not wait for it.
+    await Promise.all(
+      writers.map(async (writer) => {
+        const lost = await writer.close(DISCONNECT_FLUSH_MS);
+        if (lost > 0) {
+          this.logger.warn(
+            { bucket: writer.bucket, points: lost },
+            "Points still waiting for InfluxDB at the disconnect are lost",
+          );
+        }
+      }),
+    );
   }
 
   isConnected(): boolean {
@@ -218,17 +262,11 @@ export class InfluxClient {
 
   /** Buffer a single data point. Non-blocking, fire-and-forget. */
   writePoint(point: Point): void {
-    if (!this.writeApi) {
-      this.logger.debug("writePoint called but writeApi not initialized — skipping");
+    if (!this.config) {
+      this.logger.debug("writePoint called but InfluxDB is not connected, skipping");
       return;
     }
-    try {
-      this.writeApi.writePoint(point);
-      this.tickPointWritten();
-    } catch (err) {
-      this.tickError();
-      this.logger.warn({ err }, "Error buffering InfluxDB point");
-    }
+    this.buffer(this.config.bucket, point);
   }
 
   /** Get the current config (org/bucket needed by query builder). */
@@ -241,7 +279,10 @@ export class InfluxClient {
     return this.client;
   }
 
-  /** Get 24h stats (auto-resets after 24h). */
+  /**
+   * 24h stats (auto-resets after 24h): points InfluxDB accepted, and write
+   * requests that failed, retries included.
+   */
   getStats(): { pointsWritten24h: number; errors24h: number } {
     this.maybeResetCounters();
     return { pointsWritten24h: this.pointsWritten24h, errors24h: this.errors24h };
@@ -489,23 +530,10 @@ export class InfluxClient {
    * measurement across, so anything written there that must survive longer —
    * the PV forecast, whose whole point is to be compared with reality weeks
    * later — has to go to the 2-year bucket directly.
-   *
-   * Unlike {@link getEnergyHourlyWriteApi}, which hands a fresh writer to a
-   * one-shot backfill, this keeps a single writer for the process lifetime.
    */
   writeEnergyHourlyPoint(point: Point): void {
-    if (!this.client || !this.config) return;
-    if (!this.energyHourlyWriteApi) {
-      this.energyHourlyWriteApi = this.getEnergyHourlyWriteApi();
-      if (!this.energyHourlyWriteApi) return;
-    }
-    try {
-      this.energyHourlyWriteApi.writePoint(point);
-      this.tickPointWritten();
-    } catch (err) {
-      this.tickError();
-      this.logger.warn({ err }, "Error buffering InfluxDB energy-hourly point");
-    }
+    if (!this.config) return;
+    this.buffer(`${this.config.bucket}-energy-hourly`, point);
   }
 
   /**
@@ -518,48 +546,173 @@ export class InfluxClient {
    * each only within its retention: an older point would fail the write.
    */
   writeLateRainHour(point: Point, hourEndSeconds: number, nowMs: number = Date.now()): void {
-    if (!this.client || !this.config) return;
-    if (!this.rainHourWriteApis) {
-      const writer = (bucket: string) =>
-        this.client!.getWriteApi(this.config!.org, bucket, "s", {
-          batchSize: 500,
-          flushInterval: 5000,
-          maxRetries: 3,
-        });
-      this.rainHourWriteApis = [
-        writer(`${this.config.bucket}-hourly`),
-        writer(`${this.config.bucket}-rain-hourly`),
-      ];
-    }
+    if (!this.config) return;
+    const { bucket } = this.config;
     // One hour of margin: a point right at the edge may expire before the flush.
     const ageSeconds = nowMs / 1000 - hourEndSeconds;
-    const [hourly, rainHourly] = this.rainHourWriteApis;
+    if (ageSeconds < DEFAULT_RETENTION.hourly - 3600) this.buffer(`${bucket}-hourly`, point);
+    if (ageSeconds < RAIN_HOURLY_RETENTION - 3600) this.buffer(`${bucket}-rain-hourly`, point);
+  }
+
+  // ============================================================
+  // Private: writers and their health (#1701)
+  // ============================================================
+
+  private buffer(bucket: string, point: Point): void {
     try {
-      if (ageSeconds < DEFAULT_RETENTION.hourly - 3600) {
-        hourly.writePoint(point);
-        this.tickPointWritten();
-      }
-      if (ageSeconds < RAIN_HOURLY_RETENTION - 3600) {
-        rainHourly.writePoint(point);
-        this.tickPointWritten();
-      }
+      this.writer(bucket)?.write(point);
     } catch (err) {
       this.tickError();
-      this.logger.warn({ err }, "Error buffering a late rain hour");
+      this.logger.warn({ err, bucket }, "Error buffering InfluxDB point");
+    }
+  }
+
+  private writer(bucket: string): InfluxWriter | null {
+    if (!this.client || !this.config) return null;
+    let writer = this.writers.get(bucket);
+    if (!writer) {
+      const bound = bucket === this.config.bucket ? "raw" : "other";
+      writer = new InfluxWriter(
+        this.client,
+        this.config.org,
+        bucket,
+        this.tuning.maxBufferedPoints ?? MAX_BUFFERED_POINTS[bound],
+        this.writerEvents,
+        this.logger,
+        this.tuning,
+      );
+      this.writers.set(bucket, writer);
+    }
+    return writer;
+  }
+
+  /**
+   * A request failed for a reason that will fail the next one too. Checked when
+   * a failure happens, without a timer: a writer that waits for the server tries
+   * every few seconds, and one that has nothing to write misses nothing.
+   */
+  private onWriteFailing(writer: InfluxWriter, err: Error, failure: WriteFailure): void {
+    const now = performance.now();
+    const { bucket } = writer;
+    let state = this.failing.get(writer);
+    if (state && state.failure.kind !== failure.kind) {
+      this.stopFailing([[writer, state]], failure.kind);
+      state = undefined;
+    }
+    if (!state) {
+      state = { sinceMs: now, failure, lost: 0, alarmed: false, logged: false };
+      this.failing.set(writer, state);
+    }
+    // Once per failure, and not at each turn of an InfluxDB that comes and goes.
+    const loggedAt = this.failingLoggedAt.get(bucket) ?? -Infinity;
+    if (!state.logged && now - loggedAt >= FAILING_LOG_INTERVAL_MS) {
+      state.logged = true;
+      this.failingLoggedAt.set(bucket, now);
+      this.logger.warn(
+        { err, bucket, ...failure },
+        failure.kind === "refused"
+          ? "InfluxDB refuses the writes, the points are lost"
+          : "InfluxDB does not take the writes, the points are kept and sent again",
+      );
+    }
+    if (state.alarmed) return;
+    if (now - state.sinceMs < (this.tuning.alarmGraceMs ?? WRITE_ALARM_GRACE_MS)) return;
+    state.alarmed = true;
+    // One alarm per kind for all the buckets. Said again only when the main
+    // bucket is refused after a side one.
+    const standing = this.alarms.get(failure.kind);
+    if (standing) {
+      if (failure.kind === "unreachable" || bucket !== this.config?.bucket) return;
+      standing.bucket = bucket;
+    } else {
+      this.alarms.set(failure.kind, { bucket, lost: 0 });
+    }
+    this.raiseAlarm(bucket, failure);
+  }
+
+  private raiseAlarm(bucket: string, failure: WriteFailure): void {
+    this.eventBus?.emit({
+      type: "system.alarm.raised",
+      alarmId: `history-writes:${failure.kind}`,
+      source: HISTORY_ALARM_SOURCE,
+      ...(failure.kind === "refused"
+        ? {
+            level: "error",
+            message: `The history database (InfluxDB) refuses what Sowel writes to its bucket ${bucket} (error ${failure.status}). What goes there is no longer recorded. Check the token, the organization and the bucket.`,
+            messageKey: "alarms.history.refused",
+            messageParams: { bucket, status: failure.status },
+          }
+        : {
+            level: "warning",
+            message:
+              "The history database (InfluxDB) does not answer. Measures and energy wait in memory and are saved when it is back. Restarting Sowel would lose them.",
+            messageKey: "alarms.history.unreachable",
+          }),
+    });
+  }
+
+  private onWriteRecovered(writer: InfluxWriter): void {
+    const state = this.failing.get(writer);
+    if (!state) return;
+    // A refused writer does not try again by itself. The same refusal is taken
+    // as repaired everywhere (a token, most often); if not, it starts over.
+    const { failure } = state;
+    this.stopFailing(
+      failure.kind === "unreachable"
+        ? [[writer, state]]
+        : [...this.failing].filter(
+            ([, s]) => s.failure.kind === "refused" && s.failure.status === failure.status,
+          ),
+    );
+    if (state.logged || state.lost > 0) {
+      this.logger.info(
+        {
+          bucket: writer.bucket,
+          failedForS: Math.round((performance.now() - state.sinceMs) / 1000),
+          waiting: writer.pending,
+          lost: state.lost,
+        },
+        "InfluxDB takes the writes again",
+      );
     }
   }
 
   /**
-   * Get a WriteApi targeting the energy-hourly bucket (for backfill).
-   * Caller is responsible for flushing/closing.
+   * Forget failures of one kind, and end its alarm with the last writer that
+   * held it. `next` is the failure that takes over, when it is not a recovery.
    */
-  getEnergyHourlyWriteApi(): WriteApi | null {
-    if (!this.client || !this.config) return null;
-    const energyHourly = `${this.config.bucket}-energy-hourly`;
-    return this.client.getWriteApi(this.config.org, energyHourly, "s", {
-      batchSize: 500,
-      flushInterval: 10000,
-      maxRetries: 3,
+  private stopFailing(ended: [InfluxWriter, FailingWriter][], next?: WriteFailure["kind"]): void {
+    for (const [writer] of ended) this.failing.delete(writer);
+    const held = ended.filter(([, s]) => s.alarmed);
+    if (!held[0]) return;
+    const { kind } = held[0][1].failure;
+    const alarm = this.alarms.get(kind);
+    if (!alarm) return;
+    for (const [, s] of held) alarm.lost += s.lost;
+    const holder = [...this.failing].find(([, s]) => s.alarmed && s.failure.kind === kind);
+    if (holder) {
+      // The text names a bucket: not one that works again.
+      if (kind === "refused" && held.some(([w]) => w.bucket === alarm.bucket)) {
+        alarm.bucket = holder[0].bucket;
+        this.raiseAlarm(alarm.bucket, holder[1].failure);
+      }
+      return;
+    }
+    this.alarms.delete(kind);
+    const lost =
+      alarm.lost > 0
+        ? ` ${alarm.lost} measures could not be kept and are missing from the history.`
+        : "";
+    this.eventBus?.emit({
+      type: "system.alarm.resolved",
+      alarmId: `history-writes:${kind}`,
+      source: HISTORY_ALARM_SOURCE,
+      message:
+        next === "unreachable"
+          ? `The history database no longer answers, Sowel will see if it still refuses once it is back.${lost}`
+          : kind === "refused"
+            ? `The history database accepts what Sowel writes again.${lost}`
+            : `The history database answers again.${lost}`,
     });
   }
 
@@ -747,11 +900,6 @@ export class InfluxClient {
   // ============================================================
   // Private: counters
   // ============================================================
-
-  private tickPointWritten(): void {
-    this.maybeResetCounters();
-    this.pointsWritten24h++;
-  }
 
   private tickError(): void {
     this.maybeResetCounters();

@@ -472,7 +472,9 @@ Each data value is historized to InfluxDB by default based on its category (temp
 
 ### Timed command
 
-An equipment can be told to act now and undo it after a delay: open the gate for a quarter of an hour, run the outside light for half an hour, water for twenty minutes. The engine holds the deadline, so a restart or a power cut does not lose it, and a deadline that passed while Sowel was down is honoured when it comes back.
+An equipment can be told to act now and undo it after a delay: open the gate for a quarter of an hour, run the outside light for half an hour, water for twenty minutes. The engine holds the deadline, so a restart or a power cut does not lose it, and a deadline that passed while Sowel was down is honoured when it comes back, once the integration of the equipment is connected. The same goes for a deadline that falls while the integration is down. If that takes more than a minute, an alarm and a notification tell you, and the alarm ends when the equipment is put back.
+
+A gate driven by a single impulse is a special case: closed by hand during the outage, a late impulse would open it again. Sowel therefore waits until its contact has reported twice, at least a minute apart. A minute later it sends the impulse if the gate is still open. It sends nothing if the gate is closed. A battery contact can take an hour or more to do so: the alarm tells you to check the gate meanwhile. A gate without a contact is not closed late: Sowel sends an alarm and leaves it to you.
 
 Enable it from the equipment page, under **Timed command**. It is off by default. You choose the command, the command that undoes it, and the duration. On a sliding gate driven by a single impulse, the two commands are the same one and the panel says so.
 
@@ -499,7 +501,7 @@ Two to six steps, shortest first. The first one is the duration, so the duration
 
 !!! warning "A contact that only certifies one direction"
 
-    A gate's contact usually proves it is closed and only suggests it is open. If you close the gate by hand without the contact seeing it, the window keeps running and will re-open the gate at the deadline. End the window from Sowel rather than by hand when that matters.
+    A gate's contact usually proves it is closed and only suggests it is open. If the contact says the gate is closed at the deadline, Sowel sends nothing. If you close the gate by hand without the contact seeing it, the window keeps running and will re-open the gate at the deadline. End the window from Sowel rather than by hand when that matters.
 
 ### Order outcome { #order-outcome }
 
