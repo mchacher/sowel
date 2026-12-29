@@ -711,11 +711,11 @@
     "icon": "PlugZap",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-legrand-control",
-    "version": "2.2.1",
+    "version": "2.2.2",
     "tags": ["legrand", "netatmo", "light", "shutter", "plug"],
-    "sowelVersion": ">=1.2.12",
+    "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "cf8c810a8bb425ff2d6e12160a2434941ecb2e0a0728f2cc54c1bd923c9e960b",
+    "sha256": "4b3108cf92e3fa6f07623e84b75b416904de1702f8659bf7aea86b584b36238c",
     "connection": {
       "name": {
         "en": "Legrand and Bubendorff",
@@ -2231,7 +2231,7 @@
     "icon": "BatteryCharging",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-ev-charge-smart",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "tags": ["ev", "charging", "solar", "energy", "automation"],
     "i18n": {
       "fr": {
@@ -2241,7 +2241,7 @@
     },
     "sowelVersion": ">=1.73.0",
     "owner": "mchacher",
-    "sha256": "5a96a993809abe3e0000f39320f8edd55bc507dd5d310a13102e6f3126236b30"
+    "sha256": "06ccf084842bf28dedd4f2d4665631d24bb2a76cdf49a94e6d9cb4b5004177f8"
   },
   {
     "id": "nut",
