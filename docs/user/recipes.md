@@ -1,8 +1,6 @@
 # Recipes
 
-Recipes are Sowel's answer to home automation **without scripting**. Each recipe is a reusable automation template: a thoughtful, road-tested pattern ("Motion Light", "Presence Heater", "Pool Pump Schedule") that you drop onto a zone, fill in a few values, and let run.
-
-You don't write code. You don't wire flows. You pick a recipe, configure its slots, and it works.
+Recipes automate your home without scripting. Each recipe is a reusable automation template ("Motion Light", "Presence Heater", "Pool Pump Schedule"): you apply it to a zone, fill in a few values, and it runs. There is no code to write and no flow to wire.
 
 ---
 
@@ -13,17 +11,17 @@ A recipe has two parts:
 - A **definition**: the template, written once by a recipe author and shipped as a plugin. It declares typed parameter **slots** (zone, equipments, durations, time windows, ...) and the behaviour to run when those slots are filled.
 - An **instance**: your application of the template. Each instance runs independently, with its own parameters and its own state.
 
-You can have **multiple instances** of the same recipe. The same Motion Light pattern can run independently in your kitchen, your hallway, and your stairwell: each with its own brightness setpoints and timeouts.
+You can have **multiple instances** of the same recipe. The same Motion Light can run in your kitchen, your hallway and your stairwell, each with its own brightness setpoints and timeouts.
 
-!!! info "A recipe instance is more than a script"
+!!! info "How an instance runs"
 
-    Behind the scenes, a recipe instance is a small running program that listens to the event bus, keeps state across restarts, and reacts in real time. You don't need to know any of that to use it.
+    A recipe instance is a small running program that listens to the event bus, keeps state across restarts, and reacts in real time. You don't need to know any of that to use it.
 
 ---
 
 ## The catalogue
 
-Sowel ships several recipes through the official plugin registry. New ones land regularly.
+Sowel ships several recipes through the official plugin registry, and new ones are added regularly.
 
 | Recipe                      | What it does                                                                                                                                                                             |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,7 +115,7 @@ Sowel only shows you devices and equipments that are **compatible** with the slo
 
 The instance starts as soon as you save. Toggle it on/off from the recipe list anytime with the switch at the right of its row (administrators only).
 
-In the recipe list, each row reads in two lines: the recipe's name, then what the instance acts on (the equipment picked in its first equipment parameter, or the first two and a count (`Spot A, Spot B +2`) when it acts on several), followed, after a comma, by the status the recipe reports of its own (a pool pump's filtration hours, a watch's « Erreur A01 après 1 min »). A live countdown, an override badge or a mode button sits on that second line too. The icon on the left is the recipe's own; a red dot on it means an instance is in alarm, and its line turns red.
+In the recipe list, each row has two lines: the recipe's name, then what the instance acts on, followed, after a comma, by the status the recipe itself reports (a pool pump's filtration hours, a watch's « Erreur A01 après 1 min »). What it acts on is the equipment picked in its first equipment parameter, or the first two and a count (`Spot A, Spot B +2`) when there are several. A live countdown, an override badge or a mode button sits on that second line too. The icon on the left is the recipe's own; a red dot on it means an instance is in alarm, and its line turns red.
 
 When a zone runs several instances of the same recipe (two watches on the stove, three on the UPS), they are grouped: the recipe's name once, then one line per instance, each with its own switch.
 
@@ -131,7 +129,7 @@ The same form activates a recipe and changes its settings, one setting per line:
 - **An extra**, such as a second time range, waits behind its **+**. **Remove** takes it away.
 - **A missing value or a number out of its limits** is refused, with the reason under its field.
 
-![Zone view showing the Behaviors panel — Modes and Recipes — alongside the live Activity feed](../screenshots/activity-zone-view-en.png)
+![Zone view showing the Behaviors panel (Modes and Recipes) alongside the live Activity feed](../screenshots/activity-zone-view-en.png)
 
 The zone view's **Behaviors** panel is where you toggle running recipes on the fly without going through the admin. The **Activity** panel on the right shows each recipe firing in real time.
 
@@ -139,7 +137,7 @@ The zone view's **Behaviors** panel is where you toggle running recipes on the f
 
 ## How recipes interact with [modes](modes.md)
 
-Modes can flip recipes on or off as part of a single gesture. When you switch the house to **Night**, your "Motion Light" recipes can keep running but with the night brightness slot active; your "Auto Watering" can pause; your "Freecooling" can wake up.
+Modes can turn recipes on or off. When you switch the house to **Night**, your "Motion Light" recipes can keep running but with the night brightness slot active; your "Auto Watering" can pause; your "Freecooling" can wake up.
 
 A mode impact on a zone can do three things to a recipe instance:
 
@@ -147,7 +145,7 @@ A mode impact on a zone can do three things to a recipe instance:
 - `recipe_params`: update its parameters (e.g. switch the brightness target)
 - nothing: leave it untouched
 
-This is the glue that lets a recipe template behave differently across day / evening / night without you maintaining three separate instances.
+The same instance can then behave differently in the day, the evening and the night, without you maintaining three separate instances.
 
 ---
 
@@ -169,21 +167,19 @@ In a typical hand-rolled setup, you write rules:
         brightness_pct: 80
 ```
 
-Now multiply this by every room, every time-of-day variation, every "but only if no one is sleeping", every "except during dinner". You end up with hundreds of YAML rules glued together with templates and conditions. Adding a new room means rewriting the rules.
+Every room needs its own rules, and so does every time-of-day variation, every "but only if no one is sleeping" and every "except during dinner". You end up with hundreds of YAML rules held together with templates and conditions, and adding a new room means rewriting them.
 
-A recipe encodes the **complete pattern**, including the edge cases that took the recipe author six months to get right. You set the brightness, the duration, the rooms; the recipe handles the rest. When you add a new room, you create a new instance of the same recipe, not a new rule to maintain.
+A recipe encodes the **complete pattern**, including the edge cases its author has already worked through. You set the brightness, the duration and the rooms. When you add a new room, you create a new instance of the same recipe instead of writing new rules.
 
-!!! example "What you don't have to think about"
+!!! example "What one recipe handles"
 
-    Take **Motion Light (Dimmable)**. Out of the box, one recipe handles: multiple PIR sensors aggregated as a single signal, a brightness target that changes by time of day, manual brightness override detection (so dimming the light yourself doesn't get instantly overridden), a lux threshold (so it doesn't turn on at noon), button toggles to force-cancel, and recovery when the bridge reconnects after a Zigbee outage.
-
-    You'd have spent a weekend hand-rolling that. The recipe ships with it.
+    **Motion Light (Dimmable)** handles, without any extra rule: multiple PIR sensors aggregated as a single signal, a brightness target that changes by time of day, manual brightness override detection (so dimming the light yourself doesn't get instantly overridden), a lux threshold (so it doesn't turn on at noon), button toggles to force-cancel, and recovery when the bridge reconnects after a Zigbee outage.
 
 ---
 
 ## For developers
 
-Want to write your own recipe?
+To write your own recipe:
 
 - [Recipe Development](../technical/recipe-development.md): writing a recipe plugin, declaring slots, accessing helpers
 - [Recipes: technical reference](../technical/data-model/recipes.md): full type signatures (`RecipeDefinition`, `RecipeInstance`, `RecipeHelpers`) and runtime model

@@ -5,7 +5,7 @@ This page walks you through installing Sowel, logging in for the first time, and
 ## Prerequisites
 
 - **Docker** (recommended) or **Node.js 24+** for manual installation
-- At least one integration installed from the in-app catalogue (**Administration > Connections**). Sowel ships with plugins for Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, and more. New plugins install in seconds and the list grows over time.
+- At least one integration installed from the in-app catalogue (**Administration > Connections**). Sowel ships with plugins for Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, and more. A plugin installs in seconds, and new ones are added over time.
 
 !!! tip "Fresh host?"
 
@@ -15,7 +15,7 @@ This page walks you through installing Sowel, logging in for the first time, and
 
 ### Option 1: One-command install (recommended)
 
-The quickest way. Pulls the official `docker-compose.yml`, starts Sowel and InfluxDB together, waits for the engine to come up, and prints the URL when ready:
+This is the quickest way. The script pulls the official `docker-compose.yml`, starts Sowel and InfluxDB together, waits for the engine to come up, and prints the URL when ready:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mchacher/sowel/main/scripts/install.sh | sh
@@ -46,8 +46,8 @@ This starts:
 
 Then open your browser:
 
-- **Local install** — `http://localhost:3000`
-- **Remote install** (e.g. Raspberry Pi, NAS, dedicated server) — `http://<host-ip>:3000`, where `<host-ip>` is the LAN address of the machine running Sowel
+- **Local install**: `http://localhost:3000`
+- **Remote install** (e.g. Raspberry Pi, NAS, dedicated server): `http://<host-ip>:3000`, where `<host-ip>` is the LAN address of the machine running Sowel
 
 ### Option 3: Run from source (development)
 
@@ -70,7 +70,7 @@ cd ui && npm install && npm run dev    # frontend on :5173 with hot reload
 
 When you open Sowel for the first time, a **setup page** asks you to create the administrator account:
 
-![Setup page — admin creation](../screenshots/getting-started-setup-en.png)
+![Setup page: admin creation](../screenshots/getting-started-setup-en.png)
 
 Fill in:
 
@@ -86,7 +86,7 @@ This creates the first administrator account. You can add more users later from 
 
 Changing your password from **My account → Security** logs out every other browser signed in to your account with a password. The device you made the change from stays signed in. If you think someone else knows your password, change it, then check the API tokens listed in **My account → Security**: a token keeps working after a password change, so delete any you do not recognise.
 
-Once logged in, you can turn on **two-factor authentication** (an authenticator app code, plus one-time backup codes) from **My account → Security → Two-Factor Authentication**. It is optional and off by default. As with the password above, there is no email recovery: if you lose both your authenticator app and your backup codes, another admin can reset your two-factor authentication from Administration → Users, or — if you are the only admin — from the host via `docker exec sowel node scripts/auth/reset-mfa.mjs <username>`.
+Once logged in, you can turn on **two-factor authentication** (an authenticator app code, plus one-time backup codes) from **My account → Security → Two-Factor Authentication**. It is optional and off by default. As with the password above, there is no email recovery: if you lose both your authenticator app and your backup codes, another admin can reset your two-factor authentication from Administration → Users. If you are the only admin, reset it from the host via `docker exec sowel node scripts/auth/reset-mfa.mjs <username>`.
 
 After the first account is created, the regular **login screen** greets you on subsequent visits:
 
@@ -148,7 +148,7 @@ Use the integration tabs at the top to filter by source. If devices do not appea
 
 !!! tip "Devices from a second Zigbee coordinator are missing"
 
-    Each Zigbee2MQTT instance has its own base topic, and the plugin only listens to the topics you list in its **Zigbee2MQTT Base Topic(s)** setting. If a whole network is missing, its base topic is probably absent from that list — see [Several Zigbee coordinators](host-setup.md#several-zigbee-coordinators). If the list is right, the devices are there but sorted under their base topic prefix, at the bottom of the table.
+    Each Zigbee2MQTT instance has its own base topic, and the plugin only listens to the topics you list in its **Zigbee2MQTT Base Topic(s)** setting. If a whole network is missing, its base topic is probably absent from that list: see [Several Zigbee coordinators](host-setup.md#several-zigbee-coordinators). If the list is right, the devices are there but sorted under their base topic prefix, at the bottom of the table.
 
 ### Step 4: Create your zone topology
 
@@ -210,7 +210,7 @@ Go to **Dashboard** and click **Edit**.
 
 ![Dashboard](../screenshots/getting-started-dashboard-en.png)
 
-Add widgets for the equipment and zones you use most. Widgets update in real-time via WebSocket. You can reorder them by drag-and-drop, rename them, and customize their icons.
+Add widgets for the equipment and zones you use most. Widgets update in real time via WebSocket. You can reorder them by drag-and-drop, rename them, and customize their icons.
 
 Your home is now set up. From here, you can:
 

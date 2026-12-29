@@ -1,6 +1,6 @@
 # Contributing to Sowel
 
-This guide covers everything a contributor needs to know to set up the development environment, follow the project conventions, and submit changes.
+This guide explains how to set up the development environment, follow the project conventions, and submit changes.
 { .sowel-lead }
 
 ## Development setup
@@ -107,7 +107,7 @@ docs(api): update endpoint documentation
 
 ### Database
 
-- SQLite via `better-sqlite3` synchronous API: intentionally sync, very fast.
+- SQLite via the synchronous API of `better-sqlite3`, chosen on purpose: it is very fast.
 - WAL mode: `PRAGMA journal_mode=WAL`.
 - Migrations in `migrations/` directory, run automatically on startup.
 - Use transactions for batch operations.
@@ -133,7 +133,7 @@ docs(api): update endpoint documentation
 - bcrypt (cost 12) for passwords, `jsonwebtoken` (HS256) for JWT.
 - API tokens: `swl_` prefix, SHA-256 hash stored, generated via `crypto.randomBytes(32)`.
 - Auth is on by default: an `onRequest` hook authenticates every route except `PUBLIC_ROUTES` (spec 105).
-- Roles: `admin` > `standard` (two roles; there is no `viewer`) (hierarchical permissions).
+- Roles: `admin` > `standard` (hierarchical permissions). There is no `viewer` role.
 
 ### Frontend
 
@@ -279,7 +279,7 @@ When adding or modifying UI components, follow these design tokens:
 
 ## Environment variables
 
-All settings are optional with sensible defaults: Sowel runs zero-config out of the box. Override via `.env` if needed:
+Every setting is optional and has a default, so Sowel runs without any configuration. Override via `.env` if needed:
 
 | Variable          | Default                 | Notes                                             |
 | ----------------- | ----------------------- | ------------------------------------------------- |
@@ -317,9 +317,9 @@ It needs at most two files:
 | `ops.env`       | Your hosts and SSH targets. Start from [`scripts/ops.env.example`](https://github.com/mchacher/sowel/blob/main/scripts/ops.env.example). Sourced automatically by `scripts/run-swap.sh` and `scripts/shadow-deploy.sh`. |
 | `CLAUDE.ops.md` | Optional. Private context for AI coding agents (production topology, log access, safety rules). Imported by `CLAUDE.md` via `@../sowel-ops/CLAUDE.ops.md`.                                                              |
 
-Both integration points degrade gracefully: without `sowel-ops`, the ops scripts refuse remote operations with a clear error and the `CLAUDE.md` import is simply skipped. Local development needs none of it.
+Without `sowel-ops`, the ops scripts refuse remote operations with a clear error and the `CLAUDE.md` import is skipped. Local development needs none of it.
 
-Benefits: your installation details are versioned and backed up on GitHub (privately), while the public repository stays reusable by everyone.
+Your installation details are then versioned and backed up on GitHub (privately), and the public repository stays reusable by everyone.
 
 ## Project structure
 

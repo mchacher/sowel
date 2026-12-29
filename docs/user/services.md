@@ -9,13 +9,13 @@ They are listed under **Administration > Connections**, below the integrations (
 | **Mosquitto**   | The MQTT broker. Zigbee2MQTT, Tasmota, Shelly and many other devices talk through it. |
 | **Zigbee2MQTT** | Connects Zigbee devices, through a USB dongle or a network coordinator.               |
 
-Already have a broker or a Zigbee2MQTT of your own? Nothing changes: they keep working, and show as **On another machine**.
+If you already have a broker or a Zigbee2MQTT of your own, nothing changes: they keep working, and show as **On another machine**.
 
 ---
 
 ## Before you start
 
-Sowel must have access to Docker on its machine. The official `docker-compose.yml` gives it, for the **Update** button already. Without it, Sowel says so and offers to [prepare the files for an install by hand](#install-by-hand).
+Sowel must have access to Docker on its machine. The official `docker-compose.yml` already gives it, for the **Update** button. Without it, Sowel says so and offers to [prepare the files for an install by hand](#install-by-hand).
 
 !!! warning "What access to Docker means"
 
@@ -38,7 +38,7 @@ Open the Zigbee integration. Under **Services used**, choose **Add another**, wi
 Tasmota, Shelly and others publish to the broker themselves. Two settings of Mosquitto concern them:
 
 - **Reachable from the local network** opens port 1883 of the machine. Sowel turns it on when you add an integration whose devices need it. The service's page then gives the address, the port, the user and the password to copy onto the device.
-- **Accept devices without a password** is off by default. It is meant to replace a broker that asked for none. No password is checked any more, even a wrong one, so a device that kept old credentials still connects. In return, anyone on your network can read and control your devices.
+- **Accept devices without a password** is off by default. It is meant to replace a broker that asked for none. No password is checked any more, even a wrong one, so a device that kept old credentials still connects. The drawback is that anyone on your network can read and control your devices.
 
 ---
 
@@ -48,7 +48,7 @@ Click a service to open its page: its state, its version, what it is linked to, 
 
 ![The page of a Zigbee2MQTT service](../screenshots/services-detail-en.png)
 
-- **Start**, **Stop** and **Restart** do what they say. Before a stop, Sowel names the integrations it cuts off. A stopped service stays stopped, even after the machine restarts.
+- **Start**, **Stop** and **Restart**: before a stop, Sowel names the integrations it cuts off. A stopped service stays stopped, even after the machine restarts.
 - **Edit** changes its settings, then restarts it. Its data is kept.
 - **Open its interface** opens Zigbee2MQTT through Sowel, for signed-in administrators only. Nothing is opened on your network.
 - **Log** shows what the service does, live. **Events** leaves out the routine lines: the values devices send, which Sowel already shows, and Sowel's own health checks. **Alerts** keeps the warnings and errors, **All** shows everything. Click a line to read the whole message. The download gives the log as the service wrote it.
@@ -136,7 +136,7 @@ Make a [backup](../technical/deployment.md#backup-restore) first, and move **one
 
     Two Zigbee2MQTT on the same dongle disturb each other. To go back, stop the service in Sowel **first**, then start the old one: `sudo systemctl enable --now zigbee2mqtt`.
 
-`--owner=0 --group=0` matters: without it, the service cannot write its own files and keeps restarting with `EACCES` in its log.
+Keep `--owner=0 --group=0`: without it, the service cannot write its own files and keeps restarting with `EACCES` in its log.
 
 ### Mosquitto
 

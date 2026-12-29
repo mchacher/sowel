@@ -30,7 +30,7 @@ Click **Next: Select devices** to see a list of compatible devices. Sowel filter
 - Select one or more devices
 - Click **Create**
 
-**That's it.** Sowel binds the values and commands this type of equipment uses (temperature, humidity, battery...), and they are available on it at once. If something goes wrong, no equipment is created and the form says why.
+Sowel binds the values and commands this type of equipment uses (temperature, humidity, battery...), and they are available on it at once. If something goes wrong, no equipment is created and the form says why.
 
 !!! tip "You can skip device selection"
 
@@ -38,9 +38,9 @@ Click **Next: Select devices** to see a list of compatible devices. Sowel filter
 
 ### Multi-device binding
 
-A single equipment can bind to **multiple devices**. This is one of Sowel's most powerful features.
+A single equipment can bind to **multiple devices**.
 
-**Example:** Three separate IKEA dimmer modules power the spotlights in your living room. Create one "Living Room Spots" equipment and bind all three. A single toggle turns all three on. A single slider dims all three.
+**Example:** Three separate IKEA dimmer modules power the spotlights in your living room. Create one "Living Room Spots" equipment and bind all three. One toggle turns all three on, and one slider dims them.
 
 A light on several modules, or on several channels of one module, is one light everywhere: its page, its row, its tile, the phone, the zone commands, recipes and assistants.
 
@@ -97,7 +97,7 @@ A **plug or relay** can be given a family, because the same plug drives a radiat
 | **Awning**  | Retract / Stop / Extend + position display | position (0% = retracted, 100% = deployed) |
 | **Window**  | Open / Stop / Close + state pill           | position (0% = closed) and/or end state    |
 
-Awnings share the shutter control surface (same position binding, same OPEN/STOP/CLOSE buttons) but speak the awning vocabulary throughout the UI: _Déployé / Rétracté_ state pills, _Déployer / Rétracter_ button labels, dedicated "Stores bannes" group in the zone view. Mapping: RF-up = retract = position 0, RF-down = deploy = position 100. See the [somfy-rts plugin](https://github.com/mchacher/sowel-plugin-somfy-rts) for an integration example that handles both shutter and awning families against the same Somfy RTS hardware.
+Awnings share the shutter control surface (same position binding, same OPEN/STOP/CLOSE buttons) but use the awning vocabulary throughout the UI: _Déployé / Rétracté_ state pills, _Déployer / Rétracter_ button labels, dedicated "Stores bannes" group in the zone view. Mapping: RF-up = retract = position 0, RF-down = deploy = position 100. See the [somfy-rts plugin](https://github.com/mchacher/sowel-plugin-somfy-rts) for an integration example that handles both shutter and awning families against the same Somfy RTS hardware.
 
 A **window** is a motorised window, such as a Velux roof window driven through a Somfy TaHoma box. It binds and is driven like a door: Open / Stop / Close, a slider when a position order is bound, and the door's state pill (Open, Closed, Moving, Fault; the position when no word is reported). It is listed with the other openings in the zone view, but it is counted on its own: the zone shows a windows pill (« 1/5 »), apart from the shutters and from the window contact sensors, and no « close all shutters » command ever reaches it. The zone commands **Open all windows**, **Stop** and **Close all windows** act on the windows of the zone and its sub-zones only. A window open by even 5 % counts as open.
 
@@ -136,9 +136,9 @@ A water heater (and a switch) can also carry a dedicated **solar** on/off channe
 
     You can choose a specific icon for gates on the dashboard: standard gate, sliding gate, or garage door.
 
-A gate can be driven by any on/off relay — a Zigbee dry-contact module (e.g. SONOFF MINI-ZBD), a LoRa relay channel, or a Somfy RTS remote — and the command button triggers it as a momentary action. Configure the pulse behavior (inching / auto-off) on the device itself. If the gate's page says **This command does not move the gate**, first check the modes, recipes and buttons that use it, because they will move it once it is repaired. Then press **Change device** and choose the same device again. If one of them moves the gate today with the order `state`, change it to `command` afterwards: the repair removes `state`. Bind a door contact sensor (e.g. SONOFF SNZB-04P) to the same equipment to get the open/closed state; without one the state shows as unknown.
+A gate can be driven by any on/off relay: a Zigbee dry-contact module (e.g. SONOFF MINI-ZBD), a LoRa relay channel, or a Somfy RTS remote. The command button triggers it as a momentary action. Configure the pulse behavior (inching / auto-off) on the device itself. If the gate's page says **This command does not move the gate**, first check the modes, recipes and buttons that use it, because they will move it once it is repaired. Then press **Change device** and choose the same device again. If one of them moves the gate today with the order `state`, change it to `command` afterwards: the repair removes `state`. Bind a door contact sensor (e.g. SONOFF SNZB-04P) to the same equipment to get the open/closed state; without one the state shows as unknown.
 
-An administrator can turn on **Confirmation before action** on the gate's equipment page. Every press that would move the gate then asks first — on the Dashboard, in the Home view, in the Equipments list and on the equipment page, with a slide on a touch screen and a dialog with a mouse. **Stop** never asks: it is sent at once. See [Gates that ask first](dashboard.md#gate-confirmation).
+An administrator can turn on **Confirmation before action** on the gate's equipment page. Every press that would move the gate then asks first. This applies on the Dashboard, in the Home view, in the Equipments list and on the equipment page, with a slide on a touch screen and a dialog with a mouse. **Stop** never asks: it is sent at once. See [Gates that ask first](dashboard.md#gate-confirmation).
 
 | Type     | Controls                                                 | Expected data                                                                   |
 | -------- | -------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -167,7 +167,7 @@ The generic **Sensor** type adapts its display automatically. Boolean sensors (m
 
 **Motion sensitivity.** When a motion sensor exposes a sensitivity setting, its equipment page shows a **Motion sensitivity** row in the Configuration card (admins only), with Low, Medium and High. A battery sensor sleeps between two detections, so it takes the new value at its next wake-up, that is, the next motion it detects; until then the row says **Waiting for the sensor**. Lower it when a sensor triggers with nobody around.
 
-Buttons are inputs only — bind them to a [recipe](recipes.md) action or a [mode](modes.md) toggle through **Administration > Buttons**.
+Buttons are inputs only: bind them to a [recipe](recipes.md) action or a [mode](modes.md) toggle through **Administration > Buttons**.
 
 ### Energy
 
@@ -227,7 +227,7 @@ Sowel then works out **which car charged**, from what the cars report through th
 
 - **A metered charger** does not say when a car is plugged in, so its session starts when its power reaches 500 W and ends after 30 minutes under 500 W, dated at its last active minute; a pause under 30 minutes stays in the session. The rest is the same: cost, solar share, attribution, card on the car (without the reason of a pause).
 - **Two chargers.** A car charges on one charger at a time: a car Sowel gives to a session on one charger is not a candidate for a session at the same time on another. And a charger can name a **usual vehicle** (on its page, for an administrator): when several cars could have charged during one of its sessions, the session goes to it (_usual vehicle_). It never takes a session no car claims, such as a guest's.
-- **Two cars charging at once** on two chargers report to both sessions. Sowel tells them apart by what is measured: the power each car says it charges at, compared with each charger's (when its integration reports it), then the energy each car's battery took, compared with each session's energy (once Sowel has learned each car's energy per battery point). The list then reads _auto · power_ or _auto · energy_. When nothing separates them clearly, both stay to attribute. The usual vehicle is only for a charger that always serves the same car.
+- **Two cars charging at once** on two chargers report to both sessions. Sowel tells them apart by what is measured: the power each car says it charges at, compared with each charger's (when its integration reports it), then the energy each car's battery took, compared with each session's energy (once Sowel has learned each car's energy per battery point). The list then reads _auto (power)_ or _auto (energy)_. When nothing separates them clearly, both stay to attribute. The usual vehicle is only for a charger that always serves the same car.
 - **When Sowel guesses, it says so.** A session given by a usual vehicle reads _usual vehicle_, and so does the session on the other charger that it decided. A car Sowel last saw away from home must be seen home again before it can take a session. When two cars charge at once, they share the house's grid import and its solar.
 
 The cost per 100 km is the price you paid per kWh at home, times the car's consumption, which Sowel measures itself: how much battery the car uses per km while driving, and how many kWh one battery point takes, learned from your home charges. Charging elsewhere (at work, on the motorway) does not distort it: a drive during which the battery rose is left out. It appears after a first home charge of at least 10 % and 50 measured km in the month. For a **plug-in hybrid** (a switch on its page, for an administrator), it is not shown: part of its km run on fuel.
@@ -281,7 +281,7 @@ The tile and the equipment page show the state, then the phase, the progress and
 | --------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | **Water Valve** | Toggle On/Off, "Water for X min" timed action on a Zigbee valve (firmware-side auto-close) | state, flow rate (m³/h), battery, device status (normal / water shortage / leak) |
 
-Designed for devices like the SONOFF SWV. Standard aliases: `state`, `flow`, `battery`, `status`, `duration`, `cycles`, `interval`, `capacity`, `autoCloseOnShortage`. Only `state` is required — the UI adapts to whichever are bound. Zones aggregate open/total valves and sum live flow across the tree.
+Designed for devices like the SONOFF SWV. Standard aliases: `state`, `flow`, `battery`, `status`, `duration`, `cycles`, `interval`, `capacity`, `autoCloseOnShortage`. Only `state` is required: the UI adapts to whichever are bound. Zones aggregate open/total valves and sum live flow across the tree.
 
 ### Pool
 
@@ -305,15 +305,15 @@ Sowel knows that the water flows from the relay of the filtration pump, the one 
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | **Camera** | Live view, snapshot refresh, monitoring on/off, detection by the camera on/off, spot light, siren, move, zoom, saved positions | snapshot, live stream, monitoring state, detection by the camera, spot light mode, last detection, saved positions |
 
-The **Camera** type is vendor-agnostic — any camera plugin that reports the
+The **Camera** type is vendor-agnostic: any camera plugin that reports the
 right data can bind to it. None of these are required; the detail page only
 shows the controls the bound camera actually offers.
 
 !!! tip "Every feature is opt-in, per camera"
 
-    Whether a given camera shows a live stream, lets you toggle monitoring, or reports detections is entirely down to which data/orders you bind to it — the same binding mechanism used by every other equipment type. Creating a camera from a discovered device auto-binds the snapshot, live stream and monitoring toggle; the spot light control, siren, and detection events are opt-in — add them later from the equipment's detail page ("Add binding") if you want them. A feature you don't bind is unreachable even via the API, not just hidden — this is a deliberate privacy control, not only a display preference.
+    Whether a given camera shows a live stream, lets you toggle monitoring, or reports detections depends only on which data/orders you bind to it, with the same binding mechanism as every other equipment type. Creating a camera from a discovered device auto-binds the snapshot, live stream and monitoring toggle; the spot light control, siren, and detection events are opt-in: add them later from the equipment's detail page ("Add binding") if you want them. A feature you don't bind is unreachable even via the API, not just hidden. This is a deliberate privacy control.
 
-Live view and snapshots are proxied through Sowel's backend — your browser
+Live view and snapshots are proxied through Sowel's backend: your browser
 never talks to the camera directly, and never learns its network address.
 
 #### Detection by the camera
@@ -375,7 +375,7 @@ A **metering plug** (e.g. SONOFF S60ZBTPF) is a `Plug or relay` that also
 reports `power`/`energy`. Bind it as a switch and Sowel automatically captures
 the metering: the card shows live power next to the toggle, the consumption
 feeds the energy dashboard (history, HP/HC), and the plug appears in the live
-submeter breakdown — while keeping its ON/OFF control. A basic relay with no
+submeter breakdown. It keeps its ON/OFF control. A basic relay with no
 metering data behaves as a plain switch.
 
 A plug sits in the **Plugs** section until you give it a [family](#families) (**Configuration → Family**): a plug that drives a radiator belongs in **Climate**.
@@ -404,7 +404,7 @@ Click on any equipment to see its detail page. It puts what you use first and wh
 
 - **Use**: the header names the type and the room (« Thermostat, Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, power for a home battery, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
 - **Energy**: on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures.
-- **Configuration** (administrators): one card at the bottom. Each setting is a folded row with where it stands (« Timed command · Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
+- **Configuration** (administrators): one card at the bottom. Each setting is a folded row with where it stands (« Timed command, Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
 
 The **back** link returns to where you came from: the room, the dashboard, a mode, the equipment list. Opened from a direct link, it goes to the equipment's room (« Back to Living room »). The sidebar and the breadcrumb follow the same rule: the page sits under **Maison › room**, and under Administration only when you opened it from the equipment or device list.
 
@@ -487,13 +487,13 @@ Pressing the tile again while the window is open gives it more time rather than 
 
 #### Steps: each press asks for longer
 
-One duration answers "not yet" but never "how much longer". Tick **Steps** under the timed command and pick the lengths a press walks through — a quarter of an hour, half, a full one, say. Then:
+With a single duration, you cannot say how much longer you need. Tick **Steps** under the timed command and pick the lengths the presses go through, for example a quarter of an hour, half an hour and an hour. Then:
 
 - the **first press** acts and starts the shortest length;
 - **each further press** moves to the next length, counted from that moment, and sends nothing;
-- a **press past the last one** stops the countdown and leaves the equipment exactly as it is — the gate stays open, and nothing will close it.
+- a **press past the last one** stops the countdown and leaves the equipment exactly as it is: the gate stays open, and nothing will close it.
 
-That last press is deliberately not the same thing as cancelling: cancelling sends the closing command, stopping the countdown does not. Both are on the tile, side by side.
+That last press is not the same as cancelling: cancelling sends the closing command, stopping the countdown does not. Both are on the tile, side by side.
 
 Two to six steps, shortest first. The first one is the duration, so the duration selector follows it rather than claiming a length of its own. Editing the steps while a window is running does not disturb it: the window keeps its own deadline and the next press picks up from the nearest step.
 
@@ -508,12 +508,12 @@ moved something, and says so in one line under the tile's name (desktop, phone a
 on the equipment page. It is on by default for a **gate** and a **door**, off for a shutter, a window or an
 awning; an admin switches it per equipment on the equipment page (« Follow order outcomes »).
 
-- **A gate impulse** — an order whose value is `pulse` on a gate — when the gate's state is known
+- **A gate impulse** (an order whose value is `pulse` on a gate), when the gate's state is known
   (its position sensor, `closed`, or its `state`). From closed, the gate must open within 15 s;
   from open, it must close within 60 s (a pulse on an open gate may stop or reverse it before it
   closes). Any other value sent to a gate is left as before.
 - **A door's Open or Close** (or a shutter's or awning's, once switched on), when its state speaks
-  the end-state words — it has reported `CLOSED`, `OPENING`, `CLOSING` or `FAULT` at least once
+  the end-state words: it has reported `CLOSED`, `OPENING`, `CLOSING` or `FAULT` at least once
   since Sowel started, as the LoRa coop door does. It must reach `OPEN` / `CLOSED` (or position
   100 / 0) within 60 s. A cover that only echoes `OPEN` / `CLOSE`, as most Zigbee covers do, stays
   silent even when switched on.
@@ -531,7 +531,7 @@ awning; an admin switches it per equipment on the equipment page (« Follow orde
 
 A fault or a missing confirmation also raises an alarm, pushed like the other alarms, and it clears
 itself when the expected state finally arrives, even late. The alarm says what the gate or door
-did (« Portail: still open after the command — lost or stopped on the way », « Coop door: fault
+did (« Portail: still open after the command, lost or stopped on the way », « Coop door: fault
 (bottom contact) »): in your language in the banner and the activity feed, and in the push in the
 language of the user who turned push on (their **Language** preference). Telegram gets it in
 English. A stopped door (`STOP`) raises no alarm.

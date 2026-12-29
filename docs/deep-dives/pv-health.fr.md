@@ -8,7 +8,7 @@ _Une installation solaire tombe en panne en silence : un panneau perdu ressemble
 
 ### Le problème que ça résout
 
-Les panneaux solaires n'annoncent pas leurs pannes, et dans une installation moderne, ce ne sont d'ailleurs presque jamais les panneaux eux-mêmes qui meurent en premier. C'est l'électronique vissée derrière : une voie de micro-onduleur, un optimiseur, un connecteur oxydé, une diode de bypass. Une voie devient muette et la production d'un panneau disparaît : un huitième sur un toit de huit panneaux, moins que la différence entre une belle journée et une journée voilée. L'installation de référence sur laquelle cette fonctionnalité a été construite a **perdu une voie de son micro-onduleur, un panneau sur six muet, pendant huit mois** avant que quiconque s'en aperçoive. Huit mois à payer de l'électricité que le toit aurait dû produire.
+Les panneaux solaires n'annoncent pas leurs pannes, et dans une installation moderne, ce ne sont d'ailleurs presque jamais les panneaux eux-mêmes qui meurent en premier. C'est l'électronique vissée derrière : une voie de micro-onduleur, un optimiseur, un connecteur oxydé, une diode de bypass. Une voie devient muette et la production d'un panneau disparaît : un huitième sur un toit de huit panneaux, moins que la différence entre une belle journée et une journée voilée. L'installation de référence sur laquelle cette fonctionnalité a été construite a **perdu une voie de son micro-onduleur, un panneau sur six muet, pendant huit mois** avant que quiconque s'en aperçoive. Pendant ces huit mois, le foyer a payé de l'électricité que le toit aurait dû produire.
 
 L'instrument habituel du foyer, le graphique de production, ne peut pas attraper ça. La production varie d'un facteur cinq entre un jour clair et un jour couvert ; un défaut de 12 % se cache confortablement dans ce bruit. Il faut comparer ce que les panneaux ont produit à ce que _le ciel leur offrait_, et seulement les jours où cette offre était propre.
 
@@ -30,10 +30,10 @@ Tout ce dont le contrôle a besoin, la prévision de production (v1.57) le colle
 
 ### Ce que la carte vous dira, et ne vous dira pas
 
-La carte est délibérément honnête sur ses propres limites :
+La carte annonce ses propres limites :
 
 - **Elle nomme l'ampleur d'un défaut, jamais le coupable.** Un panneau mort, une voie de micro-onduleur en panne et un connecteur oxydé laissent la même signature : la production d'un panneau en moins. Dire quel composant, et quel panneau, demanderait de l'électronique par panneau que rien ne déclare.
-- **Elle énonce sa vitesse du moment.** La détection a besoin de jours clairs, et les jours clairs arrivent à des rythmes très différents selon la saison. En été la carte peut dire « une perte de plus de 10 % serait confirmée en 3 jours environ » ; en décembre elle admettra être presque aveugle, ce qui est en soi une information qui vaut d'être sue.
+- **Elle énonce sa vitesse du moment.** La détection a besoin de jours clairs, et les jours clairs arrivent à des rythmes très différents selon la saison. En été la carte peut dire « une perte de plus de 10 % serait confirmée en 3 jours environ » ; en décembre elle admettra être presque aveugle.
 - **Tout ce qui est plus léger que 10 % n'est pas signalé du tout.** L'encrassement lent, un onduleur qui dérive de 3 % : sous la marge d'alerte, délibérément, parce qu'alerter dans le bruit météo, c'est crier au loup toutes les semaines.
 
 ---
@@ -52,17 +52,17 @@ ratio = production mesurée (Wh) / irradiation dans le plan des panneaux (Wh/m²
 
 Le dénominateur est l'irradiance que le prévisionniste calcule déjà pour chaque heure de jour, projetée sur la géométrie déclarée des panneaux, et **jamais la sortie du modèle ajusté** : diviser par le modèle permettrait à un réajustement d'absorber le défaut même qu'on mesure. Le ratio a des unités (W par W/m²) et sa valeur absolue ne veut rien dire ; seule sa stabilité compte.
 
-Une heure qualifie quand les trois conditions tiennent :
+Une heure est qualifiante quand les trois conditions sont réunies :
 
 - **10 h-16 h locales** : hors de la bande de mi-journée, la géométrie de soleil bas double le bruit jour-à-jour ;
 - **fraction directe de l'irradiance au-dessus de 0,75** : le critère de ciel clair ;
-- au moins **4 heures qualifiantes** dans la journée, sans quoi le jour est une opinion, pas une mesure.
+- au moins **4 heures qualifiantes** dans la journée, sans quoi le jour n'est pas retenu.
 
 Le critère de fraction directe a été mesuré contre l'alternative évidente, la couverture nuageuse : il fait passer le bruit jour-à-jour de 9,5 % à **4,3 %** tout en gardant 39 des 47 jours d'été. Il a aussi la bonne physique : ce qui casse la proportionnalité production/irradiance, c'est la lumière diffuse, et la fraction directe mesure exactement ça.
 
 ### La référence : un centile haut, pas une médiane
 
-Le ratio du jour est jugé contre le **80e centile des 180 derniers jours qualifiants**, environ une année civile de jours clairs. Pas une médiane, et ce choix _est_ la fonctionnalité :
+Le ratio du jour est jugé contre le **80e centile des 180 derniers jours qualifiants**, environ une année civile de jours clairs. Une médiane n'aurait pas fonctionné :
 
 Une médiane glissante suit l'installation dans sa chute. Rejouée sur la vraie panne de huit mois, une médiane sur 20 jours couvrait **7 %** des jours de panne : la panne remplit la fenêtre, devient la référence, et le détecteur accepte l'installation cassée comme nouvelle normale. Le 80e centile sur 180 jours couvre **91 %** des mêmes jours de panne au même taux de fausses alertes de 2 %, parce qu'une panne qui remplit un cinquième d'une longue fenêtre ne peut pas déplacer un centile haut. La question à laquelle la référence répond est « de quoi cette installation est-elle capable », pas « qu'a-t-elle fait ces derniers temps ». C'est aussi pourquoi deux semaines de panneaux sales sont _signalées_ comme un déficit plutôt que silencieusement absorbées dans l'étalon.
 
@@ -97,8 +97,8 @@ Vérifié après implémentation contre l'état de l'art publié : pvlib/RdTools
 - Figer la référence au déclenchement est une approximation en ligne reconnue de la détection de rupture ;
 - La quasi-cécité hivernale (mesurée ici : **182** jours qualifiants d'avril à septembre contre **50** d'octobre à mars) est reconnue dans la littérature des hautes latitudes mais rarement quantifiée aussi nettement.
 
-Lacunes connues que la littérature comblerait, laissées délibérément à de futures specs : le performance ratio corrigé en température (IEC 61724-1:2021 §14, la mitigation standard de l'étalement saisonnier), un détecteur CUSUM lent à côté de la règle des 3 jours (les méthodes publiées attrapent en quelques semaines des dérives de 2 à 8 % qui resteront éternellement sous la marge de 10 %), et un discriminant encrassement/panne (la signature de Deceglie : un saut positif abrupt après l'épisode signifie nettoyage, pas réparation).
+Lacunes connues que la littérature comblerait, laissées délibérément à de futures specs : le performance ratio corrigé en température (IEC 61724-1:2021 §14, la correction habituelle de l'étalement saisonnier), un détecteur CUSUM lent à côté de la règle des 3 jours (les méthodes publiées attrapent en quelques semaines des dérives de 2 à 8 % qui resteront éternellement sous la marge de 10 %), et un discriminant encrassement/panne (la signature de Deceglie : un saut positif abrupt après l'épisode signifie nettoyage, pas réparation).
 
 ### La tuyauterie
 
-Les échantillons horaires derrière le ratio vivent 45 jours ; les ratios quotidiens sont gardés **500 jours** : la référence doit survivre aux échantillons, parce que la vraie panne sur laquelle tout ceci a été validé a duré huit mois. Le contrôle tourne une fois par nuit après le réajustement de la prévision, et 30 secondes après chaque démarrage. Le chemin d'alarme et la carte lisent la _même_ série de jours stockée avec le _même_ couperet de changement d'installation : ils ne peuvent jamais être en désaccord sur les jours qui existent.
+Les échantillons horaires derrière le ratio sont gardés 45 jours, les ratios quotidiens **500 jours** : la référence doit survivre aux échantillons, parce que la vraie panne sur laquelle tout ceci a été validé a duré huit mois. Le contrôle tourne une fois par nuit après le réajustement de la prévision, et 30 secondes après chaque démarrage. Le chemin d'alarme et la carte lisent la _même_ série de jours stockée avec la _même_ date de coupure après un changement d'installation : ils ne peuvent jamais être en désaccord sur les jours qui existent.

@@ -97,7 +97,7 @@ Quand `executeOrder` réussit, l'ordre est arrivé à l'intégration. Pour savoi
 2. la même liaison sur un autre appareil, quand son type pourrait annoncer la valeur demandée ;
 3. la donnée de l'appareil qui porte la clé de l'ordre. Un thermostat cloud y publie un état que personne n'a lié.
 
-Sans aucune des trois, l'ordre est toujours suivi et renvoyé, mais ne lève pas d'alarme, puisque rien ne pourrait la lever.
+Sans aucune des trois, l'ordre est toujours suivi et renvoyé, mais ne lève pas d'alarme, puisque rien ne pourrait ensuite la résoudre.
 
 La deuxième règle regarde le type parce qu'un alias peut porter deux choses. Sur un appareil muni d'une pince de mesure, `power` est à la fois le booléen envoyé et les watts relus, et les deux ne correspondent jamais (issue #901).
 

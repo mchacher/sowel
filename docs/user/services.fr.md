@@ -9,7 +9,7 @@ Ils sont listés dans **Administration > Connexions**, sous les intégrations (a
 | **Mosquitto**   | Le broker MQTT. Zigbee2MQTT, Tasmota, Shelly et beaucoup d'autres appareils passent par lui. |
 | **Zigbee2MQTT** | Connecte les appareils Zigbee, avec une clé USB ou un coordinateur réseau.                   |
 
-Vous avez déjà votre broker ou votre Zigbee2MQTT ? Rien ne change : ils continuent de fonctionner, et s'affichent comme étant **Sur une autre machine**.
+Si vous avez déjà votre broker ou votre Zigbee2MQTT, rien ne change : ils continuent de fonctionner, et s'affichent comme étant **Sur une autre machine**.
 
 ---
 
@@ -48,7 +48,7 @@ Cliquez sur un service pour ouvrir sa page : son état, sa version, ce à quoi i
 
 ![La page d'un service Zigbee2MQTT](../screenshots/services-detail-fr.png)
 
-- **Démarrer**, **Arrêter** et **Redémarrer** font ce qu'ils disent. Avant un arrêt, Sowel nomme les intégrations qui seront coupées. Un service arrêté le reste, même après un redémarrage de la machine.
+- **Démarrer**, **Arrêter** et **Redémarrer** : avant un arrêt, Sowel nomme les intégrations qui seront coupées. Un service arrêté le reste, même après un redémarrage de la machine.
 - **Modifier** change ses réglages, puis le redémarre. Ses données sont gardées.
 - **Ouvrir l'interface** ouvre Zigbee2MQTT à travers Sowel, réservé aux administrateurs connectés. Rien n'est ouvert sur votre réseau.
 - **Journal** montre ce que fait le service, en direct. **Événements** laisse de côté les lignes de routine : les valeurs envoyées par les appareils, que Sowel affiche déjà, et les vérifications de santé de Sowel. **Alertes** garde les alertes et les erreurs, **Tout** montre l'ensemble. Cliquez sur une ligne pour lire le message entier. Le téléchargement donne le journal tel que le service l'a écrit.
@@ -136,7 +136,7 @@ Faites d'abord une [sauvegarde](../technical/deployment.md#backup-et-restauratio
 
     Deux Zigbee2MQTT sur la même clé se gênent. Pour revenir en arrière, arrêtez **d'abord** le service dans Sowel, puis relancez l'ancien : `sudo systemctl enable --now zigbee2mqtt`.
 
-`--owner=0 --group=0` compte : sans lui, le service ne peut pas écrire ses propres fichiers et redémarre sans arrêt, avec `EACCES` dans son journal.
+Gardez `--owner=0 --group=0` : sans cela, le service ne peut pas écrire ses propres fichiers et redémarre sans arrêt, avec `EACCES` dans son journal.
 
 ### Mosquitto
 

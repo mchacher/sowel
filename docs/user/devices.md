@@ -4,19 +4,19 @@ Devices are everything wired to Sowel: a Zigbee bulb, a Shelly relay, a Netatmo 
 
 **A Device is what's on the network. An [Equipment](equipments.md) is what's in the room.**
 
-You will rarely manipulate devices directly: they are the technical layer that everything else in Sowel sits on top of. But understanding what Sowel does to them is what explains why the rest works without glue code.
+You will rarely manipulate devices directly: they are the technical layer that everything else in Sowel sits on top of. Knowing what Sowel does to them explains why the rest works without glue code.
 
-![Devices admin page — auto-discovered hardware across integrations](../screenshots/devices-en.png)
+![Devices admin page: auto-discovered hardware across integrations](../screenshots/devices-en.png)
 
 ---
 
 ## One data model for the whole house
 
-Every protocol describes its hardware differently. A Zigbee thermometer sends its temperature one way; a Netatmo cloud API sends it another; an ESPHome device sends it a third. If you have ever wired up a "smart home" by hand, you know the cost: every new device means new YAML, new templates, new nuance.
+Every protocol describes its hardware differently. A Zigbee thermometer sends its temperature one way; a Netatmo cloud API sends it another; an ESPHome device sends it a third. If you have ever wired up a "smart home" by hand, you know the cost: every new device means more YAML and more templates.
 
-Sowel takes the opposite path. It defines a **single, normalized data model**, and the plugins do the translation work.
+Sowel defines a **single, normalized data model**, and the plugins do the translation work.
 
-The data model is a closed list of about eighty **semantic categories** that match what a home actually measures:
+The data model is a closed list of about eighty **semantic categories** that match what a home measures:
 
 | Theme    | Categories                                                                     |
 | -------- | ------------------------------------------------------------------------------ |
@@ -33,7 +33,7 @@ The full list lives in the [technical reference](../technical/data-model/devices
 
 A `temperature` is always a number in °C, and always the air inside a room. Water, soil, a device's own chip or a freezer have their own categories (`temperature_water`, `temperature_soil`, `temperature_device`, `temperature_other`), so they never blur a room's average. A `motion` is always a boolean. A `light_brightness` is always normalized to the same scale, regardless of whether the underlying device speaks 0 to 255 or 0 to 100.
 
-The consequence is simple: **the rest of Sowel doesn't care where the data comes from**. A zone that aggregates "average temperature" works whether the underlying sensors are Zigbee, LoRa, or a cloud API. A recipe that triggers on motion doesn't need to know which integration provided the signal.
+The rest of Sowel therefore doesn't care where the data comes from. A zone that aggregates "average temperature" works whether the underlying sensors are Zigbee, LoRa, or a cloud API. A recipe that triggers on motion doesn't need to know which integration provided the signal.
 
 ---
 
@@ -54,7 +54,7 @@ Each plugin does three things:
 2. Discover the devices it sees
 3. Translate every data point and every command into Sowel's shared vocabulary
 
-You add an integration once, in **Administration > Connections**, and Sowel takes care of the rest. New devices that appear later are picked up automatically.
+You add an integration once, in **Administration > Connections**. New devices that appear later are picked up automatically.
 
 !!! tip "Browse the plugin catalogue in-app"
 
@@ -70,28 +70,26 @@ When a plugin reports a device, Sowel reads what the plugin exposes and **automa
 - The right **type** (`number`, `boolean`, `enum`, `text`)
 - The right **unit** (°C, %, kWh, lx, ...)
 
-You write no schema. You configure no binding rules. A new device shows up in **Administration > Devices**, fully typed, ready to bind to an equipment.
+You write no schema and no binding rules. A new device shows up in **Administration > Devices**, fully typed, ready to bind to an equipment.
 
-!!! info "What you actually do as a user"
+!!! info "What you do as a user"
 
-    Most of the time, you never touch the devices page. You go straight to **Administration > Equipments**, click **Add Equipment**, choose a type ("Light (Dimmable)", "Motion Sensor", ...), and Sowel filters the device list to show only the compatible ones. Click. Done.
+    Most of the time, you never touch the devices page. You go straight to **Administration > Equipments**, click **Add Equipment**, choose a type ("Light (Dimmable)", "Motion Sensor", ...), and Sowel filters the device list to show only the compatible ones.
 
 ---
 
 ## Stable identity
 
-Each device gets a UUID that stays with it. Sowel recognises it by its `(integrationId, sourceDeviceId)` pair and, for a Zigbee device, by its hardware address. The practical consequences:
+Each device gets a UUID that stays with it. Sowel recognises it by its `(integrationId, sourceDeviceId)` pair and, for a Zigbee device, by its hardware address. In practice:
 
 - **Rename a Zigbee device** in Zigbee2MQTT, or **re-pair it**, and it keeps the same UUID: your equipments and recipes stay bound to it.
 - **Disable or remove a device** an equipment uses, and Sowel keeps it, offline, until it comes back or you delete it. See [When a device is renamed or disappears](equipments.md#device-gone).
 - **Migrate to a new Zigbee2MQTT instance** and, as long as the source device IDs are preserved, your home still works.
 - **Reinstall an integration plugin** and your devices come back with the same identities.
 
-This sounds boring until the day you have to do it.
-
 ### With several Zigbee coordinators
 
-A home with several Zigbee coordinators runs one Zigbee2MQTT instance per coordinator, all declared in a single plugin — see the "Several Zigbee coordinators" section of [Preparing the Host](host-setup.md). The first network in the list keeps its device names as-is; the following ones prefix theirs with their base topic, so that two networks can host a `kitchen_lamp` each without their devices merging.
+A home with several Zigbee coordinators runs one Zigbee2MQTT instance per coordinator, all declared in a single plugin (see the "Several Zigbee coordinators" section of [Preparing the Host](host-setup.md)). The first network in the list keeps its device names as-is; the following ones prefix theirs with their base topic, so that two networks can host a `kitchen_lamp` each without their devices merging.
 
 That prefix is **part of the source device ID**, so it falls under the rule above:
 
@@ -100,7 +98,7 @@ That prefix is **part of the source device ID**, so it falls under the rule abov
 
 !!! tip "Decide the naming before you bind"
 
-    Right after you declare a new network, its devices have no bindings yet — that is the one moment where changing your mind about the prefix costs nothing. Once you have built equipments on top, it does not.
+    Right after you declare a new network, its devices have no bindings yet, so changing your mind about the prefix costs nothing. Once you have built equipments on top, it does.
 
 If your device names are unique across all your networks, dropping the prefix (`zigbee2mqtt_annex:`, with a trailing colon) keeps a single flat inventory sorted by name, rather than pushing a whole network to the bottom of the list under its base topic. The trade-off is that two devices sharing a name would then silently become one.
 
@@ -142,13 +140,13 @@ Most home automation tools ask you to write rules against raw protocol-specific 
   action: ...
 ```
 
-That works, until you replace the Aqara sensor with a Tuya one, add a second sensor, or split the kitchen into a zone with three motion points. Now you have multiple alias rules, MQTT topics in your code, and a maintenance burden that grows with your hardware.
+That works, until you replace the Aqara sensor with a Tuya one, add a second sensor, or split the kitchen into a zone with three motion points. You then have several rules to maintain, with MQTT topics in your code, and the work grows with your hardware.
 
 Sowel sits one layer above that. Recipes and zones reference **categories and aliases** (`motion`, `temperature`, `state`), not topics or vendor-specific identifiers. The plugin does the translation work once, and everything you build on top (equipments, zones, recipes) keeps working when the hardware changes.
 
 !!! example "Same data, three sources"
 
-    A Zigbee bulb, a Shelly relay, and a Netatmo station all expose `temperature` the same way: same category, same unit, same equipment binding. Swap any one of them out: nothing else needs to change.
+    A Zigbee bulb, a Shelly relay, and a Netatmo station all expose `temperature` the same way: same category, same unit, same equipment binding. Swap any one of them out and nothing else needs to change.
 
 ---
 

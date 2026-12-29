@@ -36,11 +36,11 @@ sowel-plugin-my-device/
 
 **Règles clés :**
 
-- Le point d'entrée est toujours `dist/index.js`, c'est codé en dur dans le plugin loader
-- Utilisez le **format ESM** (`export { createPlugin }`), Sowel utilise un `import()` dynamique pour charger les plugins
+- Le point d'entrée est toujours `dist/index.js` : c'est codé en dur dans le plugin loader
+- Utilisez le **format ESM** (`export { createPlugin }`) : Sowel utilise un `import()` dynamique pour charger les plugins
 - Définissez `"type": "module"` dans `package.json`
 - Définissez `"module": "NodeNext"` et `"moduleResolution": "NodeNext"` dans `tsconfig.json`
-- Le répertoire `src/` est pour le développement uniquement, Sowel ne le lit jamais
+- Le répertoire `src/` est pour le développement uniquement ; Sowel ne le lit jamais
 - Les `node_modules/` propres au plugin sont isolés des dépendances de Sowel
 
 ## Schéma du manifest
@@ -113,7 +113,7 @@ Un Sowel antérieur à cette fonction ignore ce champ : inutile de relever `sowe
 
 ### Comment elle est présentée (`connection`, spec 243)
 
-Ce qu'un administrateur lit d'une intégration. Tous les champs sont facultatifs ; sans ce bloc, le nom et la description du manifest sont affichés. Pour un plugin du registre, écrivez-le dans son entrée de `plugins/registry.json` : il passe avant le manifest, et corriger un texte ne demande pas de release. Un plugin installé depuis une source personnelle le porte dans son manifest.
+Ce bloc contient ce qu'un administrateur lit au sujet d'une intégration. Tous les champs sont facultatifs ; sans ce bloc, le nom et la description du manifest sont affichés. Pour un plugin du registre, écrivez-le dans son entrée de `plugins/registry.json` : il passe avant le manifest, et corriger un texte ne demande pas de release. Un plugin installé depuis une source personnelle le porte dans son manifest.
 
 ```json
 "connection": {
@@ -152,7 +152,7 @@ Les textes demandent `en` et `fr`. Un champ mal formé est ignoré.
 
 ## Référence de l'API PluginDeps
 
-Quand Sowel charge un plugin, il passe un objet `PluginDeps` à la fonction usine `createPlugin`. C'est la porte d'entrée du plugin vers tous les services centraux Sowel.
+Quand Sowel charge un plugin, il passe un objet `PluginDeps` à la fonction usine `createPlugin`. Le plugin accède par lui à tous les services centraux de Sowel.
 
 ```typescript
 interface PluginDeps {
@@ -167,7 +167,7 @@ interface PluginDeps {
 
 ### `logger`
 
-Un child logger pino préconfiguré avec `{ module: "plugin:<pluginId>" }`. Utilisez-le pour tous les logs, n'utilisez jamais `console.log`.
+Un child logger pino préconfiguré avec `{ module: "plugin:<pluginId>" }`. Utilisez-le pour tous les logs, et n'utilisez jamais `console.log`.
 
 ```typescript
 deps.logger.info({ deviceCount: 5 }, "Devices discovered");
@@ -187,7 +187,7 @@ deps.logger.error({ err }, "Poll failed");
 
 ### `eventBus`
 
-L'event emitter typé. Les plugins émettent typiquement des événements de cycle de vie d'intégration :
+L'event emitter typé. Les plugins émettent en général des événements de cycle de vie d'intégration :
 
 ```typescript
 deps.eventBus.emit({ type: "system.integration.connected", integrationId: "my-plugin" });
@@ -209,7 +209,7 @@ const lat = deps.settingsManager.get("home.latitude");
 deps.settingsManager.set("integration.weather-forecast.last_poll", Date.now().toString());
 ```
 
-**Important :** `get()` prend la **clé complète** (par ex. `integration.weather-forecast.polling_interval`) et retourne `string | undefined` (pas null). Les réglages déclarés dans le tableau `settings` de votre manifest sont automatiquement namespacés par Sowel sous `integration.<pluginId>.<key>`.
+**Important :** `get()` prend la **clé complète** (par ex. `integration.weather-forecast.polling_interval`) et retourne `string | undefined` (pas null). Les réglages déclarés dans le tableau `settings` de votre manifest sont rangés automatiquement par Sowel sous `integration.<pluginId>.<key>`.
 
 **Méthodes :**
 
@@ -278,8 +278,8 @@ n'est que la pluie depuis le début de l'heure : publiez une vraie heure glissan
     valeurs depuis la section **Liaisons** de l'équipement, qui signale ce qui
     manque et le propose sous forme de liste à cocher.
 
-    Ce que cela implique quand vous publiez une version de plugin qui ajoute des
-    données : signalez-le dans vos notes de version, et attendez-vous à ce que
+    Quand vous publiez une version de plugin qui ajoute des
+    données, signalez-le dans vos notes de version, et attendez-vous à ce que
     les installations existantes aient un clic à faire par équipement. Renommer
     une clé existante est pire qu'en ajouter une : la liaison de l'ancienne clé
     continue de pointer vers une ligne que plus rien ne met à jour. Préférez
@@ -298,8 +298,8 @@ const cachePath = resolve(deps.pluginDir, "cache.json");
 
 ### `sharedAccess` (spec 181, optionnel)
 
-Présent sur un moteur doté des accès partagés, lié à l'identifiant de votre plugin. Il permet à un
-plugin, typiquement le connecteur d'un système de réservation, de créer des clés pour les
+Ce service est présent sur un moteur doté des accès partagés, et lié à l'identifiant de votre
+plugin. Il permet à un plugin, typiquement le connecteur d'un système de réservation, de créer des clés pour les
 personnes qu'il connaît, **sans jamais choisir ce qu'elles ouvrent** : le propriétaire écrit des
 **profils** (portails, dates, heures, code ou non) et accorde chacun à un plugin. Testez sa présence
 avant usage, et attendez-vous à `SharedAccessDisabledError` tant que le propriétaire n'a pas activé
@@ -327,16 +327,16 @@ interface SharedAccessApi {
 - `from` / `until` sont une date **et** une heure sur l'horloge de la maison (`"2026-10-03T16:00"`)
   ou de l'ISO. `until` est obligatoire (`NoEndError`) : un plugin ne peut pas créer une clé sans fin.
   Le cœur la termine seul, que votre plugin tourne ou non.
-- Sans `profileId`, c'est le **profil par défaut** : à condition que le propriétaire l'ait accordé à
+- Sans `profileId`, c'est le **profil par défaut** qui sert, à condition que le propriétaire l'ait accordé à
   votre plugin (`UnknownProfileError` sinon). Tant que ce profil ne liste aucun portail,
-  `ProfileIncompleteError` et rien n'est créé : réessayez au passage suivant et dites-le sur la page
+  vous recevez `ProfileIncompleteError` et rien n'est créé : réessayez au passage suivant et dites-le sur la page
   de votre plugin.
 - Un `upsert` rejoué ne change rien. Un suivant met à jour le nom et les dates, jamais les portails,
   et ne reprend jamais ce que le propriétaire a élargi.
 - Les accès et profils d'un autre plugin n'existent pas pour le vôtre.
 - **La révocation du propriétaire l'emporte sur votre flux.** Un `upsert` sur un séjour que le
   propriétaire a révoqué lève `revoked` et ne change rien. Si le propriétaire a supprimé l'accès,
-  Sowel garde une pierre tombale pour votre `externalId` (un an), si bien que rejouer ce séjour lève
+  Sowel garde la trace de votre `externalId` (pendant un an), si bien que rejouer ce séjour lève
   aussi `revoked` et ne crée rien. Dites à vos utilisateurs que la clé a été retirée dans Sowel ; ne
   réessayez pas sous un nouvel `externalId`.
 
@@ -364,7 +364,7 @@ if (deps.sharedAccess) {
 
 ## Scoping des plugins (spec 111)
 
-Depuis Sowel v1.11.0, les trois services mutables de votre `PluginDeps` sont enveloppés sans condition dans des Proxies scopés. La forme et les signatures de `PluginDeps` sont bit-pour-bit identiques, donc **vous n'avez pas à modifier votre code de plugin**, mais le runtime applique quatre invariants :
+Depuis Sowel v1.11.0, les trois services mutables de votre `PluginDeps` sont enveloppés sans condition dans des Proxies scopés. La forme et les signatures de `PluginDeps` n'ont pas changé, donc **vous n'avez pas à modifier votre code de plugin**, mais le runtime applique quatre invariants :
 
 ### 1. Les settings sont scopés à votre plugin
 
@@ -387,7 +387,7 @@ deps.settingsManager.getAll();
 deps.settingsManager.getByPrefix("integration.");
 ```
 
-Si votre plugin a besoin de lire légitimement un autre setting global, demandez son ajout à `GLOBAL_READABLE_KEYS` dans `src/plugins/scoped-deps.ts` via une PR sur le repo Sowel core.
+Si votre plugin a légitimement besoin de lire un autre setting global, demandez son ajout à `GLOBAL_READABLE_KEYS` dans `src/plugins/scoped-deps.ts` via une PR sur le repo Sowel core.
 
 ### 2. Les events sont limités à une petite whitelist
 
@@ -398,7 +398,7 @@ Vous ne pouvez émettre que ces types :
 
 Tout autre type est silencieusement abandonné avec un log warn. Les events de domaine (`device.data.updated`, `equipment.data.changed`, etc.) sont émis par les managers de Sowel en réaction à vos appels (`deviceManager.updateDeviceData`, etc.) ; vous ne devriez jamais avoir à les émettre directement.
 
-De plus, si vous mettez `integrationId` sur un event `system.integration.*`, il doit matcher votre propre id de plugin. L'usurpation est refusée.
+Si vous mettez `integrationId` sur un event `system.integration.*`, il doit correspondre à l'id de votre plugin. Un event au nom d'un autre plugin est refusé.
 
 ### 3. Les mutations devices sont forcées à votre ownership
 
@@ -416,21 +416,21 @@ deps.deviceManager.update(deviceId, { name: "renamed" });
 deps.deviceManager.delete(deviceId);
 ```
 
-Les méthodes de lecture (`getAll`, `getById`, `getDeviceData`, `getDeviceDataValue`, `logSummary`) passent inchangées ; lire les devices d'une autre intégration est autorisé (rare mais légitime, par exemple un plugin pool qui lit un équipement météo).
+Les méthodes de lecture (`getAll`, `getById`, `getDeviceData`, `getDeviceDataValue`, `logSummary`) passent inchangées ; lire les devices d'une autre intégration est autorisé (rare mais légitime, par exemple un plugin de piscine qui lit un équipement météo).
 
 ### 4. Les erreurs des méthodes lifecycle sont confinées
 
 Un throw dans `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` est **loggé avec l'id de votre plugin** et remplacé par une valeur par défaut sûre (`undefined`, `"error"`, `false`, `[]`, `null`). Le core Sowel continue à tourner.
 
-Un throw dans `start()`, `stop()`, `executeOrder()`, `handleOAuthCallback()`, `refresh()` ou `pairing.open()` / `close()` est toujours loggé mais **rethrown** parce que l'appelant (registry, moteur de recettes, l'admin qui attend une réponse) doit pouvoir réagir. Le message est la raison que reçoit l'appelant de l'API : écrivez-le pour une personne.
+Un throw dans `start()`, `stop()`, `executeOrder()`, `handleOAuthCallback()`, `refresh()` ou `pairing.open()` / `close()` est loggé lui aussi, mais **relancé**, parce que l'appelant (registry, moteur de recettes, l'admin qui attend une réponse) doit pouvoir réagir. Le message est la raison que reçoit l'appelant de l'API : écrivez-le pour une personne.
 
 Le core remplace tout paramètre `state` de l'URL renvoyée par `getOAuthUrl()` par le sien, à usage unique, et le vérifie au retour : ne comptez pas sur le vôtre.
 
-Vous êtes libre de throw dans n'importe quelle méthode lifecycle sans craindre de faire tomber Sowel.
+Vous pouvez lever une exception dans n'importe quelle méthode lifecycle sans craindre de faire tomber Sowel.
 
 ### Ce contre quoi le Proxy ne protège pas
 
-Pour transparence totale, l'isolation soft ne bloque pas :
+L'isolation soft ne bloque pas :
 
 - L'import direct de `better-sqlite3` et la lecture de `data/sowel.db`
 - La lecture de `process.env`
@@ -439,7 +439,7 @@ Pour transparence totale, l'isolation soft ne bloque pas :
 - Les appels `fetch()` ou réseau sortants arbitraires
 - `process.exit()`
 
-Ces protections nécessiteraient une hard isolation via worker threads (une future spec Sowel). Pour l'instant, les auteurs de plugins doivent suivre l'esprit du contrat : n'accéder qu'à vos propres settings, n'émettre que vos propres events, ne muter que vos propres devices.
+Ces protections nécessiteraient une isolation forte via worker threads (une future spec Sowel). Pour l'instant, les auteurs de plugins doivent suivre l'esprit du contrat : n'accéder qu'à leurs propres settings, n'émettre que leurs propres events, ne modifier que leurs propres devices.
 
 ## Interface IntegrationPlugin
 
@@ -503,7 +503,7 @@ npm init -y
 npm install -D typescript
 ```
 
-Modifiez `package.json`, définissez `"type": "module"` :
+Modifiez `package.json` et définissez `"type": "module"` :
 
 ```json
 {
@@ -524,7 +524,7 @@ Modifiez `package.json`, définissez `"type": "module"` :
 
 ### 2. Configurer TypeScript
 
-Créez `tsconfig.json`, utilisez le format module `NodeNext` :
+Créez `tsconfig.json` avec le format de module `NodeNext` :
 
 ```json
 {
@@ -546,7 +546,7 @@ Créez `tsconfig.json`, utilisez le format module `NodeNext` :
 
 ### 3. Définir les interfaces de types locales
 
-Les plugins **n'importent pas** depuis le code source de Sowel. À la place, définissez des interfaces locales qui correspondent à la forme de `PluginDeps`. Cela maintient le plugin entièrement découplé.
+Les plugins **n'importent pas** depuis le code source de Sowel. À la place, définissez des interfaces locales qui correspondent à la forme de `PluginDeps`. Le plugin reste ainsi entièrement découplé.
 
 ```typescript
 // src/index.ts -- local type definitions
@@ -865,7 +865,7 @@ Puis enregistrez-le manuellement dans la base (Sowel auto-charge depuis la table
 sqlite3 data/sowel.db "INSERT INTO plugins (id, version, enabled, installed_at, manifest) VALUES ('my-device', '0.1.0', 1, datetime('now'), readfile('plugins/my-device/manifest.json'));"
 ```
 
-Démarrez Sowel, il va détecter et charger le plugin automatiquement. Vérifiez les logs pour la sortie de votre plugin :
+Démarrez Sowel : il détecte et charge le plugin automatiquement. Cherchez la sortie de votre plugin dans les logs :
 
 ```
 [info] plugin:my-device -- Plugin started
@@ -916,7 +916,7 @@ interface DiscoveredDevice {
 }
 ```
 
-**Catégories** (spec 268). La catégorie dit ce qu'une donnée signifie, et Sowel la lit selon les règles de sa catégorie : type, unité, sens et valeurs sont dans la [référence des catégories](data-model/devices.md#data-categories) (en anglais). Sowel ne convertit rien : convertissez dans l'unité de la référence, dans votre plugin. Ces règles sont faciles à manquer :
+**Catégories** (spec 268). La catégorie dit ce qu'une donnée signifie, et Sowel la lit selon les règles de cette catégorie. Type, unité, sens et valeurs sont dans la [référence des catégories](data-model/devices.md#data-categories) (en anglais). Sowel ne convertit rien : convertissez dans l'unité de la référence, dans votre plugin. Ces règles sont faciles à manquer :
 
 - **Un contact vaut `true` quand il est fermé.** `contact_door` et `contact_window` disent que le contact est établi, comme en Zigbee. Si votre protocole envoie `true` pour ouvert, inversez.
 - **Une position de 100 est un volet entièrement ouvert, 0 un volet entièrement fermé**, pour `shutter_position` comme pour l'ordre `set_shutter_position`. Il en va de même pour une porte, une fenêtre ou un volet de piscine. Si votre protocole compte la fermeture, publiez `100 - valeur` et convertissez l'ordre en retour. Un store banne à 100 est déployé, et son moteur va dans l'autre sens : `OPEN` le rétracte, vers 0, et `CLOSE` le déploie, vers 100.
@@ -958,20 +958,20 @@ Quand il découvre un appareil, Sowel compare la déclaration à la référence 
 
 **Détections des caméras** (spec 250). Écrivez une donnée de catégorie `camera_detection` une fois par détection, jamais comme un état : chaque écriture notifie, même si la valeur est la même que la précédente. Ne renvoyez pas la dernière détection connue à chaque lecture ni au démarrage. Les types que Sowel sait nommer sont `person` (ou `human`), `animal`, `vehicle` et `movement` (ou `motion`). Listez dans `enumValues` ceux que la caméra peut signaler : sa page les propose pour choisir ce qui notifie (spec 251), et propose les quatre si vous n'en listez aucun.
 
-**Caméras qui bougent** (spec 261). Une caméra qui pivote ou zoome déclare un ordre `enum` de catégorie `move_camera`, quelle que soit sa clé. Ses valeurs sont `up`, `down`, `left`, `right`, `zoom_in`, `zoom_out` ; un ordre est un petit pas (choisissez un pas tel que quelques appuis parcourent la course de la caméra), jamais un départ sans arrêt. Listez dans `enumValues` ce que la caméra accepte : la page dessine une flèche par direction, et `+` / `−` envoient `zoom_in` / `zoom_out` seulement si les deux sont listés (sinon ils zooment l'image dans le navigateur). Le cœur ne vérifie pas la valeur contre `enumValues` : refusez celle que vous ne connaissez pas. Sowel envoie un mouvement et un ordre sur une position mémorisée une seule fois, et jamais en retard : ne les mettez pas en file non plus. Les positions mémorisées sont une donnée `json` de catégorie `camera_presets`, `[{ "id": "1", "name": "Portail" }]` dans l'ordre d'affichage, et trois ordres `text` : `go_to_camera_preset` (valeur : un id), `save_camera_preset` (valeur : un nom, de 1 à 32 caractères ; mémorisez la vue actuelle, puis publiez la nouvelle liste) et `delete_camera_preset` (valeur : un id ; publiez la nouvelle liste). Rendez distincts les noms que vous publiez (deux « Sans titre » deviennent « Sans titre 1 », « Sans titre 2 »). Une caméra qui active et coupe sa propre détection à part d'elle-même déclare une donnée `boolean` de catégorie `camera_detection_enabled` et un ordre `boolean` de catégorie `set_camera_detection_enabled` : la page montre un second interrupteur qui ne masque jamais l'image. Ne la confondez pas avec `camera_detection` ci-dessus, qui est une détection, un évènement qui notifie ; `camera_detection_enabled` est un état, qui dit si la caméra cherche quelque chose. Gardez `camera_monitoring` pour la caméra elle-même (coupée, l'image est masquée). Tous se lient à la création de la caméra.
+**Caméras qui bougent** (spec 261). Une caméra qui pivote ou zoome déclare un ordre `enum` de catégorie `move_camera`, quelle que soit sa clé. Ses valeurs sont `up`, `down`, `left`, `right`, `zoom_in`, `zoom_out` ; un ordre est un petit pas (choisissez un pas tel que quelques appuis parcourent la course de la caméra), jamais un départ sans arrêt. Listez dans `enumValues` ce que la caméra accepte : la page dessine une flèche par direction, et `+` / `−` envoient `zoom_in` / `zoom_out` seulement si les deux sont listés (sinon ils zooment l'image dans le navigateur). Le cœur ne vérifie pas la valeur contre `enumValues` : refusez celle que vous ne connaissez pas. Sowel envoie un mouvement et un ordre sur une position mémorisée une seule fois, et jamais en retard : ne les mettez pas en file non plus. Les positions mémorisées sont une donnée `json` de catégorie `camera_presets`, `[{ "id": "1", "name": "Portail" }]` dans l'ordre d'affichage, et trois ordres `text` : `go_to_camera_preset` (valeur : un id), `save_camera_preset` (valeur : un nom, de 1 à 32 caractères ; mémorisez la vue actuelle, puis publiez la nouvelle liste) et `delete_camera_preset` (valeur : un id ; publiez la nouvelle liste). Rendez distincts les noms que vous publiez (deux « Sans titre » deviennent « Sans titre 1 », « Sans titre 2 »). Une caméra qui active et coupe sa propre détection à part d'elle-même déclare une donnée `boolean` de catégorie `camera_detection_enabled` et un ordre `boolean` de catégorie `set_camera_detection_enabled` : la page montre un second interrupteur qui ne masque jamais l'image. Ne la confondez pas avec `camera_detection` ci-dessus : celle-là est un évènement, une détection qui notifie, alors que `camera_detection_enabled` est un état, qui dit si la caméra cherche quelque chose. Gardez `camera_monitoring` pour la caméra elle-même (coupée, l'image est masquée). Tous se lient à la création de la caméra.
 
 **Panneaux solaires** (spec 125). Un équipement `solar_panel` est un seul panneau. Quand votre appareil porte un panneau (un micro-onduleur), déclarez `power`, `energy`, `voltage`, `current` et `temperature_device` par catégorie : Sowel lie une mesure de chacune, quelles que soient les clés. L'appareil doit envoyer une `power` numérique et ne déclarer aucun ordre : avec un ordre, il n'est pas proposé comme panneau. S'il mesure les deux côtés de l'onduleur, nommez les tensions et courants `dc_…` et `ac_…` : le panneau montre le côté continu. Quand un appareil porte plusieurs panneaux, préfixez les clés de chacun par son canal, `ch1_power`, `ch2_power`…, et appelez la température commune `inverter_temp`.
 
 **Batterie domestique** (spec 258). Une batterie domestique publie sa puissance dans un data point `number` de catégorie `battery_power`, en watts, **positive en charge, négative en décharge** : convertissez le signe de votre fabricant. Son niveau de charge est un `number` de catégorie `battery_level`, en %. N'utilisez ni `power` (Sowel prendrait l'appareil pour un compteur et demanderait son sens à l'utilisateur) ni `battery` (elle déclencherait une alerte de batterie faible). Si vous ne savez pas lire la puissance, publiez le niveau seul : l'utilisateur ajoute un compteur pour la puissance. Un utilisateur qui trouve le sens inversé peut le retourner sur la fiche de l'équipement, ce qui n'est pas une raison de le publier à l'envers. Publiez la puissance **au moins une fois par minute, même inchangée et même au repos** : une batterie qui ne signale que les changements passe pour silencieuse, donc Sowel cesse de compter son énergie et l'arbitre de surplus arrête les charges qu'il a lancées. Rien ne distingue une batterie au repos d'un plugin en panne. Quand le cloud du fabricant ou la batterie ne répond pas, ne publiez rien : ne répétez jamais la dernière puissance lue. Une valeur au-delà de 100 kW, dans un sens ou dans l'autre, est ignorée. Sur un `main_energy_meter`, les noms `grid_hp`, `grid_hc`, `battery_to_house_hp`, `battery_to_house_hc`, `battery_from_grid_hp` et `battery_from_grid_hc` sont pris par Sowel : une donnée liée sous l'un d'eux reste visible en direct, mais n'a pas d'historique.
 
-**Onduleurs hybrides**. Publiez **trois appareils**, le compteur réseau, les panneaux et la batterie, chacun avec sa propre `power` (`battery_power` pour la batterie) et sa propre `energy` quand elle existe. L'utilisateur fait un équipement de chacun, et un équipement prend toutes les puissances de son appareil : avec un seul appareil pour tout, le compteur réseau lirait aussi les panneaux. La batterie fait exception, un appareil qui a une `battery_power` ne lui donne jamais autre chose.
+**Onduleurs hybrides**. Publiez **trois appareils**, le compteur réseau, les panneaux et la batterie, chacun avec sa propre `power` (`battery_power` pour la batterie) et sa propre `energy` quand elle existe. L'utilisateur crée un équipement pour chacun, et un équipement prend toutes les puissances de son appareil : avec un seul appareil pour tout, le compteur réseau lirait aussi les panneaux. La batterie fait exception : un appareil qui a une `battery_power` ne lui donne jamais autre chose.
 
 Les panneaux et la batterie sont du côté continu (DC), avant la conversion, alors que le compteur réseau est en alternatif (AC). Avec les valeurs DC brutes, les pertes de conversion compteraient comme de la consommation de la maison. Publiez plutôt des valeurs qui redonnent la sortie AC de l'onduleur (`ac_output`, négative quand il charge la batterie sur le réseau ; `dc_battery`, positive en charge) :
 
 - `power` solaire = max(0, `ac_output` + `dc_battery`) ;
 - `battery_power` = `power` solaire − `ac_output`.
 
-La maison est alors juste à toute heure, et `battery_power` peut différer de l'application du fabricant, de la valeur des pertes. L'historique lit l'`energy` solaire (Wh depuis le dernier relevé) : calculez-la à partir de cette même puissance solaire, pas du compteur DC de l'onduleur.
+La consommation de la maison est alors juste à toute heure, et `battery_power` peut différer de l'application du fabricant, de la valeur des pertes. L'historique lit l'`energy` solaire (Wh depuis le dernier relevé) : calculez-la à partir de cette même puissance solaire, pas du compteur DC de l'onduleur.
 
 **Sensibilité des détecteurs** (spec 234). Le réglage de sensibilité d'un détecteur de mouvement est une donnée `enum` de catégorie `motion_sensitivity` et un ordre `enum` de catégorie `set_motion_sensitivity`. Un appareil sur pile n'écoute que juste après avoir envoyé un message : si votre protocole n'a pas sa propre file d'attente, gardez ce réglage (jamais un ordre d'actionneur) et renvoyez-le au prochain message de l'appareil, jusqu'à ce que son état porte la valeur (le plugin zigbee2mqtt le fait depuis la 2.11.0).
 
@@ -1000,7 +1000,7 @@ this.deviceManager.upsertFromDiscovery(PLUGIN_ID, SOURCE_DEVICE_ID, WEATHER_DISC
 **Important :**
 
 - `friendlyName` devient le `source_device_id` dans la base. Il doit correspondre à l'argument `sourceDeviceId` utilisé dans `updateDeviceData()`.
-- Appelez `upsertFromDiscovery()` à chaque cycle de poll, c'est idempotent (créé au premier appel, met à jour les métadonnées aux suivants).
+- Appelez `upsertFromDiscovery()` à chaque cycle de poll : l'appel est idempotent (il crée le device la première fois, puis met à jour ses métadonnées).
 - Incluez tous les data points et ordres dans la définition `DiscoveredDevice`. Les entrées absentes d'une découverte suivante sont supprimées, **sauf si un équipement y est lié** : elles sont alors gardées, et montrées au bout d'un jour comme n'étant plus annoncées (spec 265), sauf si la valeur arrive encore.
 - `ieeeAddress` sous la forme `0x` + 16 chiffres hexadécimaux (une adresse Zigbee) est l'identité du device : annoncé sous un nouveau `friendlyName` avec la même adresse et le même `model`, alors que l'ancien nom est absent de `removeStaleDevices()`, il garde son id, ses données et ses équipements (spec 265). N'employez cette forme que pour une adresse propre à ce seul device. Deux devices qui partagent une adresse doivent différer par leur `model`. Toute autre forme (une MAC, un numéro de série, un topic) est seulement affichée.
 - `removeStaleDevices()` et `markRemoved()` ne suppriment un device que si aucun équipement ne s'en sert. Sinon il reste `offline`, et `updateDeviceData()` et `updateDeviceStatus()` ne font rien pour lui tant que `upsertFromDiscovery()` ne l'a pas annoncé à nouveau.
@@ -1034,9 +1034,9 @@ const payload: Record<string, unknown> = {
 this.deviceManager.updateDeviceData(PLUGIN_ID, SOURCE_DEVICE_ID, payload);
 ```
 
-**Critique :** le paramètre `sourceDeviceId` doit correspondre exactement au `friendlyName` utilisé dans `upsertFromDiscovery()`. C'est ainsi que Sowel retrouve le device dans la base. Dans le plugin weather-forecast, les deux sont définis à `"Weather Forecast"`.
+**Critique :** le paramètre `sourceDeviceId` doit correspondre exactement au `friendlyName` utilisé dans `upsertFromDiscovery()`. C'est ainsi que Sowel retrouve le device dans la base. Dans le plugin weather-forecast, les deux valent `"Weather Forecast"`.
 
-Le payload est un **`Record<string, unknown>` plat**, les clés sont les noms de data points, les valeurs sont les valeurs brutes (number, boolean, string). Ce n'est pas un objet imbriqué avec labels ou unités, ceux-ci sont définis une seule fois dans `upsertFromDiscovery()`.
+Le payload est un **`Record<string, unknown>` plat** : les clés sont les noms de data points, les valeurs sont les valeurs brutes (number, boolean, string). N'y imbriquez ni labels ni unités : ils sont définis une seule fois dans `upsertFromDiscovery()`.
 
 Cela déclenche le pipeline réactif :
 
@@ -1082,9 +1082,9 @@ async executeOrder(device: Device, orderKey: string, value: unknown): Promise<vo
 3. Sowel route l'ordre vers l'intégration propriétaire du device
 4. La méthode `executeOrder()` du plugin est appelée avec l'objet Device complet, la `key` de l'ordre déclarée à la découverte, et la valeur
 5. Le plugin envoie la commande au device physique
-6. Au prochain poll (ou refresh immédiat), le nouvel état est reflété
+6. Au prochain poll (ou refresh immédiat), le nouvel état apparaît
 
-**Important : plugins basés sur MQTT** : résolvez le topic complet au runtime dans `executeOrder()`, à partir de la clé d'ordre et du réglage `base_topic` courant. Rien n'est persisté par ordre, donc un changement de base topic ne laisse pas de topics périmés derrière lui.
+**Important, pour les plugins basés sur MQTT :** résolvez le topic complet au runtime dans `executeOrder()`, à partir de la clé d'ordre et du réglage `base_topic` courant. Rien n'est persisté par ordre, donc un changement de base topic ne laisse pas de topics périmés derrière lui.
 
 Si votre plugin ne supporte pas les ordres (par ex. un plugin météo en lecture seule), levez une erreur :
 
@@ -1096,7 +1096,7 @@ async executeOrder(): Promise<void> {
 
 ## Réglages
 
-Les plugins déclarent leurs réglages dans `manifest.json` et retournent le même schéma depuis `getSettingsSchema()`. Sowel rend automatiquement un formulaire de configuration dans l'UI.
+Les plugins déclarent leurs réglages dans `manifest.json` et retournent le même schéma depuis `getSettingsSchema()`. Sowel affiche automatiquement un formulaire de configuration dans l'UI.
 
 ### Schéma de définition d'un réglage
 
@@ -1168,9 +1168,9 @@ this.settingsManager.set(`${SETTINGS_PREFIX}last_token_refresh`, Date.now().toSt
 
 **Notes importantes :**
 
-- `get()` retourne toujours `string | undefined`, parsez les nombres avec `parseInt()` / `parseFloat()`
-- Le `defaultValue` du schéma de réglages est uniquement pour l'affichage UI, gérez toujours undefined dans le code
-- Utilisez le type `"password"` pour les secrets, l'UI masque ces valeurs
+- `get()` retourne toujours `string | undefined` : parsez les nombres avec `parseInt()` / `parseFloat()`
+- Le `defaultValue` du schéma de réglages est uniquement pour l'affichage UI ; gérez toujours undefined dans le code
+- Utilisez le type `"password"` pour les secrets : l'UI masque ces valeurs
 - Il n'y a pas de types `"select"`, `"string"` ou `"secret"`. Les types valides sont : `"text"`, `"password"`, `"number"`, `"boolean"`
 
 ## Publication et versioning
@@ -1208,7 +1208,7 @@ gh release create v0.1.0 \
 3. Vérifie son SHA256 contre la registry, puis extrait dans `plugins/<id>/`
 4. Enregistre le plugin en base et le charge
 
-Sowel n'exécute **aucune étape de build** : ni `npm install`, ni `tsc`. Le tarball est ce qui tourne, donc `dist/` doit être construit et les dépendances runtime embarquées.
+Sowel n'exécute **aucune étape de build** : ni `npm install`, ni `tsc`. Le tarball est exécuté tel quel, donc `dist/` doit être construit et les dépendances runtime embarquées.
 
 ### Mettre à jour un plugin
 
@@ -1223,13 +1223,13 @@ Quand une version plus récente est disponible dans `registry.json` par rapport 
 5. Met à jour la version et le manifest dans la base
 6. Redémarre le plugin s'il était activé
 
-**Ce qui est préservé :** tous les réglages du plugin, les devices découverts, les liaisons d'équipement, et la configuration d'historisation. La mise à jour ne remplace que le code du plugin, elle ne touche pas la base.
+**Ce qui est préservé :** tous les réglages du plugin, les devices découverts, les liaisons d'équipement, et la configuration d'historisation. La mise à jour ne remplace que le code du plugin : elle ne touche pas la base.
 
 **Ce qui change :** les fichiers du plugin dans `plugins/<id>/` et la version enregistrée dans la table `plugins`.
 
 ### S'enregistrer dans le store de plugins
 
-Pour que votre plugin apparaisse dans le store de plugins Sowel, soumettez une PR sur le repo Sowel ajoutant une entrée à `plugins/registry.json` :
+Pour que votre plugin apparaisse dans le store de plugins Sowel, soumettez une PR sur le repo Sowel qui ajoute une entrée à `plugins/registry.json` :
 
 ```json
 {
@@ -1250,7 +1250,7 @@ Pour que votre plugin apparaisse dans le store de plugins Sowel, soumettez une P
 | Champ                  | Type     | Requis       | Description                                                                                                                                |
 | ---------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`                   | string   | Oui          | Doit correspondre à l'`id` du `manifest.json` du plugin                                                                                    |
-| `type`                 | string   | Oui          | `integration` ou `recipe`, route vers PluginLoader ou RecipeLoader au moment de l'install                                                  |
+| `type`                 | string   | Oui          | `integration` ou `recipe` : route vers PluginLoader ou RecipeLoader au moment de l'install                                                 |
 | `name`                 | string   | Oui          | Nom affiché dans le store                                                                                                                  |
 | `description`          | string   | Oui          | Courte description                                                                                                                         |
 | `icon`                 | string   | Oui          | Nom d'icône Lucide. Un nouveau nom s'ajoute à `ui/src/lib/plugin-icons.ts` dans la même PR de bump, sinon `plugin-icons.test.ts` échoue    |
@@ -1263,9 +1263,9 @@ Pour que votre plugin apparaisse dans le store de plugins Sowel, soumettez une P
 
 #### Récupération du registre distant
 
-Depuis la spec 059, Sowel récupère `plugins/registry.json` depuis `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` avec un cache d'une heure, retombant sur le fichier local livré dans l'image Docker. Cela signifie :
+Depuis la spec 059, Sowel récupère `plugins/registry.json` depuis `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` avec un cache d'une heure, et se rabat sur le fichier local livré dans l'image Docker. Cela signifie :
 
-- **Publier une nouvelle version d'un plugin** ne nécessite que la mise à jour de `plugins/registry.json` sur `main`, pas besoin de release Sowel
+- **Publier une nouvelle version d'un plugin** ne nécessite que la mise à jour de `plugins/registry.json` sur `main`, sans release Sowel
 - Les **forks privés** peuvent pointer Sowel vers leur propre registre en changeant `REGISTRY_URL` dans `package-manager.ts`
 - Les **plugins sont re-téléchargés automatiquement** au démarrage du conteneur si leur répertoire est manquant (par ex. après une restauration de backup, spec 058)
 
@@ -1277,7 +1277,7 @@ Après le transfert, changez `repo` dans le `manifest.json` du plugin, publiez u
 
 ### Sources personnelles (spec 136)
 
-Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Connexions, **Ajouter**, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
+Depuis la spec 136, il existe un troisième niveau de confiance, à côté des niveaux officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Connexions, **Ajouter**, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes). Aucune PR sur le registre n'est nécessaire, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
 
 | Niveau        | Listé dans                | Ancre d'intégrité                     | Friction à l'installation                     |
 | ------------- | ------------------------- | ------------------------------------- | --------------------------------------------- |
@@ -1289,7 +1289,7 @@ Depuis la spec 136, un troisième niveau de confiance existe à côté d'officie
 
 - Dépôt GitHub public (pas encore de support de token).
 - Une release GitHub dont les assets incluent un tarball `sowel-plugin-<id>-<version>.tar.gz` (ou `sowel-recipe-...`), le même artefact que pour le registre.
-- Le `manifest.json` du tarball doit déclarer un `repo` égal au dépôt source (un écart refuse l'installation).
+- Le `manifest.json` du tarball doit déclarer un `repo` égal au dépôt source (sinon l'installation est refusée).
 - L'`id` du plugin ne doit entrer en collision avec aucun id du registre central (masquer un plugin officiel est refusé).
 
 **Modèle de confiance (TOFU, Trust On First Use) :** il n'existe pas de hash central pour une source personnelle, donc Sowel télécharge le tarball, calcule son SHA256 et l'affiche dans un modal de confirmation avec la version de la release. Une fois confirmé, le hash est épinglé en base. Tout changement de contenu, y compris une nouvelle release, déclenche une nouvelle confirmation montrant la nouvelle empreinte ; les restaurations de backup revérifient les téléchargements contre le hash épinglé. Retirer une source laisse les plugins installés en fonctionnement mais bloque installations et mises à jour futures depuis cette source.
@@ -1298,15 +1298,15 @@ Depuis la spec 136, un troisième niveau de confiance existe à côté d'officie
 
     Personne n'a relu le code d'un plugin personnel. Il s'exécute avec tous les privilèges du processus serveur Sowel (le scoping de la spec 111 est une frontière souple, pas un bac à sable). N'ajoutez que des dépôts que vous possédez ou en qui vous avez pleinement confiance.
 
-Quand votre plugin est prêt à être partagé, le niveau communautaire est la voie de promotion : ouvrez une PR sur le registre comme décrit ci-dessus.
+Quand votre plugin est prêt à être partagé, ouvrez une PR sur le registre comme décrit ci-dessus : il passe alors au niveau communautaire.
 
 ### Versioning
 
-Il y a **deux endroits** où la version compte, et ils ont des objectifs différents :
+La version figure à deux endroits, qui n'ont pas le même rôle :
 
-1. **`manifest.json` (dans le repo du plugin)** : le champ `version` ici est lu lors de l'installation du plugin. Il est stocké dans la base de Sowel et affiché sur la page de l'intégration, dans **Connexions**.
+1. **`manifest.json` (dans le repo du plugin)** : ce champ `version` est lu à l'installation du plugin. Il est stocké dans la base de Sowel et affiché sur la page de l'intégration, dans **Connexions**.
 
-2. **`plugins/registry.json` (dans le repo Sowel)** : le champ `version` ici est celle que reçoit une nouvelle installation, et celle que Sowel propose comme mise à jour sur la page **Connexions**.
+2. **`plugins/registry.json` (dans le repo Sowel)** : la `version` indiquée ici est celle que reçoit une nouvelle installation, et celle que Sowel propose comme mise à jour sur la page **Connexions**.
 
 **Règles :**
 
@@ -1327,7 +1327,7 @@ Il y a **deux endroits** où la version compte, et ils ont des objectifs différ
 
 - Vérifiez que `plugins/<id>/manifest.json` existe et est un JSON valide
 - Vérifiez que le champ `id` correspond au nom du répertoire
-- Vérifiez la table `plugins` dans SQLite, le plugin doit avoir une ligne avec `enabled = 1`
+- Vérifiez la table `plugins` dans SQLite : le plugin doit avoir une ligne avec `enabled = 1`
 
 **Le plugin échoue au chargement :**
 
@@ -1338,7 +1338,7 @@ Il y a **deux endroits** où la version compte, et ils ont des objectifs différ
 
 **Le plugin se charge mais ne démarre pas :**
 
-- Vérifiez que `isConfigured()` renvoie true, Sowel saute `start()` quand c'est false
+- Vérifiez que `isConfigured()` renvoie true : Sowel n'appelle pas `start()` quand elle renvoie false
 - Vérifiez que tous les réglages requis sont configurés dans l'UI (Administration > Connexions)
 
 **Les devices n'apparaissent pas :**

@@ -19,7 +19,7 @@ Recipe package (GitHub repo, released as sowel-recipe-<id>-<version>.tar.gz)
             -> Recipe subscribes to EventBus events and reacts
 ```
 
-Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source), see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Recipes page (Store tab), install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
+Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source); see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Recipes page (Store tab), install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
 
 ## Creating a recipe
 
@@ -121,7 +121,7 @@ By default, an `equipment` slot's picker is filtered to equipments that live in 
 
 | Constraint           | Effect                                                                                                                                                              |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crossZone`          | Lets the user pick an equipment from **any** zone in the system. Useful for triggers like "the gate" that semantically belong to a different zone than the action.  |
+| `crossZone`          | Lets the user pick an equipment from **any** zone in the system. Useful for triggers like "the gate" that belong to a different zone than the action.               |
 | `includeDescendants` | Widens the candidate set to the recipe zone **plus all descendant zones**. Useful when the actuators (e.g. lights) live in subzones rather than directly in `zone`. |
 
 The two flags are independent: `crossZone` ignores zone scope entirely, while `includeDescendants` keeps the zone-rooted scope but recursively includes children. A picker with both set behaves like `crossZone` alone.
@@ -267,7 +267,7 @@ Everything comes from **instance state** your recipe writes with `ctx.state.set(
 | Countdown   | `state[tile.countdownKey ?? "timerExpiresAt"]`         | An **ISO-8601 instant**. The UI ticks it down each second and hides it once passed.                                                                                                                 |
 | Controls    | the `tile.actions` ids, matched against your `actions` | Rendered as the same pill the recipe row shows. An id you do not declare in `actions` is skipped.                                                                                                   |
 
-These are the same three state keys the recipe row already renders on the zone page, so a recipe that publishes them gets a coherent presentation on both surfaces.
+These are the same three state keys the recipe row already renders on the zone page, so a recipe that publishes them is presented the same way on both.
 
 ```typescript
 // Inside createInstance — what makes the tile live.
@@ -280,17 +280,17 @@ Publish the resting value of a cycle action's `stateKey` from the start of `crea
 
 ### A click on the tile fires its control (spec 171)
 
-When a tile renders **exactly one** control, a click anywhere on the card fires it: the same cycle, the same next value as the pill, which stays where it is for anyone who prefers to aim. Two controls and the card stays inert: it would have to guess which one you meant. So does a tile with no control at all, a disabled instance, and a Dashboard in edit mode.
+When a tile renders **exactly one** control, a click anywhere on the card fires it: the same cycle, the same next value as the pill, which stays where it is for anyone who prefers to aim. With two controls the card stays inert, since it would have to guess which one you meant. The same goes for a tile with no control at all, a disabled instance, and a Dashboard in edit mode.
 
-`confirm: true` says that firing this tile **moves something physical**: a gate, a door, a pump. The card then asks before it acts, naming the position it is about to switch to: a slide-to-confirm sheet on a touch screen, a two-button dialog with a mouse (spec 196; until then the desktop click fired directly). The pill is never guarded: a 10 px target is already an aim.
+`confirm: true` says that firing this tile **moves something physical**: a gate, a door, a pump. The card then asks before it acts, naming the position it is about to switch to. It does so with a slide-to-confirm sheet on a touch screen, and a two-button dialog with a mouse (spec 196; until then the desktop click fired directly). The pill is never guarded: hitting a 10 px target is already deliberate.
 
 `confirmParam` names one of your **`boolean` slots**, and hands that choice to the user: the recipe's equivalent of the confirmation toggle a gate equipment carries. Whatever the instance answers wins; `confirm` is only the default for an instance that was never asked, so adding the slot to an existing recipe never silently drops the guard on the instances already running.
 
-**`confirmFrom` is the one to reach for first.** It names one of your **`equipment` slots**: the equipment the tile's single control actuates. When that slot resolves, **that equipment's own "Confirmation before action" (spec 146) decides, and `confirm` and `confirmParam` are not consulted at all.**
+**Prefer `confirmFrom`.** It names one of your **`equipment` slots**: the equipment the tile's single control actuates. When that slot resolves, **that equipment's own "Confirmation before action" (spec 146) decides, and `confirm` and `confirmParam` are not consulted at all.**
 
-That is not a precedence detail, it is the point: without it, the same physical gate is asked about in three places, and two of them can disagree. Somebody turns the guard on for their Portail equipment and still gets a recipe tile that fires on a tap. With `confirmFrom`, the answer is given **once, on the equipment**, and every surface that actuates it asks the same question.
+Without it, the same physical gate is asked about in three places, and two of them can disagree. A user who turns the guard on for their Portail equipment still gets a recipe tile that fires on a tap. With `confirmFrom`, the answer is given **once, on the equipment**, and every surface that actuates it asks the same question.
 
-Only your recipe knows whether such a derivation is meaningful (an action touching several equipments, or none directly, or doing more than an equipment's own order cannot derive anything), which is why this is a declaration and not something the core infers. When you name no slot, or the slot does not resolve (the user left it empty, the equipment was deleted), `confirmParam` and then `confirm` decide as before. An unresolvable slot is **never** read as "do not ask".
+Only your recipe knows whether the equipment's setting can answer for the action. An action that touches several equipments, or none directly, or that does more than an equipment's own order cannot derive anything. That is why you declare the slot, and the core does not infer it. When you name no slot, or the slot does not resolve (the user left it empty, the equipment was deleted), `confirmParam` and then `confirm` decide as before. An unresolvable slot is **never** read as "do not ask".
 
 ```typescript
 // A slot the user can untick, and a tile that reads it.
@@ -318,7 +318,7 @@ Declare `confirm` on a tile whose action opens something, and leave all three ou
 
 ### Rules worth knowing
 
-- The tile follows the instance live over the `recipe.instance.state.changed` event, no polling, nothing to declare.
+- The tile follows the instance live over the `recipe.instance.state.changed` event: there is no polling and nothing to declare.
 - A **disabled instance** renders greyed with its controls suppressed. It is not hidden: a user who disabled a recipe should see why the tile went quiet.
 - Removing `tile` in a later version does **not** delete a user's widget; it renders as unavailable. Removing it is therefore a user-visible change, worth a release note.
 - The tile shows state; it does not configure. Parameters stay on the zone page.
@@ -419,7 +419,7 @@ Send orders with `ctx.dispatchOrder`, not `ctx.equipmentManager.executeOrder`: o
 
 On or off is the category `on_off_state` on every equipment, lamps included, and the order that switches it is `toggle_power` (spec 264). Before Sowel 1.109.0 a relay had `light_state` and `light_toggle`, a pool pump `pool_pump_toggle`. A recipe whose manifest does not ask for `"sowelVersion": ">=1.109.0"` still reads those names from `equipmentManager`, so an older recipe keeps working: once you ask for 1.109.0, read the current ones. On a thermostat or a media player bound with a metering plug, the plug's order has no category: `toggle_power` is the equipment's own.
 
-Sowel 1.110.0 renames more categories (spec 271): the [table of current and former names](plugin-development.md) is in the plugin guide. The same rule applies: a recipe whose manifest asks for less than `>=1.110.0` still reads the names of its time, by the version it asks for. The names a recipe uses to send an order, the aliases, never change. The [contracts](data-model/contracts.md) give the aliases and the categories of each equipment type.
+Sowel 1.110.0 renames more categories (spec 271): the [table of current and former names](plugin-development.md) is in the plugin guide. The same rule applies: a recipe whose manifest asks for less than `>=1.110.0` still reads the names in use in the version it asks for. The names a recipe uses to send an order, the aliases, never change. The [contracts](data-model/contracts.md) give the aliases and the categories of each equipment type.
 
 ### Today's extremes of a thermometer (spec 211)
 
@@ -464,7 +464,7 @@ if (tariff.configured && tariff.offPeakToday.length > 0) {
 }
 ```
 
-Three properties are worth relying on:
+You can rely on three properties:
 
 - **Read-only by construction.** Each call builds a fresh object copied out of the `TariffClassifier` cache. A recipe cannot reach, alias, or mutate the schedule that energy billing runs on, and there is no setter.
 - **Prices are not exposed.** Knowing _when_ energy is cheap is enough to schedule a load; what it costs is commercial data, and a recipe package is third-party code that can republish whatever it is handed. `offPeakToday` carries the schedule and nothing else.
@@ -474,8 +474,8 @@ Three properties are worth relying on:
 
 ### `energy`: surplus capacity claims (spec 140)
 
-Recipes never read the grid meter to decide whether to consume: one core
-arbiter is the single meter reader, does reservation accounting, and allocates
+Recipes never read the grid meter to decide whether to consume: a single
+arbiter in the core reads the meter, keeps the reservation accounts, and allocates
 the surplus in the **user's** priority order. A recipe expresses a need and
 reacts to callbacks:
 
@@ -506,24 +506,24 @@ grid's: what charges the battery counts as surplus. A recipe that switches a loa
 on this figure alone ignores the place the user gave the battery, and may take
 the sun meant for it. Claim capacity instead: the arbiter applies that order.
 
-Rules for authors (spec 140, enforced socially and audited by the core):
+Rules for authors (spec 140, kept by convention and audited by the core):
 
 1. **Report whether your load needs current** (spec 166). While your claim is
    granted, call `claim.reportNeed(true | false)` on every evaluation tick and
-   again from `onGranted`. You own what your load is meant to be doing; the
-   arbiter should not have to infer intent from electricity, and for a load with
-   no power measurement of its own this is the only way the arbitration surface
+   again from `onGranted`. Only you know what your load is meant to be doing,
+   and the arbiter should not have to infer it from electricity. For a load with
+   no power measurement of its own, this is the only way the arbitration surface
    can show it at rest rather than permanently "granted". The declaration is
    consulted only for a grant no measurement has ever described: a fresh reading
-   always wins, because it says what the appliance DOES while you say what you
-   WANT. It is scoped to one grant, so a revoke drops it and you must report
+   always wins, because it says what the appliance does, while you say what you
+   want. The declaration is scoped to one grant, so a revoke drops it and you must report
    again after the next `onGranted`.
 
-2. **A claim is a bonus, never a plan.** Keep a standalone fallback (tariff
+2. **A claim may never be granted.** Keep a standalone fallback (tariff
    windows, schedules, thresholds): it is your behavior on older cores
    (`ctx.helpers.energy === undefined`), when the arbiter is disabled, after
    `meter-stale`, and on the many homes with **no solar production**, where
-   tariff-only is a complete mode, never a degraded one.
+   running on tariffs alone is a complete mode.
 3. **Act on callbacks immediately.** The reservation is freed at revocation;
    not honoring a revoke is detected (`revoke-not-honored`) and the equipment
    is temporarily excused as background.
@@ -535,7 +535,7 @@ Rules for authors (spec 140, enforced socially and audited by the core):
 6. **Hard-quota loads**: when your deadline forces you to run without a
    grant, run, but keep the claim open while you do. A grant landing on an
    already-running load makes the arbiter's books exact, and the journal
-   shows an `unclaimed-run` entry instead of a mystery hole in the surplus.
+   shows an `unclaimed-run` entry instead of an unexplained hole in the surplus.
 7. **Modulating loads follow their budget** (spec 185). A load that can draw
    anywhere in a range (an EV charger: 6–16 A) declares it instead of one
    power, and applies each budget promptly, within `modulationSettleS`, and
@@ -604,7 +604,7 @@ Key events recipes typically subscribe to:
 
 ## Existing recipes
 
-The live catalog is `plugins/registry.json` in the Sowel repo (every `"type": "recipe"` entry, one GitHub repo each). Good exemplars to copy from:
+The live catalog is `plugins/registry.json` in the Sowel repo (every `"type": "recipe"` entry, one GitHub repo each). Good examples to copy from:
 
 | Repo                           | Demonstrates                                                            |
 | ------------------------------ | ----------------------------------------------------------------------- |

@@ -4,7 +4,7 @@ Sowel includes built-in energy monitoring that tracks your home's electricity co
 
 ## The three energy equipment types
 
-Energy monitoring in Sowel is **integration-agnostic**. Any plugin that reports energy or power data on a device can feed the energy pipeline, as long as the device is bound to one of these three equipment types.
+Energy monitoring in Sowel is integration-agnostic. Any plugin that reports energy or power data on a device can feed the energy pipeline, as long as the device is bound to one of these three equipment types.
 
 | Equipment type            | What it represents                                                   | Required device data                                           |
 | ------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -12,7 +12,7 @@ Energy monitoring in Sowel is **integration-agnostic**. Any plugin that reports 
 | `energy_meter`            | A submeter on a dedicated circuit (heat pump, pool, EV charger, ...) | Cumulative energy (Wh) **or** instantaneous power (W)          |
 | `energy_production_meter` | Your solar (or other local production) meter                         | Cumulative production energy (Wh)                              |
 
-You can mix and match: a setup with only a main meter is fine, you do not need solar to use the Energy page. Conversely, you can have many submeters without a main meter — you will just lose the "Other" residual on the by-usage view.
+You can mix and match: a setup with only a main meter is fine, you do not need solar to use the Energy page. Conversely, you can have many submeters without a main meter: you will just lose the "Other" residual on the by-usage view.
 
 !!! info "Power-only submeters"
 
@@ -77,7 +77,7 @@ Go to **Administration > Contract**, card **Energy tariffs**:
    - If your off-peak hours differ between summer and winter (the Enedis off-peak reform gives many meters two schedules, with off-peak hours in the early afternoon in summer), tick **My off-peak hours change between summer and winter**. Two blocks appear one above the other, **Winter** (from November 1 to March 31) and **Summer** (from April 1 to October 31), each with its timeline and its slots; the season in force today is marked **Current**. The first time you tick it, summer starts as a copy of your current slots. Untick it to go back to one schedule for the whole year.
    - A schedule change applies from the moment you save it: energy already recorded keeps the split it was given.
 
-Prices are used for the cost views; the peak / off-peak split works without them. If no schedule is configured, all consumption is classified as peak by default — you simply do not see the split.
+Prices are used for the cost views; the peak / off-peak split works without them. If no schedule is configured, all consumption is classified as peak by default, and you do not see the split.
 
 When you upgrade from a version that had one pair of prices, Sowel keeps them as the **Origin** row: your figures do not move until you add or correct a price.
 
@@ -87,7 +87,7 @@ To know how your main meter's consumption splits across circuits, add an `energy
 
 1. Install a zigbee energy clamp, smart plug, or Wi-Fi meter on the dedicated circuit
 2. Go to **Administration > Equipments** and create an equipment of type **Energy Meter**
-3. Bind it to the device's `energy` (Wh) data, or — if your device reports only `power` (W) — to its `power` data: Sowel integrates the power signal into a Wh stream automatically
+3. Bind it to the device's `energy` (Wh) data, or to its `power` data if your device reports only `power` (W): Sowel integrates the power signal into a Wh stream automatically
 
 Once at least one submeter is configured, the **By usage** toggle appears on the Consumption page. The toggle is hidden when no submeter exists.
 
@@ -102,15 +102,15 @@ The sidebar groups the energy views under **Energy**:
 
 ### Live view
 
-The Live view shows what is happening right now — power values updated in real time via WebSocket.
+The Live view shows the current power values, updated in real time via WebSocket.
 
 ![Live energy flow](../screenshots/energy-live-en.png)
 
-At the top of the card, one line answers the first question: **Grid import**, **Grid export** or **Self-powered**, with the power in large figures and one sentence under it ("The sun covers 4 % of the 5 kW consumed", "The house consumes 800 W, all of it from the sun", or "No solar production"). Without a production meter, or without a main meter, the line shows the consumption alone. When a reading behind it is late, the sentence ends with its age; the banner described below says the rest.
+At the top of the card, one line gives the state of the house: **Grid import**, **Grid export** or **Self-powered**, with the power in large figures and one sentence under it ("The sun covers 4 % of the 5 kW consumed", "The house consumes 800 W, all of it from the sun", or "No solar production"). Without a production meter, or without a main meter, the line shows the consumption alone. When a reading behind it is late, the sentence ends with its age; the banner described below says the rest.
 
-Under that line, the diagram shows three boxes (Grid, Consumption, Production). The word **import** or **export** under the grid figure says which way it flows (nothing within 5 W of balance). Each route carrying power is a ribbon of one width; a soft wave of colour runs along it, faster when more flows, and an arrowhead where it reaches its destination gives the direction, even on a still screen. With the system's reduced-motion setting the wave stops and the ribbon takes a stronger colour; its arrowhead still says which way, and the bars below how much. The shares sit under the figures, not on the routes: a small bar under the consumption splits it between the grid and the sun, with both percentages at its ends (one colour at night or on export), and while exporting a bar under the production splits it between the house and the grid. The colours sit on the icons and the routes; the figures are in the text colour, so they stay legible in both themes. A screen reader hears the whole flow as one sentence.
+Under that line, the diagram shows three boxes (Grid, Consumption, Production). The word **import** or **export** under the grid figure says which way it flows (nothing within 5 W of balance). Each route carrying power is a ribbon of one width; a soft wave of colour runs along it, faster when more flows, and an arrowhead where it reaches its destination gives the direction, even on a still screen. With the system's reduced-motion setting the wave stops and the ribbon takes a stronger colour; its arrowhead still says which way, and the bars below how much. The shares sit under the figures: a small bar under the consumption splits it between the grid and the sun, with both percentages at its ends (one colour at night or on export), and while exporting a bar under the production splits it between the house and the grid. The colours sit on the icons and the routes; the figures are in the text colour, so they stay legible in both themes. A screen reader hears the whole flow as one sentence.
 
-On a wide screen (from 1024 px), the flow and the consumption breakdown sit side by side, with the phase bars of a three-phase meter under the breakdown; on a tablet or a phone they stack as before. The breakdown shows its legend under the donut, centred in its card, on every screen. The breakdown lists only the loads drawing power, largest first. The ones at 0 W are named together on one line underneath ("Off: Pool, Freezer"), and **Other**, the consumption no sub-meter accounts for, comes last, marked "not metered". A load whose reading is late or offline keeps its own line and says so.
+On a wide screen (from 1024 px), the flow and the consumption breakdown sit side by side, with the phase bars of a three-phase meter under the breakdown; on a tablet or a phone they stack. The breakdown shows its legend under the donut, centred in its card, on every screen. The breakdown lists only the loads drawing power, largest first. The ones at 0 W are named together on one line underneath ("Off: Pool, Freezer"), and **Other**, the consumption no sub-meter accounts for, comes last, marked "not metered". A load whose reading is late or offline keeps its own line and says so.
 
 Tiles are hidden when their underlying equipment is not configured: with no production meter, only Grid and Consumption are shown.
 
@@ -150,7 +150,7 @@ or energy reading raises nothing here.
 
 ### Costs view
 
-The Costs page answers in euros, with the kilowatt-hours beside them, for a **Day**, a **Month** or a **Year** (the arrows move through dates, and the period and date are the same as on the Consumption page). It needs a tariff: without one, it asks you to set it in **Administration > Contract**.
+The Costs page gives its figures in euros, with the kilowatt-hours beside them, for a **Day**, a **Month** or a **Year** (the arrows move through dates, and the period and date are the same as on the Consumption page). It needs a tariff: without one, it asks you to set it in **Administration > Contract**.
 
 - **The bill.** The large figure is what the grid cost over the period. It is the same total as the € view of the Consumption page. A bar splits it into peak and off-peak hours, each with its amount, then the **average price paid**: the bill over the kWh bought, and with the subscription when every day counted has one ("Average price paid: €0.194/kWh, €0.223/kWh with the subscription."). Under it, one comparison: for a day, the average of the 7 days before; for the current month, what the month will cost at this pace, and the same month a year earlier; for a year, the months that have readings almost every day in both years ("May to October: 474 €, against 939 € in 2025 (−50 %)").
 - **Subscription.** In the month and year views, when your prices carry a yearly subscription, a line under the bill gives what it cost over the period ("Subscription 9 kVA", "Fixed part, prorated, 31 days"), then the **Total with subscription**. Each day counts the yearly amount of the prices in force that day over the days of its year, up to today for a period still running. The large figure stays the consumption, and the comparison under it compares consumption only. Days whose prices have no subscription are named in the caption, with a link to **Administration > Contract**. The day view shows no subscription.
@@ -175,7 +175,7 @@ A house with a [home battery](equipments.md#home-battery) sees its share in viol
 
 Pick a period (Day, Week, Month, Year) and navigate dates with the arrows. On a phone the controls stack in one left-aligned column, the period tabs at full width.
 
-The card opens on the answer: the period's total consumption in large type, with « today », « this week »… beside it (or the date, for a past period), then one sentence of what it is made of: `9.44 kWh at peak hours · 1.97 kWh at off-peak hours · 3% self-consumed`. The chart below renders bars for each time bucket of the selected period, with its axes and tick values.
+The card opens on the period's total consumption in large type, with « today », « this week »… beside it (or the date, for a past period), then one sentence of what it is made of: `9.44 kWh at peak hours · 1.97 kWh at off-peak hours · 3% self-consumed`. The chart below renders bars for each time bucket of the selected period, with its axes and tick values.
 
 ![Daily consumption chart](../screenshots/energy-consumption-day-en.png)
 
@@ -187,7 +187,7 @@ Color coding on the **Total** chart:
 | Light blue | Off-peak-hours grid consumption                          |
 | Green      | Autoconsumption (only when a production meter is set up) |
 
-The legend below the chart has one swatch per colour, peak and off-peak included, with names only: the figures are in the headline above. The dark theme keeps the same meanings with its own shades: peak stays the vivid blue and off-peak the pale one, far enough apart to tell two stacked bars from each other. Hovering a bar opens a tooltip with the same swatches; its labels and figures are in the text colour, which the pale blue would not be legible as.
+The legend below the chart has one swatch per colour, peak and off-peak included, with names only: the figures are in the headline above. The dark theme keeps the same meanings with its own shades: peak stays the vivid blue and off-peak the pale one, far enough apart to tell two stacked bars from each other. Hovering a bar opens a tooltip with the same swatches; its labels and figures are in the text colour, since the pale blue would not be legible.
 
 The total counts everything the house used, grid and sun; the self-consumed share is the sun's part of it.
 
@@ -203,13 +203,13 @@ A violet part shows what the battery gave the house, between the sun at the base
 
 #### Wh / € unit toggle
 
-A **Wh / €** segmented toggle sits next to the period selector at the top of the page. In **€** mode, every kWh figure on the bar chart (Y axis, bar height, tooltip) and in the headline is replaced by the corresponding cost in euros, computed from the prices you entered in **Administration > Contract**. The toggle is disabled — with a tooltip pointing back to the tariff settings — until you set at least one of the HP / HC prices to a non-zero value.
+A **Wh / €** segmented toggle sits next to the period selector at the top of the page. In **€** mode, every kWh figure on the bar chart (Y axis, bar height, tooltip) and in the headline is replaced by the corresponding cost in euros, computed from the prices you entered in **Administration > Contract**. The toggle is disabled, with a tooltip pointing back to the tariff settings, until you set at least one of the HP / HC prices to a non-zero value.
 
 Pricing is applied at read time, each consumption at the price in force on its date ([price history](#step-4-optional-configure-your-contract-prices-and-off-peak-hours)): a price change applies from its start date, and correcting a past price re-values the consumption of that period only. In the month and year views, the first hour or two of the night of a price change are still priced at the previous price. Autoconsumption has no billed cost and is therefore hidden from the chart in € mode, and left out of the € total: the headline then reads the bill, split into peak and off-peak, with the self-consumed share still given as a percentage of energy.
 
 #### Total / By usage toggle
 
-When at least one submeter is configured, a **Total / By usage** toggle appears beside the headline. It, the Wh / € toggle, the period tabs (here and on the Analyse page) and the forecast's window buttons are the same segmented control. The **By usage** view replaces the peak / off-peak split with one stack per submeter, plus an **Other** stack for the residual that the main meter saw but no submeter accounted for. The headline then gives the total of those stacks, the grid energy the main meter measured, without the peak / off-peak sentence.
+When at least one submeter is configured, a **Total / By usage** toggle appears beside the headline. This toggle, the Wh / € one, the period tabs (here and on the Analyse page) and the forecast's window buttons are all the same segmented control. The **By usage** view replaces the peak / off-peak split with one stack per submeter, plus an **Other** stack for the residual that the main meter saw but no submeter accounted for. The headline then gives the total of those stacks, the grid energy the main meter measured, without the peak / off-peak sentence.
 
 ![By usage breakdown](../screenshots/energy-consumption-by-usage-en.png)
 
@@ -219,23 +219,23 @@ In €, every submeter is valued hour by hour (day by day in the week and month 
 
 ##### When one meter is fed from another
 
-Switchboards nest: a gîte measured by one clamp, and its water heater — fed from that same board — by a second one. Both are submeters, so without help the heater's kilowatt-hours would be counted twice, once in each stack, and the "Other" residual would lose exactly as much.
+Switchboards nest: one clamp measures a gîte, and a second one measures its water heater, fed from that same board. Both are submeters, so without help the heater's kilowatt-hours would be counted twice, once in each stack, and the "Other" residual would lose exactly as much.
 
-Say so on the inner meter: open its equipment page and pick, under **Already counted by**, the meter it is fed from. The breakdown then shows the outer meter **net of the inner one** — the gîte minus its water heater — while the inner one keeps its whole measurement, and the two stacks stop overlapping. Its legend says "net of its submeters" so the slice can be told apart from the meter's own card, which keeps showing what its clamp measures.
+Say so on the inner meter: open its equipment page and pick, under **Already counted by**, the meter it is fed from. The breakdown then shows the outer meter **net of the inner one** (the gîte minus its water heater), while the inner one keeps its whole measurement, and the two stacks stop overlapping. Its legend says "net of its submeters" so the slice can be told apart from the meter's own card, which keeps showing what its clamp measures.
 
 Chains work: with a main board feeding a gîte feeding a water heater, each level is shown net of the one directly inside it, and the three still add up to the board.
 
-The same subtraction applies to the live breakdown on this page, so the donut and the daily stacks tell one story rather than two.
+The same subtraction applies to the live breakdown on this page, so the donut and the daily stacks agree.
 
-Two things worth knowing: deleting the outer meter clears the declaration on the ones inside it, which starts counting them twice again, so re-declare their new parent if the wiring still nests; and the equipment cards always keep showing what each clamp measures, since a card contradicting its own sensor would be worse than the overlap it fixes.
+Deleting the outer meter clears the declaration on the ones inside it, which starts counting them twice again: re-declare their new parent if the wiring still nests. The equipment cards always keep showing what each clamp measures, so that a card never contradicts its own sensor.
 
 ##### When a meter is fed by a separate supply
 
-The opposite topology exists too: a clamp on a circuit fed by **another utility meter** — an EV charging socket on a second subscription, say. Its kilowatt-hours never flow through your main meter, so counting it in the breakdown invents consumption the main meter never saw, eats the "Other" residual down to zero, and prices another supply's energy at your main tariff.
+The opposite topology exists too: a clamp on a circuit fed by **another utility meter**, for example an EV charging socket on a second subscription. Its kilowatt-hours never flow through your main meter, so counting it in the breakdown invents consumption the main meter never saw, eats the "Other" residual down to zero, and prices another supply's energy at your main tariff.
 
-Say so on the meter: open its equipment page and tick **Fed by a separate supply**. The meter then leaves the by-usage partition and the live donut, and shows up **apart** — its own group under both, in kWh only, never in € (Sowel does not know the other supply's tariff). Its card, its history and its charts are untouched: the measurement is as real as any other, it just belongs to a different balance.
+Say so on the meter: open its equipment page and tick **Fed by a separate supply**. The meter then leaves the by-usage partition and the live donut, and shows up **apart**, in its own group under both, in kWh only, never in € (Sowel does not know the other supply's tariff). Its card, its history and its charts are untouched: the measurement is as real as any other, it just belongs to a different balance.
 
-A separate-supply meter cannot be picked under **Already counted by** — nothing the partition renders can be "inside" a meter on another supply.
+A separate-supply meter cannot be picked under **Already counted by**: nothing the partition renders can be "inside" a meter on another supply.
 
 ##### When a solar panel sits behind a submeter
 
@@ -247,7 +247,7 @@ Say so on the meter: open its equipment page and tick **Local production flows t
 - the negative part counts as **solar production** of the house: it is added to the total production, to self-consumption, and to the household consumption that is rebuilt from them;
 - on the live page, the circuit's row shows its load only and the panel's output joins the solar flow.
 
-It works whether the circuit is drawing or producing at a given moment: every interval between two readings is split at the point where the power crosses zero. It applies from the moment the box is ticked — past history is not rewritten; unticking it later keeps what was already counted. It needs an **Energy Meter (production)** equipment to be configured, since that is where self-consumption is recorded.
+It works whether the circuit is drawing or producing at a given moment: every interval between two readings is split at the point where the power crosses zero. It applies from the moment the box is ticked: past history is not rewritten, and unticking it later keeps what was already counted. It needs an **Energy Meter (production)** equipment to be configured, since that is where self-consumption is recorded.
 
 The box is offered only on a meter that reports power alone (Sowel computes its energy): a meter with its own energy counter cannot be split by sign. It cannot be combined with **Fed by a separate supply**: that panel's output never reaches your main meter. If the meter is declared inside another one (**Already counted by**), the outer clamp sees the panel too and is not split: tick the box on the innermost meter carrying the panel only.
 
@@ -261,7 +261,7 @@ Switching to **Month** or **Year** keeps the same colors and totals, but each ba
 
 ### Production view
 
-The Production page is the home of everything about your panels. Its card opens on the energy produced over the period; on today's Day view it reads against the forecast, `0.39 kWh of 7.93 kWh expected today`, and the sentence under it splits it between autoconsumption (produced and consumed locally) and grid injection. The chart below keeps its axes. On today's Day view its scale reaches at least the forecast's busiest hour, so a morning's first bars sit in the frame of the day to come rather than filling a half-kilowatt-hour one.
+The Production page gathers everything about your panels. Its card opens on the energy produced over the period; on today's Day view it reads against the forecast, `0.39 kWh of 7.93 kWh expected today`, and the sentence under it splits it between autoconsumption (produced and consumed locally) and grid injection. The chart below keeps its axes. On today's Day view its scale reaches at least the forecast's busiest hour, so a morning's first bars sit in the frame of the day to come rather than filling a half-kilowatt-hour one.
 
 With a [home battery](equipments.md#home-battery), a violet part shows the sun it stored, between what the house used directly and what went to the grid, and the sentence says how much: `10.2 kWh self-consumed – 11 kWh to the battery – 0.49 kWh exported`. The total is what the panels made. What the grid put in the battery does not show here, nor what the battery sends to the grid: that sun was counted the day it was stored.
 
@@ -270,7 +270,7 @@ Since v1.57.0 it also carries two panels, both driven by your own installation r
 - **Forecast**, an hourly expected-production curve out to five days (« Expected » as a dashed grey line, the measured production « Actual » as a solid green line, the green of the bars above), learned from your history. It needs the `weather-forecast` plugin at 2.3.0 or later, and about six weeks of production before the model settles. Before that, Sowel shows a provisional clear-sky estimate and says so.
 - **Health**, which tells you when the panels stop performing against what your own history says they should. Declaring a new array in **Administration > Solar installation**, or changing the peak power, re-estimates the gain from the days that follow rather than waiting for the window to drift.
 
-Both are described at length in [Following your solar production](../deep-dives/pv-health.md).
+Both are described in [Following your solar production](../deep-dives/pv-health.md).
 
 **Reading the accuracy figure.** Under the two daily totals the forecast panel states how far it has been off: `± 1.15 kWh (5.2%) over 9 complete days, forecast a day ahead`. It is the error on the **energy of a day**, averaged over the finished days in the window, and the percentage is that error as a share of what those days actually produced. Only complete days count: a day the meter did not cover throughout is dropped rather than blamed on the model.
 
@@ -282,7 +282,7 @@ The buttons above the chart choose how much history it draws: one day, three day
 
 ## Surplus arbitration
 
-When you have solar production, several automations may want the same surplus at the same time (pre-cooling the house, running the pool pump, heating water). Left uncoordinated they fight over it: each switches on when it sees export, together they overshoot, the export collapses, and everything switches off again. The **surplus arbiter** is the single referee that hands the surplus out in an order **you** decide.
+When you have solar production, several automations may want the same surplus at the same time (pre-cooling the house, running the pool pump, heating water). Left uncoordinated they fight over it: each switches on when it sees export, together they overshoot, the export collapses, and everything switches off again. The **surplus arbiter** is the single referee that hands the surplus out in the order you decide.
 
 It is **off by default** and changes nothing until you enable it. On a home without solar production it stays hidden.
 
@@ -290,9 +290,9 @@ It is **off by default** and changes nothing until you enable it. On a home with
 
 On an equipment whose type is a controllable load (pool pump, water heater, water valve, VMC, EV charger, heater or thermostat), open its page and turn on **Energy management**. You set:
 
-- **Nominal power** — pre-filled from the equipment's own measurement when a clamp is bound.
-- **Tolerated import (W)** — how much grid import this load will accept to start on a **partial surplus**. The arbiter engages it once the surplus covers "nominal power + margin − tolerated import". At `0` (default) it waits for a full surplus; raising it makes the load start sooner, accepting to buy a little grid. It is the load's comfort / economy dial, set once here and honoured by whatever automation drives it.
-- **Minimum on / off** — how long it must stay on once started, and rest before restarting (protects a compressor from short-cycling).
+- **Nominal power**: pre-filled from the equipment's own measurement when a clamp is bound.
+- **Tolerated import (W)**: how much grid import this load will accept to start on a **partial surplus**. The arbiter engages it once the surplus covers "nominal power + margin − tolerated import". At `0` (default) it waits for a full surplus; raising it makes the load start sooner, accepting to buy a little grid. It is the load's comfort / economy dial, set once here and honoured by whatever automation drives it.
+- **Minimum on / off**: how long it must stay on once started, and rest before restarting (protects a compressor from short-cycling).
 - **Shutdown delay (min)**, optional: how long this load keeps drawing after the arbiter releases it, before it actually stops (for example a heat-pump water heater whose pump runs about 30 min after its solar contact opens). Leave it empty for a load that stops promptly; declare it for an inertial one so the arbiter does not flag its expected, slow shutdown as "did not turn off on demand". It widens that grace for this load only and never slows the arbiter's reaction for the others. **If the load keeps drawing after its stop and has no power measurement, set it**: otherwise, when a bigger load waits for its place, Sowel believes it has stopped, starts it again, and the bigger one never gets its turn.
 
 How the arbiter treats the load is **derived from its type**, so there is nothing to pick:
@@ -316,11 +316,11 @@ The **Energy > Live** page gains a surplus-arbitration panel with three parts:
 
 - a **roster** listing every flexible load in your priority order, with its state and its figures;
 - a **history** of the last hours: the surplus and the deficit as a curve, then one lane per flexible load;
-- a **decision journal** in plain language, so nothing the arbiter does is a mystery.
+- a **decision journal** in plain language, covering everything the arbiter does.
 
 The sticker beside the title says where the house stands: _Surplus 1.2 kW_ on a green tint when it exports, _Deficit 4.8 kW_ on the grid's slate blue when it imports. A deficit is the normal state of a morning or an evening, not a fault, so nothing turns red; red is kept for a load whose surplus was withdrawn. While the house imports, one line under the title says _No load can start while the house imports._
 
-The roster answers the two questions you actually have in front of it: who has the surplus, and what is holding up the next one. Hover a column header for a one-line definition.
+The roster tells you who has the surplus and what is holding up the next load. Hover a column header for a one-line definition.
 
 | Column             | What it says                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -328,7 +328,7 @@ The roster answers the two questions you actually have in front of it: who has t
 | **Power**          | What the load draws: measured while it runs, its rating while it rests.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **Surplus needed** | The surplus it takes to start it: **power + engage margin − tolerated import**. The column header's tooltip gives the margin, so you can check the arithmetic on any row. A load tolerating more import than it draws needs no surplus at all and reads 0 W. Under it, in small type, the **tolerated import**: the grid import it accepts, from its energy management settings.                                                                                                                                                                                                                                                                                                                             |
 
-The number in front of each name is its rank in your priority list, as the tooltip of the _Equipment_ header says. On a narrow screen the table keeps the equipment, its state and what it is short by, and drops the rest. _Next to switch_ names the first waiting load and the surplus it will start from (_Will start from 600 W of surplus_), or, when its surplus is already there, _Need covered, hold in progress_: the time left is in the table, not repeated here.
+The number in front of each name is its rank in your priority list, as the tooltip of the _Equipment_ header says. On a narrow screen the table keeps the equipment, its state and what it is short by, and drops the rest. _Next to switch_ names the first waiting load and the surplus it will start from (_Will start from 600 W of surplus_), or, when its surplus is already there, _Need covered, hold in progress_: the time left is in the table.
 
 With a **home battery**, the battery has its own row, at its place in your list. It carries no state: it asks for nothing and is never granted. The row says whether it is charging, discharging, at rest or full, its level and its power. The surplus of the sticker then counts what charges the battery, so a load below it can be waiting while the sticker reads _Surplus 1.8 kW_: the line under the title says _The battery takes 1.8 kW of this surplus_, and the one under _Next to switch_ says _Comes after the battery. Starts once it leaves 1,100 W_. When the house runs on the battery or the grid, the sticker reads _No surplus_, without a figure: the battery covering the house is no deficit to worry about. The tolerated import disappears from the table, because it no longer lowers the surplus a load needs. If the battery stops reporting, its row reads _No reading_, or _Reading ignored_ when the other meters contradict its power. The arbiter then pauses until it comes back, and _Next to switch_ disappears meanwhile.
 
@@ -350,11 +350,11 @@ The measure starts the day the version that brings it is installed: earlier peri
 
 ### You always win
 
-If you switch a flexible load on or off yourself — in the app, with a physical button, or the switch on the wall — the arbiter steps back and leaves it alone for two hours. Its equipment page shows _Manual until HH:MM_ with a **resume control now** button if you want to hand it back sooner.
+If you switch a flexible load on or off yourself (in the app, with a physical button, or with the switch on the wall), the arbiter steps back and leaves it alone for two hours. Its equipment page shows _Manual until HH:MM_ with a **resume control now** button if you want to hand it back sooner.
 
 ## Data pipeline
 
-Understanding how data flows helps with troubleshooting:
+The path the data follows, useful when troubleshooting:
 
 ```
 Plugin reports energy or power
@@ -379,7 +379,7 @@ The aggregator also keeps in-memory cumuls (hour, day, month, year) that the Liv
 
 1. Check that the integration providing your energy meter device is connected (**Administration > Connections** reports nothing for it)
 2. Verify the equipment exists (Main Energy Meter and/or Energy Production Meter) and is bound to a device that actually emits `energy` data
-3. Wait for at least one polling / push cycle — exact frequency depends on the plugin, but typically a few minutes at most
+3. Wait for at least one polling / push cycle; the exact frequency depends on the plugin, but it is typically a few minutes at most
 4. Check **Administration > Logs** for messages from the `history-writer` or `energy-aggregator` modules
 
 ### Peak / off-peak shows everything as peak
@@ -388,10 +388,10 @@ This means no tariff schedule is configured. Go to **Administration > Contract**
 
 ### Old data is missing
 
-Data older than 7 days lives only in the downsampled hourly and daily buckets. If those buckets are empty, the downsampling tasks have not run yet (they run once per hour and once per day). Check that InfluxDB is running and reachable, and inspect the logs of the `history-writer` module on startup — Sowel logs whether the tasks were created or already existed.
+Data older than 7 days lives only in the downsampled hourly and daily buckets. If those buckets are empty, the downsampling tasks have not run yet (they run once per hour and once per day). Check that InfluxDB is running and reachable, and inspect the logs of the `history-writer` module on startup: Sowel logs whether the tasks were created or already existed.
 
 ### By usage view shows a large "Other" residual
 
-This means your submeters do not cover most of the main meter's consumption — which is normal: the main meter sees everything in the house, while submeters typically cover specific high-power circuits. The residual is "Other circuits".
+This means your submeters do not cover most of the main meter's consumption, which is normal: the main meter sees everything in the house, while submeters typically cover specific high-power circuits. The residual is "Other circuits".
 
-If the residual is **negative** (clamped to zero in the chart), one of your submeters is reporting more than the main meter sees — usually a clamp wired backwards or a calibration mismatch. A power-only clamp reading negative watts is integrated as its absolute value, with a WARN logged once — unless it is declared as [seeing local production](#when-a-solar-panel-sits-behind-a-submeter).
+If the residual is **negative** (clamped to zero in the chart), one of your submeters is reporting more than the main meter sees, usually because of a clamp wired backwards or a calibration mismatch. A power-only clamp reading negative watts is integrated as its absolute value, with a WARN logged once, unless it is declared as [seeing local production](#when-a-solar-panel-sits-behind-a-submeter).

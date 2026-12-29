@@ -5,7 +5,7 @@ Comment créer une nouvelle recette pour Sowel.
 
 ## Architecture
 
-Une recette est un modèle d'automatisation réutilisable. Les utilisateurs instancient les recettes avec des paramètres (slots) pour créer des instances d'automatisation en cours d'exécution.
+Une recette est un modèle d'automatisation réutilisable. Les utilisateurs l'instancient avec des paramètres (slots) pour créer des automatisations actives.
 
 Depuis les specs 053/054, **les recettes sont des packages externes dans leurs propres dépôts GitHub** (par ex. `mchacher/sowel-recipe-schedule-on-off`) ; rien de spécifique à une recette ne vit dans le repo Sowel. Un package de recette embarque un `manifest.json` (`type: "recipe"`) et un `dist/index.js` compilé exportant une factory `createRecipe()`. Le `RecipeLoader` l'importe au démarrage et enregistre la définition retournée.
 
@@ -80,7 +80,7 @@ export function createRecipe(): RecipeDefinition {
 | `delete`   | l'instance est supprimée                                                                                                                                             | Comme `disable` : plus rien ne pilotera la charge                                                          |
 | `shutdown` | le moteur s'arrête ; les instances activées repartent au démarrage                                                                                                   | Annuler timers et abonnements ; laisser la charge, elle sera reprise au démarrage                          |
 
-Quand `reason` est absent (appelant ancien), se comporter comme avant.
+Quand `reason` est absent (appelant ancien), faites comme avant.
 
 ### 3. Écrire des tests
 
@@ -121,10 +121,10 @@ Par défaut, le picker d'un slot `equipment` est filtré sur les équipements qu
 
 | Contrainte           | Effet                                                                                                                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crossZone`          | Permet à l'utilisateur de choisir un équipement depuis **n'importe quelle** zone du système. Utile pour des triggers comme "le portail" qui appartient sémantiquement à une zone différente de l'action.      |
+| `crossZone`          | Permet à l'utilisateur de choisir un équipement depuis **n'importe quelle** zone du système. Utile pour des triggers comme "le portail" qui appartient à une autre zone que l'action.                         |
 | `includeDescendants` | Élargit l'ensemble candidat à la zone de la recette **plus toutes les zones descendantes**. Utile quand les actionneurs (par ex. les lumières) vivent dans des sous-zones plutôt que directement dans `zone`. |
 
-Les deux flags sont indépendants : `crossZone` ignore complètement la portée de zone, alors que `includeDescendants` conserve la portée enracinée à la zone mais inclut récursivement les enfants. Un picker avec les deux activés se comporte comme `crossZone` seul.
+Les deux flags sont indépendants : `crossZone` ignore complètement la portée de zone, alors que `includeDescendants` part de la zone de la recette et y ajoute récursivement ses enfants. Un picker qui a les deux se comporte comme `crossZone` seul.
 
 ```typescript
 slots: RecipeSlotDef[] = [
@@ -175,11 +175,11 @@ slots: RecipeSlotDef[] = [
 
 ## Traductions (i18n)
 
-Les traductions voyagent avec la recette, pas dans les fichiers de locale de la plateforme. Cela permet de hot-loader des recettes sans modifier `fr.json`/`en.json`.
+Les traductions sont livrées avec la recette, pas dans les fichiers de locale de la plateforme. Une recette peut ainsi être chargée à chaud sans modifier `fr.json`/`en.json`.
 
 ### Comment ça marche
 
-Chaque recette définit un record `i18n` qui mappe les codes de langue à des noms, descriptions et libellés de slot traduits :
+Chaque recette définit un record `i18n` qui associe à chaque code de langue le nom, la description et les libellés de slot traduits :
 
 ```typescript
 override readonly i18n: Record<string, RecipeLangPack> = {
@@ -212,7 +212,7 @@ interface RecipeSlotI18n {
 
 ### Résolution dans l'UI
 
-Le frontend utilise des helpers depuis `ui/src/lib/recipe-i18n.ts` :
+Le frontend utilise les helpers de `ui/src/lib/recipe-i18n.ts` :
 
 ```typescript
 recipeName(recipe, lang); // Recipe name with fallback
@@ -229,7 +229,7 @@ Ajoutez une nouvelle clé au record `i18n` dans la classe de votre recette. Aucu
 
 ## Tuile de tableau de bord (spec 169)
 
-Une recette peut proposer une **tuile sur le tableau de bord**, à côté des widgets d'équipement sur lesquels elle agit. C'est un opt-in : une définition sans `tile` n'apparaît jamais dans le sélecteur de widgets et ne peut pas être épinglée. La plupart des recettes n'ont rien à montrer d'un coup d'œil et ne doivent rien déclarer.
+Une recette peut proposer une **tuile sur le tableau de bord**, à côté des widgets d'équipement sur lesquels elle agit. C'est facultatif : une définition sans `tile` n'apparaît jamais dans le sélecteur de widgets et ne peut pas être épinglée. La plupart des recettes n'ont rien à montrer d'un coup d'œil et ne doivent rien déclarer.
 
 ```typescript
 export function createRecipe(): RecipeDefinition {
@@ -262,7 +262,7 @@ Tout vient de l'**état de l'instance** que votre recette écrit avec `ctx.state
 | Décompte     | `state[tile.countdownKey ?? "timerExpiresAt"]`               | Un instant **ISO-8601**. L'UI le décompte à la seconde et le masque une fois l'échéance passée.                                                                                                     |
 | Boutons      | les ids de `tile.actions`, croisés avec vos `actions`        | Rendus avec la même pastille que sur la ligne de recette. Un id que vous ne déclarez pas dans `actions` est ignoré.                                                                                 |
 
-Ce sont les trois mêmes clés d'état que la ligne de recette rend déjà sur la page de zone : une recette qui les publie obtient une présentation cohérente sur les deux surfaces.
+Ce sont les trois mêmes clés d'état que la ligne de recette affiche déjà sur la page de zone : une recette qui les publie est présentée de la même façon aux deux endroits.
 
 ```typescript
 // Dans createInstance — ce qui rend la tuile vivante.
@@ -275,17 +275,17 @@ Publiez la valeur de repos de la `stateKey` d'une action `cycle` dès le début 
 
 ### Un clic sur la tuile déclenche son bouton (spec 171)
 
-Quand une tuile n'affiche **qu'un seul** bouton, un clic n'importe où sur la carte le déclenche, même cycle, même valeur suivante que la pastille, qui reste en place pour qui préfère viser. Avec deux boutons la carte reste inerte : elle devrait deviner lequel vous vouliez. Idem pour une tuile sans aucun bouton, une instance désactivée, et un tableau de bord en mode édition.
+Quand une tuile n'affiche **qu'un seul** bouton, un clic n'importe où sur la carte le déclenche : même cycle et même valeur suivante que la pastille, qui reste en place pour qui préfère viser. Avec deux boutons, la carte reste inerte, car elle devrait deviner lequel vous vouliez. C'est aussi le cas d'une tuile sans aucun bouton, d'une instance désactivée et d'un tableau de bord en mode édition.
 
-`confirm: true` déclare que déclencher cette tuile **actionne quelque chose de physique** : un portail, une porte, une pompe. La carte demande alors avant d'agir, en nommant la position vers laquelle elle s'apprête à basculer : un panneau « glisser pour confirmer » sur un écran tactile, une boîte de dialogue à deux boutons à la souris (spec 196 ; jusque-là le clic sur ordinateur agissait directement). La pastille, elle, n'est jamais protégée : une cible de 10 px est déjà une visée.
+`confirm: true` déclare que déclencher cette tuile **actionne quelque chose de physique** : un portail, une porte, une pompe. La carte demande alors avant d'agir, en nommant la position vers laquelle elle s'apprête à basculer. Elle le fait avec un panneau « glisser pour confirmer » sur un écran tactile, et une boîte de dialogue à deux boutons à la souris (spec 196 ; jusque-là le clic sur ordinateur agissait directement). La pastille, elle, n'est jamais protégée : toucher une cible de 10 px est déjà un geste volontaire.
 
 `confirmParam` désigne l'un de vos **slots `boolean`** et confie ce choix à l'utilisateur : l'équivalent, pour une recette, de la case « confirmation avant action » que porte un équipement de type portail. Ce que répond l'instance l'emporte ; `confirm` n'est que la valeur par défaut pour une instance à qui on n'a jamais posé la question, si bien qu'ajouter le slot à une recette existante ne retire jamais la protection en silence aux instances déjà en service.
 
-**`confirmFrom` est celui vers lequel se tourner en premier.** Il désigne l'un de vos **slots `equipment`** : celui que le bouton unique de la tuile actionne. Quand ce slot se résout, **c'est la « Confirmation avant action » (spec 146) de cet équipement qui décide, et `confirm` comme `confirmParam` ne sont pas consultés du tout.**
+**Préférez `confirmFrom`.** Il désigne l'un de vos **slots `equipment`** : celui que le bouton unique de la tuile actionne. Quand ce slot se résout, **c'est la « Confirmation avant action » (spec 146) de cet équipement qui décide, et `confirm` comme `confirmParam` ne sont pas consultés du tout.**
 
-Ce n'est pas un détail de priorité, c'est tout l'intérêt : sans lui, un même portail physique se voit poser la question à trois endroits, et deux d'entre eux peuvent se contredire. Quelqu'un active la protection sur son équipement Portail et obtient quand même une tuile de recette qui agit sur une tape. Avec `confirmFrom`, la réponse est donnée **une fois, sur l'équipement**, et toutes les surfaces qui l'actionnent posent la même question.
+Sans lui, la question est posée à trois endroits pour un même portail physique, et deux d'entre eux peuvent se contredire. Un utilisateur qui active la protection sur son équipement Portail garde quand même une tuile de recette qui agit au premier toucher. Avec `confirmFrom`, la réponse est donnée **une fois, sur l'équipement**, et toutes les surfaces qui l'actionnent posent la même question.
 
-Seule votre recette sait si une telle dérivation a un sens (une action qui touche plusieurs équipements, aucun directement, ou qui fait plus que l'ordre de l'équipement, ne peut rien dériver) : c'est pourquoi il s'agit d'une déclaration et non de quelque chose que le cœur devine. Si vous ne désignez aucun slot, ou si le slot ne se résout pas (l'utilisateur l'a laissé vide, l'équipement a été supprimé), `confirmParam` puis `confirm` décident comme avant. Un slot qui ne se résout pas n'est **jamais** lu comme « ne pas demander ».
+Seule votre recette sait si le réglage de l'équipement peut valoir pour l'action. Une action qui touche plusieurs équipements, aucun directement, ou qui fait plus que l'ordre de l'équipement, ne peut rien en déduire. C'est pourquoi vous déclarez le slot, et le cœur ne le devine pas. Si vous ne désignez aucun slot, ou si le slot ne se résout pas (l'utilisateur l'a laissé vide, l'équipement a été supprimé), `confirmParam` puis `confirm` décident comme avant. Un slot qui ne se résout pas n'est **jamais** lu comme « ne pas demander ».
 
 ```typescript
 // Un slot que l'utilisateur peut décocher, et une tuile qui le lit.
@@ -407,7 +407,7 @@ L'objet `ctx` injecté dans `validate()` et `createInstance()` fournit :
 | `equipmentManager`                         | `EquipmentManager` | Interroger l'état d'un équipement                                                                                                      |
 | `zoneManager`                              | `ZoneManager`      | Interroger les définitions de zones                                                                                                    |
 | `zoneAggregator`                           | `ZoneAggregator`   | Interroger les données agrégées de zone                                                                                                |
-| `state`                                    | `RecipeStateStore` | Persister un état clé-valeur (survit au redémarrage, auto-notifie l'UI sur mutations)                                                  |
+| `state`                                    | `RecipeStateStore` | Persister un état clé-valeur (survit au redémarrage, prévient l'UI à chaque changement)                                                |
 | `log(msg, level?)`                         | fonction           | Écrire dans le journal d'exécution de la recette                                                                                       |
 | `dispatchOrder(equipmentId, alias, value)` | fonction           | Envoyer un ordre attribué à cette instance (résout en `{ success, error? }`, rejette quand l'ordre ne peut pas partir : à intercepter) |
 
@@ -443,11 +443,11 @@ Les helpers de lampes traitent une lampe liée à plusieurs modules comme une se
 
 Ces helpers rendent la main tout de suite, avant de connaître le résultat des ordres : le tableau que renvoient `turnOnLights()` et `turnOffLights()` ne nomme que les lampes sans ordre marche/arrêt. Quand un ordre est refusé ou ne peut pas partir, Sowel l'écrit dans le journal de l'instance au niveau `error`, une ligne par module, par exemple `Living room (Ceiling relay, state_2) could not be turned on: Device timeout`. Les autres modules sont quand même pilotés, et votre recette n'a rien à journaliser pour cela.
 
-`getSunlight(): { sunrise, sunset, isDaylight }` retourne les heures de soleil courantes (`"HH:MM"`, offsets spec 023 appliqués). À coupler avec l'événement `sunlight.changed` pour se resynchroniser d'un jour à l'autre ; les champs sont `null` tant que les heures ne sont pas calculées ou sans coordonnées maison.
+`getSunlight(): { sunrise, sunset, isDaylight }` retourne les heures de soleil courantes (`"HH:MM"`, offsets spec 023 appliqués). À coupler avec l'événement `sunlight.changed` pour se resynchroniser d'un jour à l'autre ; les champs sont `null` tant que les heures ne sont pas calculées ou que les coordonnées de la maison ne sont pas configurées.
 
 ### `getTariff()` : heures creuses, lecture seule
 
-`getTariff(): { configured, offPeakToday, isOffPeakNow }` retourne le planning HP/HC configuré dans **Administration → Contrat**, pour qu'une recette de délestage (chauffe-eau, pompe de piscine, recharge VE) n'ait pas à redemander des heures que l'instance connaît déjà.
+`getTariff(): { configured, offPeakToday, isOffPeakNow }` retourne le planning HP/HC configuré dans **Administration → Contrat**, pour qu'une recette qui décale une charge (chauffe-eau, pompe de piscine, recharge VE) n'ait pas à redemander des heures que l'instance connaît déjà.
 
 ```typescript
 const tariff = ctx.helpers.getTariff();
@@ -460,18 +460,18 @@ if (tariff.configured && tariff.offPeakToday.length > 0) {
 }
 ```
 
-Trois propriétés sur lesquelles s'appuyer :
+Vous pouvez compter sur trois propriétés :
 
 - **Lecture seule par construction.** Chaque appel construit un objet neuf copié depuis le cache du `TariffClassifier`. Une recette ne peut ni atteindre ni muter le planning sur lequel tourne la facturation d'énergie, et il n'existe aucun setter.
 - **Les prix ne sont pas exposés.** Savoir _quand_ l'énergie est bon marché suffit pour placer une charge ; le prix est une donnée commerciale, et un package de recette est du code tiers qui peut republier ce qu'on lui confie. `offPeakToday` porte le planning et rien d'autre.
-- **Toujours une réponse pour le cas non configuré.** `configured` vaut `false` sur une instance neuve ou dont le propriétaire n'a jamais rempli la page tarif. Prévoir le repli sur les créneaux propres à la recette plutôt que de refuser de fonctionner.
+- **Prévoyez toujours le cas non configuré.** `configured` vaut `false` sur une instance neuve ou dont le propriétaire n'a jamais rempli la page tarif. Utilisez alors les créneaux propres à la recette plutôt que de refuser de fonctionner.
 
-`offPeakToday` reflète le jour de semaine local courant, et la saison du jour quand l'utilisateur a saisi un planning d'été et un d'hiver (spec 204) : un planning qui ne couvre que les jours ouvrés donne une liste vide le dimanche. Relire la valeur plutôt que la mettre en cache au démarrage.
+`offPeakToday` reflète le jour de semaine local courant, et la saison du jour quand l'utilisateur a saisi un planning d'été et un d'hiver (spec 204) : un planning qui ne couvre que les jours ouvrés donne une liste vide le dimanche. Relisez la valeur plutôt que de la mettre en cache au démarrage.
 
 ### `energy` : demandes de capacité sur le surplus (spec 140)
 
 Une recette ne lit jamais le compteur réseau pour décider de consommer : un
-arbitre unique dans le core est le seul lecteur du compteur, tient les comptes
+arbitre unique, dans le core, lit le compteur, tient les comptes
 de réservation et répartit le surplus dans l'ordre de priorité **choisi par
 l'utilisateur**. Une recette exprime un besoin et réagit aux rappels :
 
@@ -506,27 +506,26 @@ lui, applique cet ordre.
 
 Règles pour les auteurs (spec 140, tenues par convention et auditées par le core) :
 
-1. **Déclarer si votre charge a besoin de courant** (spec 166). Tant que votre
-   demande est accordée, appeler `claim.reportNeed(true | false)` à chaque
+1. **Déclarez si votre charge a besoin de courant** (spec 166). Tant que votre
+   demande est accordée, appelez `claim.reportNeed(true | false)` à chaque
    évaluation, et aussi depuis `onGranted`. C'est vous qui savez ce que votre
    charge est censée faire ; l'arbitre ne devrait pas avoir à le deviner à partir
-   de l'électricité, et pour une charge sans mesure de puissance propre c'est la
+   de l'électricité. Pour une charge sans mesure de puissance propre, c'est la
    seule façon pour la surface d'arbitrage de la montrer au repos plutôt que
    « accordée » en permanence. La déclaration n'est consultée que pour un accord
    qu'aucune mesure n'a jamais décrit : une mesure fraîche gagne toujours, car elle
-   dit ce que l'appareil FAIT quand vous dites ce que vous VOULEZ. Elle vaut pour
+   dit ce que l'appareil fait, et vous ce que vous voulez. La déclaration vaut pour
    un seul accord : une révocation l'efface, et il faut la redéclarer après le
    `onGranted` suivant.
-2. **Une demande est un bonus, jamais un plan.** Garder un repli autonome
+2. **Une demande peut ne jamais être accordée.** Gardez un repli autonome
    (créneaux tarifaires, horaires, seuils) : c'est votre comportement sur les
    cores plus anciens (`ctx.helpers.energy === undefined`), quand l'arbitre est
    désactivé, après `meter-stale`, et dans les nombreuses maisons **sans
-   production solaire**, où le mode tarifaire seul est un mode complet, jamais
-   dégradé.
-3. **Agir immédiatement sur les rappels.** La réservation est libérée à la
+   production solaire**, où le mode tarifaire seul est un mode complet.
+3. **Agissez immédiatement sur les rappels.** La réservation est libérée à la
    révocation ; une révocation non suivie est détectée (`revoke-not-honored`) et
    l'équipement est temporairement compté comme fond de consommation.
-4. **Ne jamais lire le compteur réseau** pour décider de consommer quand une
+4. **Ne lisez jamais le compteur réseau** pour décider de consommer quand une
    demande est possible : une logique de compteur privée réintroduit
    l'oscillation que l'arbitre supprime.
 5. **`release()` quand le besoin disparaît** : les watts reviennent à la charge
@@ -578,14 +577,14 @@ if (ctx.helpers.history) {
 - **Optionnel.** Absent sur un cœur plus ancien et quand InfluxDB n'est pas branché : testez d'abord `ctx.helpers.history`.
 - **Périodes complètes seulement, horodatées à leur début** (ISO-8601 UTC), quelle que soit la catégorie : le point `14:00` est l'heure 14:00–15:00. L'heure ou le jour en cours n'est jamais renvoyé, donc `-24h` à 15:42 donne 23 heures (16:00 la veille à 14:00 aujourd'hui) ; demandez `-25h` pour en avoir 24.
 - **Jours.** `1d` coupe la pluie à minuit heure locale, l'énergie et les mesures continues (température…) à minuit UTC. Pour l'énergie par jour local, lisez `1h` et gardez les heures voulues. Pour les extrêmes du jour, lisez `<alias>_min_today` / `_max_today` : l'historique `1d` ne contient que des jours complets.
-- **Creux.** Une période sans échantillon n'a pas de point ; rien n'est complété par des zéros. Les mesures continues portent aussi `min` et `max`.
+- **Points absents.** Une période sans échantillon n'a pas de point ; rien n'est complété par des zéros. Les mesures continues portent aussi `min` et `max`.
 - **Bornes.** La fenêtre est ramenée aux 7 derniers jours. `alias` doit être un binding de données ou une donnée calculée de l'équipement ; un binding booléen ou énuméré, un alias inconnu ou une fenêtre invalide répondent `{ points: [], ok: true }` sans requête.
 - **`ok: false`** signifie qu'InfluxDB n'est pas configuré, injoignable ou en échec, ou que la limite de débit est atteinte, pas qu'il n'y a rien à lire. Un résultat partiel n'est jamais renvoyé.
 - **Limite de débit.** Au plus 10 appels atteignant InfluxDB par minute glissante et par instance ; au-delà, l'appel répond `{ points: [], ok: false }` (il n'est jamais rejeté). Un appel par série et par heure close reste très loin de la limite. Sur `ok: false`, gardez ce que vous avez déjà lu et reprenez au tick suivant.
 
 ## Événements de l'Event Bus
 
-Événements clés auxquels les recettes s'abonnent typiquement :
+Les événements auxquels les recettes s'abonnent le plus souvent :
 
 | Event                    | Payload                                                                                                          |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
@@ -604,7 +603,7 @@ if (ctx.helpers.history) {
 
 ## Recettes existantes
 
-Le catalogue vivant est `plugins/registry.json` dans le repo Sowel (chaque entrée `"type": "recipe"`, un dépôt GitHub par recette). Bons exemples à copier :
+Le catalogue à jour est `plugins/registry.json` dans le repo Sowel (chaque entrée `"type": "recipe"`, un dépôt GitHub par recette). Bons exemples à copier :
 
 | Dépôt                          | Illustre                                                              |
 | ------------------------------ | --------------------------------------------------------------------- |
@@ -620,6 +619,6 @@ Le catalogue vivant est `plugins/registry.json` dans le repo Sowel (chaque entr�
 - [ ] `validate()` vérifie tous les params, lève une erreur si invalide
 - [ ] `createInstance()` s'abonne aux événements, stocke les unsubs ; déclencheurs protégés contre les re-déclenchements (`equipment.data.changed` peut re-émettre une valeur inchangée : mémoriser la dernière valeur vue et ne réagir qu'aux vraies transitions)
 - [ ] `stop()` annule tous les timers et désabonne (idempotent)
-- [ ] Tests écrits et passants dans le dépôt de la recette (`npm test`), `npm run build` propre
+- [ ] Tests écrits et réussis dans le dépôt de la recette (`npm test`), `npm run build` propre
 - [ ] Tarball `sowel-recipe-<id>-<version>.tar.gz` attaché à la release GitHub `v<version>`, version du manifest égale au tag
 - [ ] Installée et testée sur une instance réelle via une source personnelle (spec 136) ou une entrée de registre

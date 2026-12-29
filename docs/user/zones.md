@@ -50,7 +50,7 @@ Zones have a display order that controls how they appear in the sidebar. You can
 
 ## Zone aggregation
 
-This is one of Sowel's most powerful features. Every zone automatically computes **aggregated data** from the equipments it contains. No configuration needed.
+Every zone automatically computes **aggregated data** from the equipments it contains, without any configuration.
 
 ### What gets aggregated
 
@@ -84,7 +84,7 @@ Aggregation is **recursive**: a parent zone automatically merges data from all i
 
 **Example**: The "First Floor" zone aggregates data from Master Bedroom, Kids Room, and Office. If there is motion in any of those rooms, the First Floor shows "Motion". The temperature shown is the average across all three rooms.
 
-This means you can glance at a floor-level zone and know the overall status without checking each room individually.
+A glance at a floor-level zone tells you the overall status without checking each room.
 
 ### How it appears in the UI
 
@@ -128,10 +128,10 @@ Tap or click anywhere on an equipment's row to open its page, except on one of i
 
 The power pill answers "how much is this part of the house drawing right now". It sums the equipments a zone holds that measure a **load** (a dedicated `energy_meter`, a metering plug, any equipment reporting watts) across the zone and all its descendants. This is what lets one zone total two circuits fed from different boards, which no single meter can do.
 
-Three rules are worth knowing:
+Three rules apply:
 
 - **The grid meter and production meters never count.** A zone holding your main meter or your solar meter does not add them in, so a total never mixes what the house draws with what it imports or produces.
-- **No meter means no pill, not "0 W".** A zone that measures nothing shows nothing. A zone whose meters all read zero shows `0 W`, which is a measurement, and the difference matters.
+- **No meter means no pill, not "0 W".** A zone that measures nothing shows nothing. A zone whose meters all read zero shows `0 W`, which is a measurement.
 - **A reading that stopped arriving is dropped, not counted as zero.** A clamp that went quiet says nothing about whether its load is running, so it leaves the sum rather than pulling it down. Sowel re-checks this every minute, so a meter that dies clears itself from the total even in a quiet zone.
 
 !!! warning "A feed meter and its own submeters double-count"
@@ -140,7 +140,7 @@ Three rules are worth knowing:
 
 ## Activity feed
 
-Each zone has a live **Activity** panel on the right side of the Home view. It is a glance widget that shows what just happened in the zone: orders dispatched, motion detected, recipes started, mode changes, sunrise/sunset, alarms.
+Each zone has a live **Activity** panel on the right side of the Home view. It shows what just happened in the zone: orders dispatched, motion detected, recipes started, mode changes, sunrise/sunset, alarms.
 
 The panel reads as one log, newest first: one line per event, its time on the left, a thin line linking the events. When the log crosses into another part of the day, a small label marks it: "This morning", "Overnight", "Yesterday evening", "Monday afternoon". The part of the day you are in carries no label. Parts of the day follow local time: overnight before 6:00, morning until noon, afternoon until 18:00, evening after.
 
@@ -150,15 +150,15 @@ The log holds the most recent events, not a fixed period: the last 100 on a comp
 
 ### What is tracked
 
-| Category            | Triggered by                                                                        | Example                                                      |
-| ------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| **Order**           | Any equipment order dispatched by a recipe, mode, button, manual API call           | `Lumière → On manual`, `Lumière → Off by Motion Light`       |
-| **Motion**          | Motion sensor rising edge (binding category `motion`)                               | `Motion detected on PIR Living Room`                         |
-| **Recipe**          | Recipe instance start / stop                                                        | `Recipe Motion Light started`                                |
-| **Mode**            | Mode activation / deactivation                                                      | `Mode Night activated`                                       |
-| **Sunlight**        | Sunrise or sunset transition                                                        | `Sunset`                                                     |
-| **Alarm**           | System alarm raised, recipe errors, water leak, smoke detection                     | `Smoke detector Kitchen: Smoke detected`                     |
-| **Alarm (cleared)** | The same alarm going away — mains restored, battery back up, plugin reachable again | `nut: Retour secteur — ups est réalimenté (batterie à 58 %)` |
+| Category            | Triggered by                                                                       | Example                                                      |
+| ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **Order**           | Any equipment order dispatched by a recipe, mode, button, manual API call          | `Lumière → On manual`, `Lumière → Off by Motion Light`       |
+| **Motion**          | Motion sensor rising edge (binding category `motion`)                              | `Motion detected on PIR Living Room`                         |
+| **Recipe**          | Recipe instance start / stop                                                       | `Recipe Motion Light started`                                |
+| **Mode**            | Mode activation / deactivation                                                     | `Mode Night activated`                                       |
+| **Sunlight**        | Sunrise or sunset transition                                                       | `Sunset`                                                     |
+| **Alarm**           | System alarm raised, recipe errors, water leak, smoke detection                    | `Smoke detector Kitchen: Smoke detected`                     |
+| **Alarm (cleared)** | The same alarm going away: mains restored, battery back up, plugin reachable again | `nut: Retour secteur — ups est réalimenté (batterie à 58 %)` |
 
 Each item shows **who triggered it**: a recipe name, a mode name, "manual" for direct UI actions, the button id, or "external" for inbound MQTT.
 
@@ -170,13 +170,13 @@ When a recipe dispatches multiple identical orders in a quick burst (e.g., Motio
 
 ### Sub-zones toggle
 
-By default, the panel only shows events whose zone matches the one you are viewing, plus events that apply globally (mode changes, sunrise/sunset, system alarms). When you are on a parent zone (for example "Home"), enable the small Network-icon toggle in the panel header to also include events from all sub-zones — that is what the screenshot above shows, with the toggle filled blue.
+By default, the panel only shows events whose zone matches the one you are viewing, plus events that apply globally (mode changes, sunrise/sunset, system alarms). When you are on a parent zone (for example "Home"), enable the small Network-icon toggle in the panel header to also include events from all sub-zones. The screenshot above shows this, with the toggle filled blue.
 
 The toggle appears only on zones that have children. Your choice is remembered across navigation (stored in the browser).
 
 ### Mobile
 
-On mobile, the panel sits below the **Behaviors** section and shows only the 10 most recent items. It is a glance, not a history. To investigate further, use the **Logs** page.
+On mobile, the panel sits below the **Behaviors** section and shows only the 10 most recent items. To investigate further, use the **Logs** page.
 
 ![Activity panel on mobile (10 items cap)](../screenshots/activity-mobile-en.png)
 
@@ -226,4 +226,4 @@ recipes set on that room, with their state, read-only: they are changed on Solit
 - **Match your physical layout**: Zones should reflect how you think about your home. If you say "the living room", that should be a zone.
 - **Don't over-nest**: Two or three levels (Home > Floor > Room) is usually enough. Deeply nested trees are harder to navigate.
 - **Outdoor zones**: Create an "Outdoor" zone for garden sensors, gate, and any exterior equipment.
-- **Aggregation drives value**: The more sensors and equipments you assign to zones, the richer the aggregated status becomes. Even a single temperature sensor in a room makes the zone header useful.
+- **Assign your sensors to zones**: The more sensors and equipments a zone has, the more its aggregated status shows. Even a single temperature sensor in a room makes the zone header useful.

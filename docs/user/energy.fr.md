@@ -4,7 +4,7 @@ Sowel intègre un suivi énergétique qui mesure la consommation électrique de 
 
 ## Les trois types d'équipement énergie
 
-Le suivi énergétique de Sowel est **indépendant de l'intégration**. N'importe quel plugin qui remonte des données d'énergie ou de puissance peut alimenter le pipeline, du moment que le device est lié à l'un des trois types d'équipement ci-dessous.
+Le suivi énergétique de Sowel est indépendant de l'intégration. N'importe quel plugin qui remonte des données d'énergie ou de puissance peut alimenter le pipeline, du moment que le device est lié à l'un des trois types d'équipement ci-dessous.
 
 | Type d'équipement         | Ce qu'il représente                                                     | Données device requises                                        |
 | ------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -77,7 +77,7 @@ Allez dans **Administration > Contrat**, carte **Tarifs énergie** :
    - Si vos heures creuses ne sont pas les mêmes en été et en hiver (la réforme des heures creuses d'Enedis donne deux plannings à beaucoup de compteurs, avec des heures creuses en début d'après-midi l'été), cochez **Mes heures creuses changent entre l'été et l'hiver**. Deux blocs apparaissent l'un sous l'autre, **Hiver** (du 1er novembre au 31 mars) et **Été** (du 1er avril au 31 octobre), chacun avec sa frise et ses créneaux ; la saison en vigueur aujourd'hui porte **En cours**. La première fois que vous cochez la case, l'été reprend vos créneaux actuels. Décochez-la pour revenir à un seul planning toute l'année.
    - Un changement d'horaires s'applique à partir de son enregistrement : l'énergie déjà enregistrée garde la répartition qu'elle a reçue.
 
-Les prix servent aux vues en euros ; la répartition HP / HC fonctionne sans eux. Sans horaires configurés, toute la consommation est classée en HP par défaut, vous ne voyez juste pas la répartition.
+Les prix servent aux vues en euros ; la répartition HP / HC fonctionne sans eux. Sans horaires configurés, toute la consommation est classée en HP par défaut, et vous ne voyez pas la répartition.
 
 À la mise à jour depuis une version qui n'avait qu'un couple de prix, Sowel les conserve dans la ligne **Origine** : vos chiffres ne bougent pas tant que vous n'ajoutez ou ne corrigez pas un prix.
 
@@ -87,7 +87,7 @@ Pour savoir comment la consommation de votre compteur principal se répartit ent
 
 1. Installez une pince zigbee, une prise intelligente ou un compteur Wi-Fi sur le circuit dédié
 2. Allez dans **Administration > Équipements** et créez un équipement de type **Compteur d'énergie**
-3. Liez-le à la donnée `energy` (Wh) du device, ou — si votre device ne remonte que `power` (W) — à sa donnée `power` : Sowel intègre automatiquement le signal de puissance en flux Wh
+3. Liez-le à la donnée `energy` (Wh) du device, ou à sa donnée `power` si votre device ne remonte que `power` (W) : Sowel intègre automatiquement le signal de puissance en flux Wh
 
 Dès qu'un sous-compteur est configuré, le bouton **Par usage** apparaît sur la page Consommation. Le bouton est masqué tant qu'aucun sous-compteur n'existe.
 
@@ -102,15 +102,15 @@ La barre latérale regroupe les vues énergie sous **Énergie** :
 
 ### Vue En direct
 
-La vue En direct affiche ce qui se passe en temps réel — valeurs de puissance mises à jour en continu via WebSocket.
+La vue En direct affiche les puissances du moment, mises à jour en continu via WebSocket.
 
 ![Flux énergétique en temps réel](../screenshots/energy-live-fr.png)
 
-En haut de la carte, une ligne répond à la première question : **Import réseau**, **Export réseau** ou **Autonome**, avec la puissance en grands chiffres et une phrase dessous (« Le soleil couvre 4 % des 5 kW consommés », « La maison consomme 800 W, tout vient du soleil » ou « Pas de production solaire »). Sans compteur de production, ou sans compteur principal, la ligne affiche la consommation seule. Quand une mesure derrière elle est en retard, la phrase se termine par son âge ; le bandeau décrit plus bas dit le reste.
+En haut de la carte, une ligne donne l'état de la maison : **Import réseau**, **Export réseau** ou **Autonome**, avec la puissance en grands chiffres et une phrase dessous (« Le soleil couvre 4 % des 5 kW consommés », « La maison consomme 800 W, tout vient du soleil » ou « Pas de production solaire »). Sans compteur de production, ou sans compteur principal, la ligne affiche la consommation seule. Quand une mesure derrière elle est en retard, la phrase se termine par son âge ; le bandeau décrit plus bas dit le reste.
 
-Sous cette ligne, le diagramme montre trois cases (Réseau, Consommation, Production). Le mot **import** ou **export** sous la valeur du réseau dit dans quel sens elle circule (rien à moins de 5 W de l'équilibre). Chaque trajet parcouru par de la puissance est un ruban d'une largeur unique ; une vague de couleur le parcourt, plus vite quand il en passe davantage, et une pointe de flèche à son arrivée donne le sens, même sur un écran figé. Avec le réglage système qui réduit les animations, la vague s'arrête et le ruban prend une couleur plus soutenue ; sa pointe dit encore dans quel sens, et les barres dessous combien. Les parts sont sous les valeurs, plus sur les trajets : une petite barre sous la consommation la répartit entre le réseau et le soleil, avec les deux pourcentages à ses bouts (une seule couleur la nuit ou à l'export), et pendant l'export une barre sous la production la répartit entre la maison et le réseau. Les couleurs sont portées par les icônes et les trajets ; les valeurs sont dans la couleur du texte, pour rester lisibles dans les deux thèmes. Un lecteur d'écran entend tout le flux en une phrase.
+Sous cette ligne, le diagramme montre trois cases (Réseau, Consommation, Production). Le mot **import** ou **export** sous la valeur du réseau dit dans quel sens elle circule (rien à moins de 5 W de l'équilibre). Chaque trajet parcouru par de la puissance est un ruban d'une largeur unique ; une vague de couleur le parcourt, plus vite quand il en passe davantage, et une pointe de flèche à son arrivée donne le sens, même sur un écran figé. Avec le réglage système qui réduit les animations, la vague s'arrête et le ruban prend une couleur plus soutenue ; sa pointe dit encore dans quel sens, et les barres dessous combien. Les parts sont sous les valeurs : une petite barre sous la consommation la répartit entre le réseau et le soleil, avec les deux pourcentages à ses bouts (une seule couleur la nuit ou à l'export), et pendant l'export une barre sous la production la répartit entre la maison et le réseau. Les couleurs sont portées par les icônes et les trajets ; les valeurs sont dans la couleur du texte, pour rester lisibles dans les deux thèmes. Un lecteur d'écran entend tout le flux en une phrase.
 
-Sur un écran large (à partir de 1024 px), le flux et la décomposition de la consommation sont côte à côte, les barres par phase d'un compteur triphasé sous la décomposition ; sur tablette et téléphone, ils s'empilent comme avant. Sur tous les écrans, la légende de la décomposition se place sous l'anneau, centrée dans sa carte. La décomposition ne liste que les charges qui consomment, de la plus forte à la plus faible. Celles à 0 W sont nommées ensemble sur une ligne dessous (« À l'arrêt : Piscine, Congélateur »), et **Autre**, la consommation qu'aucun sous-compteur ne mesure, vient en dernier, marquée « non mesuré ». Une charge dont la mesure est en retard ou hors ligne garde sa propre ligne et le dit.
+Sur un écran large (à partir de 1024 px), le flux et la décomposition de la consommation sont côte à côte, les barres par phase d'un compteur triphasé sous la décomposition ; sur tablette et téléphone, ils s'empilent. Sur tous les écrans, la légende de la décomposition se place sous l'anneau, centrée dans sa carte. La décomposition ne liste que les charges qui consomment, de la plus forte à la plus faible. Celles à 0 W sont nommées ensemble sur une ligne dessous (« À l'arrêt : Piscine, Congélateur »), et **Autre**, la consommation qu'aucun sous-compteur ne mesure, vient en dernier, marquée « non mesuré ». Une charge dont la mesure est en retard ou hors ligne garde sa propre ligne et le dit.
 
 Les cases sont masquées quand l'équipement correspondant n'est pas configuré : sans compteur de production, seules Réseau et Consommation sont affichées.
 
@@ -127,7 +127,7 @@ Une maison équipée d'une [batterie domestique](equipments.md#home-battery) a u
 - **Sans compteur de production**, la case Production reste, grisée.
 - **Les charges de la décomposition laissent le violet à la batterie** : à partir de la quatrième charge, leurs couleurs changent le jour où une batterie est ajoutée.
 
-Un bandeau apparaît au-dessus du diagramme quand une mesure ne peut plus être crue, une ligne par
+Un bandeau apparaît au-dessus du diagramme quand une mesure n'est plus fiable, une ligne par
 source et chacune avec son propre âge. Il dit l'une de ces trois choses :
 
 - **« aucune mesure reçue depuis 12 min »** : plus rien n'arrive de ce compteur. La fenêtre est de
@@ -138,10 +138,10 @@ source et chacune avec son propre âge. Il dit l'une de ces trois choses :
   valeur qu'elles portent a cessé de bouger. C'est une source qui parle encore sans mesurer, et
   aucun horodatage ne peut le révéler. Sowel compare la valeur telle qu'elle est stockée, en pleine
   précision, jamais le chiffre arrondi dessiné sur le diagramme : une production affichée à 2,4 kW
-  peut varier de 49 W sans que l'affichage ne bouge. Deux cas sont laissés tranquilles : une mesure
-  exactement nulle, qu'un compteur de production tient réellement toute la nuit, et tout ce qui dure
-  moins d'une heure, pour qu'un onduleur assis sur son plateau d'écrêtage un midi clair ne dise
-  rien.
+  peut varier de 49 W sans que l'affichage ne bouge. Deux cas sont laissés de côté : une mesure
+  exactement nulle, qu'un compteur de production donne normalement toute la nuit, et tout ce qui dure
+  moins d'une heure, pour qu'un onduleur qui reste à son plafond d'écrêtage un midi de grand soleil
+  ne déclenche rien.
 - **« plus de connexion depuis 20 min »** : l'appareil du compteur a quitté le réseau.
 
 Une batterie domestique est surveillée comme les compteurs, à une différence près : elle n'est jamais dite
@@ -152,7 +152,7 @@ en retard sur une tension ou un index d'énergie ne déclenche rien ici.
 
 ### Vue Bilan
 
-La page Bilan répond en euros, avec les kilowattheures à côté, pour un **Jour**, un **Mois** ou une **Année** (les flèches changent de date, et la période et la date sont les mêmes que sur la page Consommation). Elle a besoin d'un tarif : sans tarif, elle invite à le renseigner dans **Administration > Contrat**.
+La page Bilan donne ses chiffres en euros, avec les kilowattheures à côté, pour un **Jour**, un **Mois** ou une **Année** (les flèches changent de date, et la période et la date sont les mêmes que sur la page Consommation). Elle a besoin d'un tarif : sans tarif, elle invite à le renseigner dans **Administration > Contrat**.
 
 - **La facture.** Le grand chiffre est ce que le réseau a coûté sur la période. C'est le même total que la vue € de la page Consommation. Une barre le répartit entre heures pleines et heures creuses, chacune avec son montant, puis vient le **prix moyen payé** : la facture divisée par les kWh achetés, et avec l'abonnement quand chaque jour compté en a un (« Prix moyen payé : 0,194 €/kWh, 0,223 €/kWh avec l'abonnement. »). En dessous, une comparaison : pour un jour, la moyenne des 7 jours précédents ; pour le mois en cours, ce que coûtera le mois à ce rythme, et le même mois un an plus tôt ; pour une année, les mois qui ont des relevés presque tous les jours les deux années (« De mai à octobre : 474 €, contre 939 € en 2025 (−50 %) »).
 - **Abonnement.** En vue Mois et Année, quand vos prix portent un abonnement annuel, une ligne sous la facture donne ce qu'il a coûté sur la période (« Abonnement 9 kVA », « Part fixe au prorata, 31 jours »), puis le **Total avec l'abonnement**. Chaque jour compte le montant annuel des prix en vigueur ce jour-là divisé par le nombre de jours de son année, jusqu'à aujourd'hui pour une période en cours. Le grand chiffre reste la consommation, et la comparaison en dessous ne compare que la consommation. Les jours dont les prix n'ont pas d'abonnement sont signalés dans la légende, avec un lien vers **Administration > Contrat**. La vue Jour n'affiche pas d'abonnement.
@@ -177,7 +177,7 @@ Dans une maison avec une [batterie domestique](equipments.md#home-battery), sa p
 
 Choisissez une période (Jour, Sem, Mois, Année) et naviguez avec les flèches. Sur un téléphone, les commandes s'empilent en une colonne alignée à gauche, les onglets de période sur toute la largeur.
 
-La carte s'ouvre sur la réponse : la consommation totale de la période en grand, avec « aujourd'hui », « cette semaine »… à côté (ou la date, pour une période passée), puis une phrase qui la détaille : `9,44 kWh en heures pleines · 1,97 kWh en heures creuses · 3 % autoconsommé`. Le graphique en dessous affiche une barre par seau temporel de la période sélectionnée, avec ses axes et leurs graduations.
+La carte s'ouvre sur la consommation totale de la période en grand, avec « aujourd'hui », « cette semaine »… à côté (ou la date, pour une période passée), puis une phrase qui la détaille : `9,44 kWh en heures pleines · 1,97 kWh en heures creuses · 3 % autoconsommé`. Le graphique en dessous affiche une barre par intervalle de temps de la période sélectionnée, avec ses axes et leurs graduations.
 
 ![Consommation journalière](../screenshots/energy-consumption-day-fr.png)
 
@@ -189,7 +189,7 @@ Code couleur sur le graphique **Total** :
 | Bleu clair | Consommation réseau en heures creuses                        |
 | Vert       | Autoconsommation (uniquement avec un compteur de production) |
 
-La légende sous le graphique a une pastille par couleur, heures pleines et heures creuses comprises, avec les noms seuls : les chiffres sont dans l'en-tête au-dessus. Le thème sombre garde les mêmes significations avec ses propres nuances : les heures pleines restent le bleu vif et les heures creuses le bleu pâle, assez éloignés pour distinguer deux barres empilées. Le survol d'une barre ouvre une infobulle avec les mêmes pastilles ; ses libellés et ses valeurs sont dans la couleur du texte, ce que le bleu pâle ne permettrait pas de lire.
+La légende sous le graphique a une pastille par couleur, heures pleines et heures creuses comprises, avec les noms seuls : les chiffres sont dans l'en-tête au-dessus. Le thème sombre garde les mêmes significations avec ses propres nuances : les heures pleines restent le bleu vif et les heures creuses le bleu pâle, assez éloignés pour distinguer deux barres empilées. Le survol d'une barre ouvre une infobulle avec les mêmes pastilles ; ses libellés et ses valeurs sont dans la couleur du texte, car le bleu pâle serait illisible.
 
 Le total compte tout ce que la maison a consommé, réseau et soleil ; la part autoconsommée est celle du soleil.
 
@@ -205,13 +205,13 @@ Une part violette montre ce que la batterie a donné à la maison, entre le sole
 
 #### Bascule Wh / €
 
-Un sélecteur segmenté **Wh / €** est placé à côté du sélecteur de période en haut de la page. En mode **€**, chaque valeur en kWh du graphique (axe Y, hauteur de barre, tooltip) et de l'en-tête est remplacée par le coût correspondant en euros, calculé à partir des prix saisis dans **Administration > Contrat**. La bascule est désactivée — avec une tooltip qui renvoie vers les réglages — tant qu'au moins un des prix HP / HC n'est pas non nul.
+Un sélecteur segmenté **Wh / €** est placé à côté du sélecteur de période en haut de la page. En mode **€**, chaque valeur en kWh du graphique (axe Y, hauteur de barre, infobulle) et de l'en-tête est remplacée par le coût correspondant en euros, calculé à partir des prix saisis dans **Administration > Contrat**. La bascule est désactivée, avec une infobulle qui renvoie vers les réglages, tant qu'aucun des prix HP / HC n'a de valeur non nulle.
 
 La valorisation est appliquée au moment de l'affichage, chaque consommation au prix en vigueur à sa date ([historique des prix](#etape-4-facultatif-configurer-votre-contrat-vos-prix-et-vos-heures-creuses)) : un changement de prix s'applique à partir de sa date de début, et corriger un prix passé ne revalorise que la consommation de cette période. Dans les vues mois et année, la première heure ou les deux premières heures de la nuit d'un changement restent valorisées à l'ancien prix. L'autoconsommation n'a pas de coût facturé, elle est donc masquée du graphique en mode € et laissée hors du total en € : l'en-tête donne alors la facture, répartie en heures pleines et heures creuses, la part autoconsommée restant un pourcentage d'énergie.
 
 #### Bascule Total / Par usage
 
-Quand au moins un sous-compteur est configuré, un bouton **Total / Par usage** apparaît à côté de l'en-tête. Lui, la bascule Wh / €, les onglets de période (ici et sur la page Analyse) et les boutons de fenêtre de la prévision sont le même sélecteur segmenté. La vue **Par usage** remplace la répartition HP / HC par une pile par sous-compteur, plus une pile **Autre** pour le résidu vu par le compteur principal mais non comptabilisé par les sous-compteurs. L'en-tête donne alors le total de ces piles, l'énergie réseau mesurée par le compteur principal, sans la phrase heures pleines / heures creuses.
+Quand au moins un sous-compteur est configuré, un bouton **Total / Par usage** apparaît à côté de l'en-tête. Ce bouton, la bascule Wh / €, les onglets de période (ici et sur la page Analyse) et les boutons de fenêtre de la prévision utilisent tous le même sélecteur segmenté. La vue **Par usage** remplace la répartition HP / HC par une pile par sous-compteur, plus une pile **Autre** pour le résidu vu par le compteur principal mais non comptabilisé par les sous-compteurs. L'en-tête donne alors le total de ces piles, l'énergie réseau mesurée par le compteur principal, sans la phrase heures pleines / heures creuses.
 
 ![Répartition par usage](../screenshots/energy-consumption-by-usage-fr.png)
 
@@ -221,23 +221,23 @@ En €, chaque sous-compteur est valorisé heure par heure (jour par jour dans l
 
 ##### Quand un compteur en alimente un autre
 
-Les tableaux électriques s'emboîtent : un gîte mesuré par une pince, et son chauffe-eau — alimenté depuis ce même tableau — par une seconde. Les deux sont des sous-compteurs, donc sans rien faire les kilowattheures du chauffe-eau seraient comptés deux fois, une par pile, et le résidu "Autre" en perdrait tout autant.
+Les tableaux électriques s'emboîtent : une pince mesure un gîte, et une seconde mesure son chauffe-eau, alimenté depuis ce même tableau. Les deux sont des sous-compteurs : sans autre réglage, les kilowattheures du chauffe-eau seraient comptés deux fois, une par pile, et le résidu "Autre" en perdrait tout autant.
 
-Dites-le sur le compteur intérieur : ouvrez sa page d'équipement et choisissez, sous **Déjà compté par**, le compteur qui l'alimente. La répartition affiche alors le compteur extérieur **déduction faite de l'intérieur** — le gîte moins son chauffe-eau — tandis que l'intérieur garde sa mesure entière, et les deux piles cessent de se recouvrir. Sa légende indique "déduction faite de ses sous-compteurs", pour distinguer la part affichée de la carte du compteur, qui continue elle d'afficher ce que mesure sa pince.
+Dites-le sur le compteur intérieur : ouvrez sa page d'équipement et choisissez, sous **Déjà compté par**, le compteur qui l'alimente. La répartition affiche alors le compteur extérieur **déduction faite de l'intérieur** (le gîte moins son chauffe-eau), tandis que l'intérieur garde sa mesure entière, et les deux piles cessent de se recouvrir. Sa légende indique "déduction faite de ses sous-compteurs", pour distinguer la part affichée de la carte du compteur, qui continue d'afficher ce que mesure sa pince.
 
 Les chaînes fonctionnent : avec un tableau qui alimente un gîte qui alimente un chauffe-eau, chaque niveau est affiché déduction faite de celui qui est directement dedans, et les trois s'additionnent toujours pour redonner le tableau.
 
-La même soustraction s'applique à la répartition en direct de cette page, pour que le donut et les barres du jour racontent la même chose.
+La même soustraction s'applique à la répartition en direct de cette page, pour que le donut et les barres du jour concordent.
 
-Deux choses à savoir : supprimer le compteur extérieur efface la déclaration portée par ceux qui sont à l'intérieur, ce qui les fait de nouveau compter deux fois, donc redéclarez leur nouveau parent si le câblage est toujours imbriqué ; et les cartes d'équipement continuent toujours d'afficher ce que chaque pince mesure, une carte qui contredirait son propre capteur étant pire que le recouvrement qu'elle corrige.
+Supprimer le compteur extérieur efface la déclaration portée par ceux qui sont à l'intérieur, et ils sont de nouveau comptés deux fois : redéclarez leur nouveau parent si le câblage est toujours imbriqué. Les cartes d'équipement affichent toujours ce que chaque pince mesure, pour qu'une carte ne contredise jamais son propre capteur.
 
 ##### Quand un compteur est alimenté par un autre réseau
 
-La topologie inverse existe aussi : une pince sur un circuit alimenté par **un autre compteur du fournisseur** — une prise de recharge VE sur un second abonnement, par exemple. Ses kilowattheures ne passent jamais par votre compteur principal : les compter dans la répartition invente une consommation que le principal n'a jamais vue, écrase le résidu "Autre" jusqu'à zéro, et facture au tarif principal l'énergie d'un autre réseau.
+La topologie inverse existe aussi : une pince sur un circuit alimenté par **un autre compteur du fournisseur**, par exemple une prise de recharge VE sur un second abonnement. Ses kilowattheures ne passent jamais par votre compteur principal : les compter dans la répartition invente une consommation que le principal n'a jamais vue, écrase le résidu "Autre" jusqu'à zéro, et facture au tarif principal l'énergie d'un autre réseau.
 
-Dites-le sur le compteur : ouvrez sa page d'équipement et cochez **Alimenté par un autre compteur**. Le compteur sort alors de la répartition par usage et du donut en direct, et s'affiche **à part** — son propre groupe sous chacun des deux, en kWh seulement, jamais en € (Sowel ne connaît pas le tarif de l'autre réseau). Sa carte, son historique et ses graphiques ne changent pas : la mesure est aussi réelle qu'une autre, elle appartient juste à un autre bilan.
+Dites-le sur le compteur : ouvrez sa page d'équipement et cochez **Alimenté par un autre compteur**. Le compteur sort alors de la répartition par usage et du donut en direct, et s'affiche **à part**, dans son propre groupe sous chacun des deux, en kWh seulement, jamais en € (Sowel ne connaît pas le tarif de l'autre réseau). Sa carte, son historique et ses graphiques ne changent pas : la mesure est aussi réelle qu'une autre, elle appartient juste à un autre bilan.
 
-Un compteur sur alimentation séparée ne peut pas être choisi sous **Déjà compté par** — rien de ce que la répartition affiche ne peut être « dans » un compteur d'un autre réseau.
+Un compteur sur alimentation séparée ne peut pas être choisi sous **Déjà compté par** : rien de ce que la répartition affiche ne peut être « dans » un compteur d'un autre réseau.
 
 ##### Quand un panneau solaire est raccordé derrière un sous-compteur
 
@@ -249,7 +249,7 @@ Dites-le sur le compteur : ouvrez sa page d'équipement et cochez **Une producti
 - la partie négative compte comme **production solaire** de la maison : elle s'ajoute à la production totale, à l'autoconsommation et à la consommation de la maison qui en est déduite ;
 - sur la page en direct, la ligne du circuit n'affiche que sa consommation et la production du panneau rejoint le flux solaire.
 
-Cela fonctionne que le circuit consomme ou produise à un instant donné : chaque intervalle entre deux mesures est découpé au point où la puissance passe par zéro. Cela s'applique à partir du moment où la case est cochée — l'historique n'est pas réécrit ; la décocher plus tard garde ce qui a déjà été compté. Il faut qu'un équipement **Compteur d'Énergie (production)** soit configuré, puisque c'est là que l'autoconsommation est enregistrée.
+Cela fonctionne que le circuit consomme ou produise à un instant donné : chaque intervalle entre deux mesures est découpé au point où la puissance passe par zéro. Cela s'applique à partir du moment où la case est cochée : l'historique n'est pas réécrit, et la décocher plus tard garde ce qui a déjà été compté. Il faut qu'un équipement **Compteur d'Énergie (production)** soit configuré, puisque c'est là que l'autoconsommation est enregistrée.
 
 La case n'est proposée que sur un compteur qui remonte une puissance seule (Sowel en calcule l'énergie) : un compteur doté de son propre index d'énergie ne peut pas être découpé par le signe. Ce n'est pas combinable avec **Alimenté par un autre compteur** : la production de ce panneau n'atteint jamais votre compteur principal. Si le compteur est déclaré dans un autre (**Déjà compté par**), la pince englobante voit aussi le panneau et n'est pas découpée : cochez la case sur le compteur le plus interne, celui qui porte seul le panneau.
 
@@ -267,9 +267,9 @@ La page Production regroupe tout ce qui concerne vos panneaux. Sa carte s'ouvre 
 
 Avec une [batterie domestique](equipments.md#home-battery), une part violette montre le soleil qu'elle a stocké, entre ce que la maison a consommé directement et ce qui est parti au réseau, et la phrase dit combien : `10,2 kWh autoconsommés – 11 kWh vers la batterie – 0,49 kWh injectés`. Le total est ce que les panneaux ont produit. Ce que le réseau a mis dans la batterie n'apparaît pas ici, ni ce que la batterie envoie au réseau : ce soleil a déjà été compté le jour où elle l'a stocké.
 
-Depuis la v1.57.0 elle porte aussi deux panneaux, tous deux nourris par votre propre installation plutôt que par un modèle générique :
+Depuis la v1.57.0 elle porte aussi deux panneaux, tous deux calculés à partir de votre propre installation plutôt que d'un modèle générique :
 
-- **Prévision**, une courbe horaire de production attendue jusqu'à cinq jours (« Attendu » en pointillé gris, la production mesurée « Réalisé » en trait plein vert, le vert des barres au-dessus), apprise sur votre historique. Elle réclame le plugin `weather-forecast` en 2.3.0 ou plus, et environ six semaines de production avant que le modèle ne se stabilise. En attendant, Sowel affiche une estimation ciel clair provisoire et le dit.
+- **Prévision**, une courbe horaire de production attendue jusqu'à cinq jours (« Attendu » en pointillé gris, la production mesurée « Réalisé » en trait plein vert, le vert des barres au-dessus), apprise sur votre historique. Elle demande le plugin `weather-forecast` en 2.3.0 ou plus, et environ six semaines de production avant que le modèle ne se stabilise. En attendant, Sowel affiche une estimation ciel clair provisoire et le dit.
 - **Santé**, qui signale quand les panneaux cessent de produire ce que votre propre historique laisse attendre. Déclarer un nouveau pan de toiture dans **Administration > Installation solaire**, ou changer la puissance crête, ré-estime le gain sur les jours qui suivent au lieu d'attendre que la fenêtre glisse.
 
 Les deux sont détaillés dans [Suivre sa production solaire](../deep-dives/pv-health.md).
@@ -284,7 +284,7 @@ Les boutons au-dessus du graphe choisissent la profondeur d'historique affichée
 
 ## Arbitrage du surplus
 
-Quand vous produisez du solaire, plusieurs automatisations peuvent vouloir le même surplus au même moment (pré-refroidir la maison, faire tourner la pompe de piscine, chauffer l'eau). Sans coordination elles se le disputent : chacune s'allume en voyant de l'injection, ensemble elles dépassent, l'injection s'effondre, et tout s'éteint. L'**arbitre de surplus** est l'arbitre unique qui distribue le surplus dans l'ordre que **vous** décidez.
+Quand vous produisez du solaire, plusieurs automatisations peuvent vouloir le même surplus au même moment (pré-refroidir la maison, faire tourner la pompe de piscine, chauffer l'eau). Sans coordination elles se le disputent : chacune s'allume en voyant de l'injection, ensemble elles dépassent, l'injection s'effondre, et tout s'éteint. Un seul acteur, l'**arbitre de surplus**, distribue le surplus dans l'ordre que vous décidez.
 
 Il est **désactivé par défaut** et ne change rien tant que vous ne l'activez pas. Sur une maison sans production solaire, il reste masqué.
 
@@ -292,9 +292,9 @@ Il est **désactivé par défaut** et ne change rien tant que vous ne l'activez 
 
 Sur un équipement dont le type est une charge pilotable (pompe de piscine, chauffe-eau, vanne d'eau, VMC, borne de recharge, radiateur ou thermostat), ouvrez sa fiche et activez **Pilotage énergie**. Vous réglez :
 
-- **Puissance nominale** — pré-remplie depuis la mesure de l'équipement quand une pince est associée.
-- **Import toléré (W)** — combien d'import réseau cette charge accepte pour démarrer sur un **surplus partiel**. L'arbitre l'engage dès que le surplus couvre « puissance nominale + marge − import toléré ». À `0` (défaut), elle n'attend qu'un surplus complet ; monter cette valeur la fait démarrer plus tôt, en acceptant d'acheter un peu de réseau. C'est le curseur confort / économie de la charge, réglé une fois ici et respecté par toute automatisation qui la pilote.
-- **Marche / arrêt minimum** — durée minimale de marche une fois démarré, et de repos avant redémarrage (protège un compresseur des cycles courts).
+- **Puissance nominale** : pré-remplie depuis la mesure de l'équipement quand une pince est associée.
+- **Import toléré (W)** : combien d'import réseau cette charge accepte pour démarrer sur un **surplus partiel**. L'arbitre l'engage dès que le surplus couvre « puissance nominale + marge − import toléré ». À `0` (défaut), elle attend un surplus complet ; monter cette valeur la fait démarrer plus tôt, en acceptant d'acheter un peu de réseau. C'est le curseur confort / économie de la charge, réglé une fois ici et respecté par toute automatisation qui la pilote.
+- **Marche / arrêt minimum** : durée minimale de marche une fois démarré, et de repos avant redémarrage (protège un compresseur des cycles courts).
 - **Délai d'extinction (min)**, facultatif : le temps pendant lequel cette charge consomme encore après que l'arbitre l'a relâchée (par exemple un chauffe-eau thermodynamique, dont la pompe à chaleur tourne environ 30 min après l'ouverture de son contact solaire). Laissez-le vide pour une charge qui s'arrête tout de suite ; renseignez-le pour les autres, et l'arbitre ne signalera pas leur arrêt lent comme un ordre ignoré. **Si la charge consomme encore après son arrêt et n'a pas de mesure de puissance, renseignez-le** : sinon, quand une plus grosse charge attend sa place, Sowel la croit arrêtée, la redémarre, et la plus grosse n'a jamais son tour.
 
 La façon dont l'arbitre traite la charge est **dérivée de son type**, il n'y a donc rien à choisir :
@@ -308,7 +308,7 @@ Activer ceci ne fait que _déclarer_ la charge. Rien ne la pilote tant que l'arb
 
 ### Activer l'arbitre et définir la priorité
 
-Allez dans **Administration > Installation solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont derrière un repli, avec des valeurs par défaut raisonnables.
+Allez dans **Administration > Installation solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont dans une section repliée, avec des valeurs par défaut raisonnables.
 
 Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste, marquée _Se règle seule. Les charges placées dessous attendent ce qu'elle laisse._ Sowel ne la pilote pas. Sa place décide qui prend le soleil en premier : les charges au-dessus d'elle démarrent avant que la batterie soit pleine, celles au-dessous attendent ce que la batterie laisse. Elle se déplace comme les autres lignes. Par défaut, elle se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Où qu'elle soit, aucune charge ne démarre sur l'énergie stockée dans la batterie. Les règles sont détaillées dans [l'arbitre de surplus](../deep-dives/surplus-arbiter.md#avec-une-batterie-domestique).
 
@@ -318,11 +318,11 @@ La page **Énergie > En direct** gagne un panneau d'arbitrage du surplus en troi
 
 - un **tableau** listant chaque charge pilotable dans votre ordre de priorité, avec son état et ses chiffres ;
 - un **historique** des dernières heures : le surplus et le déficit en courbe, puis un couloir par charge pilotable ;
-- un **journal des décisions** en langage clair, pour que rien de ce que fait l'arbitre ne soit un mystère.
+- un **journal des décisions** en langage clair, qui couvre tout ce que fait l'arbitre.
 
 La pastille à côté du titre dit où en est la maison : _Surplus 1,2 kW_ sur une teinte verte quand elle exporte, _Déficit 4,8 kW_ sur le bleu ardoise du réseau quand elle importe. Un déficit est l'état normal d'un matin ou d'un soir, pas une panne, donc rien ne passe au rouge ; le rouge est réservé à une charge dont le surplus a été retiré. Tant que la maison importe, une ligne sous le titre dit _Aucune charge ne peut démarrer tant que la maison importe._
 
-Le tableau répond aux deux questions que vous vous posez vraiment devant lui : qui a le surplus, et qu'est-ce qui retient la suivante. Survolez un en-tête de colonne pour sa définition en une phrase.
+Le tableau vous dit qui a le surplus et ce qui retient la charge suivante. Survolez un en-tête de colonne pour sa définition en une phrase.
 
 | Colonne            | Ce qu'elle dit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -330,11 +330,11 @@ Le tableau répond aux deux questions que vous vous posez vraiment devant lui : 
 | **Puissance**      | Ce que la charge consomme : mesuré quand elle tourne, sa puissance nominale au repos.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | **Surplus requis** | Le surplus qu'il faut pour la démarrer : **puissance + marge d'engagement − import toléré**. L'infobulle de l'en-tête de colonne donne la marge, vous pouvez donc vérifier le calcul sur n'importe quelle ligne. Une charge qui tolère plus d'import qu'elle ne consomme n'a besoin d'aucun surplus et affiche 0 W. Dessous, en petit, l'**import toléré** : l'import réseau qu'elle accepte, tel que réglé dans sa gestion d'énergie.                                                                                                                                                                                                                                                                                                                                      |
 
-Le numéro devant chaque nom est son rang dans votre liste de priorité, comme le dit l'infobulle de l'en-tête _Équipement_. Sur un écran étroit, le tableau garde l'équipement, son état et ce qu'il lui manque, et laisse tomber le reste. _Prochaine bascule_ nomme la première charge en attente et le surplus dès lequel elle démarrera (_Démarrera dès 600 W de surplus_), ou, quand son surplus est déjà là, _Besoin couvert, temporisation en cours_ : le temps restant est dans le tableau, pas répété ici.
+Le numéro devant chaque nom est son rang dans votre liste de priorité, comme le dit l'infobulle de l'en-tête _Équipement_. Sur un écran étroit, le tableau garde l'équipement, son état et ce qu'il lui manque, et laisse tomber le reste. _Prochaine bascule_ nomme la première charge en attente et le surplus dès lequel elle démarrera (_Démarrera dès 600 W de surplus_), ou, quand son surplus est déjà là, _Besoin couvert, temporisation en cours_ : le temps restant est dans le tableau.
 
 Avec une **batterie domestique**, la batterie a sa propre ligne, à sa place dans votre liste. Elle ne porte pas d'état : elle ne demande rien et ne reçoit jamais d'octroi. La ligne dit si elle est en charge, en décharge, au repos ou pleine, son niveau et sa puissance. Le surplus de la pastille compte alors ce qui charge la batterie : une charge placée au-dessous peut donc attendre pendant que la pastille affiche _Surplus 1,8 kW_, la ligne sous le titre dit _La batterie prend 1,8 kW de ce surplus_, et celle sous _Prochaine bascule_ dit _Passe après la batterie. Démarre dès qu'elle laisse 1 100 W_. Quand la maison tourne sur la batterie ou le réseau, la pastille affiche _Pas de surplus_, sans chiffre : une batterie qui couvre la maison n'est pas un déficit dont il faut s'inquiéter. L'import toléré disparaît du tableau, car il n'abaisse plus le surplus dont une charge a besoin. Si la batterie ne donne plus de mesure, sa ligne affiche _Sans mesure_, ou _Mesure écartée_ quand les autres compteurs contredisent sa puissance. L'arbitre est alors en pause jusqu'à son retour, et _Prochaine bascule_ disparaît en attendant.
 
-La nuit, l'arbitre se met en veille : il n'y a pas de surplus à distribuer, chaque charge est _au repos_, et le panneau indique la reprise.
+La nuit, l'arbitre se met en veille : il n'y a pas de surplus à distribuer, chaque charge est _au repos_, et le panneau indique quand il reprend.
 
 #### L'historique
 
@@ -352,11 +352,11 @@ La mesure commence le jour où la version qui l'apporte est installée : les pé
 
 ### Vous avez toujours le dernier mot
 
-Si vous allumez ou éteignez vous-même une charge pilotable — dans l'application, avec un bouton physique, ou l'interrupteur mural — l'arbitre s'efface et la laisse tranquille pendant deux heures. Sa fiche d'équipement affiche _Manuel jusqu'à HH:MM_ avec un bouton **reprendre le pilotage** si vous voulez la lui rendre plus tôt.
+Si vous allumez ou éteignez vous-même une charge pilotable (dans l'application, avec un bouton physique ou avec l'interrupteur mural), l'arbitre s'efface et la laisse tranquille pendant deux heures. Sa fiche d'équipement affiche _Manuel jusqu'à HH:MM_ avec un bouton **reprendre le pilotage** si vous voulez la lui rendre plus tôt.
 
 ## Pipeline de données
 
-Comprendre comment circulent les données aide au diagnostic :
+Le trajet des données, utile en cas de problème :
 
 ```
 Le plugin remonte energy ou power
@@ -396,4 +396,4 @@ Les données antérieures à 7 jours ne vivent que dans les buckets horaire et j
 
 Cela veut dire que vos sous-compteurs ne couvrent pas la majorité de la consommation du compteur principal, ce qui est normal : le compteur principal voit tout ce qui consomme dans la maison, alors que les sous-compteurs ne couvrent typiquement que des circuits dédiés à forte puissance. Le résidu correspond aux "autres circuits".
 
-Si le résidu est **négatif** (borné à zéro dans le graphique), c'est qu'un de vos sous-compteurs remonte plus que ce que voit le compteur principal, généralement une pince câblée à l'envers ou un défaut de calibration. Une pince à puissance seule qui lit une valeur négative est intégrée en valeur absolue, avec un WARN logué une fois — sauf si elle est déclarée comme [voyant une production locale](#quand-un-panneau-solaire-est-raccorde-derriere-un-sous-compteur).
+Si le résidu est **négatif** (borné à zéro dans le graphique), c'est qu'un de vos sous-compteurs remonte plus que ce que voit le compteur principal, généralement à cause d'une pince câblée à l'envers ou d'un défaut de calibration. Une pince à puissance seule qui lit une valeur négative est intégrée en valeur absolue, avec un WARN logué une fois, sauf si elle est déclarée comme [voyant une production locale](#quand-un-panneau-solaire-est-raccorde-derriere-un-sous-compteur).

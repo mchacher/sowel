@@ -39,8 +39,8 @@ twice, at two addresses, check on Solite which address is its own before you typ
 
 Sowel hears the Solite only when its process receives your network's multicast (mDNS). The
 `docker-compose.yml` shipped with Sowel puts it on Docker's bridge network, where it does not: the
-list stays empty and the form shows nothing more than before. Host networking gets it, with
-changes to the compose file described in the
+list stays empty and the form does not show it. Host networking does receive it, with changes to
+the compose file described in the
 [deployment guide](../technical/deployment.md#finding-solite-on-the-network-spec-230). A
 Solite shows in the list once its own software announces it on the network, which arrives with a
 later version of Solite. Typing the address always works.
@@ -78,8 +78,8 @@ pages: with four pages of Solite open, Sowel waits for one to close.
 **Connected, Solite is in safe mode**: the link is up, but Solite has stopped its automations,
 after repeated failures. The card adds "Its automations are stopped. Open Solite to see why."
 Solite refuses orders meanwhile, with its own reason. Solite enters and leaves safe mode only by
-restarting, so Sowel reads it each time the link opens. A Solite whose software is older than this
-says nothing of its safe mode: Sowel shows it **Connected**, and only an order says it.
+restarting, so Sowel reads it each time the link opens. A Solite with older software does not
+report its safe mode: Sowel shows it **Connected**, and only an order reveals it.
 
 A **Detached** Solite offers **Attach again**: ask Solite for a new code and type it. The Solite
 stays the same in Sowel, with its name and its parent zone.
@@ -103,8 +103,8 @@ From there the Solite works as the rest of your home:
 **Solite owns it.** A room, an equipment or a device of a Solite is marked **Solite: Garage**, its
 edit buttons are hidden, and **Open Solite** leads to Solite's own pages, where it is changed. A
 room renamed, an equipment added or one deleted on Solite shows in Sowel within a few seconds;
-a device renamed on Solite follows within a few seconds too (a Solite whose software does not
-announce a rename yet: the name follows at the next reconnection). Sowel refuses any change of
+a device renamed on Solite follows within a few seconds too. If the Solite's software does not
+announce renames yet, the name follows at the next reconnection. Sowel refuses any change of
 these items, whoever asks: "Managed by the Solite "Garage": change it on Solite".
 
 The Sowel settings of a Solite's equipment (history choices, confirmation before an order, energy
@@ -151,9 +151,9 @@ drops, and they are set on Solite only. Sowel shows them, read-only:
 - **On a room of a Solite**, the **Behaviors** panel has a group **Runs on Solite**, below
   Sowel's own recipes: each recipe of Solite set on that room, with its name and its state:
   **Enabled**, **Disabled**, or **In error** with Solite's reason. While a recipe's timer runs
-  (a motion light that turns off after a delay), the row counts down, as on Solite. A recipe of Solite that names
-  no room shows on the Solite's own zone. **Set on Solite** opens Solite, where the recipe is
-  changed; there is no switch in Sowel.
+  (a motion light that turns off after a delay), the row counts down, as on Solite. A recipe of
+  Solite that names no room shows on the Solite's own zone. **Set on Solite** opens Solite, where
+  the recipe is changed; there is no switch in Sowel.
 - **On the Solite's card**, in **Administration > Solite**, **Active on Solite: Night** names
   Solite's modes that are on. Nothing shows when none is.
 
@@ -173,7 +173,7 @@ equipments; it runs on Sowel, as described above.
 Sowel shows what a Solite has to update, as it shows its own updates. It reads it from Solite when
 the link opens and every hour, and at once when Solite announces a new release.
 
-- **On the Solite's card**: « Update available: 0.13.0 » for its software, « 2 recipes to update »
+- **On the Solite's card**: "Update available: 0.13.0" for its software, "2 recipes to update"
   for its recipes, and **Update on Solite**, which opens Solite's Version page (or its Plugins page
   when only recipes are concerned).
 - **In the menu**: a dot on **Solite** (and on **Administration**).
@@ -200,5 +200,5 @@ A zone with a Solite under it cannot be deleted: move the Solite first.
 
 - Up to 8 Solite.
 - Sowel talks to Solite in plain HTTP, on your local network only.
-- The Solite's token rides in Sowel's backup, as an integration's credentials do. A backup
+- The Solite's token is part of Sowel's backup, as an integration's credentials do. A backup
   restored on another Sowel takes the link with it; do not run both at once.

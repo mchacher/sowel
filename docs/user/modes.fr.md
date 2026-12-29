@@ -1,6 +1,6 @@
 # Modes
 
-Les modes sont des **profils de fonctionnement nommés** pour votre maison. Un mode représente un état de vie : "Confort", "Absence", "Nuit", "Éco", et il définit ce qui se passe dans chaque pièce quand le mode est activé.
+Les modes sont des profils de fonctionnement nommés pour votre maison. Un mode correspond à une situation ("Confort", "Absence", "Nuit", "Éco") et définit ce qui se passe dans chaque pièce quand le mode est activé.
 
 ## Comprendre les modes
 
@@ -108,7 +108,7 @@ Les modes peuvent être activés automatiquement selon une grille hebdomadaire. 
 
 ## Planification calendaire
 
-Le calendrier gère des **profils hebdomadaires** d'activation automatique de modes. C'est ainsi que vous automatisez votre routine quotidienne.
+Le calendrier gère des **profils hebdomadaires** d'activation automatique de modes.
 
 ![Page Calendrier montrant le profil actif et ses créneaux hebdomadaires](../screenshots/calendar-fr.png)
 
@@ -151,7 +151,7 @@ Allez dans **Administration > Calendrier** :
 2. Ajoutez des créneaux (jour + heure + mode)
 3. Définissez le profil comme actif
 
-Les créneaux du profil actif s'exécutent automatiquement. Quand un créneau horaire est atteint, le mode spécifié est activé.
+Quand un créneau horaire du profil actif est atteint, son mode est activé automatiquement.
 
 !!! info
 
@@ -159,7 +159,7 @@ Les créneaux du profil actif s'exécutent automatiquement. Quand un créneau ho
 
 ## Astuces
 
-- **Commencez simple** : démarrez avec 2 ou 3 modes (Confort, Nuit, Absence) et étoffez ensuite.
-- **Utilisez les zones intelligemment** : toutes les zones n'ont pas besoin d'un impact pour chaque mode. Définissez des impacts uniquement là où le mode doit réellement changer quelque chose.
-- **Combinez avec les recettes** : les modes peuvent activer/désactiver des recettes. C'est puissant : par exemple, désactiver les lumières à détection de mouvement dans les chambres en mode Nuit pour que les mouvements n'allument pas les lumières.
+- **Commencez simple** : démarrez avec 2 ou 3 modes (Confort, Nuit, Absence) et ajoutez-en d'autres plus tard.
+- **Choisissez vos zones** : toutes les zones n'ont pas besoin d'un impact pour chaque mode. Définissez des impacts uniquement là où le mode doit changer quelque chose.
+- **Combinez avec les recettes** : les modes peuvent activer ou désactiver des recettes. Par exemple, désactivez les lumières à détection de mouvement dans les chambres en mode Nuit, pour que les mouvements ne les allument pas.
 - **Calendrier pour la routine, boutons pour les exceptions** : utilisez le calendrier pour votre routine quotidienne et les déclencheurs par bouton pour les changements ponctuels.

@@ -10,7 +10,7 @@ Ce que Sowel garde, où, combien de temps, et quelle partie l'écrit.
 
 ## SQLite { #sqlite }
 
-- La bibliothèque est `better-sqlite3`, dont l'API est synchrone exprès : ni callback, ni file d'attente.
+- La bibliothèque est `better-sqlite3`, dont l'API est volontairement synchrone, sans callback ni file d'attente.
 - `PRAGMA journal_mode=WAL` permet de lire et d'écrire en même temps.
 - Les fichiers de `migrations/` passent au démarrage, dans l'ordre de leurs numéros.
 - Les lots sont écrits dans une transaction.
@@ -75,7 +75,7 @@ Une valeur écartée par ce délai est gardée. Elle est écrite à la fin des 3
 
 ### Les deltas d'énergie sont cumulés, jamais échantillonnés { #energy-deltas-are-accumulated-never-sampled }
 
-Une liaison `energy` porte ce qui s'est ajouté depuis le message précédent, en Wh. En perdre un, c'est le perdre pour de bon. Les compteurs parlent à des rythmes très différents : un Shelly EM envoie un message par minute, un Tuya PJ-1203A une trentaine, dont un seul porte tout le pas de 10 Wh de son compteur.
+Une liaison `energy` porte ce qui s'est ajouté depuis le message précédent, en Wh. Un delta écarté est perdu pour de bon. Les compteurs parlent à des rythmes très différents : un Shelly EM envoie un message par minute, un Tuya PJ-1203A une trentaine, dont un seul porte tout le pas de 10 Wh de son compteur.
 
 - `HistoryWriter` additionne les messages de chaque minute et écrit un point, daté du début de la minute, avec ses parts en heures pleines et en heures creuses.
 - `SelfConsumptionWriter` fait de même avec le réseau et la production de cette minute, et en tire `autoconso`, `injection` et ce que la maison a consommé.

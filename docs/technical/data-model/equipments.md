@@ -69,7 +69,7 @@ interface Equipment {
 
 ### Families (spec 208) { #1b-families-spec-208 }
 
-The UI groups equipments by **family**, the family of what the equipment acts on or measures, and colours the tile and the section title with it. The type-to-family table and the rule live in `ui/src/lib/equipment-family.ts`; the backend only stores the one exception, a switch's `family`:
+The UI groups equipments by **family**, the family of what the equipment acts on or measures, and colours the tile and the section title with it. The type-to-family table and the rule live in `ui/src/lib/equipment-family.ts`. The backend only stores the one exception, a switch's `family`:
 
 | Family     | Types                                                                                                                                  |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -113,7 +113,7 @@ interface EquipmentWithDetails extends Equipment {
 
 ### Timed action (spec 174) { #3b-timed-action-spec-174 }
 
-An equipment can carry **one revert the engine owes it, and when**. The action itself is an ordinary order, already dispatched; what is described here is the deadline.
+An equipment can carry **one revert the engine owes it, and when**. The action itself is an ordinary order, already dispatched: this section describes its deadline.
 
 ```typescript
 interface TimedAction {
@@ -126,16 +126,16 @@ interface TimedAction {
 }
 ```
 
-Held by `TimedActionManager` (`src/equipments/timed-action-manager.ts`) in the `timed_actions` table, one row per equipment, cascading on delete. The row -- not a `setTimeout` -- is what carries the obligation across a restart: on boot a deadline still ahead is re-scheduled on its remainder, and one that passed while the engine was down is fired on the way up.
+Held by `TimedActionManager` (`src/equipments/timed-action-manager.ts`) in the `timed_actions` table, one row per equipment, cascading on delete. The row, not a `setTimeout`, carries the obligation across a restart. On boot, a deadline still ahead is re-scheduled on its remainder, and one that passed while the engine was down is fired on the way up.
 
-Four rules govern its end, and they are the reason this lives in the engine rather than in each recipe that needs it:
+Four rules govern its end. They live in the engine so that no recipe has to repeat them:
 
 1. A **hand-revert disarms** it: the mirror binding reporting the revert value means the user already did it, and firing later would undo their own hand.
 2. A **second arm of the same action replaces** the deadline and dispatches nothing.
-3. A **failed revert alarms and stops** -- never a blind replay, because a dedicated `CLOSE` is a no-op while a sequential impulse re-opens what it just closed.
+3. A **failed revert alarms and stops**. It is never replayed blindly, because a dedicated `CLOSE` is a no-op while a sequential impulse re-opens what it just closed.
 4. **Deleting the equipment** takes the deadline with it.
 
-The manager reaches `executeOrder` for both halves, so inversion (spec 154), value resolution (spec 150) and delivery confirmation (spec 141) all apply unchanged. It is registered through `registerTimedActionProvider` -- one provider, not a list: an equipment has at most one deadline standing.
+The manager reaches `executeOrder` for both halves, so inversion (spec 154), value resolution (spec 150) and delivery confirmation (spec 141) all apply unchanged. It is registered through `registerTimedActionProvider`, which takes one provider and not a list, since an equipment has at most one deadline standing.
 
 ### SQLite schema { #4-sqlite-schema }
 
@@ -218,7 +218,7 @@ Equipment "Spots Cuisine"                                         |
 
 ### Constraints { #3-constraints }
 
-- `UNIQUE(equipment_id, alias)` -- each alias is unique per Equipment.
+- `UNIQUE(equipment_id, alias)`: each alias is unique per Equipment.
 - When `DeviceData.value` changes, the bound alias reflects the new value immediately and `equipment.data.changed` is emitted.
 - `src/shared/binding-plan.ts` decides what a device gives an equipment and under which alias. The creation form, "New bindings available", `POST /equipments` and `PUT /equipments/:id/devices` all use it (spec 267).
 - What a type takes is its [contract](contracts.md), `src/shared/equipment-contracts.ts` (spec 271): one per type, each role with its categories. A role marked `ownUse` is what the equipment draws beside its own job (`power`, `energy`, `voltage`, `current` of a light, a pump, a valve...). It is bound only from a device that switches one thing, and only if no other equipment has its `power` or `energy`. A meter or a plug always takes them, since they are its job: created second on the same relay, it counts them again unless `metering_parent_id` says so.
@@ -291,36 +291,36 @@ Equipment "Eclairage Cuisine"
 
 ### VMC speed order (spec 153) { #2b-vmc-speed-order-spec-153 }
 
-A `vmc` equipment binds up to two on/off relay orders under fixed aliases `low` (petite vitesse, required) and `high` (grande vitesse, optional). It also accepts a **logical** order `speed` (`off`/`v1`/`v2`) with no device binding: `EquipmentManager.executeOrder` decomposes it into sequenced, **break-before-make** relay orders (never both windings energized at once — the universal VMC wiring invariant). See `src/equipments/vmc-controller.ts`. The observed speed is exposed as a computed `speed` value derived from the `low`/`high` relay state.
+A `vmc` equipment binds up to two on/off relay orders under fixed aliases `low` (petite vitesse, required) and `high` (grande vitesse, optional). It also accepts a **logical** order `speed` (`off`/`v1`/`v2`) with no device binding: `EquipmentManager.executeOrder` decomposes it into sequenced, **break-before-make** relay orders: the two windings are never energized at once, as the wiring of any VMC requires. See `src/equipments/vmc-controller.ts`. The observed speed is exposed as a computed `speed` value derived from the `low`/`high` relay state.
 
 ### UPS telemetry (spec 156) { #2c-ups-telemetry-spec-156 }
 
-A `ups` equipment is **read-only** — it declares no orders. It binds whatever
+A `ups` equipment is **read-only**: it declares no orders. It binds whatever
 telemetry its plugin reports, as a single "all data" candidate, and renders only
-the rows that are actually bound.
+the rows that are bound.
 
 Three categories are specific to it:
 
 | Category          | Type     | Unit | Meaning                                      |
 | ----------------- | -------- | ---- | -------------------------------------------- |
-| `ups_status`      | `enum`   | —    | Where the load is powered from               |
+| `ups_status`      | `enum`   |      | Where the load is powered from               |
 | `battery_runtime` | `number` | s    | Autonomy remaining at the current load       |
 | `ups_load`        | `number` | %    | Output load as a percentage of nominal power |
 
-`ups_status` is a closed, severity-ordered set — `UPS_STATUS_VALUES` in
-`src/shared/constants.ts`: `online`, `on_battery`, `bypass`, `overload`,
+`ups_status` is a closed, severity-ordered set (`UPS_STATUS_VALUES` in
+`src/shared/constants.ts`): `online`, `on_battery`, `bypass`, `overload`,
 `low_battery`, `offline`. Vendor protocols report status as an _additive_ flag
 set (NUT: `OL CHRG`, `OB LB`), so the plugin resolves the flags to exactly one
 value, keeping the most severe. Secondary flags worth showing (charging,
 self-test result, model) stay `generic` bindings.
 
-Two rules bind the plugin rather than the core, and both matter:
+Two rules bind the plugin rather than the core:
 
 - **The load is a percentage, never the `power` category.** Submeter enrolment
   is a blocklist, so any equipment carrying a numeric `power` binding joins the
-  house consumption breakdown. A UPS wattage is derived from `load % × nominal`
-  — an estimate — and would double-count whatever real meter already covers the
-  circuit. Expose it as a `generic` numeric if you want it visible.
+  house consumption breakdown. A UPS wattage is an estimate, derived from
+  `load % × nominal`, and would double-count whatever real meter already covers
+  the circuit. Expose it as a `generic` numeric if you want it visible.
 - **Declare `powerSource: "mains"` on the device.** The low-battery monitor
   (spec 143) assumes a device with a `battery` category and no declared power
   source runs on a cell. Left undeclared, every outage would raise a
@@ -329,7 +329,7 @@ Two rules bind the plugin rather than the core, and both matter:
 
 ### Thermostat contract (spec 177) { #2d-thermostat-contract-spec-177 }
 
-A `thermostat` equipment has a declared **core**, in `src/shared/thermostat-contract.ts` and nowhere else; the UI binding tables, the device selector and the thermostat card import it.
+A `thermostat` equipment has a declared **core**, in `src/shared/thermostat-contract.ts` and nowhere else. The UI binding tables, the device selector and the thermostat card import it.
 
 | Alias                | Data | Order | Resolved from                                                                                                                |
 | -------------------- | ---- | ----- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -342,9 +342,9 @@ A `thermostat` equipment has a declared **core**, in `src/shared/thermostat-cont
 
 **Identity.** A device is offered as a thermostat when it exposes a `setpoint` data point or a `set_setpoint` order. No raw key is ever required.
 
-**Extras.** A thermostat auto-binds every order and every data point its device exposes: the core resolves to the aliases above, everything else binds under its own key. Those bindings are **extras**: they stay usable, vary per equipment, and define nothing — no core code path, no recipe contract and no card layout keys off them. The card renders them generically from the order's type (enum → buttons, boolean with a data mirror → toggle, boolean without → one-shot action, number → stepper; data without an order → read-only chip).
+**Extras.** A thermostat auto-binds every order and every data point its device exposes: the core resolves to the aliases above, everything else binds under its own key. Those bindings are **extras**: they stay usable and vary per equipment, but no core code path, recipe contract or card layout keys off them. The card renders them generically from the order's type (enum → buttons, boolean with a data mirror → toggle, boolean without → one-shot action, number → stepper; data without an order → read-only chip).
 
-Until issue #922 makes the plugins publish canonical names, `STANDARD_ALIASES.thermostat` in `binding-plan.ts` still maps `targetTemperature → setpoint` and `insideTemperature → temperature`; it is the compatibility layer, not the contract.
+Until issue #922 makes the plugins publish canonical names, `STANDARD_ALIASES.thermostat` in `binding-plan.ts` still maps `targetTemperature → setpoint` and `insideTemperature → temperature`. It is the compatibility layer, not the contract.
 
 ### EV charger contract (spec 182) { #2e-ev-charger-contract-spec-182 }
 
@@ -352,8 +352,8 @@ An `ev_charger` is defined by a contract module, `src/shared/ev-charger-contract
 
 | Alias            | Side         | Category                                      | Unit | Meaning                                                     |
 | ---------------- | ------------ | --------------------------------------------- | ---- | ----------------------------------------------------------- |
-| `state`          | data + order | `on_off_state` / `toggle_power`               | —    | Charging enabled; start / stop                              |
-| `vehicle`        | data         | `ev_vehicle_state`                            | —    | `disconnected`, `connected`, `charging` (IEC 61851 A/B/C)   |
+| `state`          | data + order | `on_off_state` / `toggle_power`               |      | Charging enabled; start / stop                              |
+| `vehicle`        | data         | `ev_vehicle_state`                            |      | `disconnected`, `connected`, `charging` (IEC 61851 A/B/C)   |
 | `power`          | data         | `power`                                       | W    | Live power delivered                                        |
 | `energy`         | data         | `energy`                                      | Wh   | Additive increments, for the energy history                 |
 | `charge_current` | data + order | `ev_charge_current` / `set_ev_charge_current` | A    | Charging current setpoint; the order's `min`/`max` bound it |
@@ -361,11 +361,11 @@ An `ev_charger` is defined by a contract module, `src/shared/ev-charger-contract
 | `current`        | data         | `current`                                     | A    | Measured current                                            |
 | `voltage`        | data         | `voltage`                                     | V    | Measured voltage                                            |
 
-A device is offered for an `ev_charger` when it declares `ev_vehicle_state` data or a `set_ev_charge_current` order; then, marked _metered only_, any other device with a `power` reading (spec 193, `isMeteredChargerDevice`). A charger bound without a `vehicle` point is a **metered charger**: its sessions follow its power (500 W, 30 minutes). Both creation paths — the UI and `POST /api/v1/equipments` with `deviceIds` (`createWithAutoBindings`) — bind the contract points first, under their contract alias; a vendor point whose key equals a contract alias cannot take it. The charger's temperature binds as `charger_temperature`, out of the zone average. `generic` data points bind as extras, shown on the detail page; other categorised points and configuration orders are opt-in. Three rules bind the plugin:
+A device is offered for an `ev_charger` when it declares `ev_vehicle_state` data or a `set_ev_charge_current` order. Any other device with a `power` reading comes after, marked _metered only_ (spec 193, `isMeteredChargerDevice`). A charger bound without a `vehicle` point is a **metered charger**: its sessions follow its power (500 W, 30 minutes). Both creation paths, the UI and `POST /api/v1/equipments` with `deviceIds` (`createWithAutoBindings`), bind the contract points first, under their contract alias. A vendor point whose key equals a contract alias cannot take it. The charger's temperature binds as `charger_temperature`, out of the zone average. `generic` data points bind as extras, shown on the detail page; other categorised points and configuration orders are opt-in. Three rules bind the plugin:
 
-- **`set_ev_charge_current` is not `set_setpoint`** — that is the thermostat identity; reusing it would offer the charger as a thermostat.
-- **`session_energy` is not `energy`** — `energy` is an additive delta; a per-session counter there would be summed into nonsense. Publish increments under `energy`, the session total under `session_energy`.
-- **Declare `valueOn` / `valueOff` on the start/stop order** — Sowel's on/off surfaces send `"ON"` / `"OFF"`, mapped to the device's wire values only when it declares them.
+- **`set_ev_charge_current` is not `set_setpoint`**, which is the thermostat identity: reusing it would offer the charger as a thermostat.
+- **`session_energy` is not `energy`.** `energy` is an additive delta: a per-session counter there would be summed into nonsense. Publish increments under `energy`, the session total under `session_energy`.
+- **Declare `valueOn` / `valueOff` on the start/stop order.** Sowel's on/off surfaces send `"ON"` / `"OFF"`, mapped to the device's wire values only when it declares them.
 
 For the arbiter, `ev_charger` defaults to **deferrable**, 10 min on / 5 min off; its `power` binding is the live draw and its `state` binding the on/off state.
 
@@ -377,15 +377,15 @@ An `electric_vehicle` (battery-electric or plug-in hybrid) is defined by `src/sh
 | ---------------- | ------------ | ----------------------------------------- | ---- | ------------------------------------------------------------------------------- |
 | `battery_level`  | data         | `battery_level`                           | %    | Traction battery (not `battery`, the device-battery category)                   |
 | `range`          | data         | `ev_range`                                | km   | Electric range                                                                  |
-| `plugged`        | data         | `ev_plugged`                              | —    | A cable is connected to the car                                                 |
-| `charging_state` | data         | `ev_charging_state`                       | —    | `unplugged`, `idle`, `scheduled`, `waiting`, `charging`, `completed`, `error`   |
+| `plugged`        | data         | `ev_plugged`                              |      | A cable is connected to the car                                                 |
+| `charging_state` | data         | `ev_charging_state`                       |      | `unplugged`, `idle`, `scheduled`, `waiting`, `charging`, `completed`, `error`   |
 | `reported_at`    | data         | `ev_reported_at`                          | ISO  | When the car itself last reported                                               |
-| `at_home`        | data         | `ev_at_home`                              | —    | At the home location (no coordinates are ever published)                        |
+| `at_home`        | data         | `ev_at_home`                              |      | At the home location (no coordinates are ever published)                        |
 | `mileage`        | data         | `ev_mileage`                              | km   | Odometer                                                                        |
 | `charge_limit`   | data + order | `ev_charge_limit` / `set_ev_charge_limit` | %    | The limit the car applies by itself; set it where allowed                       |
-| `wake`           | order        | `wake`                                    | —    | Wake the car (momentary); the plugin chooses the means                          |
-| `charge_start`   | order        | `ev_charge_start`                         | —    | Start a charge (momentary), where the maker allows it                           |
-| `refresh`        | order        | `ev_refresh`                              | —    | Read the car's latest report now (momentary, spec 184); never wakes the car     |
+| `wake`           | order        | `wake`                                    |      | Wake the car (momentary); the plugin chooses the means                          |
+| `charge_start`   | order        | `ev_charge_start`                         |      | Start a charge (momentary), where the maker allows it                           |
+| `refresh`        | order        | `ev_refresh`                              |      | Read the car's latest report now (momentary, spec 184); never wakes the car     |
 | `charge_power`   | data         | `ev_charge_power`                         | W    | The power the car says it charges at, optional (spec 194: tells two cars apart) |
 
 Spec 191 builds charge sessions on these two contracts: the charger's `vehicle`, `power` and `energy`, and the car's `plugged`, `charging_state`, `battery_level`, `at_home`, `reported_at` and `mileage` (see the [data model index](../data-model.md#ev-charge-sessions-spec-191)). A device is offered for an `electric_vehicle` when it declares `ev_range`, `ev_plugged` or `ev_charging_state`. A vehicle is never a submeter (`NON_SUBMETER_TYPES`), never a flexible load and never carries a timed command: the charger (spec 182) measures and is the load. Fuel and climate values of a plug-in hybrid are extras.
@@ -485,7 +485,7 @@ CREATE TABLE order_bindings (
 
 ## Computed data
 
-Sowel does **not** persist computed data in a SQLite table. There is no expression language, and no `computed_data` table. Instead, the EquipmentManager exposes a **provider registry** that internal modules use to attach virtual data points to an Equipment at read time:
+Sowel does **not** persist computed data in a SQLite table: there is no `computed_data` table, and no expression language. The EquipmentManager exposes a **provider registry** that internal modules use to attach virtual data points to an Equipment at read time:
 
 ```typescript
 interface ComputedDataEntry {
@@ -501,16 +501,16 @@ type ComputedDataProvider = (equipmentId: string) => ComputedDataEntry[];
 
 Current providers in the codebase:
 
-- **Energy aggregator** (`src/energy/energy-aggregator.ts`) -- exposes daily/monthly cumuls on `main_energy_meter` and `energy_production_meter` equipments.
-- **Power submeter integrator** (`src/energy/power-submeter-integrator.ts`) -- integrates instantaneous power into Wh on `energy_meter` equipments without an energy counter (state persisted in `submeter_integrator_state`).
-- **Pool runtime tracker** (`src/equipments/pool-runtime-tracker.ts`) -- daily ON-time of `pool_pump` equipments (state in `pool_runtime_state`).
-- **Pool water temperature tracker** (`src/equipments/pool-water-temp-tracker.ts`) -- last active water temperature on `pool_heat_pump` (state in `pool_water_temp_state`).
+- **Energy aggregator** (`src/energy/energy-aggregator.ts`): exposes daily and monthly totals on `main_energy_meter` and `energy_production_meter` equipments.
+- **Power submeter integrator** (`src/energy/power-submeter-integrator.ts`): integrates instantaneous power into Wh on `energy_meter` equipments without an energy counter (state persisted in `submeter_integrator_state`).
+- **Pool runtime tracker** (`src/equipments/pool-runtime-tracker.ts`): daily ON-time of `pool_pump` equipments (state in `pool_runtime_state`).
+- **Pool water temperature tracker** (`src/equipments/pool-water-temp-tracker.ts`): last active water temperature on `pool_heat_pump` (state in `pool_water_temp_state`).
 
 Computed entries appear in `EquipmentWithDetails.computedData` and can be referenced from MQTT publishers, notifications, and chart series like any other binding alias.
 
 ### Virtual data bindings
 
-A few values no device reports are injected at read time into `dataBindings` itself, so recipes, surfaces and pickers read them as ordinary bindings. Their id starts with `virtual:`:
+A few values that no device reports are injected at read time into `dataBindings` itself, so that recipes, surfaces and pickers read them as ordinary bindings. Their id starts with `virtual:`:
 
 | Id                                    | Equipment                                 | Alias / category                | Historized |
 | ------------------------------------- | ----------------------------------------- | ------------------------------- | ---------- |
