@@ -1796,7 +1796,7 @@ describe("the release a package is downloaded from (#1702)", () => {
   });
 });
 
-describe("taggedReleaseUrl — the version-to-URL boundary (#1702)", () => {
+describe("taggedReleaseUrl, the version-to-URL boundary (#1702)", () => {
   it("builds the URL of the release of a tag", () => {
     expect(PersonalSourceManager.taggedReleaseUrl("mchacher/sowel-plugin-x", "v1.2.0-rc.1")).toBe(
       "https://api.github.com/repos/mchacher/sowel-plugin-x/releases/tags/v1.2.0-rc.1",
