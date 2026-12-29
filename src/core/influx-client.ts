@@ -596,23 +596,24 @@ export class InfluxClient {
     const { bucket } = writer;
     let state = this.failing.get(writer);
     if (state && state.failure.kind !== failure.kind) {
-      this.stopFailing(writer, state);
+      this.stopFailing([[writer, state]], failure.kind);
       state = undefined;
     }
     if (!state) {
-      const loggedAt = this.failingLoggedAt.get(bucket);
-      const logged = loggedAt === undefined || now - loggedAt >= FAILING_LOG_INTERVAL_MS;
-      state = { sinceMs: now, failure, lost: 0, alarmed: false, logged };
+      state = { sinceMs: now, failure, lost: 0, alarmed: false, logged: false };
       this.failing.set(writer, state);
-      if (logged) {
-        this.failingLoggedAt.set(bucket, now);
-        this.logger.warn(
-          { err, bucket, ...failure },
-          failure.kind === "refused"
-            ? "InfluxDB refuses the writes, the points are lost"
-            : "InfluxDB does not take the writes, the points are kept and sent again",
-        );
-      }
+    }
+    // Once per failure, and not at each turn of an InfluxDB that comes and goes.
+    const loggedAt = this.failingLoggedAt.get(bucket) ?? -Infinity;
+    if (!state.logged && now - loggedAt >= FAILING_LOG_INTERVAL_MS) {
+      state.logged = true;
+      this.failingLoggedAt.set(bucket, now);
+      this.logger.warn(
+        { err, bucket, ...failure },
+        failure.kind === "refused"
+          ? "InfluxDB refuses the writes, the points are lost"
+          : "InfluxDB does not take the writes, the points are kept and sent again",
+      );
     }
     if (state.alarmed) return;
     if (now - state.sinceMs < (this.tuning.alarmGraceMs ?? WRITE_ALARM_GRACE_MS)) return;
@@ -626,6 +627,10 @@ export class InfluxClient {
     } else {
       this.alarms.set(failure.kind, { bucket, lost: 0 });
     }
+    this.raiseAlarm(bucket, failure);
+  }
+
+  private raiseAlarm(bucket: string, failure: WriteFailure): void {
     this.eventBus?.emit({
       type: "system.alarm.raised",
       alarmId: `history-writes:${failure.kind}`,
@@ -649,8 +654,17 @@ export class InfluxClient {
   private onWriteRecovered(writer: InfluxWriter): void {
     const state = this.failing.get(writer);
     if (!state) return;
-    this.stopFailing(writer, state);
-    if (state.logged) {
+    // A refused writer does not try again by itself. The same refusal is taken
+    // as repaired everywhere (a token, most often); if not, it starts over.
+    const { failure } = state;
+    this.stopFailing(
+      failure.kind === "unreachable"
+        ? [[writer, state]]
+        : [...this.failing].filter(
+            ([, s]) => s.failure.kind === "refused" && s.failure.status === failure.status,
+          ),
+    );
+    if (state.logged || state.lost > 0) {
       this.logger.info(
         {
           bucket: writer.bucket,
@@ -661,25 +675,29 @@ export class InfluxClient {
         "InfluxDB takes the writes again",
       );
     }
-    // A refused writer does not try again by itself. The same refusal is taken
-    // as repaired everywhere (a token, most often); if not, it starts over.
-    if (state.failure.kind === "refused") {
-      for (const [other, s] of [...this.failing]) {
-        if (s.failure.kind === "refused" && s.failure.status === state.failure.status) {
-          this.stopFailing(other, s);
-        }
-      }
-    }
   }
 
-  /** Forget a failure, and end the alarm of its kind with the last writer that held it. */
-  private stopFailing(writer: InfluxWriter, state: FailingWriter): void {
-    this.failing.delete(writer);
-    const { kind } = state.failure;
+  /**
+   * Forget failures of one kind, and end its alarm with the last writer that
+   * held it. `next` is the failure that takes over, when it is not a recovery.
+   */
+  private stopFailing(ended: [InfluxWriter, FailingWriter][], next?: WriteFailure["kind"]): void {
+    for (const [writer] of ended) this.failing.delete(writer);
+    const held = ended.filter(([, s]) => s.alarmed);
+    if (!held[0]) return;
+    const { kind } = held[0][1].failure;
     const alarm = this.alarms.get(kind);
-    if (!alarm || !state.alarmed) return;
-    alarm.lost += state.lost;
-    if ([...this.failing.values()].some((s) => s.alarmed && s.failure.kind === kind)) return;
+    if (!alarm) return;
+    for (const [, s] of held) alarm.lost += s.lost;
+    const holder = [...this.failing].find(([, s]) => s.alarmed && s.failure.kind === kind);
+    if (holder) {
+      // The text names a bucket: not one that works again.
+      if (kind === "refused" && held.some(([w]) => w.bucket === alarm.bucket)) {
+        alarm.bucket = holder[0].bucket;
+        this.raiseAlarm(alarm.bucket, holder[1].failure);
+      }
+      return;
+    }
     this.alarms.delete(kind);
     const lost =
       alarm.lost > 0
@@ -690,9 +708,11 @@ export class InfluxClient {
       alarmId: `history-writes:${kind}`,
       source: HISTORY_ALARM_SOURCE,
       message:
-        kind === "refused"
-          ? `The history database accepts what Sowel writes again.${lost}`
-          : `The history database answers again.${lost}`,
+        next === "unreachable"
+          ? `The history database no longer answers, Sowel will see if it still refuses once it is back.${lost}`
+          : kind === "refused"
+            ? `The history database accepts what Sowel writes again.${lost}`
+            : `The history database answers again.${lost}`,
     });
   }
 

@@ -391,6 +391,59 @@ describe("InfluxDB outage (#1701)", () => {
     ]);
   });
 
+  it("does not say repaired when a refusing InfluxDB stops answering", async () => {
+    const { server, alarms, write } = await setup();
+    server.answer = 401;
+    for (let i = 0; i < 20; i++) {
+      write(1);
+      await sleep(15);
+    }
+    server.answer = 503;
+    write(1);
+    await until(() => expect(alarms).toHaveLength(2));
+    expect(alarms[1]?.message).toContain("no longer answers");
+  });
+
+  it("names another bucket when the one of the alarm is repaired", async () => {
+    const { server, client, alarms, write } = await setup();
+    server.answer = (bucket) => (bucket === "raw" ? 401 : 404);
+    for (let i = 0; i < 20; i++) {
+      write(1);
+      client.writeEnergyHourlyPoint(new Point("m").floatField("v", i));
+      await sleep(15);
+    }
+    server.answer = (bucket) => (bucket === "raw" ? 204 : 404);
+    const before = alarms.length;
+    write(1);
+    await until(() => expect(alarms).toHaveLength(before + 1));
+    expect(alarms.at(-1)).toMatchObject({
+      type: "system.alarm.raised",
+      messageParams: { bucket: "raw-energy-hourly", status: 404 },
+    });
+  });
+
+  it("logs the points lost in a refusal that follows a logged one closely", async () => {
+    const { server, log, write } = await setup({ alarmGraceMs: 60_000 });
+    const refuseThenPass = async () => {
+      server.answer = 401;
+      write(3);
+      await sleep(60);
+      server.answer = 204;
+      const accepted = server.count("raw");
+      write(1);
+      await until(() => expect(server.count("raw")).toBe(accepted + 1));
+    };
+    await refuseThenPass();
+    await refuseThenPass();
+    await until(() =>
+      expect(
+        log
+          .filter((l) => l.msg === "InfluxDB takes the writes again")
+          .map((l) => (l.ctx as { lost: number }).lost),
+      ).toEqual([3, 3]),
+    );
+  });
+
   it("does not fill the log when InfluxDB answers one request in two", async () => {
     const { server, log, write } = await setup();
     let n = 0;
