@@ -396,6 +396,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 269 | Un jeton assistant pour un service qui appelle Sowel              | 🟡     | Un service du catalogue avec `sowelApi` reçoit `{{sowel.token}}` : un jeton assistant créé à l'installation, conservé aux mises à jour, révoqué à la désinstallation. Livrée en v1.109.0.                                                                              |
 | 270 | Le passage de relais entre deux charges                           | ✅     | Une charge n'est arrêtée pour une plus haute qu'après la tenue avant octroi, une fois et sans excès ; les watts libérés lui sont gardés jusqu'à son démarrage ou une échéance, puis plus rien n'est arrêté pour elle 30 minutes (#1619). Livrée en v1.110.0.           |
 | 271 | Un contrat par type d'équipement, moins de catégories             | ✅     | Une table donne les rôles et catégories des 34 types (`equipment-contracts.ts`) ; 115 catégories au lieu de 123, anciens noms traduits pour plugins, recettes, boîtiers et sauvegardes ; aucun rôle renommé (#1506). Livrée en v1.110.0.                               |
+| 272 | Un panneau pour la batterie domestique et les compteurs           | 🚧     | Sur l'accueil, la tuile d'une batterie ou d'un compteur ouvre un panneau en lecture seule ; un compteur lie et affiche les mesures `generic` du fabricant (`meterExtras`, `ExtraReadings`), comme la batterie. Amende 258 (#1684). Unreleased.                         |
 
 ---
 
