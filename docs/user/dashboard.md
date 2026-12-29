@@ -1,6 +1,6 @@
 # Dashboard
 
-The Dashboard is your personalized home screen: a customizable grid of widgets showing the information and controls you care about most.
+The Dashboard is the page Sowel opens on: a grid of widgets with the information and controls your household uses most.
 
 ## Overview
 
@@ -149,7 +149,7 @@ Edit mode is an administrator action. On a computer it is toggled with the **Edi
 
 !!! tip
 
-    The dashboard is personal: each user has their own widget layout. Admin and regular users see their own dashboards.
+    There is one dashboard for the whole house: every user sees the same widgets in the same order. Only an administrator can change it, so the edit button does not appear for the other users.
 
 ## Tips
 

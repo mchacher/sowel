@@ -175,7 +175,7 @@ A house with a [home battery](equipments.md#home-battery) sees its share in viol
 
 Pick a period (Day, Week, Month, Year) and navigate dates with the arrows. On a phone the controls stack in one left-aligned column, the period tabs at full width.
 
-The card opens on the period's total consumption in large type, with « today », « this week »… beside it (or the date, for a past period), then one sentence of what it is made of: `9.44 kWh at peak hours · 1.97 kWh at off-peak hours · 3% self-consumed`. The chart below renders bars for each time bucket of the selected period, with its axes and tick values.
+The card opens on the period's total consumption in large type, with « today », « this week »… beside it (or the date, for a past period), then one sentence of what it is made of: `9.44 kWh at peak hours – 1.97 kWh at off-peak hours – 3% self-consumed`. The chart below renders bars for each time bucket of the selected period, with its axes and tick values.
 
 ![Daily consumption chart](../screenshots/energy-consumption-day-en.png)
 

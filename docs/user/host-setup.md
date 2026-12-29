@@ -211,7 +211,7 @@ The same settings are reachable from the Z2M web interface under **Settings → 
 
 ### Declare the networks in Sowel
 
-In **Administration → Integrations → Zigbee2MQTT**, list the base topics in **Zigbee2MQTT Base Topic(s)**, separated by commas:
+In **Administration > Connections**, open **Zigbee2MQTT** and list the base topics in **Zigbee2MQTT Base Topic(s)**, separated by commas:
 
 ```
 zigbee2mqtt, zigbee2mqtt_annex

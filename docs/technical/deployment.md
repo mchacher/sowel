@@ -494,7 +494,7 @@ If you restore to a fresh machine, InfluxDB may not have buckets yet. The curren
 
 ### Time-based logic broken (shutters at wrong time, HP/HC wrong)
 
-The container defaults to UTC. Set `TZ=Europe/Paris` (or your timezone) in `docker-compose.yml`, then restart. See [Time zone](architecture/operations.md#timezone-handling) and spec 061 at [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
+Sowel takes its time zone from the `TZ` variable, or else from the home's location, or else it uses UTC. Check it in **Administration > Property**. If it is wrong, correct the `TZ` line of `docker-compose.yml`, or remove it and set the home's location, then run `docker compose up -d`. See [Time zone](architecture/operations.md#timezone-handling) and spec 061 at [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
 
 ## Reference deployment example
 
@@ -504,7 +504,7 @@ A typical single-host home deployment looks like this:
 - **Path**: `/opt/sowel/`
 - **Access**: LAN `http://<your-host>:3000`
 - **Containers**: `sowel` + `sowel-influxdb`
-- **Timezone**: `TZ=<your-timezone>` explicitly set in compose (workaround pending spec 061)
+- **Timezone**: `TZ=<your-timezone>` in the compose file, written there by the install script when it detects one. Without it, Sowel uses the time zone of the home's location
 - **Current version**: `docker logs sowel | grep "Sowel engine started"`
 - **Backups**: local in `data/backups/` (auto), plus manual downloads kept off-host
 - **MQTT**: `mosquitto`, either [managed by Sowel](#managed-services-spec-238) or run by hand on the same host, used by the `zigbee2mqtt` and `lora2mqtt` plugins

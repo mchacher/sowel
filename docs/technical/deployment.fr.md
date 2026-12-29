@@ -494,7 +494,7 @@ Si vous restaurez sur une machine neuve, InfluxDB peut ne pas encore avoir de bu
 
 ### Logique horaire cassée (volets à la mauvaise heure, HP/HC erroné)
 
-Le conteneur démarre par défaut en UTC. Définissez `TZ=Europe/Paris` (ou votre fuseau) dans `docker-compose.yml` puis redémarrez. Voir [Fuseau horaire](architecture/operations.md#timezone-handling) et la spec 061 sur [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
+Sowel prend son fuseau horaire dans la variable `TZ`, sinon d'après l'emplacement de la maison, sinon il utilise UTC. Vérifiez-le dans **Administration > Logement**. S'il est faux, corrigez la ligne `TZ` de `docker-compose.yml`, ou retirez-la et renseignez l'emplacement de la maison, puis lancez `docker compose up -d`. Voir [Fuseau horaire](architecture/operations.md#timezone-handling) et la spec 061 sur [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
 
 ## Exemple de déploiement de référence
 
@@ -504,7 +504,7 @@ Un déploiement domestique typique sur un seul hôte ressemble à ceci :
 - **Chemin** : `/opt/sowel/`
 - **Accès** : LAN `http://<votre-hote>:3000`
 - **Conteneurs** : `sowel` + `sowel-influxdb`
-- **Fuseau** : `TZ=<votre-fuseau>` explicitement défini dans le compose (workaround en attendant la spec 061)
+- **Fuseau** : `TZ=<votre-fuseau>` dans le fichier compose, écrit par le script d'installation quand il détecte un fuseau. Sans lui, Sowel utilise le fuseau de l'emplacement de la maison
 - **Version actuelle** : `docker logs sowel | grep "Sowel engine started"`
 - **Backups** : locaux dans `data/backups/` (auto), plus des téléchargements manuels conservés hors de l'hôte
 - **MQTT** : `mosquitto`, [géré par Sowel](#services-geres-spec-238) ou lancé à la main sur le même hôte, utilisé par les plugins `zigbee2mqtt` et `lora2mqtt`

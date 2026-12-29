@@ -1219,9 +1219,8 @@ Quand une version plus récente est disponible dans `registry.json` par rapport 
 1. Stoppe le plugin en cours
 2. Télécharge la dernière release depuis GitHub (même logique que l'install)
 3. Remplace les fichiers du plugin dans `plugins/<id>/`
-4. Exécute `npm install` et build si nécessaire
-5. Met à jour la version et le manifest dans la base
-6. Redémarre le plugin s'il était activé
+4. Met à jour la version et le manifest dans la base
+5. Redémarre le plugin s'il était activé
 
 **Ce qui est préservé :** tous les réglages du plugin, les devices découverts, les liaisons d'équipement, et la configuration d'historisation. La mise à jour ne remplace que le code du plugin : elle ne touche pas la base.
 

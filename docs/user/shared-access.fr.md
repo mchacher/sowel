@@ -162,7 +162,7 @@ dernière utilisation. Depuis la ligne, vous pouvez :
 - **changer le code** : cela renouvelle aussi le lien. Choisissez si les téléphones déjà installés
   continuent de marcher (un e-mail perdu) ou sont coupés (un téléphone perdu) ;
 - lire **le journal de cet accès** : chaque ouverture, refus et modification, gardés un an ;
-- cliquer sur **N téléphones** pour voir chaque téléphone installé, nommé comme _iPhone · 7K3F_, et
+- cliquer sur **N téléphones** pour voir chaque téléphone installé, nommé comme _iPhone 7K3F_, et
   en **couper** un seul : il revient sur l'écran du code, les autres continuent de marcher ;
 - **révoquer**, puis **supprimer** une fois révoqué ou terminé. Le journal survit à l'accès.
 

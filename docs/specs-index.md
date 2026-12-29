@@ -119,20 +119,20 @@ Specs are grouped by theme and annotated with status:
 
 ## Order dispatch refactoring (progressive migration)
 
-| #   | Title                                              | Status  | Summary                                                                                                                                          |
-| --- | -------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 063 | Auto-watering recipe plugin                        | ✅      | Shipped in v1.1.0. See `specs/063-auto-watering-recipe/`.                                                                                        |
-| 064 | Weather computed rain data + cumulative bar charts | ✅      | Shipped in v1.1.0. See `specs/064-weather-computed-rain/`.                                                                                       |
-| 065 | Freecooling recipe plugin                          | ✅      | Shipped in v1.1.2. See `specs/065-freecooling-recipe/`.                                                                                          |
-| 066 | Registry independence from Sowel releases          | ✅      | Shipped in v1.2.0. See `specs/066-registry-independence/`.                                                                                       |
-| 067 | Order dispatch: core + lora2mqtt                   | ✅      | New `executeOrder(device, orderKey, value)` signature with v1 retro-compat. First migration: lora2mqtt v2.0.0. Enum case-insensitive resolution. |
-| 068 | Order dispatch: zigbee2mqtt                        | ✅      | Migrate z2m plugin to v2.0.0 (apiVersion 2). Composite payload support preserved.                                                                |
-| 069 | Order dispatch: legrand-control                    | Planned | Migrate legrand-control (cloud API IDs stored in plugin memory).                                                                                 |
-| 070 | Order dispatch: panasonic-cc                       | Planned | Migrate panasonic-cc (guid/param stored in plugin memory).                                                                                       |
-| 071 | Order dispatch: mcz-maestro                        | Planned | Migrate mcz-maestro (commandId stored in plugin memory).                                                                                         |
-| 072 | Order dispatch: netatmo-security                   | Planned | Migrate netatmo-security (single param: monitoring).                                                                                             |
-| 073 | Order dispatch: smartthings                        | Planned | Migrate smartthings (command names stored in plugin memory).                                                                                     |
-| 074 | Order dispatch: cleanup                            | Planned | Remove v1 retro-compat. Drop `dispatch_config` column from `device_orders`.                                                                      |
+| #   | Title                                              | Status   | Summary                                                                                                                                          |
+| --- | -------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 063 | Auto-watering recipe plugin                        | ✅       | Shipped in v1.1.0. See `specs/063-auto-watering-recipe/`.                                                                                        |
+| 064 | Weather computed rain data + cumulative bar charts | ✅       | Shipped in v1.1.0. See `specs/064-weather-computed-rain/`.                                                                                       |
+| 065 | Freecooling recipe plugin                          | ✅       | Shipped in v1.1.2. See `specs/065-freecooling-recipe/`.                                                                                          |
+| 066 | Registry independence from Sowel releases          | ✅       | Shipped in v1.2.0. See `specs/066-registry-independence/`.                                                                                       |
+| 067 | Order dispatch: core + lora2mqtt                   | ✅       | New `executeOrder(device, orderKey, value)` signature with v1 retro-compat. First migration: lora2mqtt v2.0.0. Enum case-insensitive resolution. |
+| 068 | Order dispatch: zigbee2mqtt                        | ✅       | Migrate z2m plugin to v2.0.0 (apiVersion 2). Composite payload support preserved.                                                                |
+| 069 | Order dispatch: legrand-control                    | ✅       | Migrate legrand-control (cloud API IDs stored in plugin memory). Shipped in v1.2.9.                                                              |
+| 070 | Order dispatch: panasonic-cc                       | ✅       | Migrate panasonic-cc (guid/param stored in plugin memory). Shipped in v1.2.10.                                                                   |
+| 071 | Order dispatch: mcz-maestro                        | ✅       | Migrate mcz-maestro (commandId stored in plugin memory). Shipped in v1.2.11.                                                                     |
+| 072 | Order dispatch: netatmo-security                   | Rejected | Migrate netatmo-security (single param: monitoring). Not done: the plugin was withdrawn in August 2026, replaced by the camera equipment type.   |
+| 073 | Order dispatch: smartthings                        | ✅       | Migrate smartthings (command names stored in plugin memory). Shipped in v1.2.11.                                                                 |
+| 074 | Order dispatch: cleanup                            | ✅       | Remove v1 retro-compat. Drop `dispatch_config` column from `device_orders`. Shipped in v1.2.13.                                                  |
 
 ---
 
@@ -152,13 +152,13 @@ Specs are grouped by theme and annotated with status:
 
 ## Shelly energy refactor (multi-iteration)
 
-| #   | Title                                | Status   | Summary                                                                                                   |
-| --- | ------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------- |
-| 084 | Shelly energy: overview              | Planned  | Guiding principles for the 4-iteration migration from Legrand to Shelly Pro 3EM                           |
-| 085 | Iteration 1: shelly-em plugin (live) | Planned  | Sowel plugin: live `act_power` + counters per channel, side-by-side with Legrand                          |
-| 086 | Iteration 2: Shelly drives roles     | Planned  | Promote Shelly channels to `main_energy_meter` + `energy_production_meter`, retire Legrand                |
-| 087 | Iteration 3: energydata-stack        | Rejected | Replaced by hardware-native archive on Shelly Pro 3EM (60d in-device); see 088 for the actual fix         |
-| 088 | Iteration 4: Shelly gap backfill     | Planned  | Plugin queries `EM1Data.GetData` RPC on boot + hourly to replay missing minutes through the live pipeline |
+| #   | Title                                | Status   | Summary                                                                                                                       |
+| --- | ------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 084 | Shelly energy: overview              | ✅       | Guiding principles for the 4-iteration migration from Legrand to Shelly Pro 3EM. Shipped by 085, 086 and 088; 087 rejected.   |
+| 085 | Iteration 1: shelly-em plugin (live) | ✅       | Sowel plugin: live `act_power` + counters per channel, side-by-side with Legrand. Shipped in v1.5.0.                          |
+| 086 | Iteration 2: Shelly drives roles     | ✅       | Promote Shelly channels to `main_energy_meter` + `energy_production_meter`, retire Legrand. Shipped in v1.5.1.                |
+| 087 | Iteration 3: energydata-stack        | Rejected | Replaced by hardware-native archive on Shelly Pro 3EM (60d in-device); see 088 for the actual fix                             |
+| 088 | Iteration 4: Shelly gap backfill     | ✅       | Plugin queries `EM1Data.GetData` RPC on boot + hourly to replay missing minutes through the live pipeline. Shipped in v1.5.4. |
 
 ## V1.5: by-usage chart, MQTT toggles, state-trigger recipe
 
@@ -212,11 +212,11 @@ Specs are grouped by theme and annotated with status:
 
 ## V1.15: Analyse calendar navigator + live submeter breakdown
 
-| #   | Title                       | Status   | Summary                                                                                                                                                                                                   |
-| --- | --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 116 | Equipment availability      | 📝 Draft | Propagate equipment availability (offline / degraded / online) from device state to equipment level, with UI badges and aggregated zone status. Drafted 2026-05-24, ~1.5-2 days. Not started.             |
-| 117 | Analyse calendar + submeter | ✅       | Calendar navigator (day/week/month/year) on the Analyse view replacing the TimeRange picker, a live submeter breakdown donut on the Energy page, and a mobile burger nav for Analyse. Shipped in v1.15.0. |
-| 118 | Analyse chart improvements  | 📝 Draft | Min/max envelope on `1h`/`1d` line charts, bar charts for rain/energy selections (`isCumulativeBarChart`), correct daily rain total in the Netatmo backfill and backfill safeguards (`--only=<filter>`).  |
+| #   | Title                       | Status | Summary                                                                                                                                                                                                                      |
+| --- | --------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 116 | Equipment availability      | ✅     | Propagate equipment availability (offline / degraded / online) from device state to equipment level, with UI badges and aggregated zone status. Shipped in v1.14.0.                                                          |
+| 117 | Analyse calendar + submeter | ✅     | Calendar navigator (day/week/month/year) on the Analyse view replacing the TimeRange picker, a live submeter breakdown donut on the Energy page, and a mobile burger nav for Analyse. Shipped in v1.15.0.                    |
+| 118 | Analyse chart improvements  | ✅     | Min/max envelope on `1h`/`1d` line charts, bar charts for rain/energy selections (`isCumulativeBarChart`), correct daily rain total in the Netatmo backfill and backfill safeguards (`--only=<filter>`). Shipped in v1.16.0. |
 
 ## V1.17 - V1.19: Energy history API + supervised displays
 
@@ -277,7 +277,7 @@ Specs are grouped by theme and annotated with status:
 | --- | -------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 137 | Plugins page categories + search | ✅     | Plugins page groups recipes under a closed `category` enum (registry + manifests) and adds a shared localized, diacritics-insensitive search; `getStore()` passes registry `i18n`/`tags` through. Shipped in v1.36.0. |
 
-## V1.37: Recipe tariff helper, zone-qualified pickers (upcoming)
+## V1.37: Recipe tariff helper, zone-qualified pickers
 
 | #   | Title                                          | Status | Summary                                                                                                                                                                                                                           |
 | --- | ---------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -302,7 +302,7 @@ Specs are grouped by theme and annotated with status:
 | 156 | UPS (uninterruptible power supply) equipment type | ✅ | New read-only `ups` equipment type (`ups_status`, `battery_runtime`, `ups_load`), no orders, plugin declares `powerSource: "mains"` (specs 120, 143); companion plugin `sowel-plugin-nut`. Shipped in v1.53.0. |
 | 157 | Shared FlowDiagram, UPS panel rebuilt on it | ✅ | Extracts the spec 148 Energy › Live power-routing diagram into a shared `FlowDiagram` (`ui/src/components/flow/`) and rebuilds the spec 156 UPS panel on it as three cards. Shipped in v1.54.0. |
 
-## Spec 140: Energy capacity arbiter (upcoming)
+## Spec 140: Energy capacity arbiter
 
 | #   | Title                                                                   | Status | Summary                                                                                                                                                                                                                                                               |
 | --- | ----------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -377,13 +377,13 @@ Specs are grouped by theme and annotated with status:
 | 245 | `temperature` means the air of a room                                   | 🟡     | A zone averages `temperature` and `humidity` on the category alone, whatever the alias; five new categories (water, soil, other), migration 055, and the owner says what a sensor measures (#1498). Shipped in v1.102.1.                                              |
 | 246 | Washing machine                                                         | 🟡     | New `washing_machine` type and the cycle machine contract: `cycle_*` and `appliance_door` categories, closed lists of states and phases, panel opened from the tile; `appliance` kept, nothing converted (#1503). Shipped in v1.102.1.                                |
 
-## Solite annexes (draft)
+## Solite annexes
 
 | #   | Title                                                      | Status | Summary                                                                                                                                                                                                                                                   |
 | --- | ---------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 230 | Solite annexes: a Solite box shown and operated from Sowel | 🟡     | Slices A to E built: an admin attaches a Solite box (`AnnexClient`, mDNS `annexes/discovered`); its rooms, equipments, devices mirrored read-only (`AnnexMirror`, `annexId`, 409); orders go to the box; its recipes and modes shown. Shipped in v1.93.0. |
 
-## Managed services (draft)
+## Managed services
 
 | #   | Title                                                    | Status | Summary                                                                                                                                                                                                                                                            |
 | --- | -------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

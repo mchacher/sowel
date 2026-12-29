@@ -177,7 +177,7 @@ Dans une maison avec une [batterie domestique](equipments.md#home-battery), sa p
 
 Choisissez une période (Jour, Sem, Mois, Année) et naviguez avec les flèches. Sur un téléphone, les commandes s'empilent en une colonne alignée à gauche, les onglets de période sur toute la largeur.
 
-La carte s'ouvre sur la consommation totale de la période en grand, avec « aujourd'hui », « cette semaine »… à côté (ou la date, pour une période passée), puis une phrase qui la détaille : `9,44 kWh en heures pleines · 1,97 kWh en heures creuses · 3 % autoconsommé`. Le graphique en dessous affiche une barre par intervalle de temps de la période sélectionnée, avec ses axes et leurs graduations.
+La carte s'ouvre sur la consommation totale de la période en grand, avec « aujourd'hui », « cette semaine »… à côté (ou la date, pour une période passée), puis une phrase qui la détaille : `9,44 kWh en heures pleines – 1,97 kWh en heures creuses – 3 % autoconsommé`. Le graphique en dessous affiche une barre par intervalle de temps de la période sélectionnée, avec ses axes et leurs graduations.
 
 ![Consommation journalière](../screenshots/energy-consumption-day-fr.png)
 

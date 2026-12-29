@@ -1256,7 +1256,7 @@ tar -czf sowel-plugin-my-device-0.1.0.tar.gz \
   dist/
 ```
 
-If your plugin has production dependencies (listed in `dependencies`, not `devDependencies`), also include `package.json` so that Sowel can run `npm install --production` after extraction. If there are no runtime dependencies, `package.json` is still recommended but `node_modules/` should not be included.
+If your plugin has production dependencies, **bundle them** into `dist/`: Sowel does not run `npm install` after extraction, so leaving out `node_modules/` without bundling gives a package that installs cleanly and then fails at dynamic import.
 
 ### Creating a GitHub release
 
