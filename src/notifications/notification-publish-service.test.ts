@@ -279,6 +279,26 @@ describe("events of the same source close together (#1709)", () => {
     h.svc.destroy();
   });
 
+  it("keeps the throttle of a number with reminders, within a second or not", () => {
+    const h = makeService({
+      sourceType: "zone",
+      sourceKey: "lightsOn",
+      repeatMs: 3_600_000,
+      throttleMs: 300_000,
+    });
+    for (const lightsOn of [5, 4, 3]) {
+      h.zoneChanges({ lightsOn });
+      vi.advanceTimersByTime(50);
+    }
+    vi.advanceTimersByTime(2000);
+    h.zoneChanges({ lightsOn: 2 });
+    expect(telegramSend).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(300_000);
+    h.zoneChanges({ lightsOn: 1 });
+    expect(telegramSend).toHaveBeenCalledTimes(2);
+    h.svc.destroy();
+  });
+
   it("sends one notification for events that repeat the same value", () => {
     const zone = makeService({ sourceType: "zone", sourceKey: "smoke" });
     for (let i = 0; i < 5; i++) {

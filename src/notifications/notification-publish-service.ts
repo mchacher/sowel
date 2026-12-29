@@ -296,8 +296,9 @@ export class NotificationPublishService {
         this.lastSent.set(ref.mappingId, Date.now());
         this.lastValue.set(ref.mappingId, value);
         sent++;
-      } else if (active && value !== effectivePrevious) {
-        // Value changed but stays active — restart the episode.
+      } else if (active && this.shouldNotify(ref, value, effectivePrevious)) {
+        // Value changed but stays active — restart the episode. The throttle
+        // holds here too (spec 128): lights going off one by one are one message.
         this.sendNotification(ref, formatNotificationContent(ref.message, value));
         this.repeatCount.set(ref.mappingId, 0);
         this.startRepeatTimer(ref);
