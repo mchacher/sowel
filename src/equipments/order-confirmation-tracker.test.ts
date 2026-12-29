@@ -3,11 +3,11 @@ import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import {
   OrderConfirmationTracker,
-  RETRY_CHANNEL,
   valuesMatch,
   isConfirmableValue,
   mirrorCanReport,
 } from "./order-confirmation-tracker.js";
+import { RETRY_CHANNEL } from "./order-repeat.js";
 import type { EquipmentManager } from "./equipment-manager.js";
 import type { DeviceManager } from "../devices/device-manager.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";

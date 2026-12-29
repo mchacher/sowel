@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { CapacityArbiter, trimmedMedian } from "./capacity-arbiter.js";
 import { EventBus } from "../core/event-bus.js";
-import { RETRY_CHANNEL } from "../equipments/order-confirmation-tracker.js";
+import { RETRY_CHANNEL } from "../equipments/order-repeat.js";
 import type {
   ArbiterDecision,
   ArbiterDecisionKind,

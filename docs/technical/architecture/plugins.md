@@ -89,6 +89,14 @@ Some orders are never sent again: the impulse of a gate (spec 188), the keys of 
 
 Recipe instances start last at boot, because an instance evaluates and sends its orders as soon as it starts. Sowel first waits for the integrations to report connected, for a limited time, so that one unreachable cloud service cannot hold every automation. An order that still leaves too early is caught by the rule above. The API and the list of recipes do not wait.
 
+### A failed or unanswered order { #a-failed-or-unanswered-order }
+
+`EquipmentManager` tries an order that failed once more, 2 s later, except a gate impulse, a remote key, a camera's step or saved position: a plugin that reports an error may still have sent the first one. What may be sent again, here and when a device comes back, is decided in one place, `src/equipments/order-repeat.ts`.
+
+Sowel waits 65 s for `executeOrder`, longer than any published plugin waits for one of its own calls. After that the order counts as failed, with an alarm on the integration, and `noAnswer: true` on `equipment.order.failed`. It may still have been carried out, so it is never sent again, whatever it is. An answer that comes later is only logged.
+
+A zone order sends to all the integrations at the same time. Within one integration, the orders keep their sequence and each waits for the one before, 20 s at most.
+
 ### Where an order's effect is observed { #where-an-orders-effect-is-observed }
 
 When `executeOrder` succeeds, the order has reached the integration. To know whether the device acted, the tracker watches for the ordered value to appear, and raises an alarm when it does not. It picks the reading to watch in this order:
