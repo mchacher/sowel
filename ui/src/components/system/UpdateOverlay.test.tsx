@@ -37,13 +37,34 @@ const HELPER_FAILURE =
 describe("UpdateOverlay", () => {
   beforeEach(() => {
     void i18n.changeLanguage("en");
-    useWebSocket.setState({ updateInProgress: false, updateFailure: null });
+    useWebSocket.setState({
+      updateInProgress: false,
+      restoreInProgress: false,
+      updateFailure: null,
+    });
     useAuth.setState({ user: user("admin") });
   });
 
   it("renders nothing when no update is running", () => {
     const { container } = render(<UpdateOverlay />);
     expect(container.firstChild).toBeNull();
+  });
+
+  // #1703: the same wait, but nothing is being updated.
+  it("speaks of a restore, and offers no reload while Sowel is away", () => {
+    vi.useFakeTimers();
+    try {
+      useWebSocket.setState({ restoreInProgress: true });
+      render(<UpdateOverlay />);
+      expect(screen.getByText("Restore in progress")).toBeTruthy();
+      expect(screen.queryByText("Update in progress")).toBeNull();
+
+      act(() => void vi.advanceTimersByTime(3 * 60 * 1000));
+      expect(screen.getByText(/can take several minutes/)).toBeTruthy();
+      expect(screen.queryByRole("button")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("names the reason a failed update stopped", () => {

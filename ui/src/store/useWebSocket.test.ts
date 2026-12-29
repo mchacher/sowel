@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import i18n from "../i18n";
 import type { useWebSocket as UseWsStore } from "./useWebSocket";
 
 // ── Mock every downstream store the dispatcher/connect touches ──────────────
@@ -425,6 +426,20 @@ describe("connect", () => {
       value: "9",
       device: "Capteur porte",
     });
+  });
+
+  it("words the alarm of a restore that did not go to its end (#1703)", () => {
+    const ws = connect();
+    ws.simulateMessage({
+      type: "system.alarm.raised",
+      alarmId: "backup-restore-partial",
+      level: "error",
+      source: "backup",
+      message: "The backup was restored in part",
+    });
+    const alarm = useWebSocket.getState().alarms.get("backup-restore-partial");
+    expect(alarm).toMatchObject({ source: "backup", messageKey: "alarms.backup.partial" });
+    expect(i18n.exists(alarm!.messageKey!)).toBe(true);
   });
 
   it("does not resurrect a battery alarm that was just resolved", async () => {

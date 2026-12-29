@@ -37,14 +37,24 @@ A backup is one ZIP archive with the state of the whole system. `BackupManager` 
 
 ### How a restore goes { #restore-flow }
 
-1. The ZIP structure and the JSON schema are checked.
+The running engine restores nothing (issue #1703): its recipes, timers and integrations would go on over the new data. It only prepares the restore.
+
+- `BackupManager.checkArchive()` reads the archive to its end: ZIP structure, JSON schema, size, checksums, and steps 2 to 5 below in a transaction that is rolled back. A refusal answers 400 and changes nothing.
+- `PendingRestore.stage()` (`src/backup/pending-restore.ts`) puts the archive aside in `data/restore/`.
+- `DockerHost.restartsOnExit()` tells whether Docker starts Sowel again. If so, Sowel stops through the same sequence as on a `SIGTERM`. If not, or if it cannot tell, the interface asks for the restart.
+
+At the next start, `runPendingRestore()` is called first in `src/index.ts`, before the engine opens its database:
+
+1. The archive is opened, on a database migrated to the running version.
 2. Foreign keys are turned off, outside the transaction, as SQLite requires.
 3. All rows are deleted, children first, then the new ones are inserted, parents first.
 4. A table the archive does not carry is left alone, so that an older archive does not erase MFA. Its rows that lost their parent are deleted.
 5. `PRAGMA foreign_key_check` runs, and a violation cancels the transaction.
 6. The InfluxDB buckets are created if they are missing, and each `.lp` file is written in batches of 5,000 lines.
 7. The files of `data/` are restored.
-8. The answer says `restartRequired: true`: Sowel must be restarted to read its new state.
+8. The outcome is written to `data/restore/last.json`, the archive is deleted, and the engine starts, with the secrets the archive brought back.
+
+The file `data/restore/pending.json` counts the attempts, so that a start cut short is taken up again and one that always fails is given up after three. The instance marker is not touched, so data from another deployment still starts inert (issue #401).
 
 ## Self-update { #self-update-spec-060 }
 

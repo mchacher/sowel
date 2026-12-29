@@ -318,7 +318,15 @@ export interface RestoreResult {
   success: true;
   restoredAt: string;
   influxPointsRestored: number;
+  /**
+   * False when some of the archive's history was not written: InfluxDB did not
+   * answer, or refused a batch. Points older than their bucket keeps are not
+   * counted as missing, InfluxDB drops them on purpose.
+   */
+  historyComplete: boolean;
   filesRestored: number;
+  /** Data files that could not be written: a full disk, a refused permission. */
+  filesFailed: number;
   /**
    * Data-file entries the restore refused: an unlisted extension, a symlink, a
    * path escaping the data directory. Counted rather than left to a log line
@@ -334,14 +342,17 @@ export interface RestoreResult {
   columnsSkipped: { table: string; columns: string[] }[];
   /** Managed services whose data is not in the archive, and why (spec 238). */
   servicesWithoutData: { name: string; reason: string }[];
-  restartRequired: true;
 }
+
+/** What a checked archive will leave out once restored. */
+export type RestoreCheck = Pick<RestoreResult, "columnsSkipped" | "filesSkipped">;
 
 /**
  * BackupManager — central service for exporting and restoring Sowel state.
  *
  * Used by:
  * - HTTP routes (POST/GET /api/v1/backup, /api/v1/backup/local, /api/v1/backup/restore-local)
+ * - the restore at startup (pending-restore.ts)
  * - UpdateManager (auto backup before self-update)
  */
 export class BackupManager {
@@ -670,162 +681,76 @@ export class BackupManager {
   // RESTORE
   // ============================================================
 
-  async restoreFromBuffer(buffer: Buffer): Promise<RestoreResult> {
-    let zip: AdmZip;
-    try {
-      zip = new AdmZip(buffer);
-    } catch {
-      throw new Error("Invalid ZIP file");
-    }
+  /**
+   * Read an archive to its end and throw when it cannot be restored. Nothing
+   * is changed, so a running engine can do it.
+   */
+  async checkArchive(buffer: Buffer): Promise<RestoreCheck> {
+    const zip = openZip(buffer);
+    const payload = readPayload(zip);
+    const columnsSkipped = this.restoreDatabase(payload, { dryRun: true });
 
-    return this.restoreFromZip(zip);
+    let bytes = 0;
+    let filesSkipped = 0;
+    for (const entry of zip.getEntries()) {
+      const target = this.dataFileTarget(entry);
+      if (target === "refused") {
+        filesSkipped++;
+        continue;
+      }
+      const isFile = target !== null || serviceEntry(entry, payload) !== null;
+      if (isFile) {
+        bytes += entry.header.size;
+        this.enforceSizeCap(bytes);
+      }
+      if (isFile || INFLUX_BUCKETS.some((b) => b.filename === entry.entryName)) {
+        await verifyEntryCrc(entry);
+      }
+    }
+    return { columnsSkipped, filesSkipped };
   }
 
-  async restoreFromFile(filename: string): Promise<RestoreResult> {
-    // The filename names a file in data/backups and nothing else. This used to
-    // be a blacklist of "/", "\\" and "..", which is the wrong shape for the
-    // job: it has to anticipate every spelling of an escape, and it accepted a
-    // bare "." or an absolute Windows path. Taking the basename removes any
-    // directory component whatever it looked like, and resolving then proving
-    // containment is what makes the guarantee independent of that reasoning.
-    const backupsDir = resolve(this.dataDir, LOCAL_BACKUPS_SUBDIR);
-    // A bare filename in data/backups, and nothing else.
-    //
-    // This was a blacklist of "/", "\\" and "..", which is the wrong shape for
-    // the job: it has to anticipate every spelling of an escape. Stating what a
-    // name may be instead covers the same cases and a few the blacklist missed,
-    // "." among them. The backslash is refused even though it is not a
-    // separator on the platforms Sowel ships on, because a name carrying one is
-    // a caller that thinks it is writing a path.
-    //
-    // Refusing rather than sanitising is deliberate: taking the basename would
-    // turn "../../etc/passwd" into a request for "passwd" inside the backups
-    // directory, answering a question nobody asked.
-    if (!/^[^/\\]+$/.test(filename) || filename === "." || filename === "..") {
-      throw new Error("Invalid filename");
-    }
-    const fullPath = resolve(backupsDir, filename);
-    // And prove it, so the guarantee does not rest on the check above being
-    // exactly right.
-    if (basename(fullPath) !== filename || !fullPath.startsWith(resolve(backupsDir) + sep)) {
-      throw new Error("Invalid filename");
-    }
-    if (!existsSync(fullPath)) {
-      throw new Error(`Backup file not found: ${filename}`);
-    }
-
-    let zip: AdmZip;
-    try {
-      zip = new AdmZip(fullPath);
-    } catch {
-      throw new Error("Invalid ZIP file");
-    }
-
-    this.logger.info({ filename }, "Restoring from local backup file");
-    return this.restoreFromZip(zip);
-  }
-
-  private async restoreFromZip(zip: AdmZip): Promise<RestoreResult> {
+  /**
+   * Write an archive over this instance's data. Only where nothing else runs:
+   * a live engine would go on acting on the new data with its old state
+   * (#1703). `applyPendingRestore` calls it, before anything has started.
+   *
+   * `onDatabaseRestored` is called once SQLite holds the archive's data: a
+   * failure after that leaves a restore done in part.
+   */
+  async restoreFromBuffer(buffer: Buffer, onDatabaseRestored?: () => void): Promise<RestoreResult> {
     // 1. Extract and validate SQLite payload
-    const jsonEntry = zip.getEntry("sowel-backup.json");
-    if (!jsonEntry) {
-      throw new Error("ZIP missing sowel-backup.json");
-    }
-
-    let payload: BackupPayload;
-    try {
-      payload = JSON.parse(jsonEntry.getData().toString("utf-8")) as BackupPayload;
-    } catch {
-      throw new Error("Invalid JSON in sowel-backup.json");
-    }
-
-    if (!payload || payload.version !== 2 || !payload.tables) {
-      throw new Error("Invalid backup format (expected version 2)");
-    }
-
-    // Validate table names
-    for (const tableName of Object.keys(payload.tables)) {
-      if (
-        !(BACKUP_TABLES as readonly string[]).includes(tableName) &&
-        !(SESSION_TABLES as readonly string[]).includes(tableName)
-      ) {
-        throw new Error(`Unknown table: ${tableName}`);
-      }
-      if (!Array.isArray(payload.tables[tableName])) {
-        throw new Error(`Table ${tableName} must be an array`);
-      }
-    }
+    const zip = openZip(buffer);
+    const payload = readPayload(zip);
 
     // 2. Restore SQLite
-    const columnsSkipped: RestoreResult["columnsSkipped"] = [];
+    let columnsSkipped: RestoreResult["columnsSkipped"];
     try {
-      // Must be outside transaction — SQLite ignores this PRAGMA inside transactions
-      this.db.pragma("foreign_keys = OFF");
-
-      const restore = this.db.transaction(() => {
-        for (const table of DELETE_ORDER) {
-          if (LATE_TABLES.has(table) && !(table in payload.tables)) continue;
-          this.db.prepare(`DELETE FROM ${table}`).run();
-        }
-
-        for (const table of BACKUP_TABLES) {
-          const rows = payload.tables[table];
-          if (!rows || rows.length === 0) continue;
-
-          const skipped = this.insertRows(table, rows);
-          if (skipped.length > 0) columnsSkipped.push({ table, columns: skipped });
-        }
-
-        type FkViolation = { table: string; rowid: number; parent: string; fkid: number };
-        let violations = this.db.pragma("foreign_key_check") as FkViolation[];
-
-        // Rows of tables the archive does not carry (excluded ones, late ones)
-        // may point at a parent it no longer has: drop those orphans. Rows of
-        // tables the archive DID carry stay violations: that is a bad archive.
-        const orphans = violations.filter((v) => !(v.table in payload.tables));
-        for (const v of orphans) {
-          this.db.prepare(`DELETE FROM ${v.table} WHERE rowid = ?`).run(v.rowid);
-        }
-        if (orphans.length > 0) {
-          this.logger.warn({ orphans: orphans.length }, "Dropped orphan rows after restore");
-          violations = this.db.pragma("foreign_key_check") as FkViolation[];
-        }
-
-        if (violations.length > 0) {
-          const details = violations
-            .slice(0, 10)
-            .map((v) => `${v.table} row ${v.rowid} → ${v.parent}`);
-          throw new Error(
-            `FK integrity check failed: ${violations.length} violation(s). ${details.join("; ")}`,
-          );
-        }
-      });
-
-      restore();
-      this.db.pragma("foreign_keys = ON");
-
-      const restoredTables = BACKUP_TABLES.filter((t) => t in payload.tables);
-      const totalRestoredRows = restoredTables.reduce(
-        (sum, t) => sum + payload.tables[t].length,
-        0,
-      );
-      const sessionsDropped = SESSION_TABLES.reduce(
-        (sum, t) => sum + (payload.tables[t]?.length ?? 0),
-        0,
-      );
-      this.logger.info(
-        { tables: restoredTables.length, totalRows: totalRestoredRows, sessionsDropped },
-        "SQLite data restored",
-      );
+      columnsSkipped = this.restoreDatabase(payload, { dryRun: false });
     } catch (err) {
       this.logger.error({ err }, "SQLite restore failed");
-      this.db.pragma("foreign_keys = ON");
       throw err;
     }
+    const restoredTables = BACKUP_TABLES.filter((t) => t in payload.tables);
+    const totalRestoredRows = restoredTables.reduce((sum, t) => sum + payload.tables[t].length, 0);
+    const sessionsDropped = SESSION_TABLES.reduce(
+      (sum, t) => sum + (payload.tables[t]?.length ?? 0),
+      0,
+    );
+    this.logger.info(
+      { tables: restoredTables.length, totalRows: totalRestoredRows, sessionsDropped },
+      "SQLite data restored",
+    );
+    onDatabaseRestored?.();
 
     // 3. Restore InfluxDB line protocol files
     let influxPointsRestored = 0;
+    const hasHistory = INFLUX_BUCKETS.some((b) => zip.getEntry(b.filename));
+    let historyComplete = true;
     const influxConfig = this.influxClient.getConfig();
+    // After a power cut InfluxDB may still be starting. Without an answer, the
+    // writes below fail and the history is reported missing.
+    if (hasHistory) await this.influxClient.waitUntilReady({ timeoutMs: 60_000 });
     if (this.influxClient.isConnected() && influxConfig) {
       // Ensure all buckets exist before writing (critical for fresh InfluxDB)
       try {
@@ -862,10 +787,13 @@ export class BackupManager {
             );
             if (!resp.ok) {
               const text = await resp.text();
-              this.logger.warn(
-                { bucket, status: resp.status, body: text.slice(0, 200) },
-                "InfluxDB write batch failed",
-              );
+              if (!isRetentionDrop(text)) {
+                historyComplete = false;
+                this.logger.warn(
+                  { bucket, status: resp.status, body: text.slice(0, 200) },
+                  "InfluxDB write batch failed",
+                );
+              }
             }
             lines += batch.length;
           }
@@ -873,18 +801,19 @@ export class BackupManager {
           influxPointsRestored += lines;
           this.logger.debug({ bucket, lines }, "InfluxDB bucket restored");
         } catch (err) {
+          historyComplete = false;
           this.logger.warn({ err, bucket }, "Failed to restore InfluxDB bucket");
         }
       }
 
       if (influxPointsRestored > 0) {
         this.logger.info({ points: influxPointsRestored }, "InfluxDB data restored");
-        // Copy the restored hourly rain into the rain bucket now: a restore
-        // only reloads the page, and the next startup backfill may come after
-        // the hourly bucket has expired it. Never throws.
+        // Copy the restored hourly rain into the rain bucket now, before the
+        // hourly bucket can expire it. Never throws.
         await this.influxClient.ensureRainBuckets();
       }
     } else {
+      historyComplete = !hasHistory;
       this.logger.warn("InfluxDB not connected — skipping time-series restore");
     }
 
@@ -892,79 +821,23 @@ export class BackupManager {
     //    Spec 089 C2: hardened against path traversal, symlink injection,
     //    arbitrary extensions, and zip bombs.
     let filesRestored = 0;
+    let filesFailed = 0;
     let filesSkipped = 0;
     let restoreBytes = 0;
-    const dataDirAbs = resolve(this.dataDir);
     for (const entry of zip.getEntries()) {
-      if (entry.isDirectory) continue;
-      if (!entry.entryName.startsWith("data/")) continue;
-
-      // Refuse symlink entries outright.
-      if (isSymlinkEntry(entry)) {
+      const target = this.dataFileTarget(entry);
+      if (target === null) continue;
+      if (target === "refused") {
         filesSkipped++;
-        this.logger.warn(
-          { entry: entry.entryName },
-          "Backup restore: symlink entry refused (spec 089 C2)",
-        );
         continue;
       }
-
-      const filename = entry.entryName.slice("data/".length);
-      if (!filename) continue;
-      if (filename === INSTANCE_MARKER_FILE) {
-        // Archives produced before #790 carry the origin deployment's marker.
-        // Writing it back would hand this instance the identity of the machine
-        // the data came from, which is exactly what the #401 guardrail exists
-        // to notice. Keep our own marker.
-        this.logger.info(
-          { entry: entry.entryName },
-          "Backup restore: instance marker in archive ignored — this deployment keeps its own identity (#790)",
-        );
-        continue;
-      }
-      if (DATA_FILES_EXCLUDE.has(filename)) continue;
-
-      // Path confinement: resolve + verify the result stays under dataDir.
-      // Defeats `data/../../etc/passwd` and absolute-name games.
-      const filePath = resolve(this.dataDir, filename);
-      if (filePath !== dataDirAbs && !filePath.startsWith(dataDirAbs + sep)) {
-        filesSkipped++;
-        this.logger.warn(
-          { entry: entry.entryName, resolved: filePath },
-          "Backup restore: path traversal refused (spec 089 C2)",
-        );
-        continue;
-      }
-
-      // Extension whitelist: reject .sh, .so, .node, etc.
-      //
-      // The `ext &&` short-circuit is gone with the dotfile hole it belonged
-      // to (#829): a name with no dot at all skipped the whitelist by the same
-      // mechanism a dotfile did, so `data/plain` landed while `data/plain.sh`
-      // was refused. Now that the export is held to this same list, nothing
-      // Sowel produces can be extensionless, so refusing it costs nothing and
-      // makes the whitelist mean what it says.
-      const ext = dataFileExtension(filename).toLowerCase();
-      if (!ALLOWED_RESTORE_EXTENSIONS.has(ext)) {
-        filesSkipped++;
-        this.logger.warn(
-          { entry: entry.entryName, ext },
-          "Backup restore: extension not allowed (spec 089 C2)",
-        );
-        continue;
-      }
+      const { filename, filePath } = target;
 
       // Read the uncompressed buffer and enforce cumulative cap.
       // Cap exceeded is fatal — we cannot continue without risking disk fill.
       const data = entry.getData();
       restoreBytes += data.length;
-      if (restoreBytes > this.maxRestoreBytes) {
-        this.logger.error(
-          { bytes: restoreBytes, cap: this.maxRestoreBytes },
-          "Backup restore: cumulative size cap exceeded (spec 089 C2)",
-        );
-        throw new BackupSizeCapExceededError(restoreBytes, this.maxRestoreBytes);
-      }
+      this.enforceSizeCap(restoreBytes);
 
       try {
         mkdirSync(dirname(filePath), { recursive: true });
@@ -972,6 +845,7 @@ export class BackupManager {
         filesRestored++;
         this.logger.debug({ filename }, "Data file restored");
       } catch (err) {
+        filesFailed++;
         this.logger.warn({ err, filename }, "Failed to restore data file");
       }
     }
@@ -984,19 +858,198 @@ export class BackupManager {
 
     this.logger.info(
       { exportedAt: payload.exportedAt, influxPointsRestored, filesRestored, filesSkipped },
-      "Backup restore completed — restart server to reload",
+      "Backup restore completed",
     );
 
     return {
       success: true,
       restoredAt: new Date().toISOString(),
       influxPointsRestored,
+      historyComplete,
       filesRestored,
+      filesFailed,
       filesSkipped,
       columnsSkipped,
       servicesWithoutData,
-      restartRequired: true,
     };
+  }
+
+  /**
+   * Where a `data/` entry of an archive is written. Null when the entry is not
+   * a data file to restore, "refused" when it is one the hardening of spec 089
+   * keeps out.
+   */
+  private dataFileTarget(
+    entry: AdmZip.IZipEntry,
+  ): { filename: string; filePath: string } | "refused" | null {
+    if (entry.isDirectory) return null;
+    if (!entry.entryName.startsWith("data/")) return null;
+
+    // Refuse symlink entries outright.
+    if (isSymlinkEntry(entry)) {
+      this.logger.warn(
+        { entry: entry.entryName },
+        "Backup restore: symlink entry refused (spec 089 C2)",
+      );
+      return "refused";
+    }
+
+    const filename = entry.entryName.slice("data/".length);
+    if (!filename) return null;
+    if (filename === INSTANCE_MARKER_FILE) {
+      // Archives produced before #790 carry the origin deployment's marker.
+      // Writing it back would hand this instance the identity of the machine
+      // the data came from, which is exactly what the #401 guardrail exists
+      // to notice. Keep our own marker.
+      this.logger.info(
+        { entry: entry.entryName },
+        "Backup restore: instance marker in archive ignored — this deployment keeps its own identity (#790)",
+      );
+      return null;
+    }
+    if (DATA_FILES_EXCLUDE.has(filename)) return null;
+
+    // Path confinement: resolve + verify the result stays under dataDir.
+    // Defeats `data/../../etc/passwd` and absolute-name games.
+    const dataDirAbs = resolve(this.dataDir);
+    const filePath = resolve(dataDirAbs, filename);
+    if (filePath !== dataDirAbs && !filePath.startsWith(dataDirAbs + sep)) {
+      this.logger.warn(
+        { entry: entry.entryName, resolved: filePath },
+        "Backup restore: path traversal refused (spec 089 C2)",
+      );
+      return "refused";
+    }
+
+    // Extension whitelist: reject .sh, .so, .node, etc.
+    //
+    // The `ext &&` short-circuit is gone with the dotfile hole it belonged
+    // to (#829): a name with no dot at all skipped the whitelist by the same
+    // mechanism a dotfile did, so `data/plain` landed while `data/plain.sh`
+    // was refused. Now that the export is held to this same list, nothing
+    // Sowel produces can be extensionless, so refusing it costs nothing and
+    // makes the whitelist mean what it says.
+    const ext = dataFileExtension(filename).toLowerCase();
+    if (!ALLOWED_RESTORE_EXTENSIONS.has(ext)) {
+      this.logger.warn(
+        { entry: entry.entryName, ext },
+        "Backup restore: extension not allowed (spec 089 C2)",
+      );
+      return "refused";
+    }
+    return { filename, filePath };
+  }
+
+  private enforceSizeCap(bytes: number): void {
+    if (bytes <= this.maxRestoreBytes) return;
+    this.logger.error(
+      { bytes, cap: this.maxRestoreBytes },
+      "Backup restore: cumulative size cap exceeded (spec 089 C2)",
+    );
+    throw new BackupSizeCapExceededError(bytes, this.maxRestoreBytes);
+  }
+
+  /**
+   * Replace the content of the tables with the archive's, in one transaction,
+   * and return the columns it could not place. A dry run does the same work,
+   * integrity check included, then rolls it back. It is synchronous: nothing
+   * else reads the database while the archive's rows are in it.
+   */
+  private restoreDatabase(
+    payload: BackupPayload,
+    { dryRun }: { dryRun: boolean },
+  ): RestoreResult["columnsSkipped"] {
+    const columnsSkipped: RestoreResult["columnsSkipped"] = [];
+    const undo = new Error("dry run");
+    const restore = this.db.transaction(() => {
+      for (const table of DELETE_ORDER) {
+        if (LATE_TABLES.has(table) && !(table in payload.tables)) continue;
+        this.db.prepare(`DELETE FROM ${table}`).run();
+      }
+
+      for (const table of BACKUP_TABLES) {
+        const rows = payload.tables[table];
+        if (!rows || rows.length === 0) continue;
+
+        const skipped = this.insertRows(table, rows);
+        if (skipped.length > 0) columnsSkipped.push({ table, columns: skipped });
+      }
+
+      type FkViolation = { table: string; rowid: number; parent: string; fkid: number };
+      let violations = this.db.pragma("foreign_key_check") as FkViolation[];
+
+      // Rows of tables the archive does not carry (excluded ones, late ones)
+      // may point at a parent it no longer has: drop those orphans. Rows of
+      // tables the archive DID carry stay violations: that is a bad archive.
+      const orphans = violations.filter((v) => !(v.table in payload.tables));
+      for (const v of orphans) {
+        this.db.prepare(`DELETE FROM ${v.table} WHERE rowid = ?`).run(v.rowid);
+      }
+      if (orphans.length > 0) {
+        if (!dryRun) {
+          this.logger.warn({ orphans: orphans.length }, "Dropped orphan rows after restore");
+        }
+        violations = this.db.pragma("foreign_key_check") as FkViolation[];
+      }
+
+      if (violations.length > 0) {
+        const details = violations
+          .slice(0, 10)
+          .map((v) => `${v.table} row ${v.rowid} → ${v.parent}`);
+        throw new Error(
+          `FK integrity check failed: ${violations.length} violation(s). ${details.join("; ")}`,
+        );
+      }
+
+      if (dryRun) throw undo;
+    });
+
+    // Must be outside transaction — SQLite ignores this PRAGMA inside transactions
+    this.db.pragma("foreign_keys = OFF");
+    try {
+      restore();
+    } catch (err) {
+      if (err !== undo) throw err;
+    } finally {
+      this.db.pragma("foreign_keys = ON");
+    }
+    return columnsSkipped;
+  }
+
+  /** The bytes of an archive of `data/backups/`, named by its file name alone. */
+  readLocalBackup(filename: string): Buffer {
+    // The filename names a file in data/backups and nothing else. This used to
+    // be a blacklist of "/", "\\" and "..", which is the wrong shape for the
+    // job: it has to anticipate every spelling of an escape, and it accepted a
+    // bare "." or an absolute Windows path. Taking the basename removes any
+    // directory component whatever it looked like, and resolving then proving
+    // containment is what makes the guarantee independent of that reasoning.
+    const backupsDir = resolve(this.dataDir, LOCAL_BACKUPS_SUBDIR);
+    // A bare filename in data/backups, and nothing else.
+    //
+    // This was a blacklist of "/", "\\" and "..", which is the wrong shape for
+    // the job: it has to anticipate every spelling of an escape. Stating what a
+    // name may be instead covers the same cases and a few the blacklist missed,
+    // "." among them. The backslash is refused even though it is not a
+    // separator on the platforms Sowel ships on, because a name carrying one is
+    // a caller that thinks it is writing a path.
+    //
+    // Refusing rather than sanitising is deliberate: taking the basename would
+    // turn "../../etc/passwd" into a request for "passwd" inside the backups
+    // directory, answering a question nobody asked.
+    if (!/^[^/\\]+$/.test(filename) || filename === "." || filename === "..") {
+      throw new Error("Invalid filename");
+    }
+    const fullPath = resolve(backupsDir, filename);
+    // And prove it, so the guarantee does not rest on the check above being
+    // exactly right.
+    if (basename(fullPath) !== filename || !fullPath.startsWith(resolve(backupsDir) + sep)) {
+      throw new Error("Invalid filename");
+    }
+    if (!existsSync(fullPath)) {
+      throw new Error(`Backup file not found: ${filename}`);
+    }
+    return readFileSync(fullPath);
   }
 
   /**
@@ -1036,14 +1089,12 @@ export class BackupManager {
     let bytes = alreadyRestored;
     const withData = new Set<string>();
     for (const entry of zip.getEntries()) {
-      const [, id, file] = SERVICE_ENTRY.exec(entry.entryName) ?? [];
-      if (!id || !file || isSymlinkEntry(entry)) continue;
-      if (!rows.some((row) => row.id === id)) continue;
+      const found = serviceEntry(entry, payload);
+      if (!found) continue;
+      const { id, file } = found;
       // The declared size first: the entry is read whole.
       bytes += entry.header.size;
-      if (bytes > this.maxRestoreBytes) {
-        throw new BackupSizeCapExceededError(bytes, this.maxRestoreBytes);
-      }
+      this.enforceSizeCap(bytes);
       mkdirSync(resolve(dir, id), { recursive: true, mode: 0o700 });
       writeFileSync(resolve(dir, id, file), entry.getData(), { mode: 0o600 });
       withData.add(id);
@@ -1198,6 +1249,67 @@ export class BackupManager {
 // ============================================================
 // Helpers (module-private)
 // ============================================================
+
+function openZip(buffer: Buffer): AdmZip {
+  try {
+    return new AdmZip(buffer);
+  } catch {
+    throw new Error("Invalid ZIP file");
+  }
+}
+
+/** The archive's SQLite payload, checked for its shape. */
+function readPayload(zip: AdmZip): BackupPayload {
+  const jsonEntry = zip.getEntry("sowel-backup.json");
+  if (!jsonEntry) {
+    throw new Error("ZIP missing sowel-backup.json");
+  }
+
+  let payload: BackupPayload;
+  try {
+    payload = JSON.parse(jsonEntry.getData().toString("utf-8")) as BackupPayload;
+  } catch {
+    throw new Error("Invalid JSON in sowel-backup.json");
+  }
+
+  if (!payload || payload.version !== 2 || !payload.tables) {
+    throw new Error("Invalid backup format (expected version 2)");
+  }
+
+  // Validate table names
+  for (const tableName of Object.keys(payload.tables)) {
+    if (
+      !(BACKUP_TABLES as readonly string[]).includes(tableName) &&
+      !(SESSION_TABLES as readonly string[]).includes(tableName)
+    ) {
+      throw new Error(`Unknown table: ${tableName}`);
+    }
+    if (!Array.isArray(payload.tables[tableName])) {
+      throw new Error(`Table ${tableName} must be an array`);
+    }
+  }
+  return payload;
+}
+
+/** The service and the file name of a service's data entry, or null (spec 238). */
+function serviceEntry(
+  entry: AdmZip.IZipEntry,
+  payload: BackupPayload,
+): { id: string; file: string } | null {
+  const [, id, file] = SERVICE_ENTRY.exec(entry.entryName) ?? [];
+  if (!id || !file || isSymlinkEntry(entry)) return null;
+  const rows = (payload.tables.managed_service_instances ?? []) as Array<{ id: string }>;
+  return rows.some((row) => row.id === id) ? { id, file } : null;
+}
+
+/**
+ * InfluxDB refuses a batch with a 422 when it holds points older than the
+ * bucket keeps, though it wrote the others. An archive older than a week always
+ * has some for the raw bucket.
+ */
+function isRetentionDrop(body: string): boolean {
+  return /(outside|beyond) retention policy/.test(body) && !/conflict/.test(body);
+}
 
 /** Scan data/ directory for files to include in backup (tokens, secrets, etc.) */
 function scanDataFiles(dataDir: string): { files: string[]; skipped: string[] } {

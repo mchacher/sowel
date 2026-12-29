@@ -107,6 +107,7 @@ const stubInflux = {
   getClient: () => null,
   ensureBuckets: async () => {},
   ensureEnergyBuckets: async () => {},
+  waitUntilReady: async () => false,
 } as unknown as InfluxClient;
 
 describe("BackupManager", () => {
@@ -290,11 +291,11 @@ describe("BackupManager", () => {
     });
   });
 
-  describe("restoreFromFile", () => {
+  describe("readLocalBackup", () => {
     it("rejects path traversal", async () => {
-      await expect(manager.restoreFromFile("../../etc/passwd")).rejects.toThrow(/Invalid filename/);
-      await expect(manager.restoreFromFile("/etc/passwd")).rejects.toThrow(/Invalid filename/);
-      await expect(manager.restoreFromFile("..\\windows")).rejects.toThrow(/Invalid filename/);
+      expect(() => manager.readLocalBackup("../../etc/passwd")).toThrow(/Invalid filename/);
+      expect(() => manager.readLocalBackup("/etc/passwd")).toThrow(/Invalid filename/);
+      expect(() => manager.readLocalBackup("..\\windows")).toThrow(/Invalid filename/);
     });
 
     it("rejects the shapes the old blacklist let through", async () => {
@@ -305,7 +306,7 @@ describe("BackupManager", () => {
       // cannot escape the directory, and refusing it would be a rule about
       // taste rather than about safety.
       for (const name of [".", "", ".."]) {
-        await expect(manager.restoreFromFile(name)).rejects.toThrow(/Invalid filename/);
+        expect(() => manager.readLocalBackup(name)).toThrow(/Invalid filename/);
       }
     });
 
@@ -315,20 +316,20 @@ describe("BackupManager", () => {
       // than refusing.
       mkdirSync(resolve(tmpDir, "backups"), { recursive: true });
       writeFileSync(resolve(tmpDir, "backups", "real.zip"), "x");
-      await expect(manager.restoreFromFile("../backups/real.zip")).rejects.toThrow(
-        /Invalid filename/,
-      );
+      expect(() => manager.readLocalBackup("../backups/real.zip")).toThrow(/Invalid filename/);
     });
 
     it("rejects when file does not exist", async () => {
       mkdirSync(resolve(tmpDir, "backups"));
-      await expect(manager.restoreFromFile("missing.zip")).rejects.toThrow(/not found/);
+      expect(() => manager.readLocalBackup("missing.zip")).toThrow(/not found/);
     });
 
     it("rejects an invalid zip file", async () => {
       mkdirSync(resolve(tmpDir, "backups"));
       writeFileSync(resolve(tmpDir, "backups", "bad.zip"), "not a zip");
-      await expect(manager.restoreFromFile("bad.zip")).rejects.toThrow();
+      await expect(manager.checkArchive(manager.readLocalBackup("bad.zip"))).rejects.toThrow(
+        /Invalid ZIP/,
+      );
     });
 
     it("can restore a backup that was just exported", async () => {
@@ -345,7 +346,7 @@ describe("BackupManager", () => {
       expect(modified.value).toBe("modified");
 
       // Restore
-      const result = await manager.restoreFromFile("snapshot.zip");
+      const result = await manager.restoreFromBuffer(manager.readLocalBackup("snapshot.zip"));
       expect(result.success).toBe(true);
 
       // Check data is back
@@ -363,7 +364,7 @@ describe("BackupManager", () => {
       await manager.exportToFile("gain.zip");
       db.prepare(`DELETE FROM arbiter_daily_gain`).run();
 
-      const result = await manager.restoreFromFile("gain.zip");
+      const result = await manager.restoreFromBuffer(manager.readLocalBackup("gain.zip"));
       expect(result.success).toBe(true);
       expect(db.prepare(`SELECT * FROM arbiter_daily_gain`).all()).toEqual([
         {
@@ -388,7 +389,7 @@ describe("BackupManager", () => {
       await manager.exportToFile("tariff.zip");
       db.prepare(`DELETE FROM tariff_versions`).run();
 
-      const result = await manager.restoreFromFile("tariff.zip");
+      const result = await manager.restoreFromBuffer(manager.readLocalBackup("tariff.zip"));
       expect(result.success).toBe(true);
       expect(
         db.prepare(`SELECT id, start_date, price_hp FROM tariff_versions ORDER BY id`).all(),
@@ -418,7 +419,7 @@ describe("BackupManager", () => {
          VALUES ('a2', 'Atelier', 'solite-000000', 'http://192.168.1.43', 'swl_x', NULL, 'z-new', NULL, '2026-12-03T00:00:00.000Z')`,
       ).run();
 
-      const result = await manager.restoreFromFile("annexes.zip");
+      const result = await manager.restoreFromBuffer(manager.readLocalBackup("annexes.zip"));
       expect(result.success).toBe(true);
       expect(db.prepare(`SELECT id, token, parent_zone_id FROM annexes`).all()).toEqual([
         { id: "a1", token: "swl_tok", parent_zone_id: "z-annex" },
@@ -508,7 +509,7 @@ describe("BackupManager", () => {
       await manager.exportToFile("sessions.zip");
       seedSession("after");
 
-      await manager.restoreFromFile("sessions.zip");
+      await manager.restoreFromBuffer(manager.readLocalBackup("sessions.zip"));
       expect(db.prepare(`SELECT COUNT(*) AS n FROM refresh_tokens`).get()).toEqual({ n: 0 });
     });
   });
@@ -1185,6 +1186,7 @@ describe("restoreFromBuffer — InfluxDB connected (spec 186)", () => {
       isConnected: () => true,
       getConfig: () => ({ url: "http://influx", org: "o", bucket: "sowel", token: "t" }),
       getClient: () => null,
+      waitUntilReady: async () => true,
       ensureBuckets: async () => void calls.push("ensureBuckets"),
       ensureEnergyBuckets: async () => void calls.push("ensureEnergyBuckets"),
       ensureRainBuckets: async (opts?: { backfill?: boolean }) =>
@@ -1560,6 +1562,7 @@ describe("restoreFromBuffer — InfluxDB entries are streamed", () => {
       isConnected: () => true,
       getConfig: () => ({ url: "http://influx", org: "o", bucket: "sowel", token: "t" }),
       getClient: () => null,
+      waitUntilReady: async () => true,
       ensureBuckets: async () => {},
       ensureEnergyBuckets: async () => {},
       ensureRainBuckets: async () => {},
@@ -1844,7 +1847,7 @@ describe("tables a restore must not lose or choke on (audit)", () => {
     seedUserWithMfa();
     await backup.exportToFile("mfa.zip");
     db.prepare(`DELETE FROM users`).run(); // cascades the MFA rows away
-    await backup.restoreFromFile("mfa.zip");
+    await backup.restoreFromBuffer(backup.readLocalBackup("mfa.zip"));
     expect(db.prepare(`SELECT secret FROM user_mfa_totp WHERE user_id='u1'`).get()).toEqual({
       secret: "SECRET",
     });

@@ -37,14 +37,24 @@ Une sauvegarde est une archive ZIP avec l'état de tout le système. `BackupMana
 
 ### Déroulement d'une restauration { #restore-flow }
 
-1. La structure du ZIP et le schéma du JSON sont vérifiés.
+Le moteur qui tourne ne restaure rien (issue #1703) : ses recettes, ses minuteries et ses intégrations continueraient sur les nouvelles données. Il ne fait que préparer la restauration.
+
+- `BackupManager.checkArchive()` lit l'archive jusqu'au bout : structure du ZIP, schéma du JSON, taille, sommes de contrôle, et les étapes 2 à 5 ci-dessous dans une transaction annulée ensuite. Un refus répond 400 et ne change rien.
+- `PendingRestore.stage()` (`src/backup/pending-restore.ts`) met l'archive de côté dans `data/restore/`.
+- `DockerHost.restartsOnExit()` dit si Docker relance Sowel. Si oui, Sowel s'arrête par la même séquence que sur un `SIGTERM`. Si non, ou s'il ne peut pas le savoir, l'interface demande le redémarrage.
+
+Au démarrage suivant, `runPendingRestore()` est appelé en premier dans `src/index.ts`, avant que le moteur ouvre sa base :
+
+1. L'archive est ouverte, sur une base migrée à la version qui tourne.
 2. Les clés étrangères sont coupées, hors de la transaction, comme SQLite le demande.
 3. Toutes les lignes sont supprimées, enfants d'abord, puis les nouvelles sont insérées, parents d'abord.
 4. Une table absente de l'archive n'est pas touchée, pour qu'une archive plus ancienne n'efface pas le second facteur. Ses lignes qui ont perdu leur parent sont supprimées.
 5. `PRAGMA foreign_key_check` passe, et une violation annule la transaction.
 6. Les buckets InfluxDB sont créés s'ils manquent, et chaque fichier `.lp` est écrit par lots de 5 000 lignes.
 7. Les fichiers de `data/` sont restaurés.
-8. La réponse dit `restartRequired: true` : Sowel doit redémarrer pour lire son nouvel état.
+8. Le résultat est écrit dans `data/restore/last.json`, l'archive est supprimée, et le moteur démarre, avec les secrets que l'archive a ramenés.
+
+Le fichier `data/restore/pending.json` compte les essais : un démarrage interrompu est repris, et une restauration qui échoue toujours est abandonnée après trois. Le marqueur d'instance n'est pas touché, donc les données d'un autre déploiement démarrent toujours inertes (issue #401).
 
 ## Mise à jour automatique { #self-update-spec-060 }
 

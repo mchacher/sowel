@@ -10,7 +10,8 @@ import { btnSecondary } from "../ui/buttons";
 /**
  * Full-screen overlay shown during a self-update.
  *
- * Visible when `updateInProgress` is true in the WebSocket store. The actual
+ * Visible when `updateInProgress` is true in the WebSocket store, or, with its
+ * own words, `restoreInProgress` (#1703). The actual
  * overlay logic lives in a sub-component so its state is fresh on each open
  * (no need for manual resets).
  *
@@ -21,8 +22,10 @@ import { btnSecondary } from "../ui/buttons";
  */
 export function UpdateOverlay() {
   const updateInProgress = useWebSocket((s) => s.updateInProgress);
+  const restoreInProgress = useWebSocket((s) => s.restoreInProgress);
   const updateFailure = useWebSocket((s) => s.updateFailure);
   const isAdmin = useAuth((s) => s.user?.role === "admin");
+  if (restoreInProgress) return <ActiveOverlay restore />;
   if (updateFailure) return <FailedOverlay failure={updateFailure} showReason={isAdmin} />;
   if (!updateInProgress) return null;
   return <ActiveOverlay />;
@@ -62,7 +65,7 @@ function FailedOverlay({ failure, showReason }: { failure: UpdateFailure; showRe
   );
 }
 
-function ActiveOverlay() {
+function ActiveOverlay({ restore = false }: { restore?: boolean }) {
   const { t } = useTranslation();
   const wsStatus = useWebSocket((s) => s.status);
   const [showFallback, setShowFallback] = useState(false);
@@ -129,11 +132,19 @@ function ActiveOverlay() {
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm">
       <div className="text-center max-w-md px-6">
         <Loader2 size={56} className="animate-spin mx-auto mb-6 text-primary" strokeWidth={1.5} />
-        <h2 className="text-title font-semibold text-text mb-3">{t("update.overlayTitle")}</h2>
+        <h2 className="text-title font-semibold text-text mb-3">
+          {t(restore ? "backup.overlayTitle" : "update.overlayTitle")}
+        </h2>
         <p className="text-body text-text-secondary leading-relaxed">
-          {t("update.overlayMessage")}
+          {t(restore ? "backup.overlayMessage" : "update.overlayMessage")}
         </p>
-        {showFallback && (
+        {/* A long restore leaves nothing to reload: Sowel answers once it is done. */}
+        {showFallback && restore && (
+          <p className="mt-3 text-small text-text-secondary leading-relaxed">
+            {t("backup.overlayLong")}
+          </p>
+        )}
+        {showFallback && !restore && (
           <button
             onClick={() => window.location.reload()}
             className={`${btnSecondary} mt-6 mx-auto`}

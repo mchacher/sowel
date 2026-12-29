@@ -36,6 +36,7 @@ Harden the existing backup/restore feature with FK integrity validation and post
 - Credential redaction in backup files (deferred)
 - Selective table backup (deferred)
 - Backend re-initialization after restore (page reload is sufficient)
+  - 2026-12-29 (#1703): it was not. A restore is now done at the next start, see `docs/technical/architecture/operations.md`.
 
 ## Edge Cases
 

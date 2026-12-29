@@ -69,6 +69,7 @@ import { ServiceWiring } from "./services/service-wiring.js";
 import { SetupRunner } from "./services/setup-runner.js";
 import { loadCapabilities } from "./services/capabilities.js";
 import { BackupManager, SERVICE_RESTORE_SUBDIR } from "./backup/backup-manager.js";
+import { PendingRestore, raiseRestoreAlarm, runPendingRestore } from "./backup/pending-restore.js";
 import { UserManager } from "./auth/user-manager.js";
 import { AuthService } from "./auth/auth-service.js";
 import { MfaService } from "./auth/mfa-service.js";
@@ -147,7 +148,17 @@ async function main() {
   shutdownController.install();
 
   // 1. Load configuration
-  const config = loadConfig();
+  let config = loadConfig();
+
+  // 1b. A restore waits for this start (#1703). It is done before anything
+  // else exists: nothing acts on the house, and nothing holds the data it
+  // replaces. The archive may carry other secrets, so they are read again.
+  const migrationsDir = resolve(
+    import.meta.dirname ?? new URL(".", import.meta.url).pathname,
+    "../migrations",
+  );
+  const restoreOutcome = await runPendingRestore(config, migrationsDir);
+  if (restoreOutcome) config = loadConfig();
 
   // 2. Open SQLite database (BEFORE logger — needed for timezone detection)
   //    The database opens without a logger at this stage; log messages about
@@ -251,10 +262,6 @@ async function main() {
   };
 
   // 5. Run migrations
-  const migrationsDir = resolve(
-    import.meta.dirname ?? new URL(".", import.meta.url).pathname,
-    "../migrations",
-  );
   runMigrations(db, migrationsDir, logger);
 
   // 4. Create Settings Manager
@@ -853,6 +860,7 @@ async function main() {
     tariffVersions: tariffVersionStore, // spec 202
     priceFileSync, // spec 203
     backupManager,
+    pendingRestore: new PendingRestore(config.dataDir),
     versionChecker,
     updateManager,
     tzInfo,
@@ -874,11 +882,8 @@ async function main() {
     confirmTakeover: () => {
       confirmTakeover({ settingsManager, dataDir: config.dataDir, logger });
     },
-    requestRestart: () => {
-      logger.warn(
-        { module: "instance-identity" },
-        "Restarting to complete the takeover (docker restart policy will bring the engine back armed)",
-      );
+    requestRestart: (reason) => {
+      logger.warn({ reason }, "Restarting (docker restart policy will bring the engine back)");
       // Routed through the controller rather than a bare process.exit: this is
       // the same bug class #696 fixes, and a takeover restart deserves the
       // clean sequence (buffered Influx points flushed, WAL checkpointed) just
@@ -913,6 +918,7 @@ async function main() {
 
   // 17. Emit system started event (triggers zone aggregation compute)
   eventBus.emit({ type: "system.started" });
+  if (restoreOutcome) raiseRestoreAlarm(eventBus, restoreOutcome);
 
   // 17. Recipe instances are NOT restored here. They start at the very end of
   // boot, once the integrations they drive can actually carry an order — see

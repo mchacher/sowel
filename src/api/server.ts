@@ -52,6 +52,7 @@ import { registerAuthRoutes } from "./routes/auth.js";
 import { registerMeRoutes } from "./routes/me.js";
 import { registerMfaRoutes } from "./routes/mfa.js";
 import { registerUserRoutes } from "./routes/users.js";
+import type { PendingRestore } from "../backup/pending-restore.js";
 import { registerBackupRoutes } from "./routes/backup.js";
 import { registerSettingsRoutes } from "./routes/settings.js";
 import { registerModeRoutes } from "./routes/modes.js";
@@ -166,10 +167,12 @@ interface ServerDeps {
   trustedProxies?: string[];
   /** Spec 124 — exposed by GET /api/v1/system/mode for the UI banner. */
   shadowMode: boolean;
+  pendingRestore: PendingRestore;
   /** Issue #401 — restored-data guardrail state + takeover confirm hooks. */
   takeoverPending: boolean;
   confirmTakeover: () => void;
-  requestRestart: () => void;
+  /** End the process cleanly; Docker's restart policy brings it back. */
+  requestRestart: (reason: string) => void;
 }
 
 export async function createServer(deps: ServerDeps) {
@@ -234,6 +237,7 @@ export async function createServer(deps: ServerDeps) {
     takeoverPending,
     confirmTakeover,
     requestRestart,
+    pendingRestore,
   } = deps;
 
   const app = Fastify({
@@ -415,7 +419,15 @@ export async function createServer(deps: ServerDeps) {
   registerRecipeRoutes(app, { recipeManager, logger });
   registerModeRoutes(app, { modeManager, buttonActionManager, auditLogger, userManager, logger });
   registerCalendarRoutes(app, { calendarManager, logger });
-  registerBackupRoutes(app, { backupManager, auditLogger, userManager, logger });
+  registerBackupRoutes(app, {
+    backupManager,
+    pendingRestore,
+    updateManager,
+    requestRestart,
+    auditLogger,
+    userManager,
+    logger,
+  });
   registerSettingsRoutes(app, {
     settingsManager,
     eventBus,

@@ -65,6 +65,10 @@ TOKEN=$(curl -s -X POST http://localhost:3001/api/v1/auth/login \
 curl -X POST http://localhost:3001/api/v1/backup \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@docs/fixtures/showroom-fr.zip"
+
+# Without the Docker socket Sowel does not restart itself: the restore is done
+# by the next start (#1703)
+docker compose -f docker-compose.docs.yml restart
 ```
 
 The instance restarts with the fixture state; integrations stay disabled, so no

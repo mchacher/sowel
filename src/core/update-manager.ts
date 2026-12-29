@@ -158,6 +158,11 @@ export class UpdateManager {
     return this.docker.lock.holder;
   }
 
+  /** Whether Sowel comes back by itself once its process has ended. */
+  restartsOnExit(): Promise<boolean> {
+    return this.docker.restartsOnExit();
+  }
+
   /** Mark an operation as running. Refused while a service operation runs. */
   private begin(operation: HelperOperation): void {
     this.releaseLock = this.docker.lock.acquire(

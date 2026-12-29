@@ -273,11 +273,27 @@ curl -s -X POST http://<host>:3000/api/v1/backup \
   -F "file=@sowel-backup.zip"
 ```
 
-After restore, Sowel reports `{ restartRequired: true }`. You must restart the container for the restored state to take full effect:
+### What happens during a restore { #restore-restart }
+
+A restore needs a restart, local backup or uploaded file alike (issue #1703). The running Sowel only checks the archive, whole. If something in it cannot be restored, it answers 400 and goes on as before. Otherwise it puts the archive aside in `data/restore/`, and the next start restores it before anything else runs: no recipe, no integration and no API request can touch the data meanwhile.
+
+- **Sowel restarts by itself** when its container has access to the Docker socket and the restart policy `unless-stopped` or `always`, as in the `docker-compose.yml` of the project. The answer says `"restarting": true`, and the page waits for Sowel to come back.
+- **Otherwise** the answer says `"restarting": false`, and the page asks for the restart. Until then Sowel goes on with its current data. An archive nobody restarted for within 24 hours is dropped.
 
 ```bash
 docker compose restart sowel
 ```
+
+Sowel does not answer until the restore is done. With a long history, that can take several minutes.
+
+The Backup page then says how the restore ended, and so does `GET /api/v1/backup/local`. An alarm is raised when it did not go to its end:
+
+- **incomplete**: the configuration is restored, but InfluxDB did not take all of the history, or a file could not be written. Points older than what a bucket keeps are not counted as missing.
+- **failed**: nothing was changed, and Sowel runs on the data it had before.
+
+A start cut short (a power cut, a stop) takes the restore up again at the next one, three times at most.
+
+### What is restored { #restored-columns }
 
 Each table row is restored with the columns it carries, so an archive whose rows are not uniform (hand-built or transformed) keeps every value the running schema has a column for: a column a row lacks, or leaves `null` where the column is `NOT NULL` with a default, takes that default for that row only. A column the running schema does not have, typically from a backup made by a newer Sowel, **cannot** be restored: its values are dropped, named in a `warn` log line, and listed per table in the response's `columnsSkipped`, rather than failing the restore. A row that is not an object, or that carries no column the schema knows, fails the restore with its table and index (issue #939).
 

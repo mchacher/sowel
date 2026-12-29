@@ -72,11 +72,14 @@ interface WebSocketState {
   batteryAlerts: BatteryAlert[];
   updateAvailable: UpdateAvailableInfo | null;
   updateInProgress: boolean;
+  /** Sowel is restarting on a backup this client asked to restore (#1703). */
+  restoreInProgress: boolean;
   /** Why the last self-update or restart stopped, when it stopped without swapping. */
   updateFailure: UpdateFailure | null;
   restartRequired: string | null; // reason, e.g. "home_location_changed"
   setUpdateAvailable: (info: UpdateAvailableInfo | null) => void;
   setUpdateInProgress: (inProgress: boolean) => void;
+  setRestoreInProgress: (inProgress: boolean) => void;
   setUpdateFailure: (failure: UpdateFailure | null) => void;
   setRestartRequired: (reason: string | null) => void;
   connect: () => void;
@@ -183,6 +186,16 @@ function alarmFromEvent(event: {
       level: event.level,
       source: loop[1],
       messageKey: "alarms.service.restartLoop",
+    };
+  }
+  // #1703 — a restore that did not go to its end, worded by its outcome.
+  const restore = /^backup-restore-(partial|failed)$/.exec(event.alarmId);
+  if (restore) {
+    return {
+      alarmId: event.alarmId,
+      level: event.level,
+      source: event.source,
+      messageKey: `alarms.backup.${restore[1]}`,
     };
   }
   // An alarm the engine keyed (spec 188, order outcomes) is worded in the
@@ -729,11 +742,13 @@ export const useWebSocket = create<WebSocketState>((set) => ({
   batteryAlerts: [],
   updateAvailable: null,
   updateInProgress: false,
+  restoreInProgress: false,
   updateFailure: null,
   restartRequired: null,
 
   setUpdateAvailable: (info) => set({ updateAvailable: info }),
   setUpdateInProgress: (inProgress) => set({ updateInProgress: inProgress }),
+  setRestoreInProgress: (inProgress) => set({ restoreInProgress: inProgress }),
   setUpdateFailure: (failure) => set({ updateFailure: failure }),
   setRestartRequired: (reason) => set({ restartRequired: reason }),
 

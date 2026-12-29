@@ -199,6 +199,22 @@ export class DockerHost {
     return info ? docker.getContainer(info.Id) : null;
   }
 
+  /**
+   * Whether Docker starts Sowel again once its process has ended. False
+   * without the socket: nothing tells, so it is not taken for granted.
+   */
+  async restartsOnExit(): Promise<boolean> {
+    if (!this.isAvailable()) return false;
+    try {
+      const data = await (await this.findSelfContainer())?.inspect();
+      // "on-failure" is no help: Sowel ends with code 0.
+      return ["always", "unless-stopped"].includes(data?.HostConfig?.RestartPolicy?.Name ?? "");
+    } catch (err) {
+      this.logger.warn({ err }, "Could not read the restart policy of Sowel's container");
+      return false;
+    }
+  }
+
   /** Networks, ports and compose project of Sowel's own container. */
   async self(): Promise<DockerSelf | null> {
     const container = await this.findSelfContainer();
