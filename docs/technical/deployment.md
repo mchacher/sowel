@@ -231,7 +231,7 @@ Sessions are not saved: after a restore, everyone signs in again. This keeps a r
 
 ### Manual backup (export)
 
-**From the UI**: Admin → Backup → "Download a backup". The browser downloads a `sowel-backup-<date>.zip` file.
+**From the UI**: Admin → Backup → "Export". The browser downloads a `sowel-backup-<date>.zip` file.
 
 **From the API**:
 
@@ -263,7 +263,7 @@ This backup is the way back to the previous version. A backup taken on a newer v
 
 ### Manual restore (import)
 
-**From the UI**: Admin → Backup → "Upload a backup".
+**From the UI**: Admin → Backup → "Import". Sowel names the file and asks for a confirmation before it sends it.
 
 **From the API**:
 
