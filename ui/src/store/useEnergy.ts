@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { EnergyHistoryResponse } from "../types";
+import type { Equipment, EnergyHistoryResponse } from "../types";
 import { getEnergyHistory, getEnergyStatus } from "../api";
 import { localDateStr } from "../lib/local-date";
 import { apiErrorText } from "../lib/api-error";
@@ -74,6 +74,19 @@ function shiftDate(dateStr: string, period: Period, direction: -1 | 1): string {
   return localDateStr(d);
 }
 
+/**
+ * What GET /energy/status answers from in the equipments: a main meter, a
+ * production meter. The availability is checked again when this changes (#1685).
+ */
+export function energyMetersKey(equipments: Pick<Equipment, "type">[]): string {
+  const has = (type: Equipment["type"]) => equipments.some((e) => e.type === type);
+  return `${has("main_energy_meter")}/${has("energy_production_meter")}`;
+}
+
+/** Two checks can overlap: an answer older than the one applied is dropped. */
+let lastCheckSent = 0;
+let lastCheckApplied = 0;
+
 export const useEnergy = create<EnergyState>((set, get) => ({
   period: "day",
   date: todayStr(),
@@ -115,15 +128,19 @@ export const useEnergy = create<EnergyState>((set, get) => ({
   },
 
   checkAvailability: async () => {
+    const check = ++lastCheckSent;
     try {
       const status = await getEnergyStatus();
+      if (check < lastCheckApplied) return;
+      lastCheckApplied = check;
       set({
         available: status.available,
         hasProduction: status.hasProduction,
         tariffConfigured: status.tariffConfigured,
       });
     } catch {
-      set({ available: false, hasProduction: false, tariffConfigured: false });
+      // No answer says nothing about the meters: keep what was known, so that a
+      // short network error does not take the Energy entry out of the menu.
     }
   },
 }));
