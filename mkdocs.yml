@@ -11,8 +11,9 @@ theme:
   language: en
   logo: assets/logo-night.svg
   favicon: assets/favicon.svg
-  # Inter and JetBrains Mono come from docs/assets/fonts (see extra.css), not from Google.
-  font: false
+  font:
+    text: Inter
+    code: JetBrains Mono
   palette:
     - scheme: default
       primary: custom
@@ -33,9 +34,9 @@ theme:
     - navigation.top
     - navigation.tabs
     - navigation.tabs.sticky
+    # Technical guide only: scripts/doc/mkdocs_hooks.py hides both elsewhere.
     - navigation.path
     - navigation.footer
-    - toc.follow
     - search.highlight
     - search.suggest
     - content.code.copy
@@ -43,6 +44,8 @@ theme:
   icon:
     repo: fontawesome/brands/github
 
+# The technical guide has its own sheet, stylesheets/technical.css: the hook puts it
+# in place of this one on its pages, and nowhere else.
 extra_css:
   - stylesheets/extra.css
 
@@ -77,7 +80,6 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
-      toc_depth: 3
 
 exclude_docs: |
   audit/

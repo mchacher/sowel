@@ -1,11 +1,15 @@
-"""What MkDocs does to every page on top of the Markdown.
+"""What MkDocs does to the pages of the technical guide on top of the Markdown.
 
-Declared under `hooks:` in mkdocs.yml. Three layout jobs, done here so that no
-page has to carry the markup, and so that they work without JavaScript:
+Declared under `hooks:` in mkdocs.yml. The technical guide has its own look
+(docs/stylesheets/technical.css). Every other page, the home page first, comes out as
+Material and docs/stylesheets/extra.css make it: nothing here changes it.
+
+Three layout jobs, done here so that no page has to carry the markup, and so that they
+work without JavaScript:
 
 - a spec number at the end of a heading becomes a small tag, and leaves the menu;
 - each table cell knows the name of its column, so that a wide table can turn into
-  a list of blocks on a phone (docs/stylesheets/extra.css);
+  a list of blocks on a phone (docs/stylesheets/technical.css);
 - an HTTP method alone in a cell is coloured by what it does.
 
 A fourth one, at the end of the build: Mermaid, which draws the diagrams, is added
@@ -13,8 +17,7 @@ to the site. It is downloaded once from the npm registry, at a fixed version who
 hash is checked, and kept in `.cache/`. Readers get it from the site itself. Without
 a network the site is built all the same, and a diagram shows its source.
 
-Standard library only: the pages are the HTML Python-Markdown writes, whose tables
-are never nested.
+The pages are the HTML Python-Markdown writes, whose tables are never nested.
 """
 
 import hashlib
@@ -24,6 +27,8 @@ import re
 import subprocess
 import tarfile
 from pathlib import Path
+
+from mkdocs.exceptions import PluginError
 
 log = logging.getLogger("mkdocs.hooks.sowel")
 
@@ -39,6 +44,9 @@ HEAD_CELL = re.compile(r"<th[^>]*>(.*?)</th>", re.S)
 CELL = re.compile(r"<td([^>]*)>(.*?)</td>", re.S)
 CODE = re.compile(r"<code>([^<]*)</code>")
 METHOD = re.compile(r"(?:<code>)?(GET|POST|PUT|PATCH|DELETE)(?:</code>)?")
+
+EXTRA_SHEET = re.compile(r'(<link rel="stylesheet" href="[^"]*stylesheets/)extra\.css(")')
+GOOGLE_FONTS = re.compile(r'<link[^>]*(?:fonts\.gstatic\.com|fonts\.googleapis\.com)[^>]*>')
 
 # A name longer than this may break over two lines in a table cell.
 LONG_NAME = 34
@@ -108,12 +116,39 @@ def _table(match):
 
 
 def _clean_menu(items):
+    """The spec numbers and the fourth-level headings stay out of the menu."""
     for item in items:
         item.title = SPEC.sub("", item.title)
+        if item.level >= 3:
+            item.children = []
         _clean_menu(item.children)
 
 
+def _is_technical(page):
+    """The pages of the "Technical Guide" tab, in both languages."""
+    path = page.file.src_uri
+    return path.startswith("technical/") or path in ("specs-index.md", "specs-index.fr.md")
+
+
+def on_page_markdown(markdown, page, **_):
+    if not _is_technical(page):
+        page.meta["hide"] = [*page.meta.get("hide", []), "path", "footer"]
+    return markdown
+
+
+def on_post_page(output, page, **_):
+    if not _is_technical(page):
+        return output
+    output, sheets = EXTRA_SHEET.subn(r"\1technical.css\2", output)
+    if sheets != 1:
+        raise PluginError(f"{page.file.src_uri}: stylesheets/extra.css not found once")
+    # technical.css brings its own fonts, served by the site.
+    return GOOGLE_FONTS.sub("", output)
+
+
 def on_page_content(html, page, **_):
+    if not _is_technical(page):
+        return html
     _clean_menu(page.toc.items)
     html = HEADING.sub(_heading, html)
     return TABLE.sub(_table, html)

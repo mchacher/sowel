@@ -1,6 +1,6 @@
 // Draws the ```mermaid blocks of a page. Mermaid is served by the site itself
 // (vendor/) and fetched only by a page that has a diagram. The colours come from
-// extra.css, so a diagram follows the light and the dark theme without being drawn
+// technical.css, so a diagram follows the light and the dark theme without being drawn
 // again. A left-to-right diagram is drawn top to bottom on a narrow screen.
 (function () {
   "use strict";
