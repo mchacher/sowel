@@ -2368,11 +2368,11 @@
     "icon": "House",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-simulator",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "tags": ["demo", "simulator", "showroom", "testing", "screenshots"],
-    "sowelVersion": ">=1.109.0",
+    "sowelVersion": ">=1.110.0",
     "owner": "mchacher",
-    "sha256": "ce53f329d855e870da30b28b6b32bcf728078e6e8cb0be27889d1ab7ab5a0a85",
+    "sha256": "8d2978f68f976dd51955163933acf2d1f86f5055504f03450cc6fd75419e005d",
     "connection": {
       "name": {
         "en": "Simulated house",
