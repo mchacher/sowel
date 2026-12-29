@@ -172,7 +172,7 @@ export class TimedActionManager {
   private readonly held = new Map<string, HeldRevert>();
   /** `equipmentId:alias` of the alarms standing; they end with the next good arm or revert. */
   private readonly failedAlarms = new Set<string>();
-  /** The equipments whose action is on its way, up to 65 s without an answer. */
+  /** The equipments whose action or revert is on its way, up to 65 s without an answer. */
   private readonly sending = new Set<string>();
   /**
    * #1713 — the equipments armed by an action that got no answer. In memory:
@@ -467,7 +467,7 @@ export class TimedActionManager {
     if (!extending) {
       // executeOrder throws on an unknown alias or a disabled equipment, which
       // is what should happen: nothing is persisted for an order that cannot go.
-      const result = await this.sendAction(equipmentId, input, source);
+      const result = await this.send(equipmentId, input.alias, input.value, source);
       if (!result.success) {
         const error = result.error ?? "dispatch failed";
         if (!result.noAnswer) {
@@ -553,20 +553,25 @@ export class TimedActionManager {
     return this.toView(row);
   }
 
-  /** One action at a time: a second press during the wait would be a second impulse. */
-  private async sendAction(
+  /** One order at a time: a press during the wait would be a second impulse. */
+  private async send(
     equipmentId: string,
-    { alias, value }: ArmTimedActionInput,
+    alias: string,
+    value: unknown,
     source: OrderSource | undefined,
   ): Promise<OrderResult> {
-    if (this.sending.has(equipmentId)) {
-      throw new TimedActionError("An action is already on its way: wait for its answer", 409);
-    }
+    this.refuseWhileSending(equipmentId);
     this.sending.add(equipmentId);
     try {
       return await this.equipmentManager.executeOrder(equipmentId, alias, value, source);
     } finally {
       this.sending.delete(equipmentId);
+    }
+  }
+
+  private refuseWhileSending(equipmentId: string): void {
+    if (this.sending.has(equipmentId)) {
+      throw new TimedActionError("An order is already on its way: wait for its answer", 409);
     }
   }
 
@@ -598,6 +603,7 @@ export class TimedActionManager {
   async revertNow(equipmentId: string, reason: string): Promise<boolean> {
     const row = this.stmts.getOne.get(equipmentId) as TimedActionRow | undefined;
     if (!row) return false;
+    this.refuseWhileSending(equipmentId);
     // The user is asking and can see the equipment: judged as on time.
     const verdict = this.judge(row, undefined);
     if (verdict.kind === "hold") {
@@ -807,12 +813,7 @@ export class TimedActionManager {
     const source: OrderSource = { kind: "external", channel: TIMED_ACTION_CHANNEL };
 
     try {
-      const result = await this.equipmentManager.executeOrder(
-        equipmentId,
-        row.alias,
-        revertValue,
-        source,
-      );
+      const result = await this.send(equipmentId, row.alias, revertValue, source);
       if (!result.success) throw new Error(result.error ?? "dispatch failed");
       this.logger.info({ equipmentId, alias: row.alias, reason }, "Timed action reverted");
       this.resolveFailed(`${equipmentId}:${row.alias}`);
@@ -885,6 +886,12 @@ export class TimedActionManager {
     // no mirror (a gate's sequential impulse) simply never takes this path:
     // its state reading cannot say which of the two things the command did.
     if (alias !== row.alias) return;
+    // #1713 — not a hand-revert before the action was seen: a plug that repeats
+    // "off" has not carried it out yet, and may still do.
+    if (this.unanswered.has(equipmentId)) {
+      if (valuesMatch(JSON.parse(row.action_value), value)) this.unanswered.delete(equipmentId);
+      return;
+    }
     if (!valuesMatch(JSON.parse(row.revert_value), value)) return;
     this.disarm(equipmentId, "reverted by hand before the deadline");
   }

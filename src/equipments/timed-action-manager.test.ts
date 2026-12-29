@@ -954,6 +954,50 @@ describe("TimedActionManager", () => {
       expect(values()).toEqual([]);
     });
 
+    it("a plug that repeats 'off' keeps its deadline until it was seen on", async () => {
+      const reports = (value: boolean) =>
+        h.eventBus.emit({
+          type: "equipment.data.changed",
+          equipmentId: h.plugId,
+          alias: "state",
+          value,
+          previous: null,
+        } as never);
+      await unanswered(h.plugId, PLUG, PUT_BACK);
+      reports(false);
+      expect(h.rows()).toHaveLength(1);
+      reports(true);
+      expect(h.rows()).toHaveLength(1);
+      // Seen on: "off" is now somebody's hand (rule 2).
+      reports(false);
+      expect(h.rows()).toHaveLength(0);
+      expect(values()).toEqual([]);
+    });
+
+    it("a press or a cancel while a revert or a retry waits sends nothing", async () => {
+      await h.manager.arm(h.gateId, PULSE);
+      h.dispatches.length = 0;
+      let press: Promise<unknown> | undefined;
+      h.noAnswer(async () => {
+        press = expect(h.manager.arm(h.gateId, PULSE)).rejects.toMatchObject({ statusCode: 409 });
+        await press;
+      });
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      expect(press).toBeDefined();
+      await press;
+      expect(h.dispatches).toHaveLength(1);
+
+      h.heal();
+      await unanswered(h.plugId, PLUG, PUT_BACK);
+      h.noAnswer(async () => {
+        await expect(h.manager.revertNow(h.plugId, "cancel")).rejects.toMatchObject({
+          statusCode: 409,
+        });
+      });
+      await expect(h.manager.arm(h.plugId, PLUG)).rejects.toThrow(PUT_BACK);
+      expect(values()).toEqual([true]);
+    });
+
     it("a second press during the wait sends nothing", async () => {
       h.noAnswer(async () => {
         await expect(h.manager.arm(h.gateId, PULSE)).rejects.toMatchObject({ statusCode: 409 });
