@@ -35,6 +35,7 @@ import {
   CommunityPluginConfirmationRequiredError,
   PersonalPluginConfirmationRequiredError,
   RegistryEntryInvalidError,
+  ReleaseNotFoundError,
   SymlinkInTarballError,
   isOfficial,
   isRecipeCategory,
@@ -1555,6 +1556,298 @@ describe("getPackageDir — the package-id boundary", () => {
  * `repo` reaches the path of an authenticated outbound request to GitHub, so
  * its shape decides where that request goes.
  */
+describe("the release a package is downloaded from (#1702)", () => {
+  const REPO = "mchacher/sowel-plugin-test";
+
+  let tmpDir: string;
+  let originalCwd: string;
+  let db: Database.Database;
+  let manager: PackageManager;
+  /** Published releases by tag, the newest last. */
+  let releases: Map<string, { path: string; sha256: string; empty?: boolean }>;
+
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    tmpDir = mkdtempSync(resolve(tmpdir(), "sowel-pkg-release-"));
+    mkdirSync(resolve(tmpDir, "plugins"));
+    process.chdir(tmpDir);
+    db = createTestDb();
+    manager = new PackageManager(db, logger);
+    releases = new Map();
+    setRegistry([]);
+    vi.stubGlobal("fetch", vi.fn(fakeGithub));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    db.close();
+    process.chdir(originalCwd);
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  async function fakeGithub(input: URL | RequestInfo): Promise<Response> {
+    const url = String(input);
+    const asked = /^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/releases\/(.+)$/.exec(
+      url,
+    )?.[1];
+    if (asked) {
+      const tag = asked === "latest" ? [...releases.keys()].at(-1) : asked.replace(/^tags\//, "");
+      if (!tag || !releases.has(tag)) return new Response("{}", { status: 404 });
+      return Response.json({
+        tag_name: tag,
+        assets: releases.get(tag)!.empty
+          ? []
+          : [
+              {
+                name: "sowel-plugin-test.tar.gz",
+                browser_download_url: `https://dl.invalid/${tag}`,
+              },
+            ],
+      });
+    }
+    const release = releases.get(url.replace("https://dl.invalid/", ""));
+    if (!release) throw new Error(`Unexpected fetch: ${url}`);
+    return new Response(readFileSync(release.path));
+  }
+
+  async function publish(version: string, tag = `v${version}`): Promise<string> {
+    const src = mkdtempSync(resolve(tmpDir, "src-"));
+    writeFileSync(
+      resolve(src, "manifest.json"),
+      JSON.stringify({
+        id: "test-plugin",
+        name: "Test",
+        version,
+        description: "test",
+        icon: "Puzzle",
+        repo: REPO,
+      }),
+    );
+    const path = `${src}.tar.gz`;
+    await buildTarball(src, path);
+    const sha256 = sha256OfFile(path);
+    releases.set(tag, { path, sha256 });
+    return sha256;
+  }
+
+  function setRegistry(entries: RegistryEntry[]): void {
+    Object.assign(manager, { registryCache: entries, registryCacheTime: Date.now() });
+  }
+
+  function register(version: string, sha256: string): void {
+    setRegistry([
+      {
+        id: "test-plugin",
+        name: "Test",
+        description: "x",
+        icon: "Puzzle",
+        author: "mchacher",
+        repo: REPO,
+        owner: "mchacher",
+        version,
+        sha256,
+        tags: [],
+      },
+    ]);
+  }
+
+  const packageDir = () => resolve(tmpDir, "plugins", "test-plugin");
+  const loseFiles = () => rmSync(packageDir(), { recursive: true });
+  const onDisk = () =>
+    JSON.parse(readFileSync(resolve(packageDir(), "manifest.json"), "utf-8")).version as string;
+
+  async function installPersonal(sha256: string): Promise<void> {
+    await manager.addPersonalSource(REPO);
+    await manager.installFromGitHub(REPO, { confirmed: true, expectedSha256: sha256 });
+  }
+
+  describe("a registry behind the latest release", () => {
+    it("installs, then downloads again, the version of the registry", async () => {
+      register("1.0.0", await publish("1.0.0"));
+      await publish("2.0.0");
+
+      await expect(manager.installFromGitHub(REPO)).resolves.toMatchObject({ version: "1.0.0" });
+      loseFiles();
+      await manager.downloadMissing("test-plugin");
+
+      expect(onDisk()).toBe("1.0.0");
+    });
+
+    it("updates to the version of the registry", async () => {
+      register("1.0.0", await publish("1.0.0"));
+      await manager.installFromGitHub(REPO);
+      register("1.1.0", await publish("1.1.0"));
+      await publish("2.0.0");
+
+      await expect(manager.updateFiles("test-plugin")).resolves.toMatchObject({ version: "1.1.0" });
+      expect(onDisk()).toBe("1.1.0");
+    });
+
+    it("still refuses the version of the registry when its hash is another one", async () => {
+      await publish("1.0.0");
+      register("1.0.0", await publish("2.0.0"));
+
+      await expect(manager.installFromGitHub(REPO)).rejects.toBeInstanceOf(ChecksumMismatchError);
+    });
+
+    it("names the version when its release is missing, and installs no other one", async () => {
+      register("1.0.0", await publish("2.0.0"));
+
+      const refused = expect(manager.installFromGitHub(REPO)).rejects;
+      await refused.toBeInstanceOf(ReleaseNotFoundError);
+      await expect(manager.installFromGitHub(REPO)).rejects.toThrow(
+        /1\.0\.0 .*mchacher\/sowel-plugin-test/,
+      );
+      expect(manager.isInstalled("test-plugin")).toBe(false);
+    });
+
+    it("does not take a refusal of GitHub for a missing release", async () => {
+      register("1.0.0", await publish("1.0.0"));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response("", { status: 403 })),
+      );
+
+      await expect(manager.installFromGitHub(REPO)).rejects.toThrow(/GitHub API error: 403/);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("a personal package behind the latest release", () => {
+    it.each([["v1.0.0"], ["1.0.0"]])("restores the pinned version, tagged %s", async (tag) => {
+      await installPersonal(await publish("1.0.0", tag));
+      await publish("2.0.0", tag.replace("1.0.0", "2.0.0"));
+      loseFiles();
+
+      await manager.downloadMissing("test-plugin");
+
+      expect(onDisk()).toBe("1.0.0");
+    });
+
+    it.each([
+      ["1.0.0", "first"],
+      ["1.0 beta", "v1.0-beta"],
+    ])("restores version %s from the latest release, tagged %s", async (version, tag) => {
+      await installPersonal(await publish(version, tag));
+      loseFiles();
+
+      await manager.downloadMissing("test-plugin");
+
+      expect(onDisk()).toBe(version);
+    });
+
+    it("restores from the latest release when the manifest kept the version of an older one", async () => {
+      await publish("1.0.0");
+      const src = resolve(tmpDir, "same-version.tar.gz");
+      writeFileSync(
+        resolve(tmpDir, "manifest.json"),
+        JSON.stringify({
+          id: "test-plugin",
+          name: "Test",
+          version: "1.0.0",
+          description: "changed, version forgotten",
+          icon: "Puzzle",
+          repo: REPO,
+        }),
+      );
+      await execFile("tar", ["-czf", src, "-C", tmpDir, "manifest.json"]);
+      releases.set("v1.0.1", { path: src, sha256: sha256OfFile(src) });
+      await installPersonal(sha256OfFile(src));
+      loseFiles();
+
+      await manager.downloadMissing("test-plugin");
+
+      expect(onDisk()).toBe("1.0.0");
+    });
+
+    it("restores from the latest release when the one of the version holds no package", async () => {
+      await installPersonal(await publish("1.0.0", "v1.0.1"));
+      releases = new Map([["v1.0.0", { path: "", sha256: "", empty: true }], ...releases]);
+      loseFiles();
+
+      await manager.downloadMissing("test-plugin");
+
+      expect(onDisk()).toBe("1.0.0");
+    });
+
+    it.each([
+      ["is another version", async () => void (await publish("2.0.0"))],
+      [
+        "holds no package",
+        async () => void releases.set("v2.0.0", { path: "", sha256: "", empty: true }),
+      ],
+      ["does not exist", async () => {}],
+    ])("names the missing version when the latest release %s", async (_label, publishNext) => {
+      await installPersonal(await publish("1.0.0"));
+      releases.clear();
+      await publishNext();
+      loseFiles();
+
+      const restore = manager.downloadMissing("test-plugin");
+
+      await expect(restore).rejects.toBeInstanceOf(ReleaseNotFoundError);
+      await expect(restore).rejects.toThrow(/Release 1\.0\.0 of mchacher\/sowel-plugin-test/);
+      expect(existsSync(packageDir())).toBe(false);
+    });
+
+    it("refuses another archive published under the pinned version", async () => {
+      await installPersonal(await publish("1.0.0"));
+      const pinned = releases.get("v1.0.0");
+      await publish("2.0.0");
+      releases.set("v1.0.0", { ...pinned!, path: releases.get("v2.0.0")!.path });
+      loseFiles();
+
+      await expect(manager.downloadMissing("test-plugin")).rejects.toBeInstanceOf(
+        ChecksumMismatchError,
+      );
+      expect(existsSync(packageDir())).toBe(false);
+    });
+
+    it("still offers and installs the latest release as an update", async () => {
+      await installPersonal(await publish("1.0.0"));
+      const sha256 = await publish("2.0.0");
+
+      await expect(manager.checkUpdate("test-plugin")).rejects.toMatchObject({
+        name: "PersonalPluginConfirmationRequiredError",
+        version: "2.0.0",
+        sha256,
+      });
+      await manager.updateFiles("test-plugin", { confirmed: true, expectedSha256: sha256 });
+
+      expect(onDisk()).toBe("2.0.0");
+    });
+  });
+});
+
+describe("taggedReleaseUrl, the version-to-URL boundary (#1702)", () => {
+  it("builds the URL of the release of a tag", () => {
+    expect(PersonalSourceManager.taggedReleaseUrl("mchacher/sowel-plugin-x", "v1.2.0-rc.1")).toBe(
+      "https://api.github.com/repos/mchacher/sowel-plugin-x/releases/tags/v1.2.0-rc.1",
+    );
+  });
+
+  it("refuses a repository or a tag that would point the request elsewhere", () => {
+    expect(() => PersonalSourceManager.taggedReleaseUrl("../../orgs/evil", "v1.0.0")).toThrow(
+      /Invalid repository/,
+    );
+    for (const tag of [
+      "",
+      ".",
+      "..",
+      "../latest",
+      "v1/../../x",
+      "v1?x=1",
+      "v1#x",
+      "v1%2f..",
+      "v1 ",
+    ]) {
+      expect(() => PersonalSourceManager.taggedReleaseUrl("a/b", tag)).toThrow(
+        /Invalid release tag/,
+      );
+    }
+  });
+});
+
 describe("latestReleaseUrl — the repo-to-URL boundary", () => {
   it("builds the release URL for a well-formed reference", () => {
     expect(PersonalSourceManager.latestReleaseUrl("mchacher/sowel-plugin-x")).toBe(

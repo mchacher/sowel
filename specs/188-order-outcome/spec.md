@@ -42,6 +42,8 @@ coop's limit switches (`door`, `pos`). The core only has to read it.
   of spec 141's reconnect re-dispatch and out of the #702 integration-connect replay (O9). A
   cover OPEN / CLOSE is absolute and keeps spec 141's single replay. (The equipment manager's own
   2 s retry of a dispatch that threw is out of scope here and unchanged.)
+  _Amended 2026-12-29 (#1699): that retry leaves gate impulses out too, by the same rule as O9
+  (`src/equipments/order-repeat.ts`)._
 - No distinction between "command lost" and "command applied but nothing moved": the state
   cannot tell them apart (see Limits).
 - No persistence across a restart: an outcome pending at restart is dropped, as in spec 141.

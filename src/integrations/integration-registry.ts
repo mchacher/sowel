@@ -13,6 +13,27 @@ import type {
 // IntegrationPlugin interface
 // ============================================================
 
+/**
+ * Issue #1700: how long Sowel waits for a plugin to carry out an order. Above
+ * the longest limit a published plugin sets on one of its own calls (60 s, a
+ * cloud reached through a helper program): the plugin's own error, which says
+ * more, comes first, and a slow order that works is not reported as failed.
+ */
+export const ORDER_TIMEOUT_MS = 65_000;
+
+/**
+ * The plugin has not answered in time. The outcome is unknown, not failed for
+ * certain: the order may have reached the device, or reach it later.
+ */
+export class OrderTimeoutError extends Error {
+  constructor(integrationId: string) {
+    super(
+      `No answer from ${integrationId} within ${ORDER_TIMEOUT_MS / 1000} s: the order may still have been carried out`,
+    );
+    this.name = "OrderTimeoutError";
+  }
+}
+
 export interface IntegrationPlugin {
   /** Unique integration type ID (e.g. "zigbee2mqtt", "panasonic-cc") */
   readonly id: string;
@@ -354,7 +375,8 @@ export class IntegrationRegistry {
   }
 
   /**
-   * Dispatch an order to a plugin.
+   * Dispatch an order to a plugin. Rejects with the plugin's own error, or with
+   * an OrderTimeoutError when it has not answered after ORDER_TIMEOUT_MS.
    */
   async dispatchOrder(
     integrationId: string,
@@ -367,7 +389,30 @@ export class IntegrationRegistry {
       throw new Error(`Integration not found: ${integrationId}`);
     }
 
-    await plugin.executeOrder(device, orderKey, value);
+    const call = plugin.executeOrder(device, orderKey, value);
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new OrderTimeoutError(integrationId));
+        this.logLateAnswer(call, { integrationId, deviceId: device.id, orderKey });
+      }, ORDER_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([call, limit]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * An answer after the time limit is only logged: the order was already
+   * reported, and what the device did comes back through its own data.
+   */
+  private logLateAnswer(call: Promise<void>, ctx: Record<string, unknown>): void {
+    call.then(
+      () => this.logger.info(ctx, "Order answered after its time limit"),
+      (err: unknown) => this.logger.warn({ err, ...ctx }, "Order failed after its time limit"),
+    );
   }
 
   async startAll(): Promise<void> {

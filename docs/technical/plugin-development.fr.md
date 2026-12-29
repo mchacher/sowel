@@ -1086,6 +1086,8 @@ async executeOrder(device: Device, orderKey: string, value: unknown): Promise<vo
 
 **Important, pour les plugins basés sur MQTT :** résolvez le topic complet au runtime dans `executeOrder()`, à partir de la clé d'ordre et du réglage `base_topic` courant. Rien n'est persisté par ordre, donc un changement de base topic ne laisse pas de topics périmés derrière lui.
 
+**Répondez en moins de 65 s.** Donnez un délai à chaque appel réseau, et rejetez quand l'ordre n'est pas passé. Après 65 s sans réponse, Sowel annonce l'ordre comme échoué et ne le renvoie pas. Si vous rejetez avant, Sowel appelle `executeOrder()` une deuxième fois 2 s plus tard, sauf pour un ordre qui ne doit pas être répété : l'impulsion d'un portail, une touche de télécommande, un pas ou une position enregistrée de caméra.
+
 Si votre plugin ne supporte pas les ordres (par ex. un plugin météo en lecture seule), levez une erreur :
 
 ```typescript
@@ -1203,7 +1205,7 @@ gh release create v0.1.0 \
 
 **Flux d'installation :** quand un utilisateur clique sur "Installer" dans le store de plugins Sowel, Sowel :
 
-1. Récupère la dernière release depuis l'API GitHub
+1. Demande à l'API GitHub la release dont le tag est `v<version>`, avec la version de l'entrée du registre. Une release plus récente est ignorée tant que le registre ne la nomme pas. Sans cette release, l'installation échoue avec `Release <version> of <owner/repo> was not found on GitHub`
 2. Exige un asset de release nommé `sowel-*.tar.gz`. Il n'y a **aucun repli** : sans lui l'installation échoue
 3. Vérifie son SHA256 contre la registry, puis extrait dans `plugins/<id>/`
 4. Enregistre le plugin en base et le charge
@@ -1217,7 +1219,7 @@ Quand une version plus récente est disponible dans `registry.json` par rapport 
 **Flux de mise à jour** (déclenché par un clic sur "Update") :
 
 1. Stoppe le plugin en cours
-2. Télécharge la dernière release depuis GitHub (même logique que l'install)
+2. Télécharge depuis GitHub la release de la version du registre (même logique que l'install)
 3. Remplace les fichiers du plugin dans `plugins/<id>/`
 4. Met à jour la version et le manifest dans la base
 5. Redémarre le plugin s'il était activé
@@ -1255,7 +1257,7 @@ Pour que votre plugin apparaisse dans le store de plugins Sowel, soumettez une P
 | `icon`                 | string   | Oui          | Nom d'icône Lucide. Un nouveau nom s'ajoute à `ui/src/lib/plugin-icons.ts` dans la même PR de bump, sinon `plugin-icons.test.ts` échoue    |
 | `author`               | string   | Oui          | Nom de l'auteur                                                                                                                            |
 | `repo`                 | string   | Oui          | Chemin GitHub `owner/repo` (utilisé pour récupérer les releases)                                                                           |
-| `version`              | string   | Non          | Dernière version disponible (affichée dans l'onglet "Available" du store)                                                                  |
+| `version`              | string   | Oui          | Version que Sowel installe et propose en mise à jour : il télécharge la release dont le tag est `v<version>`                               |
 | `tags`                 | string[] | Oui          | Tags cherchables (par ex. `["camera", "security"]`)                                                                                        |
 | `connection`           | object   | Non          | Comment elle est présentée, voir [plus haut](#comment-elle-est-presentee-connection-spec-243)                                              |
 | `settings`, `requires` | array    | Intégrations | Copiés du manifest publié par le script de backfill (spec 243), pour connaître le formulaire avant l'installation. Jamais saisis à la main |
@@ -1291,7 +1293,7 @@ Depuis la spec 136, il existe un troisième niveau de confiance, à côté des n
 - Le `manifest.json` du tarball doit déclarer un `repo` égal au dépôt source (sinon l'installation est refusée).
 - L'`id` du plugin ne doit entrer en collision avec aucun id du registre central (masquer un plugin officiel est refusé).
 
-**Modèle de confiance (TOFU, Trust On First Use) :** il n'existe pas de hash central pour une source personnelle, donc Sowel télécharge le tarball, calcule son SHA256 et l'affiche dans un modal de confirmation avec la version de la release. Une fois confirmé, le hash est épinglé en base. Tout changement de contenu, y compris une nouvelle release, déclenche une nouvelle confirmation montrant la nouvelle empreinte ; les restaurations de backup revérifient les téléchargements contre le hash épinglé. Retirer une source laisse les plugins installés en fonctionnement mais bloque installations et mises à jour futures depuis cette source.
+**Modèle de confiance (TOFU, Trust On First Use) :** il n'existe pas de hash central pour une source personnelle, donc Sowel télécharge le tarball, calcule son SHA256 et l'affiche dans un modal de confirmation avec la version de la release. Une fois confirmé, le hash est épinglé en base. Tout changement de contenu, y compris une nouvelle release, déclenche une nouvelle confirmation montrant la nouvelle empreinte ; les restaurations de backup téléchargent la release de la version installée et la vérifient contre le hash épinglé : gardez donc les releases publiées, avec pour tag la version du manifest. Retirer une source laisse les plugins installés en fonctionnement mais bloque installations et mises à jour futures depuis cette source.
 
 !!! warning "Les plugins personnels exécutent du code non revu"
 

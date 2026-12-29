@@ -12,6 +12,8 @@ import type { PluginSource, SourceReleaseStatus } from "../shared/types.js";
  */
 export const REPO_FORMAT_SOURCE = "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$";
 const REPO_FORMAT = new RegExp(REPO_FORMAT_SOURCE);
+/** A tag as one path segment: no separator, no escape, never "." or "..". */
+const TAG_FORMAT = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
 
 const RELEASE_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour, same policy as the registry cache
 /**
@@ -76,8 +78,13 @@ export class PersonalSourceManager {
     return REPO_FORMAT.test(repo);
   }
 
+  /** True if `tag` can stand as one segment of a URL path. */
+  static isValidTag(tag: string): boolean {
+    return TAG_FORMAT.test(tag);
+  }
+
   /**
-   * The GitHub API URL for a repository's latest release.
+   * The GitHub API URL for a repository's releases.
    *
    * The one place a repo reference becomes a URL, and therefore the one place
    * it is checked. `repo` is interpolated into the path of an authenticated
@@ -86,11 +93,28 @@ export class PersonalSourceManager {
    * believe is valid; this makes that belief a check rather than an assumption,
    * on the request itself where it matters.
    */
-  static latestReleaseUrl(repo: string): string {
+  private static releasesUrl(repo: string): string {
     if (!REPO_FORMAT.test(repo)) {
       throw new Error(`Invalid repository format "${repo}" (expected owner/repo)`);
     }
-    return `https://api.github.com/repos/${repo}/releases/latest`;
+    return `https://api.github.com/repos/${repo}/releases`;
+  }
+
+  /** The GitHub API URL for a repository's latest release. */
+  static latestReleaseUrl(repo: string): string {
+    return `${PersonalSourceManager.releasesUrl(repo)}/latest`;
+  }
+
+  /**
+   * The GitHub API URL for the release of a tag (#1702). The tag comes from the
+   * registry or from a package's own manifest: checked like the repository.
+   */
+  static taggedReleaseUrl(repo: string, tag: string): string {
+    const releases = PersonalSourceManager.releasesUrl(repo);
+    if (!PersonalSourceManager.isValidTag(tag)) {
+      throw new Error(`Invalid release tag "${tag}"`);
+    }
+    return `${releases}/tags/${encodeURIComponent(tag)}`;
   }
 
   /** All sources, enriched with the cached latest release version (no network). */

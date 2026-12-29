@@ -199,10 +199,12 @@ Every event is a member of `EngineEvent`, a TypeScript discriminated union in `s
 | `equipment.home_battery.changed`  | `equipmentId`                                                                              |
 | `equipment.order.started`         | `equipmentId, orderAlias, source?`                                                         |
 | `equipment.order.executed`        | `equipmentId, orderAlias, value, source?, partOf?, composite?`                             |
-| `equipment.order.failed`          | `equipmentId, orderAlias, value, error`                                                    |
+| `equipment.order.failed`          | `equipmentId, orderAlias, value, error, noAnswer?, source?`                                |
 | `equipment.order.outcome`         | `equipmentId, orderAlias, value, status, expected?, detail?, source?`                      |
 
 `equipment.order.outcome` (spec 188) is the outcome of a gate impulse or a shutter Open / Close. The spec 141 `OrderConfirmationTracker` reads it from the state the device reports (`pending`, `moving`, `confirmed`, `fault`, `unconfirmed`), and it is broadcast on the `equipments` topic. Such orders are never re-dispatched.
+
+`noAnswer: true` on `equipment.order.failed` means that the integration did not answer in time: the order may still have been carried out, and Sowel does not send it again.
 
 Their alarms (source `order-confirmation`) carry `messageKey` / `messageParams` (`alarms.orderOutcome.*`). The banner and the Activity feed word them in the viewer's language, and Web Push in each recipient's `preferences.language`. `message` is the same text in English (Telegram, logs).
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Backfill `sha256` and `owner` fields in plugins/registry.json (spec 089 C1).
-// For each entry, fetch the latest GitHub release asset matching
-// `sowel-*.tar.gz`, download it, compute SHA256, and update the JSON in place.
+// For each entry, fetch the asset matching `sowel-*.tar.gz` of the GitHub release
+// v<version> of the entry, download it, compute SHA256, and update the JSON in
+// place. Write the new `version` in the entry first: Sowel downloads that release,
+// not the latest one (#1702).
 // An integration also gets the `settings` and `requires` of the manifest inside
 // the tarball (spec 243), so its form is known before it is installed.
 //
@@ -58,12 +60,14 @@ for (const entry of registry) {
   }
 
   try {
-    const apiUrl = `https://api.github.com/repos/${entry.repo}/releases/latest`;
+    const apiUrl = `https://api.github.com/repos/${entry.repo}/releases/tags/v${entry.version}`;
     const releaseRes = await fetch(apiUrl, {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!releaseRes.ok) {
-      console.warn(`  ${entry.id}: GitHub API ${releaseRes.status} for ${entry.repo}, skipping`);
+      console.warn(
+        `  ${entry.id}: GitHub API ${releaseRes.status} for v${entry.version} of ${entry.repo}, skipping`,
+      );
       failed++;
       continue;
     }
@@ -72,7 +76,9 @@ for (const entry of registry) {
       (a) => a.name.startsWith("sowel-") && a.name.endsWith(".tar.gz"),
     );
     if (!asset) {
-      console.warn(`  ${entry.id}: no sowel-*.tar.gz asset in latest release of ${entry.repo}`);
+      console.warn(
+        `  ${entry.id}: no sowel-*.tar.gz asset in release v${entry.version} of ${entry.repo}`,
+      );
       failed++;
       continue;
     }
@@ -85,13 +91,13 @@ for (const entry of registry) {
     }
     const tarballPath = resolve(tmpRoot, `${entry.id}.tar.gz`);
     await pipeline(tarballRes.body, createWriteStream(tarballPath));
-    const sha256 = createHash("sha256")
-      .update(readFileSync(tarballPath))
-      .digest("hex");
+    const sha256 = createHash("sha256").update(readFileSync(tarballPath)).digest("hex");
     // Only the settings are missing: they must come from the version the entry
-    // names, and the latest release can be another one.
+    // names, and its archive can have been replaced.
     if (!force && hashed && sha256 !== entry.sha256) {
-      console.warn(`  ${entry.id}: the latest release is not ${entry.version}, settings not copied`);
+      console.warn(
+        `  ${entry.id}: the archive of ${entry.version} is not the registered one, settings not copied`,
+      );
       failed++;
       continue;
     }
@@ -118,6 +124,8 @@ rmSync(tmpRoot, { recursive: true, force: true });
 console.log("");
 console.log(`Done: ${updated} updated, ${skipped} skipped, ${failed} failed.`);
 if (failed > 0) {
-  console.log("Some entries could not be read. One without a valid sha256 is rejected at install time.");
+  console.log(
+    "Some entries could not be read. One without a valid sha256 is rejected at install time.",
+  );
   process.exit(1);
 }

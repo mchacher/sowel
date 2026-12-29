@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Database from "better-sqlite3";
 import { EquipmentManager, EquipmentError } from "./equipment-manager.js";
-import { RETRY_CHANNEL } from "./order-confirmation-tracker.js";
+import { RETRY_CHANNEL } from "./order-repeat.js";
 import { BUDGET_FLOOR_MS, BUDGET_LEARNING_MS } from "../shared/reading-freshness.js";
 import { applyMigrations } from "../test-helpers/migrations.js";
 import { DeviceManager } from "../devices/device-manager.js";

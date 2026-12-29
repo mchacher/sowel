@@ -7,14 +7,14 @@ import type {
   DataBindingWithValue,
   DataType,
   Equipment,
-  OrderCategory,
+  OrderBindingWithDetails,
   OrderOutcomeExpected,
   OrderOutcomeStatus,
   OrderSource,
 } from "../shared/types.js";
+import { mayReplayLate, PRESS_ORDER_CATEGORIES, RETRY_CHANNEL } from "./order-repeat.js";
 import { ORDER_OUTCOME_ALARM_SOURCE, wordOrderOutcomeAlarm } from "./order-outcome-messages.js";
 import { isOrderOutcomeTracked } from "../shared/order-outcome-tracking.js";
-import { CAMERA_PRESET_ORDER_CATEGORIES } from "../shared/camera-contract.js";
 import { EV_CHARGER_ALIASES } from "../shared/ev-charger-contract.js";
 
 // ============================================================
@@ -107,28 +107,6 @@ export const LATE_OUTCOME_GRACE_MS = 300_000;
 export const WAKE_DELIVERED_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
   "set_motion_sensitivity",
 ]);
-/**
- * Order categories that are a press, not a state: a remote key (spec 256), one
- * step of a camera and its saved positions (spec 261). Sent once: never tried
- * again after a failure, never held for a device or an integration that comes
- * back, never followed. The first attempt may have worked, and a press that
- * arrives minutes late does what nobody asks for any more.
- */
-export const PRESS_ORDER_CATEGORIES: ReadonlySet<string> = new Set<OrderCategory>([
-  "media_key",
-  "move_camera",
-  ...CAMERA_PRESET_ORDER_CATEGORIES,
-]);
-/**
- * Spec 256 — order categories never sent again late, whether the integration
- * connects or the device comes back: a late digit changes the channel, a late
- * step turns the camera, and the volume must not move by itself. A volume is
- * still confirmed.
- */
-const NEVER_REPLAYED_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
-  ...PRESS_ORDER_CATEGORIES,
-  "set_volume",
-]);
 /** The device key a fault reason is read from (spec 188 O3). */
 const FAULT_REASON_KEY = "why";
 /** Fault reasons the UI words itself (spec 188 O6); others are shown raw. */
@@ -148,9 +126,6 @@ function faultReasonOf(v: unknown): string | undefined {
   const reason = String(v).trim().toUpperCase();
   return reason === "" || reason === NO_FAULT_REASON ? undefined : reason;
 }
-
-/** OrderSource channel identifying the tracker's own re-dispatches. */
-export const RETRY_CHANNEL = "delivery-retry";
 
 const ALARM_SOURCE = ORDER_OUTCOME_ALARM_SOURCE;
 /** Spec 188 O1 — the types whose OPEN / CLOSE an end state can prove. */
@@ -375,6 +350,14 @@ export class OrderConfirmationTracker {
       // Issue #702 — an order whose integration was unreachable never reached
       // the wire. It is held here and replayed once that integration connects.
       this.eventBus.onType("equipment.order.failed", (event) => {
+        // Issue #1700: this one was sent, and may have been carried out. Held, it
+        // could be sent again after a newer order and undo it. For the same
+        // reason, an older order still waiting is not sent again either.
+        if (event.noAnswer) {
+          const older = this.pending.get(`${event.equipmentId}:${event.orderAlias}`);
+          if (older) older.retried = true;
+          return;
+        }
         try {
           this.handleOrderFailed(
             event.equipmentId,
@@ -550,9 +533,7 @@ export class OrderConfirmationTracker {
       alarmRaised: previous?.alarmRaised ?? false,
       ...(previous?.alarmWording !== undefined ? { alarmWording: previous.alarmWording } : {}),
       // Counted as already sent again: it never will be (spec 256, spec 188 O9).
-      retried:
-        this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES) ||
-        this.isGateImpulse(this.equipmentManager.getById(equipmentId), value),
+      retried: !this.mayReplay(equipmentId, alias, value),
       offlineAtDispatch: this.allTargetsOffline(deviceIds),
       redispatchTtlMs: REDISPATCH_TTL_MS,
       neverDispatched: false,
@@ -624,15 +605,13 @@ export class OrderConfirmationTracker {
     this.emitOutcome(previous, "stopped");
   }
 
-  /**
-   * O9 — a gate impulse, whatever the gate state: never replayed. A relay
-   * behind a gate takes `ON`, `true` or no value at all, and each one is an
-   * impulse: only OPEN and CLOSE say where the gate must end.
-   */
-  private isGateImpulse(equipment: Equipment | null | undefined, value: unknown): boolean {
-    if (equipment?.type !== "gate") return false;
-    const word = stateWord(value);
-    return word !== "OPEN" && word !== "CLOSE";
+  /** Whether this order may be sent again when its device or integration comes back. */
+  private mayReplay(equipmentId: string, alias: string, value: unknown): boolean {
+    return mayReplayLate({
+      equipmentType: this.equipmentManager.getById(equipmentId)?.type,
+      bindings: this.bindingsOf(equipmentId, alias),
+      value,
+    });
   }
 
   /**
@@ -1447,8 +1426,7 @@ export class OrderConfirmationTracker {
     const word = stateWord(value);
     const coverMove = word === "OPEN" || word === "CLOSE";
     if (
-      this.isGateImpulse(equipment, value) ||
-      this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES) ||
+      !this.mayReplay(equipmentId, alias, value) ||
       (previous &&
         previous.kind !== "mirror" &&
         (previous.timer !== null || (!confirmable && !coverMove)))
@@ -1557,9 +1535,16 @@ export class OrderConfirmationTracker {
     alias: string,
     categories: ReadonlySet<string>,
   ): boolean {
+    return this.bindingsOf(equipmentId, alias).some(
+      (b) => b.category !== undefined && categories.has(b.category),
+    );
+  }
+
+  /** The bindings behind an order alias. */
+  private bindingsOf(equipmentId: string, alias: string): OrderBindingWithDetails[] {
     return this.equipmentManager
       .getOrderBindingsWithDetails(equipmentId)
-      .some((b) => b.alias === alias && b.category !== undefined && categories.has(b.category));
+      .filter((b) => b.alias === alias);
   }
 
   /** Spec 188 O9 — hold a door order that never reached its integration. */
