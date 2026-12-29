@@ -371,10 +371,17 @@ async function main() {
 
   // 10c-bis. Timed actions (spec 174) — the engine's own "act now, revert after
   // N minutes". Created here so every equipment query carries the deadline that
-  // stands on it; STARTED in section 17, because starting it rehydrates the
+  // stands on it; STARTED in section 18d, because starting it rehydrates the
   // deadlines the previous run left behind and can dispatch a revert on the
   // spot, which a shadow instance must never do.
-  const timedActionManager = new TimedActionManager(db, eventBus, equipmentManager, logger);
+  const timedActionManager = new TimedActionManager(
+    db,
+    eventBus,
+    equipmentManager,
+    deviceManager,
+    integrationRegistry,
+    logger,
+  );
   equipmentManager.registerTimedActionProvider((eqId) => timedActionManager.getFor(eqId));
 
   // 10c-ter. Shared access (spec 181) — off by default. Created here so plugins
@@ -918,12 +925,6 @@ async function main() {
   // boot, once the integrations they drive can actually carry an order — see
   // "21. Restore recipe instances" below (issue #702).
 
-  // 17a-bis. Timed actions (spec 174). Rehydrates the deadlines the previous
-  // run owed: one still ahead is re-scheduled on its remainder, one that passed
-  // during the outage is honoured now — that outage is the case the feature
-  // exists for. A revert dispatched here lands before the integrations connect
-  // on a cold boot; spec 141 replays it when they do (issue #702).
-  await runUnlessShadow("timedActionManager.start()", () => timedActionManager.start());
   await runUnlessShadow("sharedAccessManager.start()", () => sharedAccessManager.start());
   // 17a-ter. Spec 230 — the links to the annexes. Off in shadow mode: a copy of
   // production must not take a live seat on the boxes with production's tokens.
@@ -1032,6 +1033,13 @@ async function main() {
     notificationPublishService.init(),
   );
   await runUnlessShadow("cameraNotifier.init()", () => cameraNotifier.init());
+
+  // 18d. Timed actions (spec 174). Rehydrates the deadlines the previous run
+  // owed: one still ahead is re-scheduled on its remainder, one that passed
+  // during the outage is honoured once its integration connects (#1698). After
+  // the notifications, so that an alarm raised here reaches the user, and
+  // before the integrations start, so that every reading they bring is seen.
+  await runUnlessShadow("timedActionManager.start()", () => timedActionManager.start());
 
   // 19. Initialize mode manager, calendar, and button actions
   modeManager.init();

@@ -253,7 +253,7 @@ export const isGateImpulse = (orders: Orders, alias: string): boolean =>
   orders.some((o) => o.alias === alias && isGateTrigger(o) && takesImpulseOnly(o));
 
 /** The physical readings behind the state Sowel computes: reed switches and contacts. */
-const gateSensors = (data: Data) =>
+export const gateSensors = (data: Data) =>
   data.filter(
     (d) => d.deviceId !== "" && (d.category === "contact_door" || d.key.startsWith("RS")),
   );
@@ -264,7 +264,7 @@ const gateSensors = (data: Data) =>
  * enough before an impulse: it keeps the last word of a dead sensor, and reads
  * « open » from two contacts that disagree.
  */
-function knownGateState({ dataBindings }: IntentSubject, isReachable: IsReachable) {
+export function knownGateState({ dataBindings }: IntentSubject, isReachable: IsReachable) {
   const sensors = gateSensors(dataBindings);
   if (sensors.some((d) => d.stale || (d.value ?? null) === null || !isReachable(d.deviceId))) {
     return null;
