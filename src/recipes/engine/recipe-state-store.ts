@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import type { Logger } from "../../core/logger.js";
 
 // ============================================================
 // RecipeStateStore — key-value persistence per recipe instance
@@ -11,6 +12,7 @@ export class RecipeStateStore {
   constructor(
     private db: Database.Database,
     private instanceId: string,
+    private logger: Logger,
     private onChanged?: () => void,
   ) {
     this.stmts = this.prepareStatements();
@@ -49,7 +51,19 @@ export class RecipeStateStore {
 
   set(key: string, value: unknown): void {
     const serialized = value === undefined ? null : JSON.stringify(value);
-    this.stmts.set.run(this.instanceId, key, serialized);
+    try {
+      this.stmts.set.run(this.instanceId, key, serialized);
+    } catch (err) {
+      // The instance was deleted, and its timer or listener outlived it. There
+      // is no state left to keep, and a throw here would end the process: a
+      // recipe writes from its own timers (#1703).
+      if ((err as { code?: string }).code !== "SQLITE_CONSTRAINT_FOREIGNKEY") throw err;
+      this.logger.warn(
+        { instanceId: this.instanceId, key },
+        "Recipe state not written: the instance no longer exists",
+      );
+      return;
+    }
     this.scheduleNotify();
   }
 
