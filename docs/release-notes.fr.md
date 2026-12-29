@@ -13,6 +13,37 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ## 1.110.x : Des équipements qui gardent tout ce qu'ils mesurent
 
+### v1.110.1 — 2026-12-29 { #v1-110-1 }
+
+Des corrections pour les moments où quelque chose se passe mal : une intégration qui ne répond plus, InfluxDB à l'arrêt, une sauvegarde à restaurer, deux changements dans la même seconde. Rien ne change dans vos équipements, vos recettes ou vos réglages.
+
+**Avant de mettre à jour**
+
+- **InfluxDB absent ou arrêté déclenche maintenant une alarme** au bout de cinq minutes. Une maison qui tourne sans InfluxDB garde cette alarme.
+- **Restaurer une sauvegarde redémarre Sowel.** La restauration se fait au démarrage suivant, donc Sowel ne répond pas pendant un moment, plusieurs minutes avec un long historique. Sans accès à Docker, la page Sauvegarde vous demande de le redémarrer.
+- **Vos propres scripts** : l'API répond maintenant à une restauration avant que les données soient restaurées. Ce qui écrit dans la base doit attendre le redémarrage.
+
+**Corrections**
+
+- Fix (notifications) : **une alerte n'est plus perdue quand elle suit de près un autre changement** (#1710). Une alerte de fumée arrivée moins d'une seconde après une température de la même zone n'était jamais envoyée. Un contact qui rebondit peut maintenant envoyer une notification à chaque ouverture.
+- Fix (énergie) : **une panne d'InfluxDB ne fait plus perdre de points** (#1708). Sowel les garde en mémoire, environ 18 heures à trois points par seconde, et les envoie au retour d'InfluxDB. Ils sont perdus si Sowel redémarre pendant la panne. Au-delà d'environ six heures, des heures manquent dans l'historique d'énergie à long terme.
+- Fix (sauvegarde) : **une restauration ne s'arrête plus en route** (#1706). Elle se faisait pendant que vos recettes tournaient et pouvait arrêter Sowel au milieu. La page Sauvegarde dit maintenant comment la dernière restauration s'est terminée.
+- Fix (sauvegarde) : l'import d'un fichier de sauvegarde demande une confirmation, avec le nom du fichier (#1714).
+- Fix (équipements) : **un portail ne reçoit son impulsion qu'une fois** (#1705). Après un échec, Sowel l'envoyait une deuxième fois, ce qui pouvait arrêter le portail ou le faire repartir.
+- Fix (équipements) : **une intégration qui ne répond pas ne bloque plus les autres** (#1705). Un ordre sans réponse est signalé en échec au bout de 65 secondes, et les volets d'une zone se ferment même si ceux d'une autre marque restent muets.
+- Fix (équipements) : **une action minutée manquée pendant une panne est annulée dès que l'intégration est reconnectée** (#1707), et aussi quand son premier ordre n'a pas eu de réponse (#1715). Un portail ne reçoit une impulsion en retard que si son capteur le dit ouvert. Sans capteur, Sowel vous prévient et n'envoie rien.
+- Fix (paquets) : les plugins et les recettes s'installent dans la version indiquée par le registre (#1704). Quand un auteur en avait publié une plus récente, l'installation échouait.
+- Documentation : plusieurs erreurs corrigées dans le manuel (#1695).
+
+Aucune des corrections sur les portails, les volets et les actions minutées n'a été essayée sur du vrai matériel.
+
+**Plugins et recettes**
+
+- Nouveau plugin de la communauté : **Fronius** (#1711), par @luca95b : production solaire, compteur du réseau, batterie et Ohmpilot, lus sur le réseau local. C'est une version précoce.
+- **Tasmota 1.4.0** (#1716) : un climatiseur derrière un pont infrarouge devient un thermostat, grâce à @luca95b.
+- Nouvelles versions de Zigbee2MQTT, LoRa2MQTT, des afficheurs, de Polytropic, Renault, Tuya, du simulateur, et des recettes « Veille afficheur sur absence » et « Surveillance d'état » (#1717, #1718), pour les noms de catégories de la v1.110.0. Rien ne change à l'écran.
+- Merci à @luca95b (#1711).
+
 ### v1.110.0 — 2026-12-29 { #v1-110-0 }
 
 Une lampe, une pompe ou une ventilation créée sur un relais qui mesure affiche maintenant ce qu'elle consomme. L'arbitre du surplus passe mieux la main d'une charge à l'autre, l'historique d'une pièce montre la climatisation, et les écrans sont d'accord entre eux sur plus d'équipements.

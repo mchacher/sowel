@@ -13,6 +13,37 @@ This page summarises every published version, newest first. For the full diff be
 
 ## 1.110.x: Equipments that keep everything they measure
 
+### v1.110.1 — 2026-12-29 { #v1-110-1 }
+
+Corrections for the moments when something goes wrong: an integration that stops answering, InfluxDB down, a backup to restore, two changes in the same second. Nothing changes in your equipments, your recipes or your settings.
+
+**Before you update**
+
+- **InfluxDB missing or stopped now raises an alarm** after five minutes. A house that runs without InfluxDB keeps this alarm.
+- **Restoring a backup restarts Sowel.** The restore is done at the next start, so Sowel does not answer for a moment, several minutes with a long history. Without access to Docker, the Backup page asks you to restart it.
+- **Your own scripts**: the API now answers a restore before the data is restored. Whatever writes to the database must wait for the restart.
+
+**Fixed**
+
+- Fix (notifications): **an alert is no longer lost when it closely follows another change** (#1710). A smoke alert less than a second after a temperature in the same zone was never sent. A contact that bounces can now send one notification for each opening.
+- Fix (energy): **an InfluxDB outage no longer loses points** (#1708). Sowel keeps them in memory, about 18 hours at three points a second, and sends them when InfluxDB is back. They are lost if Sowel restarts during the outage. Past about six hours, some hours stay missing from the long-term energy history.
+- Fix (backup): **a restore no longer stops halfway** (#1706). It used to run while your recipes were working, and could stop Sowel in the middle. The Backup page now says how the last restore ended.
+- Fix (backup): importing a backup file asks for a confirmation, with the name of the file (#1714).
+- Fix (equipments): **a gate receives its impulse only once** (#1705). After a failure, Sowel sent it a second time, which could stop the gate or send it back.
+- Fix (equipments): **an integration that does not answer no longer blocks the others** (#1705). An order without an answer is reported as failed after 65 seconds, and the shutters of a zone close even if those of another brand stay silent.
+- Fix (equipments): **a timed action missed during an outage is put back once the integration is connected** (#1707), and also when its first order got no answer (#1715). A gate only receives a late impulse if its sensor says it is open. Without a sensor, Sowel warns you and sends nothing.
+- Fix (packages): plugins and recipes install the version the registry names (#1704). When an author had published a newer one, the install failed.
+- Docs: several mistakes corrected in the manual (#1695).
+
+None of the corrections on gates, shutters and timed actions was tried on real hardware.
+
+**Plugins and recipes**
+
+- New community plugin: **Fronius** (#1711), by @luca95b: solar production, grid meter, home battery and Ohmpilot, read over the local network. It is an early version.
+- **Tasmota 1.4.0** (#1716): an air conditioner behind an infrared bridge becomes a thermostat, thanks to @luca95b.
+- New versions of Zigbee2MQTT, LoRa2MQTT, displays, Polytropic, Renault, Tuya, the simulator, and of the recipes « Presence-driven display sleep » and « State Watch » (#1717, #1718), for the category names of v1.110.0. Nothing changes on screen.
+- Thanks to @luca95b (#1711).
+
 ### v1.110.0 — 2026-12-29 { #v1-110-0 }
 
 A light, a pump or a ventilation created on a relay that measures now shows what it draws. The surplus arbiter hands over properly between two loads, the room history shows the air conditioning, and every screen agrees on more equipments.
