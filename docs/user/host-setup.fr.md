@@ -4,7 +4,7 @@ Si vous installez Sowel sur une machine fraîchement préparée (Raspberry Pi, m
 
 !!! info "Vous avez déjà Docker et/ou un broker MQTT ?"
 
-    Passez directement à [Premiers pas — Installation](getting-started.md#installation).
+    Passez directement à [Premiers pas : Installation](getting-started.md#installation).
 
 ## Spécificités Raspberry Pi
 
@@ -22,7 +22,7 @@ Si vous voyez `armv7l`, reflashez la carte SD avec **Raspberry Pi OS Lite 64-bit
 
 ### Carte SD ou SSD
 
-Sowel et InfluxDB écrivent en continu. Une carte SD grand public meurt typiquement en 6 à 12 mois.
+Sowel et InfluxDB écrivent en continu. Une carte SD grand public lâche en général au bout de 6 à 12 mois.
 
 - **Minimum** : carte SD haute endurance (SanDisk High Endurance, Samsung PRO Endurance), 64 Go ou plus.
 - **Recommandé** : SSD USB3 branché sur un port USB bleu. Beaucoup plus fiable et plus rapide.
@@ -46,7 +46,7 @@ curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker $USER
 ```
 
-Puis **logout/login** (ou `newgrp docker`) pour que la nouvelle appartenance au groupe prenne effet :
+Puis **déconnectez-vous et reconnectez-vous** (ou lancez `newgrp docker`) pour que la nouvelle appartenance au groupe prenne effet :
 
 ```bash
 newgrp docker
@@ -54,11 +54,11 @@ groups        # doit maintenant inclure "docker"
 docker ps     # doit fonctionner sans sudo
 ```
 
-!!! warning "Ne pas sauter le re-login"
+!!! warning "N'oubliez pas de vous reconnecter"
 
-    Si vous lancez le script d'installation Sowel sans re-login, il échoue avec `Error: cannot reach the Docker daemon`. Votre utilisateur est bien dans le groupe `docker`, mais votre **session shell courante** ne le sait pas encore.
+    Si vous lancez le script d'installation Sowel sans vous être reconnecté, il échoue avec `Error: cannot reach the Docker daemon`. Votre utilisateur est bien dans le groupe `docker`, mais votre **session shell courante** ne le sait pas encore.
 
-Activez Docker au boot (normalement fait automatiquement, à vérifier) :
+Activez Docker au démarrage (normalement fait automatiquement, à vérifier) :
 
 ```bash
 sudo systemctl enable docker
@@ -106,7 +106,7 @@ sudo systemctl status mosquitto   # doit afficher "active (running)"
 
 !!! warning "Sécurité de `allow_anonymous true`"
 
-    Sans authentification, n'importe quelle machine du LAN peut publier et s'abonner. **Acceptable** pour une installation domestique purement LAN derrière la box. **À éviter** si le port 1883 est exposé à Internet, ou sur un LAN partagé non fiable.
+    Sans authentification, n'importe quelle machine du LAN peut publier et s'abonner. **Acceptable** pour une installation domestique qui reste sur le LAN, derrière la box. **À éviter** si le port 1883 est exposé à Internet, ou sur un LAN partagé non fiable.
 
     Pour ajouter un mot de passe, voir la [documentation Mosquitto](https://mosquitto.org/man/mosquitto-conf-5.html).
 
@@ -154,7 +154,7 @@ Un seul coordinateur Zigbee suffit à la plupart des maisons. Un deuxième devie
 
 Avec les [Services](services.md#plusieurs-cles), Sowel installe un Zigbee2MQTT par coordinateur, et ajoute son topic de base au plugin une fois relié. La suite de cette section concerne les instances que vous faites tourner vous-même ; les conseils sur les base topics et les canaux valent dans les deux cas.
 
-Zigbee2MQTT pilote **un coordinateur par instance**. Deux coordinateurs, c'est donc deux instances Z2M — mais toujours **un seul broker MQTT**, et **un seul** plugin Zigbee2MQTT dans Sowel.
+Zigbee2MQTT pilote **un coordinateur par instance**. Deux coordinateurs demandent donc deux instances Z2M, mais toujours **un seul broker MQTT** et **un seul** plugin Zigbee2MQTT dans Sowel.
 
 !!! warning "Chaque instance a besoin de son propre base topic"
 
@@ -203,7 +203,7 @@ Ces mêmes réglages sont accessibles depuis l'interface web de Z2M, sous **Para
 
 !!! tip "Utilisez des canaux Zigbee différents"
 
-    Deux réseaux sur le même canal et à portée radio l'un de l'autre se partagent le temps d'antenne et se dégradent mutuellement. Choisissez des canaux éloignés — 11, 15, 20 et 25 sont les valeurs habituelles. Réglez le canal **avant d'appairer les appareils** : le changer ensuite peut vous obliger à ré-appairer une partie du réseau.
+    Deux réseaux sur le même canal et à portée radio l'un de l'autre se partagent le temps d'antenne et se dégradent mutuellement. Choisissez des canaux éloignés : 11, 15, 20 et 25 sont les valeurs habituelles. Réglez le canal **avant d'appairer les appareils** : le changer ensuite peut vous obliger à ré-appairer une partie du réseau.
 
 ### Déclarer les réseaux dans Sowel
 
@@ -213,7 +213,7 @@ Dans **Administration → Intégrations → Zigbee2MQTT**, listez les base topic
 zigbee2mqtt, zigbee2mqtt_annexe
 ```
 
-Le premier réseau conserve les noms d'appareils tels quels. Les appareils des réseaux suivants sont préfixés par leur base topic — `zigbee2mqtt_annexe/lampe_cuisine` — afin que deux réseaux puissent héberger le même nom sans que leurs appareils ne fusionnent dans Sowel.
+Le premier réseau conserve les noms d'appareils tels quels. Les appareils des réseaux suivants sont préfixés par leur base topic (`zigbee2mqtt_annexe/lampe_cuisine`), afin que deux réseaux puissent héberger le même nom sans que leurs appareils ne fusionnent dans Sowel.
 
 !!! warning "L'ordre de la liste fait partie de l'identité des appareils"
 

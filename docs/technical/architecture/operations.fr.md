@@ -92,12 +92,12 @@ Spec 055. `.github/workflows/release.yml` se lance quand un tag `v*` est poussé
 | `verify-release-notes`   | Échoue avant toute construction quand les notes de version n'ont pas d'entrée pour la version (spec 108) |
 | `ci-backend`, `ci-ui`    | Types, lint et tests                                                                                     |
 | `docker`, `docker-arm64` | Construisent `linux/amd64` et `linux/arm64` en parallèle, chacun avec son tag                            |
-| `promote-manifest`       | Les réunit en une image, `:<version>`, puis y amène `:latest`                                            |
+| `promote-manifest`       | Les réunit en une image, `:<version>`, puis fait pointer `:latest` dessus                                |
 | `release`                | Crée la release GitHub                                                                                   |
 | `arm64-required`         | Met le workflow en échec quand la release a été retenue, pour qu'un échec arm64 se voie                  |
 | `prune-ghcr`             | Garde les 30 images les plus récentes, sans jamais toucher aux tags `latest`                             |
 
-L'ordre compte. `VersionChecker` lit la release GitHub, pas l'image. Une release publiée alors que `:<version>` n'existe que pour amd64 annoncerait une mise à jour à tous les Raspberry Pi, puis échouerait chez eux. `promote-manifest` et `release` attendent donc tous deux la construction arm64, et seul `promote-manifest` déplace `:latest`. Si arm64 échoue, `:<version>` existe pour amd64 seul et rien n'est annoncé.
+L'ordre compte, parce que `VersionChecker` lit la release GitHub, pas l'image. Une release publiée alors que `:<version>` n'existe que pour amd64 annoncerait une mise à jour à tous les Raspberry Pi, puis échouerait chez eux. `promote-manifest` et `release` attendent donc tous deux la construction arm64, et seul `promote-manifest` déplace `:latest`. Si arm64 échoue, `:<version>` existe pour amd64 seul et rien n'est annoncé.
 
 Pour repartir, utiliser **Re-run all jobs** sur cette exécution. Ne pas lancer le workflow à la main sur le tag : il prend alors sa version dans `test_tag`, construit des images de test et ne publie rien sous la version.
 

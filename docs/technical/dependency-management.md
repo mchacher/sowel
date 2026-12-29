@@ -1,13 +1,13 @@
 # Dependency management
 
 How to triage and merge the Dependabot pull requests on Sowel without breaking
-CI, the runtime, or your afternoon. This is a maintainer playbook, distilled
-from a full pass across the Sowel and passepartout backlogs.
+CI or the runtime. This maintainer playbook comes from a full pass across the
+Sowel and passepartout backlogs.
 { .sowel-lead }
 
-The single most useful habit: **read _why_ a Dependabot PR is red before touching
-it.** Almost every red is one of a few known shapes (peer conflict, engine
-mismatch, new lint rule), not a code bug. Diagnosing the shape tells you the fix.
+**Read _why_ a Dependabot PR is red before touching it.** Almost every red is
+one of a few known cases (peer conflict, engine mismatch, new lint rule), and
+the case tells you the fix.
 
 ## Principles
 
@@ -17,11 +17,11 @@ mismatch, new lint rule), not a code bug. Diagnosing the shape tells you the fix
 2. **A red CI is usually not a code bug.** On the last full pass, every red was a
    peer-dependency conflict or a Node engine mismatch, never a defect in Sowel's
    code. Look at which step failed:
-   - **Install (ERESOLVE)** -> peer conflict. The bump is coupled to another
+   - **Install (ERESOLVE)**: peer conflict. The bump is coupled to another
      package that must move with it. See [Coupled clusters](#coupled-clusters).
-   - **Worker exited unexpectedly / native crash** -> a native module engine
+   - **Worker exited unexpectedly / native crash**: a native module engine
      mismatch (Node version). See [The engines trap](#the-engines-trap).
-   - **Typecheck / lint** -> a stricter compiler or a new lint rule. Real work,
+   - **Typecheck / lint**: a stricter compiler or a new lint rule. Real work,
      but scoped and predictable.
 3. **Bump coupled majors together, in one PR.** Dependabot opens one PR per
    package. For peer-coupled toolchains, each PR fails alone and only the set
@@ -30,7 +30,7 @@ mismatch, new lint rule), not a code bug. Diagnosing the shape tells you the fix
 4. **Never let a dependency bump change the production runtime silently.** A
    dependency can force a Node upgrade through its `engines` field. That is an
    infrastructure decision (Dockerfiles + CI), not a library bump. Do it
-   deliberately, on its own PR, and remember that merging is not deploying.
+   on its own PR, and remember that merging does not deploy.
 
 ## Dependabot configuration
 
@@ -39,9 +39,9 @@ ecosystem (`backend-minor-patch`, `ui-minor-patch`, `github-actions`).
 
 Linters, formatters and the TypeScript compiler are **excluded** from those
 groups on purpose: a bump to any of them can fail CI on unchanged code (a new
-lint rule, a reformat, a stricter typecheck), which would poison the whole group
-and block every unrelated library. They ship as individual PRs so their upgrade
-can be reviewed on its own.
+lint rule, a reformat, a stricter typecheck), which would turn the whole group
+red and block every unrelated library. They ship as individual PRs so their
+upgrade can be reviewed on its own.
 
 **Recommended addition: a `build-tooling` group.** The web build chain
 (`vite`, `@vitejs/*`, `vite-plugin-*`, `vitest`) is peer-coupled: `vitest`'s
@@ -101,11 +101,11 @@ so verify the production build and the app, not only the tests.
 requires `eslint-plugin-react-hooks` >= 6. Check that `typescript-eslint`'s
 current range already lists `eslint ^10` (recent 8.x does).
 
-Watch a **policy** trap here: `eslint-plugin-react-hooks` 7's `recommended`
-config newly enables the opinionated React Compiler lints (`set-state-in-effect`,
-`use-memo`). Adopting those is a separate decision, not a version bump. To keep
-the lint policy unchanged, pin the two classic hook rules explicitly instead of
-spreading the new recommended set:
+`eslint-plugin-react-hooks` 7's `recommended` config newly enables the
+opinionated React Compiler lints (`set-state-in-effect`, `use-memo`). Adopting
+those is a policy decision, separate from the version bump. To keep the lint
+policy unchanged, pin the two classic hook rules explicitly instead of spreading
+the new recommended set:
 
 ```js
 rules: {
@@ -141,14 +141,14 @@ Root cause: the module declares `engines: { node: ">=X" }` and ships no prebuild
 for the CI/runtime Node. `npm` installs anyway (engines is a warning by default),
 then the addon fails to load.
 
-The precedent, and how Sowel handled it: **better-sqlite3 13 requires Node >= 22**
-while Sowel ran **Node 20** everywhere and depended on `better-sqlite3 ^11.x`.
-The day a better-sqlite3 major landed, that wall was production's problem.
+Sowel has met this case: **better-sqlite3 13 requires Node >= 22** while Sowel
+ran **Node 20** everywhere and depended on `better-sqlite3 ^11.x`. A
+better-sqlite3 major would have hit that limit in production.
 
-**Do not react to it as a dependency bump.** Plan the Node move on its own terms.
-The recipe below is what the Node 20 to 22 migration actually followed:
+**Do not treat it as a dependency bump.** Plan the Node move separately. The
+Node 20 to 22 migration followed these steps:
 
-- Node 20 reached end of life on 2026-04-30, so the move was overdue hygiene
+- Node 20 reached end of life on 2026-04-30, so the move was overdue
   regardless of any single dependency.
 - **Change one variable.** Bump the runtime alone and freeze every dependency,
   `better-sqlite3` included. Riding a native-module major in on the same PR
@@ -161,21 +161,20 @@ The recipe below is what the Node 20 to 22 migration actually followed:
   native module inside the built image (`node -e "require('better-sqlite3')..."`),
   which is the exact path that crashes on the wrong Node.
 - Then run a **shadow** instance against a copy of production data before
-  going anywhere near production.
-- Merging the PR does not deploy. Roll the new images out on your own window.
+  touching production.
+- Merging the PR does not deploy. Roll the new images out when it suits you.
 
-Note the LTS calendar when picking a target, and prefer the **active** LTS.
-Sowel learned this the expensive way: the 20 to 22 move landed on a release that
-was already in maintenance with end of life on 2027-04-30, and was followed
-almost immediately by a 22 to 24 move onto the active LTS (end of life
-2028-04-28). Aiming at active LTS in the first place would have been one
-migration instead of two.
+Note the LTS calendar when picking a target, and prefer the **active** LTS. The
+20 to 22 move landed on a release that was already in maintenance with end of
+life on 2027-04-30, and was followed almost immediately by a 22 to 24 move onto
+the active LTS (end of life 2028-04-28). Aiming at active LTS in the first place
+would have saved one of the two migrations.
 
-The second move also showed the prebuild question is not settled by the first:
-`better-sqlite3` 11.10.0 publishes prebuilds up to ABI 131 (Node 23) and none
-for Node 24's ABI 137, so the runtime stage compiles it from source instead of
-downloading it. That is fine here because the stage already installs the
-toolchain, but it is worth checking before assuming a runtime bump is free.
+The prebuilds have to be checked again at each move: `better-sqlite3` 11.10.0
+publishes prebuilds up to ABI 131 (Node 23) and none for Node 24's ABI 137, so
+the runtime stage compiles it from source instead of downloading it. That is
+fine here because the stage already installs the toolchain, but it is worth
+checking before assuming a runtime bump is free.
 
 ## Merge mechanics
 
@@ -210,8 +209,8 @@ drives live state or math, do a quick manual check, even if CI is green:
 - **Uploads / archives** (`@fastify/multipart`, `archiver`): exercise one
   round-trip.
 
-Sowel is a production system. When in doubt, verify against a
-[shadow instance](deployment.md), never production.
+When in doubt, verify against a [shadow instance](deployment.md), never
+production.
 
 ## Checklist
 

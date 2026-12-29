@@ -2,17 +2,17 @@
 
 This file is a navigation aid over `specs/`. Every spec under `specs/XXX-name/` typically contains three files: `spec.md` (requirements + acceptance criteria), `architecture.md` (technical design), `plan.md` (implementation steps).
 
-**Use this index to quickly recover context**: scan descriptions, find the relevant spec, then read the full folder for details.
+Use this index to recover context quickly: scan the descriptions, find the relevant spec, then read the full folder for details.
 
 Specs are grouped by theme and annotated with status:
 
-- ✅ **active** — implemented and in production
-- 🔁 **superseded** — replaced by a later spec (follow the arrow)
-- 🟡 **partial** — implemented, but scope has evolved
+- ✅ **active**: implemented and in production
+- 🔁 **superseded**: replaced by a later spec (follow the arrow)
+- 🟡 **partial**: implemented, but scope has evolved
 
 ---
 
-## Foundations (V0.x) — core engine
+## Foundations (V0.x): core engine
 
 | #   | Title                                  | Status                    | Summary                                                                        |
 | --- | -------------------------------------- | ------------------------- | ------------------------------------------------------------------------------ |
@@ -28,7 +28,7 @@ Specs are grouped by theme and annotated with status:
 | 010 | V0.9 Modes                             | ✅                        | Named zone-level states (Day/Night/Away) with impacts.                         |
 | 011 | V0.10a Integration plugin architecture | 🔁 superseded by 040, 053 | Initial plugin interface for integrations.                                     |
 
-## V0.10 — built-in integrations (most are now 🔁 externalized as plugins)
+## V0.10: built-in integrations (most are now 🔁 externalized as plugins)
 
 | #   | Title                          | Status                | Summary                                                                      |
 | --- | ------------------------------ | --------------------- | ---------------------------------------------------------------------------- |
@@ -36,7 +36,7 @@ Specs are grouped by theme and annotated with status:
 | 013 | V0.10c MCZ Maestro             | 🔁 → 049              | MCZ pellet stove Socket.IO integration (now a plugin).                       |
 | 014 | V0.10d Netatmo Home+Control    | 🔁 → 048a, 048b, 048c | Netatmo HC integration (now split into 3 plugins: weather, control, energy). |
 
-## V0.11 — logging, backup, shutters UX
+## V0.11: logging, backup, shutters UX
 
 | #   | Title                           | Status             | Summary                                                              |
 | --- | ------------------------------- | ------------------ | -------------------------------------------------------------------- |
@@ -50,28 +50,28 @@ Specs are grouped by theme and annotated with status:
 
 ## UX & dashboard
 
-| #   | Title                              | Status   | Summary                                                                                                                                                                                      |
-| --- | ---------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 022 | Dark mode                          | ✅       | Tailwind class-based dark mode with user preference.                                                                                                                                         |
-| 023 | Sunrise / sunset                   | ✅       | SunCalc-based sunlight manager with offset settings.                                                                                                                                         |
-| 024 | Motion light split                 | ✅       | Split motion-light into basic + dimmable variants.                                                                                                                                           |
-| 025 | V0.13 History (InfluxDB)           | ✅       | Time-series history for numeric device data.                                                                                                                                                 |
-| 026 | V0.8 Cocoon thermostat             | ✅       | Bedtime cocoon logic for presence thermostat.                                                                                                                                                |
-| 027 | V0.8 Presence heater               | ✅       | Presence-based heater recipe (eco/comfort).                                                                                                                                                  |
-| 028 | MQTT publishers                    | ✅       | Outbound MQTT publisher manager (mappings from events to topics). v1.2.6: `onChangeOnly` option — publish only on value change to avoid flooding external displays with periodic heartbeats. |
-| 029 | MQTT brokers                       | ✅       | Multi-broker support for MQTT publishers.                                                                                                                                                    |
-| 030 | Logging audit                      | ✅       | Consolidated log level strategy and module taxonomy.                                                                                                                                         |
-| 031 | Notification publishers            | ✅       | Telegram / webhook / FCM / ntfy notification channels.                                                                                                                                       |
-| 032 | State watch recipe                 | ✅       | Generic data-key watch with alarm recipe.                                                                                                                                                    |
-| 033 | Dashboard widgets                  | ✅       | Customizable zone widgets on dashboard.                                                                                                                                                      |
-| 034 | Progressive Web App                | ✅       | PWA manifest, service worker (`NetworkOnly` for /api/), offline banner.                                                                                                                      |
-| 035 | Energy dashboard                   | ✅       | Day/week/month/year energy breakdown with HP/HC classification.                                                                                                                              |
-| 036 | Order dispatch error handling      | ✅       | Graceful fallback when order publish fails.                                                                                                                                                  |
-| 037 | Panasonic CC connection resilience | 🔁 → 050 | Reconnect logic for Panasonic Comfort Cloud.                                                                                                                                                 |
-| 038 | MCZ connection resilience          | 🔁 → 049 | Reconnect logic for MCZ Maestro.                                                                                                                                                             |
-| 039 | Integrations page redesign         | ✅       | Unified integrations page (list, configure, status).                                                                                                                                         |
+| #   | Title                              | Status   | Summary                                                                                                                                                                                     |
+| --- | ---------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 022 | Dark mode                          | ✅       | Tailwind class-based dark mode with user preference.                                                                                                                                        |
+| 023 | Sunrise / sunset                   | ✅       | SunCalc-based sunlight manager with offset settings.                                                                                                                                        |
+| 024 | Motion light split                 | ✅       | Split motion-light into basic + dimmable variants.                                                                                                                                          |
+| 025 | V0.13 History (InfluxDB)           | ✅       | Time-series history for numeric device data.                                                                                                                                                |
+| 026 | V0.8 Cocoon thermostat             | ✅       | Bedtime cocoon logic for presence thermostat.                                                                                                                                               |
+| 027 | V0.8 Presence heater               | ✅       | Presence-based heater recipe (eco/comfort).                                                                                                                                                 |
+| 028 | MQTT publishers                    | ✅       | Outbound MQTT publisher manager (mappings from events to topics). v1.2.6: `onChangeOnly` option, publish only on value change to avoid flooding external displays with periodic heartbeats. |
+| 029 | MQTT brokers                       | ✅       | Multi-broker support for MQTT publishers.                                                                                                                                                   |
+| 030 | Logging audit                      | ✅       | Consolidated log level strategy and module taxonomy.                                                                                                                                        |
+| 031 | Notification publishers            | ✅       | Telegram / webhook / FCM / ntfy notification channels.                                                                                                                                      |
+| 032 | State watch recipe                 | ✅       | Generic data-key watch with alarm recipe.                                                                                                                                                   |
+| 033 | Dashboard widgets                  | ✅       | Customizable zone widgets on dashboard.                                                                                                                                                     |
+| 034 | Progressive Web App                | ✅       | PWA manifest, service worker (`NetworkOnly` for /api/), offline banner.                                                                                                                     |
+| 035 | Energy dashboard                   | ✅       | Day/week/month/year energy breakdown with HP/HC classification.                                                                                                                             |
+| 036 | Order dispatch error handling      | ✅       | Graceful fallback when order publish fails.                                                                                                                                                 |
+| 037 | Panasonic CC connection resilience | 🔁 → 050 | Reconnect logic for Panasonic Comfort Cloud.                                                                                                                                                |
+| 038 | MCZ connection resilience          | 🔁 → 049 | Reconnect logic for MCZ Maestro.                                                                                                                                                            |
+| 039 | Integrations page redesign         | ✅       | Unified integrations page (list, configure, status).                                                                                                                                        |
 
-## Plugin system V2 (crucial — current architecture)
+## Plugin system V2 (crucial, current architecture)
 
 | #   | Title                      | Status               | Summary                                                       |
 | --- | -------------------------- | -------------------- | ------------------------------------------------------------- |
@@ -84,7 +84,7 @@ Specs are grouped by theme and annotated with status:
 | 046 | Backup v2                  | 🔁 → 058, 060        | Revised backup format (includes InfluxDB line protocol).      |
 | 047 | Prebuilt plugins           | ✅                   | Plugin distribution via GitHub releases (tarball).            |
 
-## V1.0 — externalizing all integrations as plugins
+## V1.0: externalizing all integrations as plugins
 
 | #    | Title                       | Status | Summary                                                                                                                                             |
 | ---- | --------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -95,11 +95,11 @@ Specs are grouped by theme and annotated with status:
 | 050  | Plugin Panasonic CC         | ✅     | Externalized Panasonic Comfort Cloud integration.                                                                                                   |
 | 051  | Plugin LoRa2MQTT            | ✅     | LoRa2MQTT bridge as plugin.                                                                                                                         |
 | 052  | Plugin Zigbee2MQTT          | ✅     | Zigbee2MQTT as plugin (last built-in to be externalized).                                                                                           |
-| 053  | **Package manager**         | ✅     | **Major refactor**: `PackageManager` service manages all packages (integrations + recipes). GitHub-based distribution with `plugins/registry.json`. |
+| 053  | **Package manager**         | ✅     | Major refactor: the `PackageManager` service manages all packages (integrations + recipes). GitHub-based distribution with `plugins/registry.json`. |
 | 054  | Recipe packages             | ✅     | Recipes externalized as packages (same distribution model as plugins).                                                                              |
 | 055  | Versioning + CI/CD + Docker | ✅     | GitHub Actions release workflow, `scripts/release.sh`, ghcr.io image, semver tags. Introduced v1.0.0.                                               |
 
-## V1.0+ — self-update & deployment
+## V1.0+: self-update & deployment
 
 | #   | Title                                           | Status   | Summary                                                                                                                                                                                                           |
 | --- | ----------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,14 +125,14 @@ Specs are grouped by theme and annotated with status:
 | 064 | Weather computed rain data + cumulative bar charts | ✅      | Shipped in v1.1.0. See `specs/064-weather-computed-rain/`.                                                                                       |
 | 065 | Freecooling recipe plugin                          | ✅      | Shipped in v1.1.2. See `specs/065-freecooling-recipe/`.                                                                                          |
 | 066 | Registry independence from Sowel releases          | ✅      | Shipped in v1.2.0. See `specs/066-registry-independence/`.                                                                                       |
-| 067 | Order dispatch — core + lora2mqtt                  | ✅      | New `executeOrder(device, orderKey, value)` signature with v1 retro-compat. First migration: lora2mqtt v2.0.0. Enum case-insensitive resolution. |
-| 068 | Order dispatch — zigbee2mqtt                       | ✅      | Migrate z2m plugin to v2.0.0 (apiVersion 2). Composite payload support preserved.                                                                |
-| 069 | Order dispatch — legrand-control                   | Planned | Migrate legrand-control (cloud API IDs stored in plugin memory).                                                                                 |
-| 070 | Order dispatch — panasonic-cc                      | Planned | Migrate panasonic-cc (guid/param stored in plugin memory).                                                                                       |
-| 071 | Order dispatch — mcz-maestro                       | Planned | Migrate mcz-maestro (commandId stored in plugin memory).                                                                                         |
-| 072 | Order dispatch — netatmo-security                  | Planned | Migrate netatmo-security (single param: monitoring).                                                                                             |
-| 073 | Order dispatch — smartthings                       | Planned | Migrate smartthings (command names stored in plugin memory).                                                                                     |
-| 074 | Order dispatch — cleanup                           | Planned | Remove v1 retro-compat. Drop `dispatch_config` column from `device_orders`.                                                                      |
+| 067 | Order dispatch: core + lora2mqtt                   | ✅      | New `executeOrder(device, orderKey, value)` signature with v1 retro-compat. First migration: lora2mqtt v2.0.0. Enum case-insensitive resolution. |
+| 068 | Order dispatch: zigbee2mqtt                        | ✅      | Migrate z2m plugin to v2.0.0 (apiVersion 2). Composite payload support preserved.                                                                |
+| 069 | Order dispatch: legrand-control                    | Planned | Migrate legrand-control (cloud API IDs stored in plugin memory).                                                                                 |
+| 070 | Order dispatch: panasonic-cc                       | Planned | Migrate panasonic-cc (guid/param stored in plugin memory).                                                                                       |
+| 071 | Order dispatch: mcz-maestro                        | Planned | Migrate mcz-maestro (commandId stored in plugin memory).                                                                                         |
+| 072 | Order dispatch: netatmo-security                   | Planned | Migrate netatmo-security (single param: monitoring).                                                                                             |
+| 073 | Order dispatch: smartthings                        | Planned | Migrate smartthings (command names stored in plugin memory).                                                                                     |
+| 074 | Order dispatch: cleanup                            | Planned | Remove v1 retro-compat. Drop `dispatch_config` column from `device_orders`.                                                                      |
 
 ---
 
@@ -152,15 +152,15 @@ Specs are grouped by theme and annotated with status:
 
 ## Shelly energy refactor (multi-iteration)
 
-| #   | Title                                 | Status   | Summary                                                                                                   |
-| --- | ------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| 084 | Shelly energy — overview              | Planned  | Guiding principles for the 4-iteration migration from Legrand to Shelly Pro 3EM                           |
-| 085 | Iteration 1 — shelly-em plugin (live) | Planned  | Sowel plugin: live `act_power` + counters per channel, side-by-side with Legrand                          |
-| 086 | Iteration 2 — Shelly drives roles     | Planned  | Promote Shelly channels to `main_energy_meter` + `energy_production_meter`, retire Legrand                |
-| 087 | Iteration 3 — energydata-stack        | Rejected | Replaced by hardware-native archive on Shelly Pro 3EM (60d in-device); see 088 for the actual fix         |
-| 088 | Iteration 4 — Shelly gap backfill     | Planned  | Plugin queries `EM1Data.GetData` RPC on boot + hourly to replay missing minutes through the live pipeline |
+| #   | Title                                | Status   | Summary                                                                                                   |
+| --- | ------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------- |
+| 084 | Shelly energy: overview              | Planned  | Guiding principles for the 4-iteration migration from Legrand to Shelly Pro 3EM                           |
+| 085 | Iteration 1: shelly-em plugin (live) | Planned  | Sowel plugin: live `act_power` + counters per channel, side-by-side with Legrand                          |
+| 086 | Iteration 2: Shelly drives roles     | Planned  | Promote Shelly channels to `main_energy_meter` + `energy_production_meter`, retire Legrand                |
+| 087 | Iteration 3: energydata-stack        | Rejected | Replaced by hardware-native archive on Shelly Pro 3EM (60d in-device); see 088 for the actual fix         |
+| 088 | Iteration 4: Shelly gap backfill     | Planned  | Plugin queries `EM1Data.GetData` RPC on boot + hourly to replay missing minutes through the live pipeline |
 
-## V1.5 — by-usage chart, MQTT toggles, state-trigger recipe
+## V1.5: by-usage chart, MQTT toggles, state-trigger recipe
 
 | #   | Title                                                        | Status | Summary                                                                                                                                                                                                           |
 | --- | ------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -169,7 +169,7 @@ Specs are grouped by theme and annotated with status:
 | 091 | By-usage consumption chart                                   | ✅     | New `GET /energy/by-usage` endpoint and a Total / By usage toggle on the Energy page rendering a stacked breakdown per submeter `energy_meter` + an "Other" residual (`main meter - Σ submeters`).                |
 | 092 | State-triggered light recipe                                 | ✅     | Recipe plugin `state-trigger-light`: lights on for a fixed duration when a watched equipment's `state` alias hits a target value, optional nightOnly; adds `crossZone` and `includeDescendants` slot constraints. |
 
-## V1.7 — WAN hardening & security
+## V1.7: WAN hardening & security
 
 | #   | Title                                                          | Status | Summary                                                                                                                                                                                                           |
 | --- | -------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -185,7 +185,7 @@ Specs are grouped by theme and annotated with status:
 | 104 | Self-update resilience                                         | ✅     | Shipped in v1.6.3. See `specs/104-self-update-resilience/`.                                                                                                                                                       |
 | 105 | WAN hardening                                                  | ✅     | WAN hardening: `@fastify/helmet`, tightened CORS, mandatory WebSocket auth with `Origin` check, non-root container via gosu, opt-in `docker.sock` self-update, auth-by-default on `/api/v1/*`. Shipped in v1.7.0. |
 
-## V1.11 — plugin runtime hardening
+## V1.11: plugin runtime hardening
 
 | #   | Title                                                           | Status | Summary                                                                                                                                                                                                                     |
 | --- | --------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -198,19 +198,19 @@ Specs are grouped by theme and annotated with status:
 | 112 | Process crash handlers                                          | ✅     | Global `uncaughtException` and `unhandledRejection` handlers log a structured `fatal` line before exit so Docker restarts with a usable trace (audit F03). Shipped in v1.11.1.                                              |
 | 113 | Audit log                                                       | ✅     | Persistent `audit_log` SQLite table and `AuditLogger` service recording security-sensitive actions, with admin-only `GET /api/v1/audit` and 365-day retention (audit F13). Shipped in v1.11.1.                              |
 
-## V1.13 — awning equipment + Somfy RTS bridge
+## V1.13: awning equipment + Somfy RTS bridge
 
 | #   | Title                               | Status | Summary                                                                                                                                                                                                                                     |
 | --- | ----------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 115 | Awning equipment + Somfy RTS bridge | ✅     | New `awning` equipment type (sibling of `shutter`, `awnings` widgets) reusing `shutter_position`/`shutter_move`/`set_shutter_position`, zone commands `allAwningsExtend/Stop/Retract`, plugin `sowel-plugin-somfy-rts`. Shipped in v1.13.0. |
 
-## V1.14 — weather station UX
+## V1.14: weather station UX
 
 | #   | Title              | Status | Summary                                                                                                                                                                                                                  |
 | --- | ------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 114 | Weather station UX | ✅     | Weather station widget rework: outdoor module section, Netatmo outdoor module historized by default (`SENSOR_DATA_CATEGORIES`, `CATEGORY_DEFAULTS_ON`), label disambiguation in `humanBindingLabel`. Shipped in v1.12.0. |
 
-## V1.15 — Analyse calendar navigator + live submeter breakdown
+## V1.15: Analyse calendar navigator + live submeter breakdown
 
 | #   | Title                       | Status   | Summary                                                                                                                                                                                                   |
 | --- | --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -218,7 +218,7 @@ Specs are grouped by theme and annotated with status:
 | 117 | Analyse calendar + submeter | ✅       | Calendar navigator (day/week/month/year) on the Analyse view replacing the TimeRange picker, a live submeter breakdown donut on the Energy page, and a mobile burger nav for Analyse. Shipped in v1.15.0. |
 | 118 | Analyse chart improvements  | 📝 Draft | Min/max envelope on `1h`/`1d` line charts, bar charts for rain/energy selections (`isCumulativeBarChart`), correct daily rain total in the Netatmo backfill and backfill safeguards (`--only=<filter>`).  |
 
-## V1.17 — V1.19 — Energy history API + supervised displays
+## V1.17 - V1.19: Energy history API + supervised displays
 
 | #   | Title                                 | Status | Summary                                                                                                                                                                                                                          |
 | --- | ------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -227,28 +227,28 @@ Specs are grouped by theme and annotated with status:
 | 121 | Displays MQTT supervision plugin      | ✅     | Companion MQTT plugin `sowel-plugin-displays` discovering displays via a retained `state` payload with LWT availability, defining the `state` + `cmd/<key>` wire contract for the spec 120 equipment. Shipped alongside v1.18.0. |
 | 122 | Display wake action                   | ✅     | Adds the `display_wake` no-value order (routed to `cmd/wake`) that restores the user's preferred brightness from NVS, so presence-driven sleep recipes need not know the level. Shipped in v1.19.0.                              |
 
-## V1.20 — Cost valuation + shadow mode
+## V1.20: Cost valuation + shadow mode
 
 | #   | Title                 | Status | Summary                                                                                                                                                                                                                        |
 | --- | --------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 123 | Energy cost valuation | ✅     | Wh/€ toggle on the Energy page pricing history, totals and by-usage breakdown in euros from the HP/HC tariff, computed at read time on `/energy/history` and `/energy/by-usage`. Shipped in v1.20.0.                           |
 | 124 | Shadow mode           | ✅     | `SOWEL_SHADOW_MODE=1` makes a container safe against a production copy by gating off every outbound subsystem (plugins, recipes, publishers, GitHub polling), with `GET /api/v1/system/mode` and a banner. Shipped in v1.20.0. |
 
-## V1.21 — V1.23 — Solar + recipe building blocks
+## V1.21 - V1.23: Solar + recipe building blocks
 
 | #   | Title                              | Status | Summary                                                                                                                                                                                                                |
 | --- | ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 125 | Solar panel equipment + APsystems  | ✅     | Read-only `solar_panel` equipment (one per inverter channel) with DC metrics, widget and Solar dashboard group, plus the `temperature_device` category and the `sowel-plugin-apsystems` companion. Shipped in v1.21.0. |
 | 126 | Recipe select slot + getSunlight() | ✅     | Recipe forms gain a `select` slot type and the `hiddenWhen` rule, and recipes gain `ctx.helpers.getSunlight()` (sunrise/sunset/isDaylight with spec 023 offsets). Shipped in v1.23.0.                                  |
 
-## V1.24 — V1.26 — Notifications
+## V1.24 - V1.26: Notifications
 
 | #   | Title                        | Status | Summary                                                                                                                                                                                                |
 | --- | ---------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 127 | Web Push notifications (PWA) | ✅     | Native Web Push notifications on the installed PWA, enabled per device and mappable as a publisher on any equipment/zone/recipe value, with VAPID keys and per-user subscriptions. Shipped in v1.24.0. |
 | 128 | Notification re-notify       | ✅     | Notification mappings gain a re-notify option (None / Indefinitely / Limited to N) that re-sends while a mapped value stays active, distinct from the anti-spam throttle. Shipped in v1.26.0.          |
 
-## V1.27 — V1.30 — Metering, watering, RBAC, three-phase
+## V1.27 - V1.30: Metering, watering, RBAC, three-phase
 
 | #   | Title                           | Status | Summary                                                                                                                                                                                                                    |
 | --- | ------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -257,7 +257,7 @@ Specs are grouped by theme and annotated with status:
 | 131 | RBAC: config admin-only         | ✅     | The Standard role is limited to viewing and actuating, configuration is admin-only (server-side 403, hidden in UI); amended by issue #912 so a standard user may activate, deactivate and apply modes. Shipped in v1.29.0. |
 | 132 | Per-phase power on Energy Live  | ✅     | Per-phase power bars under the Energy Live flow diagram when the main meter carries `power_l1/l2/l3` bindings, a convention any integration can adopt. Shipped in v1.30.0.                                                 |
 
-## V1.31 — V1.34 — Camera, weather min/max, water heater
+## V1.31 - V1.34: Camera, weather min/max, water heater
 
 | #   | Title                  | Status | Summary                                                                                                                                                                                      |
 | --- | ---------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -265,19 +265,19 @@ Specs are grouped by theme and annotated with status:
 | 134 | Weather daily min/max  | ✅     | Weather station equipments show today's measured min/max temperature, tracked by Sowel from received samples, reset at local midnight and persisted across restarts. Shipped in v1.32.0.     |
 | 135 | Water heater equipment | ✅     | New `water_heater` equipment: ON/OFF via the standard relay channel, optional water temperature under its own alias, power/energy on metering relays. Shipped in v1.34.0.                    |
 
-## V1.35 — Personal plugin sources
+## V1.35: Personal plugin sources
 
 | #   | Title                   | Status | Summary                                                                                                                                                                                                                           |
 | --- | ----------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 136 | Personal plugin sources | ✅     | Personal plugin sources, a third trust tier beside spec 089: admins add their own GitHub repos with a TOFU pinned SHA256, via `plugin_sources`, `PersonalSourceManager` and `/api/v1/plugins/sources` (#367). Shipped in v1.35.0. |
 
-## V1.36 — Plugin categories, search, energy live metering
+## V1.36: Plugin categories, search, energy live metering
 
 | #   | Title                            | Status | Summary                                                                                                                                                                                                               |
 | --- | -------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 137 | Plugins page categories + search | ✅     | Plugins page groups recipes under a closed `category` enum (registry + manifests) and adds a shared localized, diacritics-insensitive search; `getStore()` passes registry `i18n`/`tags` through. Shipped in v1.36.0. |
 
-## V1.37 — Recipe tariff helper, zone-qualified pickers (upcoming)
+## V1.37: Recipe tariff helper, zone-qualified pickers (upcoming)
 
 | #   | Title                                          | Status | Summary                                                                                                                                                                                                                           |
 | --- | ---------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -300,9 +300,9 @@ Specs are grouped by theme and annotated with status:
 | 154 | Per-equipment invert direction for shutter-family equipments | ✅ | Shipped in v1.52.5. See `specs/154-shutter-invert/`. |
 | 155 | Invert Direction for Boolean Gate Triggers (issue #627) | ✅ | Shipped. See `specs/155-gate-invert-direction/`. |
 | 156 | UPS (uninterruptible power supply) equipment type | ✅ | New read-only `ups` equipment type (`ups_status`, `battery_runtime`, `ups_load`), no orders, plugin declares `powerSource: "mains"` (specs 120, 143); companion plugin `sowel-plugin-nut`. Shipped in v1.53.0. |
-| 157 | Shared FlowDiagram, UPS panel rebuilt on it | ✅ | Extracts the spec 148 Energy · Live power-routing diagram into a shared `FlowDiagram` (`ui/src/components/flow/`) and rebuilds the spec 156 UPS panel on it as three cards. Shipped in v1.54.0. |
+| 157 | Shared FlowDiagram, UPS panel rebuilt on it | ✅ | Extracts the spec 148 Energy › Live power-routing diagram into a shared `FlowDiagram` (`ui/src/components/flow/`) and rebuilds the spec 156 UPS panel on it as three cards. Shipped in v1.54.0. |
 
-## Spec 140 — Energy capacity arbiter (upcoming)
+## Spec 140: Energy capacity arbiter (upcoming)
 
 | #   | Title                                                                   | Status | Summary                                                                                                                                                                                                                                                               |
 | --- | ----------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -335,7 +335,7 @@ Specs are grouped by theme and annotated with status:
 | 184 | Electric vehicle `refresh` order                                        | ✅     | Amends spec 183: optional momentary `refresh` order (category `ev_refresh`) asking the plugin to re-read the car's latest report without waking it.                                                                                                                   |
 | 185 | Modulating capacity claim                                               | ✅     | Amends spec 140: a capacity claim may declare a range (`minW`, `maxW`, `stepW`) and receives a surplus-following budget via `onBudget`; first consumer is the EV charging recipe.                                                                                     |
 | 186 | Rain gauge tile                                                         | ✅     | A rain-only `weather` equipment shows today's and 24 h rain on its tile, with 7/30-day totals and a histogram in its sheet; phase 2 keeps hourly rain a year in `sowel-rain-hourly`. Shipped in v1.74.0.                                                              |
-| 187 | Shared access: days of the week                                         | ✅     | A time window of a shared access may name its days (« every Friday 18:00–22:00 »); no days means every day, so nothing is migrated. The editor folds the days; the visitor page names the weekday of the next opening.                                                |
+| 187 | Shared access: days of the week                                         | ✅     | A time window of a shared access may name its days ("every Friday 18:00 to 22:00"); no days means every day, so nothing is migrated. The editor folds the days; the visitor page names the weekday of the next opening.                                               |
 | 188 | Order outcome from reported state                                       | ✅     | Confirms a gate impulse from its contact flip and a door OPEN/CLOSE from its end state (spec 141 tracker); on by default for gate/door (`trackOrderOutcome`); amends spec 181 R4.16. Shipped in v1.76.0.                                                              |
 | 189 | Shared access: delete ended external accesses                           | ✅     | Amends spec 181 R10: housekeeping deletes an external (booking-platform) access seven days after it ended or was revoked, with a journal line and a tombstone; manual accesses are never deleted.                                                                     |
 | 190 | Door equipment type                                                     | ✅     | New `door` EquipmentType, sibling of `shutter` (spec 115 pattern) reusing `shutter_move`/`shutter_position`, zone `doorsOpen`/`doorsTotal`; the edit form may switch a type within shutter/awning/door. Shipped in v1.76.0.                                           |
@@ -354,11 +354,11 @@ Specs are grouped by theme and annotated with status:
 | 203 | Electricity price file                                                  | ✅     | Price file `tariffs/electricity-prices.json` (EDF Tarif Bleu from the CRE open data, nightly PR); `PriceFileSync` reads it daily and adds the contract's prices as tariff versions, past ones after confirmation; amends 202. Shipped in v1.85.0.                     |
 | 204 | Seasonal off-peak hours                                                 | ✅     | `TariffConfig.summer` (Enedis summer 04-01..10-31, stored not shown): a winter and a summer off-peak schedule, used by `TariffClassifier` and the recipe snapshot; amends 123, 202. Shipped in v1.85.0.                                                               |
 | 205 | Fixed fee and price changes on the Bilan                                | ✅     | Bilan shows the prorated fixed fee (`fixedFeeYear`) apart from consumption, the total, and marks price changes (`priceSpans`) in the chart and method card; amends 200, 202. Shipped in v1.85.0.                                                                      |
-| 206 | Solar settings tab                                                      | ✅     | Settings tab « Solaire » (`?tab=solar`) holds the solar installation and the surplus arbiter, « Énergie » keeps the tariff; scrolling tab bar on phones; amends 163. Shipped in v1.85.0.                                                                              |
+| 206 | Solar settings tab                                                      | ✅     | Settings tab "Solaire" (`?tab=solar`) holds the solar installation and the surplus arbiter, "Énergie" keeps the tariff; scrolling tab bar on phones; amends 163. Shipped in v1.85.0.                                                                                  |
 | 207 | Consumption in kWh on the Bilan                                         | ✅     | Bilan bill card split into euros (left) and kWh (right): consumed total, grid peak/off-peak and solar, kWh comparisons, average price per kWh; `energy` in `/energy/bilan`; issue #1232; amends 200, 205. Shipped in v1.86.0.                                         |
 | 208 | Equipment families: grouping, colours, bottom bar                       | ✅     | Six equipment families (lighting, openings, climate, water, energy, sensors) colour Maison sections and tiles; `Equipment.family` for a switch; tab bar selection; amends 196 (neutral headers). Shipped in v1.87.0.                                                  |
 | 209 | Launch plan: identity, showcase, proof, launch                          | 🟡     | Plan to reach end users: new logo, bilingual showcase site in its own repo, video and real case, staggered launch; no product change. In progress.                                                                                                                    |
-| 210 | Logo refresh: one drawing in two weights                                | 🟡     | One logo drawing in two weights (master, small) with a tighter face and the « sowel » Nunito wordmark; app, splash, favicons, PWA icons and docs landing updated; drift test. Shipped in v1.88.0.                                                                     |
+| 210 | Logo refresh: one drawing in two weights                                | 🟡     | One logo drawing in two weights (master, small) with a tighter face and the "sowel" Nunito wordmark; app, splash, favicons, PWA icons and docs landing updated; drift test. Shipped in v1.88.0.                                                                       |
 | 211 | Today's extremes for thermometers + recipe history read                 | 🟡     | Widens spec 134 daily min/max to `sensor` equipments and gives recipes a bounded read-only `ctx.helpers.history.query` (1h/1d) over `queryHistory`, complete periods stamped at their start; for the guest-home recipe. Shipped in v1.90.0.                           |
 | 212 | Integration Connect button names the plugin and the missing field       | 🟡     | IntegrationDrawer: OAuth button reads "Connect to <plugin>" (no more hard-coded Samsung), Start keeps its name, missing required fields are named and marked, Connect saves unsaved edits first. Shipped in v1.88.0.                                                  |
 | 214 | A recipe publishes data on an equipment                                 | 🟡     | A recipe declares `publishes` on an `equipment` slot and calls `ctx.helpers.equipmentData.publish`; shown as a `virtual:recipe:` binding, historized; appliance surfaces read a plug's watts. Shipped in v1.88.0.                                                     |
@@ -366,7 +366,7 @@ Specs are grouped by theme and annotated with status:
 | 217 | Pilot-wire modes on the electric heater                                 | 🟡     | `heater` covers relay and pilot-wire modules (NodOn): `pilot_wire_mode` contract, six modes, mode selector; zigbee2mqtt plugin translates the values; amends 027. Shipped in v1.90.0.                                                                                 |
 | 218 | Heaters in zone orders                                                  | 🟡     | Zone order `allHeatersMode` puts every heater of a zone in a mode (relays only comfort/eco), flame menu on the Home view and the zone Heating widget, button action; follows 217. Shipped in v1.91.0.                                                                 |
 | 219 | Mode groups: modes that exclude each other                              | 🟡     | A mode may carry a `group`; activating it deactivates the other modes of its group (page, calendar, buttons, API); grouped radio cards on the Modes page; amends 010. Shipped in v1.91.0.                                                                             |
-| 220 | Administration and My account split                                     | 🟡     | Settings split (#1345): home name, tariff, solar, users and version become grouped Administration pages; Settings becomes « My account » (Profile, Notifications, Security); old `?tab=` links redirect; amends 163 and 206. Shipped in v1.92.0.                      |
+| 220 | Administration and My account split                                     | 🟡     | Settings split (#1345): home name, tariff, solar, users and version become grouped Administration pages; Settings becomes "My account" (Profile, Notifications, Security); old `?tab=` links redirect; amends 163 and 206. Shipped in v1.92.0.                        |
 | 231 | Room history sheet                                                      | 🟡     | 24 h / 7 d room history on one time axis (one aggregated lane per group, per-equipment detail, shared cursor); `GET /history/zone/:zoneId`; five categories historized by default; sheet replaced by the 232 page. Shipped in v1.94.0.                                |
 | 232 | Room history page                                                       | 🟡     | Spec 231's sheet becomes a page `/home/:zoneId/history`: one lane per measure with its value at the cursor (tiles removed 2026-12-22), History button by the zone commands, min/max by each curve, empty groups in a footnote. Shipped in v1.94.0.                    |
 | 233 | Presence zones for the presence thermostat                              | 🟡     | Recipe forms render a `zone` slot with `list: true` as a zone checkbox list; presence-thermostat 1.3.0 `presenceZones` counts motion as the OR of chosen zones, so a root-zone PAC ignores basement PIRs. Shipped in v1.95.0.                                         |
@@ -394,13 +394,13 @@ Specs are grouped by theme and annotated with status:
 | 242 | Recipes page                                             | 🟡     | `/recipes` lists installed recipes with the rooms where they run, plus catalogue, recipe page and activation in a room (`recipe-fit.ts`, `recipe-house.ts`); recipes leave the Plugins page. UI only, amends spec 137. Shipped in v1.101.0.                        |
 | 243 | Connections page: integrations and their services        | 🟡     | `/connections` replaces the Integrations, Plugins and Services pages: one form adds an integration with the services it needs (`SetupRunner`), one source per integration, faults with their fix, adding a device. Amends spec 238. Shipped in v1.102.1.           |
 | 247 | One set of buttons                                       | 🟡     | One file draws every button (`buttons.ts`, `PageAddButton`): filled blue only sends a form or repairs a fault, the add button is outlined in blue, a chosen value is light blue (`choice`), three heights. UI only. Shipped in v1.102.1.                           |
-| 248 | Cameras tab                                              | 🟡     | `/cameras` shows every camera of the house; phone tab and sidebar entry when there is one, Modes moves to « Plus » when Energy is there too (`phone-tabs.ts`); a camera with monitoring off says so. UI only, amends 208. Shipped in v1.103.0.                     |
+| 248 | Cameras tab                                              | 🟡     | `/cameras` shows every camera of the house; phone tab and sidebar entry when there is one, Modes moves to "Plus" when Energy is there too (`phone-tabs.ts`); a camera with monitoring off says so. UI only, amends 208. Shipped in v1.103.0.                       |
 | 249 | Updates in view                                          | 🟡     | Opening Connections or Recipes looks for new versions (`?auto=true`, once in 10 min), a line says when; the update banner shows from the first one, in red; menu counts follow on their own. Amends 243. Shipped in v1.103.0.                                      |
 | 250 | Camera detection notifications                           | 🟡     | A notification on a camera detection goes out every time, even for the same kind; the anti-spam delay counts for each kind apart; body worded in EN or FR. No picture yet. Shipped in v1.105.0.                                                                    |
 | 251 | Notifications from the camera's page                     | 🟡     | One switch on the camera, and when adding one: every phone told of what it sees, kinds and delay to choose. No binding, nothing in Administration. A press opens the camera. Amends 250. Shipped in v1.106.0.                                                      |
 | 252 | Camera tiles on the dashboard                            | 🟡     | The tile of a camera shows its picture on a phone too, blurred when monitoring is off; a tap opens a sheet (picture, live, switch); on a computer the switch is on the tile. UI only. Shipped in v1.106.0.                                                         |
 | 253 | Faster camera pictures                                   | 🟡     | A picture already seen shows at once; the server keeps the last one a minute, in memory, and makes light thumbnails (`sharp`, new dependency). Erased when monitoring is turned off. Shipped in v1.106.0.                                                          |
-| 254 | One settings form for recipes                            | 🟡     | The same form activates a recipe and changes its settings: one setting per line, lists on their own page, advanced settings folded, « Restore », 44 px fields. Slots gain `unit` and `advanced`. Settings open from the recipe's page too. Shipped in v1.107.0.    |
+| 254 | One settings form for recipes                            | 🟡     | The same form activates a recipe and changes its settings: one setting per line, lists on their own page, advanced settings folded, "Restore", 44 px fields. Slots gain `unit` and `advanced`. Settings open from the recipe's page too. Shipped in v1.107.0.      |
 | 255 | A metering plug's tile opens a panel                     | 🟡     | On the dashboard, a tap on a plug that measures power (`isMeteringSwitch`) opens a panel (state, on/off, live measures, energy) instead of switching it; on a computer the tile's button still switches. Amends specs 034 and 201 (#1550). Shipped in v1.108.0.    |
 | 256 | A remote control for media players                       | 🟡     | A media player's tile opens a panel: source, volume, channel, arrows or digits, playback; its button still switches it. Generic contract by category (`media_key`, `media_channel`), `on_off_state` for any equipment. Amends 149 (#1552). Shipped in v1.109.0.    |
 | 257 | Motorised window equipment type                          | 🟡     | New `window` EquipmentType for motorised windows (Velux), sibling of `shutter` like spec 190's door, with `windowsOpen`/`windowsTotal`, zone commands `allWindowsOpen/Stop/Close` and a `windows` widget family. Shipped in v1.109.0.                              |
@@ -427,9 +427,9 @@ Specs are grouped by theme and annotated with status:
 3. **Open `specs/XXX-name/architecture.md`** for technical design, data model changes, file-level impact
 4. **Open `specs/XXX-name/plan.md`** for implementation steps
 
-For the current plugin-based architecture, start with **spec 053** (PackageManager) — it's the root of everything plugin-related.
+For the current plugin-based architecture, start with **spec 053** (PackageManager), the root of everything plugin-related.
 
-For self-update, start with **spec 060** — it supersedes spec 057 and is the current design.
+For self-update, start with **spec 060**: it supersedes spec 057 and is the current design.
 
 For the full system overview, see [technical/architecture.md](technical/architecture.md).
 

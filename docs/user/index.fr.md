@@ -1,25 +1,25 @@
 # Guide utilisateur
 
-Bienvenue dans le guide utilisateur Sowel. Cette documentation couvre tout ce dont vous avez besoin pour installer, configurer et utiliser Sowel au quotidien.
+Ce guide couvre l'installation, la configuration et l'utilisation de Sowel au quotidien.
 
 ## Qu'est-ce que Sowel ?
 
-Sowel est un moteur de domotique qui apporte de la **structure** à votre maison connectée. Au lieu de gérer des centaines de devices individuels, Sowel organise votre maison en trois couches claires :
+Sowel est un moteur de domotique. Au lieu de vous laisser gérer des centaines de devices un par un, il organise votre maison en trois couches :
 
 - **Devices** : le matériel physique sur votre réseau (capteurs, interrupteurs, variateurs, thermostats). Découverts automatiquement depuis vos intégrations.
-- **Équipements** : les unités fonctionnelles avec lesquelles vous interagissez vraiment ("Spots Cuisine", "Volets Chambre"). Chaque équipement se lie à un ou plusieurs devices.
+- **Équipements** : les unités fonctionnelles avec lesquelles vous interagissez ("Spots Cuisine", "Volets Chambre"). Chaque équipement se lie à un ou plusieurs devices.
 - **Zones** : la structure spatiale de votre maison (Maison > Étage > Pièce). Les zones agrègent automatiquement les données de leurs équipements.
 
-Cette séparation vous permet de penser en termes de _pièces et de fonctions_, pas en termes d'adresses Zigbee et de topics MQTT.
+Vous raisonnez alors en pièces et en fonctions plutôt qu'en adresses Zigbee et en topics MQTT.
 
 ## Que peut faire Sowel ?
 
 | Fonctionnalité          | Description                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Auto-découverte**     | Les devices apparaissent automatiquement depuis les intégrations configurées (Zigbee2MQTT, Panasonic CC, MCZ Maestro, Netatmo, et bien d'autres) |
-| **Agrégation de zones** | État de la pièce en temps réel : température, mouvement, nombre de lumières, position des volets, tout calculé automatiquement                   |
+| **Agrégation de zones** | État de la pièce en temps réel (température, mouvement, nombre de lumières, position des volets), calculé automatiquement                        |
 | **Accueil**             | Page d'accueil personnalisable basée sur des widgets pour l'usage quotidien                                                                      |
-| **Recettes**            | Modèles d'automatisation prêts à l'emploi : choisissez une zone, choisissez une lumière, réglez un délai, c'est fini                             |
+| **Recettes**            | Modèles d'automatisation prêts à l'emploi, à remplir avec une zone, une lumière et un délai par exemple                                          |
 | **Modes**               | Profils de fonctionnement nommés (Confort, Absence, Nuit) avec impacts par zone et planification calendaire                                      |
 | **Suivi énergétique**   | Suivez la consommation avec ventilation HP/HC et autoconsommation                                                                                |
 | **Accès distant**       | Accès sécurisé depuis n'importe où via Cloudflare Tunnel                                                                                         |

@@ -7,7 +7,7 @@ The `sowel-plugin-weather-forecast` plugin is used as the reference example thro
 
 ## Overview
 
-A Sowel plugin is an ESM (ECMAScript Module) Node.js package that exports a `createPlugin` factory function. When loaded, Sowel injects a `PluginDeps` object providing access to core services (logging, event bus, device management, settings). The plugin uses these dependencies to discover devices, push data updates, and handle orders: exactly like built-in integrations.
+A Sowel plugin is an ESM (ECMAScript Module) Node.js package that exports a `createPlugin` factory function. When loaded, Sowel injects a `PluginDeps` object providing access to core services (logging, event bus, device management, settings). The plugin uses these dependencies to discover devices, push data updates, and handle orders, exactly like built-in integrations.
 
 Plugins live in the `plugins/` directory at the Sowel root. Each plugin has its own subdirectory containing a `manifest.json` and compiled JavaScript in `dist/`.
 
@@ -116,7 +116,7 @@ A Sowel older than this feature ignores the field: there is no need to raise `so
 
 ### How it is presented (`connection`, spec 243)
 
-What an administrator reads about an integration. Every field is optional; without the block, the name and description of the manifest are shown. For a plugin of the registry, write it in its entry of `plugins/registry.json`: it wins over the manifest, and correcting a text needs no release. A plugin installed from a personal source carries it in its manifest.
+This block holds what an administrator reads about an integration. Every field is optional; without the block, the name and description of the manifest are shown. For a plugin of the registry, write it in its entry of `plugins/registry.json`: it wins over the manifest, and correcting a text needs no release. A plugin installed from a personal source carries it in its manifest.
 
 ```json
 "connection": {
@@ -155,7 +155,7 @@ Texts need both `en` and `fr`. A field that is not well formed is left out.
 
 ## PluginDeps API reference
 
-When Sowel loads a plugin, it passes a `PluginDeps` object to the `createPlugin` factory function. This is the plugin's gateway to all Sowel core services.
+When Sowel loads a plugin, it passes a `PluginDeps` object to the `createPlugin` factory function. The plugin reaches all Sowel core services through it.
 
 ```typescript
 interface PluginDeps {
@@ -170,7 +170,7 @@ interface PluginDeps {
 
 ### `logger`
 
-A pino child logger pre-configured with `{ module: "plugin:<pluginId>" }`. Use this for all logging, never use `console.log`.
+A pino child logger pre-configured with `{ module: "plugin:<pluginId>" }`. Use it for all logging, and never use `console.log`.
 
 ```typescript
 deps.logger.info({ deviceCount: 5 }, "Devices discovered");
@@ -280,7 +280,7 @@ only the rain since the top of the hour: publish a true rolling hour if your sou
     the equipment's **Bindings** section, which reports what is missing and
     offers it as a checklist.
 
-    What this means when you publish a plugin release that adds data points: say
+    When you publish a plugin release that adds data points, say
     so in the release notes, and expect existing installations to need one
     click per equipment. Renaming an existing key is worse than adding one: the
     old key's binding keeps pointing at a row nothing updates any more, so
@@ -309,7 +309,7 @@ Both calls are idempotent: emitting the same status twice in a row is cheap and 
 
 ### Why this matters
 
-Plugins that do not maintain `device.status` leave their devices stuck at `online` indefinitely, which makes equipments appear functional in the UI when they are not. A real bug in v1.13 surfaced this: a Shelly Pro 3EM was hors-tension for 30+ minutes; the Live Energy page kept displaying the last known value as if it was live because the plugin had not yet been wired to the LWT topic.
+Plugins that do not maintain `device.status` leave their devices stuck at `online` indefinitely, which makes equipments appear functional in the UI when they are not. This happened in v1.13: a Shelly Pro 3EM was powered off for 30+ minutes, and the Live Energy page kept displaying the last known value as if it was live, because the plugin had not yet been wired to the LWT topic.
 
 An audit on a 96-device production instance (2026-05-24) found 24 devices stuck at `online` with `lastSeen` between 1 hour and 49 days: every one of those is a missed `updateDeviceStatus("offline")` call in the upstream plugin.
 
@@ -330,8 +330,8 @@ const cachePath = resolve(deps.pluginDir, "cache.json");
 
 ### `sharedAccess` (spec 181, optional)
 
-Present on an engine with shared access, bound to your plugin's id. It lets a plugin, typically a
-booking system connector, create keys for the people it knows about, **without ever choosing what
+This service is present on an engine with shared access, and bound to your plugin's id. It lets a
+plugin, typically a booking system connector, create keys for the people it knows about, **without ever choosing what
 they open**: the owner writes **profiles** (gates, dates, hours, code or not) and grants each to one
 plugin. Test for it before use, and expect `SharedAccessDisabledError` while the owner has the
 feature off.
@@ -359,8 +359,8 @@ interface SharedAccessApi {
   `until` is required (`NoEndError`): a plugin cannot make a key that never ends. The core ends it on
   its own, whether your plugin is running or not.
 - Without `profileId`, the **default profile** is used, provided the owner granted it to your plugin
-  (`UnknownProfileError` otherwise). While that profile lists no gate, `ProfileIncompleteError` and
-  nothing is created: retry on your next pass and say so on your plugin's page.
+  (`UnknownProfileError` otherwise). While that profile lists no gate, you get
+  `ProfileIncompleteError` and nothing is created: retry on your next pass and say so on your plugin's page.
 - A replayed `upsert` changes nothing. A later one updates the label and the dates, never the gates,
   and never takes back what the owner widened.
 - Another plugin's accesses and profiles do not exist for yours.
@@ -393,7 +393,7 @@ if (deps.sharedAccess) {
 
 ## Plugin scoping (spec 111)
 
-Since Sowel v1.11.0, the three mutable services in your `PluginDeps` are unconditionally wrapped in scoped Proxies. The `PluginDeps` shape and method signatures are bit-for-bit identical, so **you do not need to change your plugin code**, but the runtime enforces four invariants:
+Since Sowel v1.11.0, the three mutable services in your `PluginDeps` are unconditionally wrapped in scoped Proxies. The `PluginDeps` shape and method signatures have not changed, so **you do not need to change your plugin code**, but the runtime enforces four invariants:
 
 ### 1. Settings are scoped to your plugin
 
@@ -427,7 +427,7 @@ You can only emit these types:
 
 Any other type is silently dropped with a `warn` log. Domain events (`device.data.updated`, `equipment.data.changed`, etc.) are emitted by Sowel's managers in reaction to your calls (`deviceManager.updateDeviceData`, etc.); you should never need to emit them directly.
 
-Additionally, if you set `integrationId` on a `system.integration.*` event, it must match your own plugin id. Impersonation is dropped.
+If you set `integrationId` on a `system.integration.*` event, it must match your own plugin id. An event in another plugin's name is dropped.
 
 ### 3. Device mutations are forced to your ownership
 
@@ -457,22 +457,22 @@ You are free to throw inside any lifecycle method without worrying about taking 
 
 ### Where the Proxy throws rather than degrades
 
-Gates that fail loudly, because a silent `undefined` there would hide a real mistake:
+These calls fail loudly, because a silent `undefined` would hide a real mistake:
 
-| Call                                                                              | Throws when                                                                                       |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `settingsManager.setMany()`                                                       | **any** key in the batch is outside `integration.<your-id>.*`: the whole batch, not just that key |
-| `settingsManager.getMqttConfig()` / `getZ2mConfig()`                              | your plugin id is not `zigbee2mqtt`. These are not general helpers                                |
-| `deviceManager.markRemoved()` / `removeStaleDevices()` / `migrateIntegrationId()` | the device is not yours                                                                           |
+| Call                                                                              | Throws when                                                                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `settingsManager.setMany()`                                                       | **any** key in the batch is outside `integration.<your-id>.*`. The whole batch is refused, not just that key |
+| `settingsManager.getMqttConfig()` / `getZ2mConfig()`                              | your plugin id is not `zigbee2mqtt`. These are not general helpers                                           |
+| `deviceManager.markRemoved()` / `removeStaleDevices()` / `migrateIntegrationId()` | the device is not yours                                                                                      |
 
-Two more things worth knowing:
+Two more effects of the wrapper:
 
 - A call taking over a second logs `Slow plugin call` with your id, every time. A polling loop that blocks will fill the log.
 - The object Sowel wraps is a fresh literal of the interface methods. Anything else your class exposes, and its identity, does not survive the wrapper. Omitting one of the six mandatory methods fails the load with `Cannot read properties of undefined (reading 'bind')`.
 
 ### What the Proxy does not protect against
 
-For full transparency, the soft isolation does not block:
+The soft isolation does not block:
 
 - Direct `import("better-sqlite3")` and reading `data/sowel.db`
 - Reading `process.env`
@@ -534,7 +534,7 @@ type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "erro
 
 !!! tip "`pairing`: adding a device from Sowel"
 
-    With it, **Add a device** on the integration's page opens the search itself. Without it, the page sends to the interface of the service that pairs. `open()` is called with 254 seconds at most and rejects with the reason when nobody was let in. `close()` is called when the panel closes, even while `open()` has not answered yet. `state()` is read every two seconds and must answer from memory: `joining` counts the devices seen but not described yet, and `networks` lists the networks to choose from when there are several, the default first. A device that has joined is announced with `upsertFromDiscovery()`, like any other. The plugin's manifest entry in the registry carries `connection.kind: "pairing"`.
+    With it, **Add a device** on the integration's page opens the search itself. Without it, the page sends the user to the interface of the service that pairs. `open()` is called with 254 seconds at most and rejects with the reason when nobody was let in. `close()` is called when the panel closes, even while `open()` has not answered yet. `state()` is read every two seconds and must answer from memory: `joining` counts the devices seen but not described yet, and `networks` lists the networks to choose from when there are several, the default first. A device that has joined is announced with `upsertFromDiscovery()`, like any other. The plugin's manifest entry in the registry carries `connection.kind: "pairing"`.
 
 !!! warning "Polling plugins: implement `getPollingInfo()`"
 
@@ -558,7 +558,7 @@ npm init -y
 npm install -D typescript
 ```
 
-Edit `package.json`: set `"type": "module"`:
+Edit `package.json` and set `"type": "module"`:
 
 ```json
 {
@@ -579,7 +579,7 @@ Edit `package.json`: set `"type": "module"`:
 
 ### 2. Configure TypeScript
 
-Create `tsconfig.json`: use `NodeNext` module format:
+Create `tsconfig.json` with the `NodeNext` module format:
 
 ```json
 {
@@ -923,7 +923,7 @@ Then manually register it in the database (Sowel auto-loads from the `plugins` t
 sqlite3 data/sowel.db "INSERT INTO plugins (id, version, enabled, installed_at, manifest) VALUES ('my-device', '0.1.0', 1, datetime('now'), readfile('plugins/my-device/manifest.json'));"
 ```
 
-Start Sowel: it will detect and load the plugin automatically. Check the logs for your plugin's output:
+Start Sowel. It detects and loads the plugin automatically. Check the logs for your plugin's output:
 
 ```
 [info] plugin:my-device -- Plugin started
@@ -979,7 +979,7 @@ interface DiscoveredDevice {
 
 **Boolean orders and wire values.** If the device does not accept JSON booleans on the wire (Zigbee2MQTT `binary` exposes expect `"ON"`/`"OFF"`, some locks expect `"LOCK"`/`"UNLOCK"`), declare `valueOn`/`valueOff` at discovery time. The core order dispatcher then maps boolean-ish values (`true`/`false`, `"on"`/`"off"`, `"true"`/`"false"`, `1`/`0`, and the wire values themselves case-insensitively) onto the declared wire representation before calling your `executeOrder()`, which can stay a pass-through. Orders without `valueOn`/`valueOff` receive the caller's value untouched.
 
-**Categories** (spec 268). The category says what a point means, and Sowel reads it on its category's terms: type, unit, direction and values are listed in the [category reference](data-model/devices.md#data-categories). Sowel converts nothing: convert to the unit of the reference in your plugin. These rules are easy to miss:
+**Categories** (spec 268). The category says what a point means, and Sowel reads the point by the rules of that category. Type, unit, direction and values are listed in the [category reference](data-model/devices.md#data-categories). Sowel converts nothing: convert to the unit of the reference in your plugin. These rules are easy to miss:
 
 - **A contact is `true` when it is closed.** `contact_door` and `contact_window` say that the contact is made, as Zigbee does. If your protocol says `true` for open, invert it.
 - **A position of 100 is a fully open shutter, 0 is a fully closed one**, for `shutter_position` and for the order `set_shutter_position`, and the same for a door, a window or a pool cover. If your protocol counts how far it is closed, publish `100 - value` and convert the order back. An awning at 100 is extended, and its motor goes the other way: `OPEN` retracts it, to 0, and `CLOSE` extends it, to 100.
@@ -987,7 +987,7 @@ interface DiscoveredDevice {
 - **`power` and `energy` are signed on a grid meter**: positive when the house imports, negative when it exports. With two counters, publish the import's difference minus the export's. With one net counter that runs backwards when the house exports, a decrease is an export: publish it as a negative `energy`, and take only a fall no export could explain for a reset. A production meter publishes what it produces as positive.
 - **A brightness in % needs its range**: declare `min: 0` and `max: 100` on the `set_brightness` order. Sowel reads the level on the order's scale, and on 0 to 254 when the order gives none, so 100 % would show as 39 %.
 
-When it discovers a device, Sowel checks the declaration against the reference and only logs it, once per point: a warning when it ignores the point or reads it wrong, a `debug` line when the point is outside the reference and still works. Nothing is refused or changed.
+When it discovers a device, Sowel checks the declaration against the reference and only logs the differences, once per point: a warning when it ignores the point or reads it wrong, a `debug` line when the point is outside the reference and still works. Nothing is refused or changed.
 
 **Pilot-wire modules** (spec 217). A module that carries the order of a French pilot wire publishes it as an `enum` data point of category `pilot_wire_mode` and an `enum` order of category `set_pilot_wire_mode`, whatever the key. Translate your protocol's values to `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, in the payloads, the orders and `enumValues`, and declare only the modes the module accepts. A plain relay on a pilot wire stays a relay: Sowel owns its ON = eco convention.
 
@@ -1021,24 +1021,24 @@ When it discovers a device, Sowel checks the declaration against the reference a
 
 **Camera detections** (spec 250). Write a data point of category `camera_detection` once per detection, never as a state: each write notifies, even when the value is the same as before. Do not send the last known detection again at each poll or at start. The kinds Sowel words are `person` (or `human`), `animal`, `vehicle` and `movement` (or `motion`). List in `enumValues` those the camera can report: its page offers them to choose what notifies (spec 251), and offers all four when you list none.
 
-**Moving cameras** (spec 261). A camera that turns or zooms declares an `enum` order of category `move_camera`, whatever its key. Its values are `up`, `down`, `left`, `right`, `zoom_in`, `zoom_out`; one order is one small step (pick a step that a few presses take across the camera's range), never a start without a stop. List in `enumValues` what the camera accepts: the page draws an arrow per direction, and the `+` / `−` send `zoom_in` / `zoom_out` only when both are listed (otherwise they zoom the picture in the browser). The core does not check the value against `enumValues`: refuse one you do not know. Sowel sends a move and an order on a saved position once, and never late, so do not queue them either. Saved positions are a `json` data point of category `camera_presets`, `[{ "id": "1", "name": "Gate" }]` in the order to show, and three `text` orders: `go_to_camera_preset` (value: an id), `save_camera_preset` (value: a name, 1 to 32 characters; save the current view, then publish the new list) and `delete_camera_preset` (value: an id; publish the new list). Make the names you publish distinct (two « Untitled » become « Untitled 1 », « Untitled 2 »). A camera that turns its own detection on and off apart from itself declares a `boolean` data point of category `camera_detection_enabled` and a `boolean` order of category `set_camera_detection_enabled`: the page shows a second switch that never hides the picture. Do not mix it up with `camera_detection` above, which is one detection, an event that notifies; `camera_detection_enabled` is a state, whether the camera looks for anything at all. Keep `camera_monitoring` for the camera itself (off hides the picture). All of them bind when the camera is created.
+**Moving cameras** (spec 261). A camera that turns or zooms declares an `enum` order of category `move_camera`, whatever its key. Its values are `up`, `down`, `left`, `right`, `zoom_in`, `zoom_out`; one order is one small step (pick a step that a few presses take across the camera's range), never a start without a stop. List in `enumValues` what the camera accepts: the page draws an arrow per direction, and the `+` / `−` send `zoom_in` / `zoom_out` only when both are listed (otherwise they zoom the picture in the browser). The core does not check the value against `enumValues`: refuse one you do not know. Sowel sends a move and an order on a saved position once, and never late, so do not queue them either. Saved positions are a `json` data point of category `camera_presets`, `[{ "id": "1", "name": "Gate" }]` in the order to show, and three `text` orders: `go_to_camera_preset` (value: an id), `save_camera_preset` (value: a name, 1 to 32 characters; save the current view, then publish the new list) and `delete_camera_preset` (value: an id; publish the new list). Make the names you publish distinct (two « Untitled » become « Untitled 1 », « Untitled 2 »). A camera that turns its own detection on and off apart from itself declares a `boolean` data point of category `camera_detection_enabled` and a `boolean` order of category `set_camera_detection_enabled`: the page shows a second switch that never hides the picture. Do not mix it up with `camera_detection` above: that one is an event, one detection that notifies, while `camera_detection_enabled` is a state, whether the camera looks for anything at all. Keep `camera_monitoring` for the camera itself (off hides the picture). All of them bind when the camera is created.
 
 **Solar panels** (spec 125). A `solar_panel` equipment is one panel. When your device carries one panel (a micro-inverter), declare `power`, `energy`, `voltage`, `current` and `temperature_device` by category: Sowel binds one reading of each, whatever the keys. The device must report a numeric `power` and declare no order: with an order, it is not offered as a panel. If it reports both sides of the inverter, name the voltages and currents `dc_…` and `ac_…`: the panel shows the DC side. When one device carries several panels, prefix each panel's keys with its channel, `ch1_power`, `ch2_power`…, and call the shared temperature `inverter_temp`.
 
-**Home battery** (spec 258). A home battery publishes its power as a `number` data point of category `battery_power`, in watts, **positive while charging, negative while discharging**: convert your maker's sign. Its state of charge is a `number` of category `battery_level`, in %. Do not use `power` (Sowel would take the device for a meter and ask the user its direction) nor `battery` (it would raise a low battery alarm). If you cannot read the power, publish the level alone: the user adds a meter for the power. A user who finds the sign reversed can turn it on the equipment's page, which is no reason to publish it the wrong way. Publish the power **at least once a minute, even unchanged and even at rest**: a battery that only reports a change passes for silent, so Sowel stops counting its energy and the surplus arbiter stops the loads it started. It cannot tell a battery at rest from a plugin that died. When the maker's cloud or the battery does not answer, publish nothing: never repeat the last power you read. A value beyond 100 kW either way is ignored. On a `main_energy_meter`, the names `grid_hp`, `grid_hc`, `battery_to_house_hp`, `battery_to_house_hc`, `battery_from_grid_hp` and `battery_from_grid_hc` are taken by Sowel: a data point bound under one of them stays visible live but has no history.
+**Home battery** (spec 258). A home battery publishes its power as a `number` data point of category `battery_power`, in watts, **positive while charging, negative while discharging**: convert your maker's sign. Its state of charge is a `number` of category `battery_level`, in %. Do not use `power` (Sowel would take the device for a meter and ask the user its direction) nor `battery` (it would raise a low battery alarm). If you cannot read the power, publish the level alone: the user adds a meter for the power. A user who finds the sign reversed can flip it on the equipment's page, but that is no reason to publish it the wrong way. Publish the power **at least once a minute, even unchanged and even at rest**: a battery that only reports a change passes for silent, so Sowel stops counting its energy and the surplus arbiter stops the loads it started. It cannot tell a battery at rest from a plugin that died. When the maker's cloud or the battery does not answer, publish nothing: never repeat the last power you read. A value beyond 100 kW either way is ignored. On a `main_energy_meter`, the names `grid_hp`, `grid_hc`, `battery_to_house_hp`, `battery_to_house_hc`, `battery_from_grid_hp` and `battery_from_grid_hc` are taken by Sowel: a data point bound under one of them stays visible live but has no history.
 
-**Hybrid inverters**. Publish **three devices**, the grid meter, the panels and the battery, each with its own `power` (`battery_power` for the battery) and its own `energy` where there is one. The user makes one equipment of each, and an equipment takes every power its device has: with everything on one device, the grid meter would also read the panels. The battery is the exception, a device that has a `battery_power` never gives it anything else.
+**Hybrid inverters**. Publish **three devices**, the grid meter, the panels and the battery, each with its own `power` (`battery_power` for the battery) and its own `energy` where there is one. The user makes one equipment of each, and an equipment takes every power its device has: with everything on one device, the grid meter would also read the panels. The battery is the exception: a device that has a `battery_power` never gives it anything else.
 
 The panels and the battery sit on the DC side, before the conversion, while the grid meter is AC. With the raw DC values, the conversion losses would count as consumption of the house. Publish values that add up to the inverter's AC output instead (`ac_output`, negative when it charges the battery from the grid; `dc_battery`, positive while charging):
 
 - solar `power` = max(0, `ac_output` + `dc_battery`);
 - `battery_power` = solar `power` − `ac_output`.
 
-The house is then right at any hour, and `battery_power` may differ from the maker's app by the losses. The history reads the solar `energy` (Wh since the last report): compute it from this same solar power, not from the inverter's DC counter.
+The house's consumption is then right at any hour, and `battery_power` may differ from the maker's app by the losses. The history reads the solar `energy` (Wh since the last report): compute it from this same solar power, not from the inverter's DC counter.
 
 **Motion sensitivity** (spec 234). A motion sensor's sensitivity setting is an `enum` data point of category `motion_sensitivity` and an `enum` order of category `set_motion_sensitivity`. A battery device only listens right after it sent a message: when your protocol has no queue of its own, keep such a setting (never an actuator order) and send it again when the device next reports, until its state carries the value (the zigbee2mqtt plugin does so from 2.11.0).
 
-**Inbound values are normalized once, at ingestion** (spec 150). `updateDeviceData` coerces what you push to the type you declared for that key at discovery, so a `boolean` data point declared as such stores `true` whether you pushed `true`, `"ON"` or `1`. A value it cannot coerce is stored raw with a warn-once. Polarity-ambiguous vocabularies (`OPEN`/`CLOSED`) are deliberately never guessed. Declare the type honestly at discovery and push whatever your transport gives you.
+**Inbound values are normalized once, at ingestion** (spec 150). `updateDeviceData` coerces what you push to the type you declared for that key at discovery, so a `boolean` data point declared as such stores `true` whether you pushed `true`, `"ON"` or `1`. A value it cannot coerce is stored raw with a warn-once. Polarity-ambiguous vocabularies (`OPEN`/`CLOSED`) are deliberately never guessed. Declare the real type at discovery and push whatever your transport gives you.
 
 ### Example (from weather-forecast)
 
@@ -1066,7 +1066,7 @@ this.deviceManager.upsertFromDiscovery(PLUGIN_ID, SOURCE_DEVICE_ID, WEATHER_DISC
 
 - `friendlyName` becomes the `source_device_id` in the database. It must match the `sourceDeviceId` argument used in `updateDeviceData()`.
 - Call `upsertFromDiscovery()` on every poll cycle: it is idempotent (creates on first call, updates metadata on subsequent calls).
-- Include all data points and orders in the `DiscoveredDevice` definition. Entries missing from a later discovery are dropped **unless an equipment is bound to them**, which are kept so a transient discovery gap cannot silently unbind a user's equipment, and shown as no longer announced after a day (spec 265), unless the value still arrives.
+- Include all data points and orders in the `DiscoveredDevice` definition. Entries missing from a later discovery are dropped **unless an equipment is bound to them**. Bound entries are kept, so a transient discovery gap cannot silently unbind a user's equipment, and are shown as no longer announced after a day (spec 265), unless the value still arrives.
 - `ieeeAddress` in the form `0x` + 16 hexadecimal digits (a Zigbee address) is the identity of the device: announced under a new `friendlyName` with the same address and the same `model`, while the former name is absent from `removeStaleDevices()`, it keeps its id, its data and its equipments (spec 265). Use this form only for an address that belongs to this one device. Two devices that share an address must differ by their `model`. Any other form (a MAC, a serial, a topic) is only shown.
 - `removeStaleDevices()` and `markRemoved()` delete a device only when no equipment uses it. Otherwise the device stays `offline`, and `updateDeviceData()` and `updateDeviceStatus()` do nothing for it until `upsertFromDiscovery()` announces it again.
 - A data point added in a later version reaches `device_data` but **not** the equipments already bound to that device: auto-binding runs only when an equipment is created or given another device. Owners pick the new values up from the equipment's Bindings section. Say so in your release notes. Renaming a key is worse than adding one, since the old binding keeps pointing at a row nothing updates any more: add alongside and deprecate.
@@ -1102,7 +1102,7 @@ this.deviceManager.updateDeviceData(PLUGIN_ID, SOURCE_DEVICE_ID, payload);
 
 **Critical:** the `sourceDeviceId` parameter must exactly match the `friendlyName` used in `upsertFromDiscovery()`. This is how Sowel looks up the device in the database. In the weather-forecast plugin, both are set to `"Weather Forecast"`.
 
-The payload is a **flat `Record<string, unknown>`**: keys are data point names, values are the raw values (number, boolean, string). This is not a nested object with labels or units; those are defined once in `upsertFromDiscovery()`.
+The payload is a **flat `Record<string, unknown>`**: keys are data point names, values are the raw values (number, boolean, string). Do not nest labels or units in it: those are defined once in `upsertFromDiscovery()`.
 
 This triggers the reactive pipeline:
 
@@ -1150,7 +1150,7 @@ async executeOrder(device: Device, orderKey: string, value: unknown): Promise<vo
 5. Plugin sends the command to the physical device
 6. On next poll (or immediate refresh), the new state is reflected
 
-**Important: MQTT-based plugins**: resolve the full topic at runtime in `executeOrder()`, from the order key and the current `base_topic` setting. Nothing per-order is persisted, so a user changing the base topic does not leave stale topics behind.
+**Important, for MQTT-based plugins:** resolve the full topic at runtime in `executeOrder()`, from the order key and the current `base_topic` setting. Nothing per-order is persisted, so a user changing the base topic does not leave stale topics behind.
 
 If your plugin does not support orders (e.g. a read-only weather plugin), throw an error:
 
@@ -1274,7 +1274,7 @@ gh release create v0.1.0 \
 3. Verifies its SHA256 against the registry, then extracts to `plugins/<id>/`
 4. Registers the plugin in the database and loads it
 
-Sowel runs **no build step**: no `npm install`, no `tsc`. The tarball is what runs.
+Sowel runs **no build step** (no `npm install`, no `tsc`): the tarball runs as it is.
 
 Two consequences for what you ship:
 
@@ -1365,7 +1365,7 @@ The Sowel code hard-codes a small `OFFICIAL_OWNERS` whitelist (currently `["mcha
 
 To become an official owner today, ping the Sowel maintainer: the whitelist is intentionally short and grows by review.
 
-Two things the modal wording hides. The install path **throws** `CommunityPluginConfirmationRequiredError` until the confirmation is passed through, which every non-official author meets on their first install. And three separate refusals sit in front of it, each with its own error: a registry entry with no `sha256` at all fails before anything is downloaded (`RegistryEntryInvalidError`), a tarball whose hash does not match fails after (`ChecksumMismatchError`), and a tarball containing a symlink that escapes the extraction directory is refused outright (`SymlinkInTarballError`).
+The modal wording leaves two things out. First, the install path **throws** `CommunityPluginConfirmationRequiredError` until the confirmation is passed through, which every non-official author meets on their first install. Second, three separate refusals come before it, each with its own error: a registry entry with no `sha256` at all fails before anything is downloaded (`RegistryEntryInvalidError`); a tarball whose hash does not match fails after the download (`ChecksumMismatchError`); a tarball containing a symlink that escapes the extraction directory is refused outright (`SymlinkInTarballError`).
 
 #### Moving a plugin to another owner
 
@@ -1375,7 +1375,7 @@ After the transfer, change `repo` in the plugin's `manifest.json`, release a new
 
 ### Personal sources (spec 136)
 
-Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Connections page, **Add**, "Personal sources" section; for a `sowel-recipe-*` repository, the same section of the Recipes page), no registry PR needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
+Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Connections page, **Add**, "Personal sources" section; for a `sowel-recipe-*` repository, the same section of the Recipes page). No registry PR is needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
 
 | Tier      | Listed in               | Integrity anchor                     | Install friction                         |
 | --------- | ----------------------- | ------------------------------------ | ---------------------------------------- |
@@ -1386,7 +1386,7 @@ Since spec 136 there is a third trust tier next to official and community: **per
 **Requirements for a repo to work as a personal source:**
 
 - Public GitHub repository (no token support yet).
-- A GitHub release whose assets include a `sowel-plugin-<id>-<version>.tar.gz` (or `sowel-recipe-...`) tarball: the exact same artifact you would publish for the registry.
+- A GitHub release whose assets include a `sowel-plugin-<id>-<version>.tar.gz` (or `sowel-recipe-...`) tarball, the same artifact you would publish for the registry.
 - The tarball's `manifest.json` must declare `repo` equal to the source repository (a mismatch refuses the install).
 - The plugin `id` must not collide with any id in the central registry (shadowing an official plugin is refused).
 
@@ -1396,7 +1396,7 @@ Since spec 136 there is a third trust tier next to official and community: **per
 
     Nobody has reviewed the code of a personal plugin. It runs with the full privileges of the Sowel server process (spec 111 scoping is a soft boundary, not a sandbox). Only add repositories you own or fully trust.
 
-When your plugin is ready to share with others, the community tier is the promotion path: open a registry PR as described above.
+When your plugin is ready to share with others, open a registry PR as described above: it then moves to the community tier.
 
 #### Author release workflow (TL;DR)
 
@@ -1416,7 +1416,7 @@ Since spec 059, Sowel fetches `plugins/registry.json` from `https://raw.githubus
 
 ### Versioning
 
-There are **two places** where the version matters, and they serve different purposes:
+The version is set in two places, which serve different purposes:
 
 1. **`manifest.json` (in the plugin repository)**: the `version` field here is read when the plugin is installed. It is stored in Sowel's database and displayed on the integration's page, under **Connections**.
 

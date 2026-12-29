@@ -1,6 +1,6 @@
 # Modes
 
-Modes are **named operating profiles** for your home. A mode represents a state of living ("Comfort", "Away", "Night", "Eco") and defines what happens in each room when the mode is activated.
+Modes are named operating profiles for your home. A mode stands for a situation ("Comfort", "Away", "Night", "Eco") and defines what happens in each room when the mode is activated.
 
 ## Understanding modes
 
@@ -86,7 +86,7 @@ From **Modes** in the menu, or from a mode's own page, flip the switch next to i
 
 ### Event triggers
 
-A mode can be triggered by a device event: typically a button press.
+A mode can be triggered by a device event, typically a button press.
 
 **Example**: You have a Zigbee button on your nightstand. Configure it as a trigger for "Night" mode: press the button and the entire house switches to night configuration.
 
@@ -108,7 +108,7 @@ Modes can be activated automatically on a weekly schedule. See [Calendar schedul
 
 ## Calendar scheduling
 
-The calendar manages **weekly profiles** for automatic mode activation. This is how you automate your daily routine.
+The calendar manages **weekly profiles** for automatic mode activation.
 
 ![Calendar page showing the active profile and its weekly time slots](../screenshots/calendar-en.png)
 
@@ -151,7 +151,7 @@ Go to **Administration > Calendar**:
 2. Add time slots (day + time + mode)
 3. Set the profile as active
 
-The active profile's slots run automatically. When a time slot is reached, the specified mode is activated.
+When a time slot of the active profile is reached, its mode is activated automatically.
 
 !!! info
 
@@ -159,7 +159,7 @@ The active profile's slots run automatically. When a time slot is reached, the s
 
 ## Tips
 
-- **Start simple**: Begin with 2 to 3 modes (Comfort, Night, Away) and expand from there.
-- **Use zones strategically**: Not every zone needs an impact for every mode. Only define impacts where the mode should actually change something.
-- **Combine with recipes**: Modes can enable/disable recipes. This is powerful: for example, disabling motion-activated lights in bedrooms during Night mode so movement does not turn on the lights.
+- **Start simple**: Begin with 2 to 3 modes (Comfort, Night, Away) and add others later.
+- **Choose your zones**: Not every zone needs an impact for every mode. Only define impacts where the mode should change something.
+- **Combine with recipes**: Modes can enable or disable recipes. For example, disable the motion-activated lights in the bedrooms during Night mode, so movement does not turn them on.
 - **Calendar for routine, buttons for exceptions**: Use the calendar for your daily routine and button triggers for on-demand changes.

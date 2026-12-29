@@ -26,7 +26,7 @@ Les sources personnelles permettent d'installer **vos propres plugins et recette
 
 ### Prérequis
 
-Une source personnelle est un **dépôt GitHub public** qui a au moins une release avec un asset `sowel-*.tar.gz` : le packaging standard des plugins Sowel. Si vous écrivez votre première recette, le [guide de développement de recettes](../technical/recipe-development.fr.md) explique comment produire exactement cela.
+Une source personnelle est un **dépôt GitHub public** qui a au moins une release avec un asset `sowel-*.tar.gz` : le packaging standard des plugins Sowel. Si vous écrivez votre première recette, le [guide de développement de recettes](../technical/recipe-development.fr.md) explique comment en produire une.
 
 ### Ajouter une source
 
@@ -41,8 +41,8 @@ L'intégration apparaît alors dans la liste avec le badge bleu **Perso**. Une r
 Quand vous cliquez sur **Installer** pour un plugin personnel, Sowel télécharge la release, calcule son **empreinte SHA256**, et l'affiche dans une boîte de confirmation avec le dépôt et la version.
 
 - Confirmer installe exactement le contenu correspondant à cette empreinte et l'**épingle**. Si le fichier change un jour derrière la même version, Sowel le refuse.
-- Chaque **mise à jour** ultérieure réaffiche la même boîte avec la nouvelle version et la nouvelle empreinte, parce que le contenu a changé depuis votre dernière validation. Rien ne se met à jour dans votre dos.
-- La boîte s'affiche **là où vous lancez la mise à jour** : la page de l'intégration, ou le panneau de mises à jour de la barre du haut. Le badge **Perso** y figure aussi, pour que l'étape supplémentaire ne soit pas une surprise.
+- Chaque **mise à jour** ultérieure réaffiche la même boîte avec la nouvelle version et la nouvelle empreinte, parce que le contenu a changé depuis votre dernière validation.
+- La boîte s'affiche **là où vous lancez la mise à jour** : la page de l'intégration, ou le panneau de mises à jour de la barre du haut. Le badge **Perso** y figure aussi.
 
 !!! warning "Vous faites confiance au propriétaire du dépôt"
 
@@ -54,19 +54,19 @@ Retirer une source ne désinstalle **pas** les plugins déjà installés depuis 
 
 ### Renommer un dépôt
 
-Renommer, c'est désinstaller puis réinstaller, jamais mettre à jour.
+Un renommage ne passe jamais par une mise à jour : il faut réinstaller.
 
-GitHub redirige l'ancien nom, et c'est cette redirection qui rend le piège silencieux : le paquet installé sous l'ancien identifiant continue de trouver des releases, donc il continue d'annoncer une mise à jour. Cette mise à jour ne pourra jamais s'installer — la liste des sources porte désormais le nouveau nom, et Sowel refuse de mettre à jour un paquet dont il ne détient plus la source. Il le dit sur la ligne du paquet.
+GitHub redirige l'ancien nom : le paquet installé sous l'ancien identifiant continue donc de trouver des releases et d'annoncer une mise à jour. Cette mise à jour ne pourra jamais s'installer : la liste des sources porte désormais le nouveau nom, et Sowel refuse de mettre à jour un paquet dont il ne détient plus la source. Il le dit sur la ligne du paquet.
 
-Donc : ajoutez la source renommée, installez-la, puis désinstallez l'ancien paquet. Les instances de recette ne suivent pas — recréez-les, et réépinglez la nouvelle instance si une tuile de l'Accueil pointait sur l'ancienne.
+Ajoutez la source renommée, installez-la, puis désinstallez l'ancien paquet. Les instances de recette ne suivent pas : recréez-les, et réépinglez la nouvelle instance si une tuile de l'Accueil pointait sur l'ancienne.
 
 ---
 
 ## Pour les auteurs de plugins et de recettes
 
-Envie d'en construire un ? Les guides techniques couvrent tout le parcours, du squelette à la publication :
+Les guides techniques couvrent toutes les étapes, du squelette à la publication :
 
 - [Développement de recettes](../technical/recipe-development.fr.md) : modèles d'automatisation
 - [Développement de plugins](../technical/plugin-development.fr.md) : intégrations d'appareils, packaging et releases
 
-Quand votre plugin mérite d'être partagé au-delà de chez vous, le niveau communautaire est l'étape suivante : une entrée au catalogue officiel, pour que n'importe quel utilisateur Sowel puisse l'installer depuis le store.
+Pour partager votre plugin au-delà de chez vous, l'étape suivante est le niveau communautaire : une entrée au catalogue officiel, pour que n'importe quel utilisateur Sowel puisse l'installer depuis le store.

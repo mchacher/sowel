@@ -138,8 +138,8 @@ sudo cloudflared service uninstall
 
 Manage your tunnel from the Cloudflare web interface:
 
-- **Zero Trust dashboard**: [https://one.dash.cloudflare.com](https://one.dash.cloudflare.com): tunnel status, access policies
-- **DNS management**: Cloudflare dashboard > your domain > DNS: verify records
+- **Zero Trust dashboard**: [https://one.dash.cloudflare.com](https://one.dash.cloudflare.com), for tunnel status and access policies
+- **DNS management**: Cloudflare dashboard > your domain > DNS, to verify records
 
 ## UI static files
 
@@ -186,10 +186,10 @@ phone (or browser) settings, then come back to the section.
 ### Your devices
 
 Under the row, **Your devices** lists every phone or computer where you turned push on, the one in
-your hand marked **This device**. Each one is named after its device and browser (« Android, Chrome 130 »), an iPhone or iPad
-after its iOS version (« iPhone, iOS 27.2 »: a Sowel added to the home screen looks the same
-whichever browser added it), until you rename it with the pencil. Two phones on one account look
-alike: give each a name. The second line tells how the last notification went:
+your hand marked **This device**. Each one is named after its device and browser ("Android, Chrome
+130"). An iPhone or iPad is named after its iOS version ("iPhone, iOS 27.2"), because a Sowel added
+to the home screen looks the same whichever browser added it. Two phones on one account look alike:
+give each a name with the pencil. The second line tells how the last notification went:
 
 - **Last notification accepted by the push service**: Apple, Google or Mozilla took it. It does not prove
   the phone displayed it (focus mode, notifications turned off for the app).

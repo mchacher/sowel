@@ -8,7 +8,7 @@ _A solar array fails silently: a lost panel looks exactly like a cloudy month. H
 
 ### The problem it solves
 
-Solar panels don't announce their failures, and in a modern array the panels themselves are rarely what dies first. It is the electronics bolted behind them: a microinverter channel, an optimizer, a corroded connector, a bypass diode. One channel goes silent and one panel's worth of production disappears: an eighth on an eight-panel roof, less than the difference between a nice day and a hazy one. The reference installation this feature was built on **lost one channel of its microinverter, one panel of six silent, for eight months** before anyone noticed. Eight months of paying for electricity the roof should have produced.
+Solar panels don't announce their failures, and in a modern array the panels themselves are rarely what dies first. It is the electronics bolted behind them: a microinverter channel, an optimizer, a corroded connector, a bypass diode. One channel goes silent and one panel's worth of production disappears: an eighth on an eight-panel roof, less than the difference between a nice day and a hazy one. The reference installation this feature was built on **lost one channel of its microinverter, one panel of six silent, for eight months** before anyone noticed. For those eight months, the household paid for electricity the roof should have produced.
 
 The household's usual instrument, the production chart, cannot catch this. Production varies by a factor of five between a clear day and an overcast one; a 12 % fault hides comfortably inside that noise. You need to compare what the panels produced against what _the sky offered them_, and only on days where that offer was clean.
 
@@ -30,10 +30,10 @@ Everything the check needs, the forecast feature (v1.57) already collects. You d
 
 ### What the card will and won't tell you
 
-The card is deliberately honest about its own limits:
+The card states its own limits:
 
 - **It names the size of a fault, never the culprit.** A dead panel, a failed microinverter channel and a corroded connector leave the same signature: one panel's worth of production missing. Saying which component, and which panel, would require per-panel electronics nothing declares.
-- **It states its current speed.** Detection needs clear days, and clear days arrive at very different rates through the year. In summer the card might say "a loss of more than 10 % would be confirmed in about 3 days"; in December it will admit it is nearly blind, which is itself information worth having.
+- **It states its current speed.** Detection needs clear days, and clear days arrive at very different rates through the year. In summer the card might say "a loss of more than 10 % would be confirmed in about 3 days"; in December it will admit it is nearly blind.
 - **Anything shallower than 10 % is not flagged at all.** Slow soiling, a drifting inverter losing 3 %: below the alert margin, deliberately, because alerting inside the weather noise means crying wolf weekly.
 
 ---
@@ -56,13 +56,13 @@ An hour qualifies when all three hold:
 
 - **10:00-16:00 local**: outside the midday band, low-sun geometry doubles the day-to-day noise;
 - **direct (beam) fraction of irradiance above 0.75**: the clear-sky criterion;
-- at least **4 such hours** in the day, or the day is an opinion, not a measurement.
+- at least **4 such hours** in the day, or the day does not qualify.
 
 The direct-fraction criterion was measured against the obvious alternative, a cloud-cover proxy: it cut day-to-day noise from 9.5 % to **4.3 %** while keeping 39 of 47 summer days. It also has the right physics: what breaks the production/irradiance proportionality is diffuse light, and beam fraction measures exactly that.
 
 ### The reference: a high centile, not a median
 
-The day's ratio is judged against the **80th centile of the trailing 180 qualifying days**, roughly a calendar year of clear days. Not a median, and this choice _is_ the feature:
+The day's ratio is judged against the **80th centile of the trailing 180 qualifying days**, roughly a calendar year of clear days. A median would not have worked:
 
 A rolling median follows the array down. Replayed against the real eight-month outage, a 20-day median covered **7 %** of the fault days: the fault fills the window, becomes the reference, and the detector accepts the broken array as the new normal. The 80th centile of 180 days covered **91 %** of the same fault days at the same 2 % false-alert rate, because a fault filling a fifth of a long window cannot move a high centile. The question the reference answers is "what is this array capable of", not "what has it typically done lately". That is also why two dirty weeks are _reported_ as a deficit rather than silently absorbed into the standard.
 

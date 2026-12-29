@@ -23,10 +23,10 @@ L'anglais et le français, dans `ui/src/i18n/locales/en.json` et `fr.json`. Une 
 
 Issue #1187. Le premier chargement contient les pages publiques, la mise en page, l'Accueil et la Maison. Toute autre page est un morceau à part (`lazyPage` dans `ui/src/lib/lazy-page.ts`), téléchargé à la première visite.
 
-- **Pendant qu'un morceau charge**, une visite directe montre une roue dans la mise en page. Un clic dans l'application garde la page précédente à l'écran, parce que React Router navigue dans une transition.
-- **Un onglet ouvert avant une mise à jour** peut demander un morceau que le serveur n'a plus. `lazyPage` recharge alors la page, une fois par 10 s au plus, et ensuite c'est l'écran d'erreur de la page qui s'applique. Quand le serveur ne répond pas du tout, il ne recharge pas : il réessaie au retour du réseau, ou toutes les 5 s.
+- **Pendant qu'un morceau charge**, une visite directe montre une roue de chargement dans la mise en page. Un clic dans l'application garde la page précédente à l'écran, parce que React Router navigue dans une transition.
+- **Un onglet ouvert avant une mise à jour** peut demander un morceau que le serveur n'a plus. `lazyPage` recharge alors la page, une fois par 10 s au plus, et ensuite l'écran d'erreur de la page prend le relais. Quand le serveur ne répond pas du tout, il ne recharge pas : il réessaie au retour du réseau, ou toutes les 5 s.
 - **Une page en échec** laisse la barre du haut et le menu utilisables, puisque chaque page a son propre écran d'erreur, remis à zéro à la navigation.
-- `hls.js` se charge à l'ouverture du direct d'une caméra. Les icônes de plugins viennent de la liste fermée de `ui/src/lib/plugin-icons.ts`. Une règle de lint refuse l'import de tout `lucide-react` et l'import statique de `hls.js`.
+- `hls.js` se charge à l'ouverture du direct d'une caméra. Les icônes de plugins viennent de la liste fermée de `ui/src/lib/plugin-icons.ts`. Une règle de lint refuse l'import global de `lucide-react` et l'import statique de `hls.js`.
 - **Hors ligne**, une PWA installée ouvre toutes les pages : le service worker garde chaque morceau, dans la limite de 2 Mio par fichier de Workbox.
 - **La CI vérifie la taille du premier chargement** (`npm run check:bundle` dans `ui/`) : 1 300 000 octets au plus pour le morceau d'entrée, 1 400 000 avec ceux chargés avec lui.
 

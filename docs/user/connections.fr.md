@@ -69,7 +69,7 @@ Quelques intégrations n'ont pas ce bouton : leurs appareils se trouvent tout se
 Choisissez une intégration pour ouvrir sa page.
 
 - **Réglages**, avec **Modifier**. Les réglages d'un service que cette intégration est seule à utiliser y sont aussi, comme la clé et le canal Zigbee. Laissez un mot de passe vide pour garder celui en place.
-- **Services utilisés**, avec **Changer** pour passer par un autre. Une intégration qui en accepte plusieurs, comme deux réseaux Zigbee, peut **en utiliser aussi un autre**, ou ne plus utiliser l'un d'eux. Ses appareils restent alors dans Sowel, hors ligne, et fonctionnent à nouveau quand vous l'utilisez à nouveau.
+- **Services utilisés**, avec **Changer** pour passer par un autre. Une intégration qui en accepte plusieurs, comme deux réseaux Zigbee, peut **en utiliser aussi un autre**, ou ne plus utiliser l'un d'eux. Ses appareils restent alors dans Sowel, hors ligne, et fonctionnent de nouveau dès que vous le réutilisez.
 - **Mettre en pause** garde l'intégration et ses réglages, et Sowel ne lit plus ses appareils. **Reprendre** la relance.
 - **Mettre à jour**, quand une version est disponible, ici ou depuis la liste. Les réglages, les appareils et l'historique sont gardés. **Voir les nouveautés** dit ce que la version apporte. Si la mise à jour échoue, la version d'avant reste en place et la page dit pourquoi. S'il y en a plusieurs, services compris, le bandeau au-dessus de la liste fait toutes les mises à jour.
 
@@ -81,7 +81,7 @@ Vous utilisiez un broker sur un NAS et voulez passer à celui que Sowel fait tou
 
 1. Ouvrez une des intégrations qui l'utilisent. À côté du broker, choisissez **Changer**.
 2. Choisissez le nouveau. La case **Changer aussi pour …** déplace les autres intégrations en même temps.
-3. Choisissez **Changer**. Si quelque chose échoue en route, Sowel dit ce qui a changé et ce qui ne l'a pas été.
+3. Choisissez **Changer**. Si quelque chose échoue en route, Sowel dit ce qui a été déplacé et ce qui ne l'a pas été.
 
 Zigbee2MQTT change avec l'intégration Zigbee, car les deux doivent passer par le même broker.
 

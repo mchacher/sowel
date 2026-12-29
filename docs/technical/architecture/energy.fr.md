@@ -74,7 +74,7 @@ flowchart LR
 
 ### Lire les chiffres { #reading-the-figures }
 
-Les parts stockées reçoivent leur prix telles quelles, rien n'est partagé une seconde fois.
+Les parts stockées reçoivent leur prix telles quelles : rien n'est partagé une seconde fois.
 
 - `gridSide` (`src/shared/grid-side.ts`) donne ce qu'un point a acheté : `grid_hp` et `grid_hc` quand il les a, sinon la consommation moins le soleil. Un jour ou un mois peut contenir des minutes d'avant la déclaration de la batterie. Leur achat est ce que le bilan d'énergie laisse au-dessus de l'achat mesuré, réparti par tarif en proportion de la consommation.
 - `pricePoints` (`pricing.ts`) garde `cost_hp` et `cost_hc` comme prix de ce que la maison a consommé. Il ajoute le prix de l'achat (`cost_grid_*`), de ce que la batterie a donné (`cost_battery_to_house`) et de sa charge par le réseau (`cost_battery_from_grid`).
@@ -82,7 +82,7 @@ Les parts stockées reçoivent leur prix telles quelles, rien n'est partagé une
 
 ??? example "Deux heures, en euros"
 
-    **Le jour, à 0,25 €/kWh.** La maison consomme 3 kWh : 1 du soleil, 1,5 de la batterie, 0,5 acheté. Cela vaut 0,75 €. 0,125 € est payé, la batterie économise 0,375 €, et le soleil le reste, 0,25 €.
+    **Le jour, à 0,25 €/kWh.** La maison consomme 3 kWh : 1 du soleil, 1,5 de la batterie, 0,5 acheté. Cela vaut 0,75 € : 0,125 € est payé, la batterie économise 0,375 €, et le soleil le reste, 0,25 €.
 
     **La nuit d'avant, à 0,16 €/kWh.** La maison a consommé 0,3 kWh et la batterie a pris 2 kWh au réseau. 0,048 € est consommé et 0,368 € est payé : la batterie a donc économisé −0,32 € et le soleil rien.
 
@@ -115,7 +115,7 @@ Spec 140. `CapacityArbiter` est le seul lecteur du compteur du réseau pour l'ar
 Un ordre donné à la main, ou une charge allumée au mur, suspend l'arbitrage pour cet équipement pendant un temps réglé. L'interface propose « Reprendre le pilotage ».
 
 - **Une suspension répond à un événement** (#958). Une charge laissée en marche hors arbitrage en gagne une, et le même état inchangé n'en gagne jamais une autre. Sinon la suspension se renouvellerait sans fin et l'arbitre ne pourrait jamais reprendre la charge.
-- **Une demande en attente ne retire pas cette protection**, elle la retarde seulement d'une suspension. Sinon une recette qui demande toute la journée laisserait une charge allumée par quelqu'un exposée à être arrêtée.
+- **Une demande en attente ne retire pas cette protection**, elle la retarde seulement d'une suspension. Sinon, avec une recette qui demande toute la journée, une charge allumée par quelqu'un pourrait être arrêtée.
 - Une fois passée cette seule suspension, la charge est notée `unclaimed-run`, pour que la frise et les mesures du jour ne la lisent pas comme inactive.
 
 Chaque décision est notée, dans une liste de taille bornée (`GET /api/v1/energy/arbiter`), et montrée sous **Énergie > En direct** : barre de répartition, frise du jour, journal. La conception complète est dans la [spec 140](https://github.com/mchacher/sowel/tree/main/specs/140-energy-capacity-arbiter).
@@ -195,7 +195,7 @@ Spec 191, étendue par les specs 192 à 194. `EvSessionTracker` fait de chaque b
 
 Une **borne mesurée** (spec 193) est un `ev_charger` sans point `vehicle`, lié à un compteur d'énergie. Sa session suit sa `power` : elle s'ouvre à la première mesure de 500 W ou plus, et se ferme après 30 minutes sous 500 W, datée de la dernière mesure active. Ce que les voitures annoncent pendant ces 30 minutes est retenu, puis compté par rapport à cette fin, ou dans la session si elle continue.
 
-Le suivi n'écoute que les événements `equipment.data.changed` en direct. Une session marche donc sans InfluxDB, et dépasse les 7 jours du bucket brut.
+Le suivi n'écoute que les événements `equipment.data.changed` en direct. Une session marche donc sans InfluxDB, et survit aux 7 jours du bucket brut.
 
 ### Ce que coûte une session { #ev-session-cost }
 
@@ -219,7 +219,7 @@ La part du réseau est répartie en heures pleines et creuses par le `TariffClas
 
 Chaque message d'un véhicule (`plugged`, `charging_state`, `battery_level`, `at_home`) va dans un seul relevé par véhicule, à l'heure où la voiture l'a fait (`reported_at`). `at_home` vient de sa propre lecture et n'a pas cette heure. Un message compte s'il a été fait pendant la session, et aussi :
 
-- **jusqu'à 15 minutes avant le début**, pour `plugged`, `charging` ou un niveau de batterie (#1105) : la voiture date son message du vrai début, et la session peut s'ouvrir plus tard. Cette marge est fixée par voiture à l'ouverture. Toute session qui tenait cette voiture juste avant la coupe : toujours la précédente de cette borne, et celle d'une autre borne quand elle a reçu la voiture à la main ou l'a vue charger. Le dernier niveau avant le début est le niveau de départ ;
+- **jusqu'à 15 minutes avant le début**, pour `plugged`, `charging` ou un niveau de batterie (#1105) : la voiture date son message du vrai début, et la session peut s'ouvrir plus tard. Cette marge est fixée par voiture à l'ouverture. Toute session qui tenait cette voiture juste avant la raccourcit : toujours la précédente de cette borne, et celle d'une autre borne quand elle a reçu la voiture à la main ou l'a vue charger. Le dernier niveau avant le début est le niveau de départ ;
 - **jusqu'à 15 minutes après la fin**, pour un niveau de batterie, qui ne peut que relever le plus haut.
 
 Une voiture vue d'abord sur une autre borne dans cette marge peut être celle qui vient d'être branchée ici, puisqu'une borne mesurée s'ouvre à ses premiers 500 W, des minutes après le branchement. Son message compte alors pour les deux sessions, et les deux restent à attribuer.

@@ -22,19 +22,19 @@ The Energy › Live page answers "who has the surplus right now, and why" at a g
 
 Three layers, top to bottom:
 
-- **The state table**: each flexible load with its live state (_Granted_, _Granted, idle_, _Waiting_, _At rest_), what it asked for, what it actually draws, and how much grid import it is allowed to tolerate. The table and the ribbon use the same word for the same state: they are two views of one reading, not two readings.
-- **The timeline**: the day in 15-minute slots per load, against the surplus/deficit curve. You can see the pool pump picking up the morning surplus, the water heater joining at noon, the pool heat pump waiting its turn. The solid green says the load actually consumed the surplus it was granted; a lighter green says it held the grant and its own power measurement shows nothing — a water heater whose breaker was left open, a pump that never started. It takes five minutes without any draw to go lighter, so a thermostat that cycles does not make the ribbon flicker, and a little over a minute of draw to go solid again. A load with no power measurement used to stay solid green, on the principle that Sowel does not display what it does not know. Since spec 166 the recipe holding the grant can say whether its load actually needs current, so an unmetered load that declares it needs nothing is drawn as not consuming too. A measurement, when there is one, always overrules the declaration.
+- **The state table**: each flexible load with its live state (_Granted_, _Granted, idle_, _Waiting_, _At rest_), what it asked for, what it actually draws, and how much grid import it is allowed to tolerate. The table and the ribbon use the same word for the same state: they are two views of one reading.
+- **The timeline**: the day in 15-minute slots per load, against the surplus/deficit curve. You can see the pool pump picking up the morning surplus, the water heater joining at noon, the pool heat pump waiting its turn. The solid green says the load actually consumed the surplus it was granted; a lighter green says it held the grant and its own power measurement shows nothing: a water heater whose breaker was left open, a pump that never started. It takes five minutes without any draw to go lighter, so a thermostat that cycles does not make the ribbon flicker, and a little over a minute of draw to go solid again. A load with no power measurement used to stay solid green, on the principle that Sowel does not display what it does not know. Since spec 166 the recipe holding the grant can say whether its load actually needs current, so an unmetered load that declares it needs nothing is drawn as not consuming too. A measurement, when there is one, always overrules the declaration.
 - **The decision journal**: every grant and revoke, timestamped, in plain words. When you wonder "why did the heat pump stop at 15:04", the answer is written there.
 
 ### What you configure
 
 Three touchpoints, in increasing order of "you will probably never need this":
 
-**1. Declare a flexible load.** On the equipment page, tick _Flexible load_ and give the nominal power. That's the whole entry ticket:
+**1. Declare a flexible load.** On the equipment page, tick _Flexible load_ and give the nominal power. That is all it takes:
 
 ![The per-equipment energy profile](../screenshots/arbiter-energy-profile-en.png)
 
-**2. Order your priorities.** In Administration › Solar installation, drag your loads into the order that matches your life. The top load gets the surplus first; the bottom one is shed first. This list is the single most important decision you make, and it is yours, not an algorithm's:
+**2. Order your priorities.** In Administration › Solar installation, drag your loads into the order that matches your life. The top load gets the surplus first; the bottom one is shed first. This list is the most important decision you make here, and it is yours:
 
 ![The arbiter settings: priority order and advanced thresholds](../screenshots/arbiter-settings-en.png)
 
@@ -42,10 +42,10 @@ Three touchpoints, in increasing order of "you will probably never need this":
 
 ### The behaviors you get for free
 
-- **Your hand always wins.** Switch a load on or off manually and the arbiter steps aside for that load for two hours, then quietly resumes. It never fights you.
-- **No short-cycling.** A granted load runs a minimum duration before it can be revoked, and rests a minimum duration before it can be re-granted. Compressors and pump seals are expensive; ping-ponging them to chase clouds is not optimization.
+- **Your hand always wins.** Switch a load on or off manually and the arbiter steps aside for that load for two hours, then quietly resumes.
+- **No short-cycling.** A granted load runs a minimum duration before it can be revoked, and rests a minimum duration before it can be re-granted. Compressors and pump seals are expensive, too expensive to wear out chasing clouds.
 - **Real power, not declared power.** The arbiter learns what each load actually draws across its runs and budgets with the measured figure, so a pump declared at 600 W that really pulls 650 W doesn't silently push the house into import.
-- **It fails safe.** If the grid meter goes silent, the arbiter stops granting. If a load's real state contradicts its decision, because someone used the wall switch, it backs off rather than fighting the wall. The timeline says so in its own colour, **manual control**: a load the arbiter has stepped aside from is not the same thing as a load simply running outside arbitration, and only the first one clears with "resume control now".
+- **It fails safe.** If the grid meter goes silent, the arbiter stops granting. If a load's real state contradicts its decision, because someone used the wall switch, it backs off. The timeline says so in its own colour, **manual control**: a load the arbiter has stepped aside from is not the same thing as a load simply running outside arbitration, and only the first one clears with "resume control now".
 
 ---
 
@@ -108,7 +108,7 @@ Every meter tick, the arbiter:
 3. **Revokes** the lowest-priority granted load if the deficit has persisted beyond the load's _tolerated import_ for the _release hold_ (default 600 s). The asymmetry is intentional: joining late is cheap, quitting early costs a compressor start.
 4. **Shields** every granted load by its _min run_ and every idle load by its _min rest_: anti-short-cycle floors that outrank the surplus arithmetic. A cloud that lasts less than the release hold plus the min-run shield simply never reaches the hardware.
 
-**Loads that can follow a budget** (spec 185) — an EV charger can draw anywhere between 6 and 16 A. Its recipe declares that range instead of one power: it starts at the minimum, then the arbiter raises its budget when more surplus has held for a minute and lowers it at once when the surplus drops, and the recipe sets the charging current to match. Its _tolerated import_ only helps it start and stay at its minimum through a cloud; above the minimum it takes the real surplus, never the grid. On a deficit such a load is turned down before anything is switched off, and a load ranked above it can take what it holds above its minimum.
+**Loads that can follow a budget** (spec 185): an EV charger can draw anywhere between 6 and 16 A. Its recipe declares that range instead of one power: it starts at the minimum, then the arbiter raises its budget when more surplus has held for a minute and lowers it at once when the surplus drops, and the recipe sets the charging current to match. Its _tolerated import_ only helps it start and stay at its minimum through a cloud; above the minimum it takes the real surplus, never the grid. On a deficit such a load is turned down before anything is switched off, and a load ranked above it can take what it holds above its minimum.
 
 **When a load takes the place of another** (spec 270). A big load waiting at the top of the list does not hold back a small one: the small one uses the surplus meanwhile. Once the surplus, with what lower loads would free, has been enough for the big one during the _engage hold_, the arbiter hands over:
 
@@ -138,23 +138,23 @@ Priority is strict and yours: the list on the Solar installation page, top first
 
 **Global** (Administration › Solar installation › Surplus arbiter › Advanced thresholds):
 
-| Setting                 | Default | What it does                                                                                                            |
-| ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Engage margin (W)       | 100     | Safety reserve kept before granting more capacity. Higher = later grants, less import.                                  |
-| Engage hold (s)         | 120     | How long the surplus must persist before a grant. Higher = brief sun spikes ignored.                                    |
-| Release hold (s)        | 600     | How long the deficit must persist before a revoke. Higher = fewer on/off cycles.                                        |
-| Meter smoothing (s)     | 60      | Averaging window on the meter reading. Higher = less noise, slower reaction.                                            |
-| Manual override (s)     | 7200    | How long a manual action pauses the arbiter for that load before automatic resumption.                                  |
-| Meter stale after (s)   | 300     | If the meter stays silent this long, readings are considered stale and granting stops. Fail-safe: no data, no promises. |
-| Switch confirmation (s) | 60      | How long a load's real state must contradict the arbiter's decision before it steps aside. The wall-switch detector.    |
+| Setting                 | Default | What it does                                                                                                         |
+| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| Engage margin (W)       | 100     | Safety reserve kept before granting more capacity. Higher = later grants, less import.                               |
+| Engage hold (s)         | 120     | How long the surplus must persist before a grant. Higher = brief sun spikes ignored.                                 |
+| Release hold (s)        | 600     | How long the deficit must persist before a revoke. Higher = fewer on/off cycles.                                     |
+| Meter smoothing (s)     | 60      | Averaging window on the meter reading. Higher = less noise, slower reaction.                                         |
+| Manual override (s)     | 7200    | How long a manual action pauses the arbiter for that load before automatic resumption.                               |
+| Meter stale after (s)   | 300     | If the meter stays silent this long, readings are considered stale and granting stops. Fail-safe.                    |
+| Switch confirmation (s) | 60      | How long a load's real state must contradict the arbiter's decision before it steps aside. The wall-switch detector. |
 
 ### Failure modes and their answers
 
 - **Meter silence** → _stale after_ stops all granting and withdraws the grants in force: with no reading, the arbiter can no longer tell a surplus from an import. With a home battery, a silent battery does the same. The journal names the missing reading, and granting resumes with it.
-- **A human at the wall switch** → _switch confirmation_ detects sustained divergence between decision and reality and suspends arbitration for that load; the journal says so. A suspension answers that **event**, not the standing state it leaves behind: a load left running outside arbitration earns one suspension, and the same unchanged state never arms another. Otherwise the manual-override delay expired into an identical suspension a minute later, for ever, and the load could never be taken back — "resume control now" included, which was undone 62 s after every press. A claim waiting on that load changes nothing: a recipe claiming through the whole solar day would otherwise leave a load somebody switched on unprotected for the day, and the arbiter would revoke it out from under them on the first deficit. The protection is deferred by one delay, never removed. Once it lapses the load is journaled as running outside arbitration, so the timeline and the day report say what it is actually doing instead of calling it idle. The same holds for any load handed back while it is still running, when the delay runs out or on "resume control now": the load list and the timeline both read it running outside arbitration, until it stops.
+- **A human at the wall switch** → _switch confirmation_ detects sustained divergence between decision and reality and suspends arbitration for that load; the journal says so. A suspension answers that **event**, not the standing state it leaves behind: a load left running outside arbitration earns one suspension, and the same unchanged state never arms another. Otherwise the manual-override delay expired into an identical suspension a minute later, for ever, and the load could never be taken back. Even "resume control now" was undone 62 s after every press. A claim waiting on that load changes nothing: a recipe claiming through the whole solar day would otherwise leave a load somebody switched on unprotected for the day, and the arbiter would revoke it out from under them on the first deficit. The protection is deferred by one delay, never removed. Once it lapses the load is journaled as running outside arbitration, so the timeline and the day report say what it is actually doing instead of calling it idle. The same holds for any load handed back while it is still running, when the delay runs out or on "resume control now": the load list and the timeline both read it running outside arbitration, until it stops.
 - **The load that lies about its power** → learned power replaces the declaration after a few runs (the profile card shows "Measured: N W over K runs").
 - **The 15:00 flapping band**, surplus hovering exactly around one load's need, is damped three times over: smoothing flattens the noise, holds demand persistence, min-run/min-rest floor the cycle length.
 
 ### What it deliberately does not do
 
-No price optimization, no forecasting in the loop, no machine-learned priorities. The arbiter is a _referee_, not a trader: it makes the household's stated order true against the measured surplus, and every decision it takes can be read back in one line of the journal. Predictive scheduling on top of it (pre-heating before a cloudy afternoon, tariff-aware deferral) is a separate, measured roadmap, with this arbiter's decision journal as its baseline.
+No price optimization, no forecasting in the loop, no machine-learned priorities. The arbiter applies the household's stated order to the measured surplus, and every decision it takes can be read back in one line of the journal. Predictive scheduling on top of it (pre-heating before a cloudy afternoon, tariff-aware deferral) is a separate, measured roadmap, with this arbiter's decision journal as its baseline.

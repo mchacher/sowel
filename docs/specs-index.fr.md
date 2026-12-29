@@ -1,8 +1,8 @@
 # Index des specs Sowel
 
-Ce fichier sert d'aide à la navigation sur `specs/`. Chaque spec sous `specs/XXX-name/` contient typiquement trois fichiers : `spec.md` (exigences + critères d'acceptation), `architecture.md` (design technique), `plan.md` (étapes d'implémentation).
+Ce fichier sert d'aide à la navigation sur `specs/`. Chaque spec sous `specs/XXX-name/` contient en général trois fichiers : `spec.md` (exigences + critères d'acceptation), `architecture.md` (design technique), `plan.md` (étapes d'implémentation).
 
-**Utilisez cet index pour récupérer rapidement le contexte** : parcourez les descriptions, trouvez la spec pertinente, puis lisez le dossier complet pour les détails.
+Utilisez cet index pour retrouver rapidement le contexte : parcourez les descriptions, trouvez la spec pertinente, puis lisez le dossier complet pour les détails.
 
 Les specs sont regroupées par thème et annotées d'un statut :
 
@@ -14,19 +14,19 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Fondations (V0.x) : moteur central
 
-| #   | Title                                  | Status                    | Résumé                                                                                         |
-| --- | -------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------- |
-| 001 | V0.1 MQTT devices                      | ✅                        | Première intégration avec le bridge Zigbee2MQTT. Auto-découverte de devices brute via MQTT.    |
-| 002 | V0.1 UI scaffolding devices            | ✅                        | Frontend React initial avec liste de devices.                                                  |
-| 003 | V0.2 Zones                             | ✅                        | Zones imbriquables hiérarchiquement. Structure parent-enfant en arbre.                         |
-| 004 | V0.3 Equipments                        | ✅                        | Équipements user-facing qui se lient aux devices via des clés de données.                      |
-| 005 | V0.5 UI restructuring                  | ✅                        | Refonte de la navigation (home, zones, équipements, devices, admin).                           |
-| 006 | V0.6 Sensor equipments                 | ✅                        | Types de capteurs température, humidité, mouvement, luminance.                                 |
-| 007 | V0.7 Zone aggregation                  | ✅                        | Calcul auto des métriques de zone depuis les données d'équipement (motion=OR, temp=AVG, etc.). |
-| 008 | Shutter equipments                     | ✅                        | Position + état + ordres de cover (ouvrir/fermer/stop).                                        |
-| 009 | V0.8 Recipes                           | ✅                        | Moteur d'automatisation avec slots typés. Premières recettes intégrées.                        |
-| 010 | V0.9 Modes                             | ✅                        | États nommés au niveau zone (Day/Night/Away) avec impacts.                                     |
-| 011 | V0.10a Integration plugin architecture | 🔁 superseded by 040, 053 | Interface plugin initiale pour les intégrations.                                               |
+| #   | Title                                  | Status                    | Résumé                                                                                              |
+| --- | -------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------- |
+| 001 | V0.1 MQTT devices                      | ✅                        | Première intégration avec le bridge Zigbee2MQTT. Découverte automatique des devices bruts via MQTT. |
+| 002 | V0.1 UI scaffolding devices            | ✅                        | Frontend React initial avec liste de devices.                                                       |
+| 003 | V0.2 Zones                             | ✅                        | Zones imbriquables hiérarchiquement. Structure parent-enfant en arbre.                              |
+| 004 | V0.3 Equipments                        | ✅                        | Équipements présentés à l'utilisateur, liés aux devices par des clés de données.                    |
+| 005 | V0.5 UI restructuring                  | ✅                        | Refonte de la navigation (home, zones, équipements, devices, admin).                                |
+| 006 | V0.6 Sensor equipments                 | ✅                        | Types de capteurs température, humidité, mouvement, luminance.                                      |
+| 007 | V0.7 Zone aggregation                  | ✅                        | Calcul auto des métriques de zone depuis les données d'équipement (motion=OR, temp=AVG, etc.).      |
+| 008 | Shutter equipments                     | ✅                        | Position + état + ordres de cover (ouvrir/fermer/stop).                                             |
+| 009 | V0.8 Recipes                           | ✅                        | Moteur d'automatisation avec slots typés. Premières recettes intégrées.                             |
+| 010 | V0.9 Modes                             | ✅                        | États nommés au niveau zone (Day/Night/Away) avec impacts.                                          |
+| 011 | V0.10a Integration plugin architecture | 🔁 superseded by 040, 053 | Interface plugin initiale pour les intégrations.                                                    |
 
 ## V0.10 : intégrations natives (la plupart sont maintenant 🔁 externalisées en plugins)
 
@@ -46,7 +46,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 018 | Recipes roadmap                 | ✅ (meta)          | Document roadmap pour les recettes prévues.                                     |
 | 019 | V0.8c Switch light              | ✅                 | Recette switch-light (bascule à l'appui sur bouton).                            |
 | 020 | V0.8e Presence thermostat       | ✅                 | Logique de consigne thermostat basée sur la présence avec cocoon.               |
-| 021 | V0.8f Zone commands             | ✅                 | Batching d'ordres au niveau zone (allShuttersOpen/Close, allLightsOn/Off).      |
+| 021 | V0.8f Zone commands             | ✅                 | Ordres groupés au niveau de la zone (allShuttersOpen/Close, allLightsOn/Off).   |
 
 ## UX et tableau de bord
 
@@ -66,7 +66,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 033 | Dashboard widgets                  | ✅       | Widgets de zone personnalisables sur le tableau de bord.                                                                                                                                          |
 | 034 | Progressive Web App                | ✅       | Manifest PWA, service worker (`NetworkOnly` pour /api/), bandeau offline.                                                                                                                         |
 | 035 | Energy dashboard                   | ✅       | Ventilation jour/semaine/mois/année avec classification HP/HC.                                                                                                                                    |
-| 036 | Order dispatch error handling      | ✅       | Fallback gracieux quand la publication d'un ordre échoue.                                                                                                                                         |
+| 036 | Order dispatch error handling      | ✅       | Repli propre quand la publication d'un ordre échoue.                                                                                                                                              |
 | 037 | Panasonic CC connection resilience | 🔁 → 050 | Logique de reconnexion pour Panasonic Comfort Cloud.                                                                                                                                              |
 | 038 | MCZ connection resilience          | 🔁 → 049 | Logique de reconnexion pour MCZ Maestro.                                                                                                                                                          |
 | 039 | Integrations page redesign         | ✅       | Page intégrations unifiée (liste, configuration, statut).                                                                                                                                         |
@@ -86,18 +86,18 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## V1.0 : externalisation de toutes les intégrations en plugins
 
-| #    | Title                       | Status | Résumé                                                                                                                                                         |
-| ---- | --------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 048a | Plugin Netatmo Weather      | ✅     | Intégration Netatmo Weather Station externalisée.                                                                                                              |
-| 048b | Plugin Legrand Control      | ✅     | Legrand Home+Control externalisé (lumières/volets/prises).                                                                                                     |
-| 048c | Plugin Legrand Energy       | ✅     | Suivi énergétique Legrand externalisé (compteurs NLPC).                                                                                                        |
-| 049  | Plugin MCZ Maestro          | ✅     | Intégration MCZ Maestro externalisée.                                                                                                                          |
-| 050  | Plugin Panasonic CC         | ✅     | Intégration Panasonic Comfort Cloud externalisée.                                                                                                              |
-| 051  | Plugin LoRa2MQTT            | ✅     | Bridge LoRa2MQTT en tant que plugin.                                                                                                                           |
-| 052  | Plugin Zigbee2MQTT          | ✅     | Zigbee2MQTT en tant que plugin (la dernière intégration native à être externalisée).                                                                           |
-| 053  | **Package manager**         | ✅     | **Refactor majeur** : le service `PackageManager` gère tous les paquets (intégrations + recettes). Distribution basée sur GitHub avec `plugins/registry.json`. |
-| 054  | Recipe packages             | ✅     | Recettes externalisées en tant que paquets (même modèle de distribution que les plugins).                                                                      |
-| 055  | Versioning + CI/CD + Docker | ✅     | Workflow de release GitHub Actions, `scripts/release.sh`, image ghcr.io, tags semver. Introduit en v1.0.0.                                                     |
+| #    | Title                       | Status | Résumé                                                                                                                                                     |
+| ---- | --------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 048a | Plugin Netatmo Weather      | ✅     | Intégration Netatmo Weather Station externalisée.                                                                                                          |
+| 048b | Plugin Legrand Control      | ✅     | Legrand Home+Control externalisé (lumières/volets/prises).                                                                                                 |
+| 048c | Plugin Legrand Energy       | ✅     | Suivi énergétique Legrand externalisé (compteurs NLPC).                                                                                                    |
+| 049  | Plugin MCZ Maestro          | ✅     | Intégration MCZ Maestro externalisée.                                                                                                                      |
+| 050  | Plugin Panasonic CC         | ✅     | Intégration Panasonic Comfort Cloud externalisée.                                                                                                          |
+| 051  | Plugin LoRa2MQTT            | ✅     | Bridge LoRa2MQTT en tant que plugin.                                                                                                                       |
+| 052  | Plugin Zigbee2MQTT          | ✅     | Zigbee2MQTT en tant que plugin (la dernière intégration native à être externalisée).                                                                       |
+| 053  | **Package manager**         | ✅     | Refonte majeure : le service `PackageManager` gère tous les paquets (intégrations + recettes). Distribution basée sur GitHub avec `plugins/registry.json`. |
+| 054  | Recipe packages             | ✅     | Recettes externalisées en tant que paquets (même modèle de distribution que les plugins).                                                                  |
+| 055  | Versioning + CI/CD + Docker | ✅     | Workflow de release GitHub Actions, `scripts/release.sh`, image ghcr.io, tags semver. Introduit en v1.0.0.                                                 |
 
 ## V1.0+ : auto-update et déploiement
 
@@ -125,14 +125,14 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 064 | Weather computed rain data + cumulative bar charts | ✅      | Livrée en v1.1.0. Voir `specs/064-weather-computed-rain/`.                                                                                                       |
 | 065 | Freecooling recipe plugin                          | ✅      | Livrée en v1.1.2. Voir `specs/065-freecooling-recipe/`.                                                                                                          |
 | 066 | Registry independence from Sowel releases          | ✅      | Livrée en v1.2.0. Voir `specs/066-registry-independence/`.                                                                                                       |
-| 067 | Order dispatch — core + lora2mqtt                  | ✅      | Nouvelle signature `executeOrder(device, orderKey, value)` avec rétro-compat v1. Première migration : lora2mqtt v2.0.0. Résolution d'enum insensible à la casse. |
-| 068 | Order dispatch — zigbee2mqtt                       | ✅      | Migration du plugin z2m vers v2.0.0 (apiVersion 2). Support des payloads composites préservé.                                                                    |
-| 069 | Order dispatch — legrand-control                   | Planned | Migration de legrand-control (IDs API cloud stockés en mémoire du plugin).                                                                                       |
-| 070 | Order dispatch — panasonic-cc                      | Planned | Migration de panasonic-cc (guid/param stockés en mémoire du plugin).                                                                                             |
-| 071 | Order dispatch — mcz-maestro                       | Planned | Migration de mcz-maestro (commandId stocké en mémoire du plugin).                                                                                                |
-| 072 | Order dispatch — netatmo-security                  | Planned | Migration de netatmo-security (paramètre unique : monitoring).                                                                                                   |
-| 073 | Order dispatch — smartthings                       | Planned | Migration de smartthings (noms de commande stockés en mémoire du plugin).                                                                                        |
-| 074 | Order dispatch — cleanup                           | Planned | Suppression de la rétro-compat v1. Suppression de la colonne `dispatch_config` de `device_orders`.                                                               |
+| 067 | Order dispatch: core + lora2mqtt                   | ✅      | Nouvelle signature `executeOrder(device, orderKey, value)` avec rétro-compat v1. Première migration : lora2mqtt v2.0.0. Résolution d'enum insensible à la casse. |
+| 068 | Order dispatch: zigbee2mqtt                        | ✅      | Migration du plugin z2m vers v2.0.0 (apiVersion 2). Support des payloads composites préservé.                                                                    |
+| 069 | Order dispatch: legrand-control                    | Planned | Migration de legrand-control (IDs API cloud stockés en mémoire du plugin).                                                                                       |
+| 070 | Order dispatch: panasonic-cc                       | Planned | Migration de panasonic-cc (guid/param stockés en mémoire du plugin).                                                                                             |
+| 071 | Order dispatch: mcz-maestro                        | Planned | Migration de mcz-maestro (commandId stocké en mémoire du plugin).                                                                                                |
+| 072 | Order dispatch: netatmo-security                   | Planned | Migration de netatmo-security (paramètre unique : monitoring).                                                                                                   |
+| 073 | Order dispatch: smartthings                        | Planned | Migration de smartthings (noms de commande stockés en mémoire du plugin).                                                                                        |
+| 074 | Order dispatch: cleanup                            | Planned | Suppression de la rétro-compat v1. Suppression de la colonne `dispatch_config` de `device_orders`.                                                               |
 
 ---
 
@@ -152,13 +152,13 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Refactor énergétique Shelly (multi-itérations)
 
-| #   | Title                                 | Status   | Résumé                                                                                                                              |
-| --- | ------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 084 | Shelly energy — overview              | Planned  | Principes directeurs pour la migration en 4 itérations de Legrand vers Shelly Pro 3EM                                               |
-| 085 | Iteration 1 — shelly-em plugin (live) | Planned  | Plugin Sowel : `act_power` live et compteurs par canal, en parallèle de Legrand                                                     |
-| 086 | Iteration 2 — Shelly drives roles     | Planned  | Promotion des canaux Shelly en `main_energy_meter` + `energy_production_meter`, retrait de Legrand                                  |
-| 087 | Iteration 3 — energydata-stack        | Rejected | Remplacé par l'archive native du Shelly Pro 3EM (60 j in-device) ; voir 088 pour le correctif réel                                  |
-| 088 | Iteration 4 — Shelly gap backfill     | Planned  | Le plugin interroge la RPC `EM1Data.GetData` au boot et toutes les heures pour rejouer les minutes manquantes dans le pipeline live |
+| #   | Title                                | Status   | Résumé                                                                                                                              |
+| --- | ------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 084 | Shelly energy: overview              | Planned  | Principes directeurs pour la migration en 4 itérations de Legrand vers Shelly Pro 3EM                                               |
+| 085 | Iteration 1: shelly-em plugin (live) | Planned  | Plugin Sowel : `act_power` live et compteurs par canal, en parallèle de Legrand                                                     |
+| 086 | Iteration 2: Shelly drives roles     | Planned  | Promotion des canaux Shelly en `main_energy_meter` + `energy_production_meter`, retrait de Legrand                                  |
+| 087 | Iteration 3: energydata-stack        | Rejected | Remplacé par l'archive native du Shelly Pro 3EM (60 j in-device) ; voir 088 pour le correctif réel                                  |
+| 088 | Iteration 4: Shelly gap backfill     | Planned  | Le plugin interroge la RPC `EM1Data.GetData` au boot et toutes les heures pour rejouer les minutes manquantes dans le pipeline live |
 
 ## V1.5 : graphique par usage, bascules MQTT, recette state-trigger
 
@@ -285,7 +285,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 154 | Per-equipment invert direction for shutter-family equipments          | ✅     | Livrée en v1.52.5. Voir `specs/154-shutter-invert/`.                                                                                                                                                                                                                          |
 | 155 | Invert Direction for Boolean Gate Triggers (issue #627)               | ✅     | Livrée. Voir `specs/155-gate-invert-direction/`.                                                                                                                                                                                                                              |
 | 156 | UPS (uninterruptible power supply) equipment type                     | ✅     | Nouveau type d'équipement `ups` en lecture seule (`ups_status`, `battery_runtime`, `ups_load`), sans ordres, le plugin déclare `powerSource: "mains"` (specs 120, 143) ; plugin compagnon `sowel-plugin-nut`. Livrée en v1.53.0.                                              |
-| 157 | Shared FlowDiagram, and the UPS panel rebuilt on it                   | ✅     | Extrait le diagramme de flux d'Énergie · Live (spec 148) en un `FlowDiagram` partagé (`ui/src/components/flow/`) et reconstruit dessus le panneau UPS de la spec 156 en trois cartes. Livrée en v1.54.0.                                                                      |
+| 157 | Shared FlowDiagram, and the UPS panel rebuilt on it                   | ✅     | Extrait le diagramme de flux d'Énergie › Live (spec 148) en un `FlowDiagram` partagé (`ui/src/components/flow/`) et reconstruit dessus le panneau UPS de la spec 156 en trois cartes. Livrée en v1.54.0.                                                                      |
 | 158 | Arbiter baseline metrics                                              | ✅     | Métriques quotidiennes de référence pour l'arbitre de la spec 140 (cycles courts, temps accordé, surplus manqué) sans toucher `capacity-arbiter.ts`, via `GET /api/v1/energy/arbiter/metrics` et `scripts/energy/arbiter-metrics.ts`. Livrée en v1.55.0.                      |
 | 159 | Weather forecast: multi-model and ensemble confidence                 | ✅     | Le plugin de prévision météo moyenne plusieurs modèles Open-Meteo par variable et tire de l'API ensemble un indicateur de confiance haute/moyenne/basse et une probabilité de pluie (plugin 2.0.0/2.1.0). Livrée en v1.56.0.                                                  |
 | 160 | PV production forecast                                                | ✅     | Prévision horaire de production PV à J+5 pour les pans déclarés, apprise chaque nuit sur l'historique de l'installation, points persistés pour être évalués ; nécessite le plugin weather-forecast 2.2.0. Livrée en v1.57.0.                                                  |
@@ -314,9 +314,9 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 184 | Commande `refresh` du véhicule électrique                             | ✅     | Amende la spec 183 : commande ponctuelle optionnelle `refresh` (catégorie `ev_refresh`) demandant au plugin de relire le dernier relevé de la voiture sans la réveiller.                                                                                                      |
 | 185 | Demande de capacité modulable                                         | ✅     | Amende la spec 140 : une demande de capacité peut déclarer une plage (`minW`, `maxW`, `stepW`) et reçoit un budget qui suit le surplus via `onBudget` ; premier utilisateur : la recette de recharge VE.                                                                      |
 | 186 | Tuile du pluviomètre                                                  | ✅     | Un équipement `weather` qui ne mesure que la pluie affiche la pluie du jour et sur 24 h sur sa tuile, cumuls 7/30 jours et histogramme dans sa fiche ; la phase 2 garde la pluie horaire un an dans `sowel-rain-hourly`. Livrée en v1.74.0.                                   |
-| 187 | Accès partagés : jours de la semaine                                  | ✅     | Une plage horaire d’un accès partagé peut nommer ses jours (« tous les vendredis 18:00–22:00 ») ; sans jours, tous les jours, donc rien à migrer. L’éditeur replie les jours ; la page de l’invité dit le jour de la prochaine ouverture.                                     |
+| 187 | Accès partagés : jours de la semaine                                  | ✅     | Une plage horaire d'un accès partagé peut nommer ses jours (« tous les vendredis 18:00–22:00 ») ; sans jours, tous les jours, donc rien à migrer. L'éditeur replie les jours ; la page de l'invité dit le jour de la prochaine ouverture.                                     |
 | 188 | Résultat d'un ordre lu dans l'état rapporté                           | ✅     | Confirme une impulsion de portail par la bascule de son contact et un ordre de porte par sa fin de course (suivi spec 141) ; actif par défaut sur portail/porte (`trackOrderOutcome`) ; amende la spec 181 R4.16. Shipped in v1.76.0.                                         |
-| 189 | Accès partagés : suppression des accès externes terminés              | ✅     | Amende la spec 181 R10 : le ménage supprime un accès externe (plateforme de réservation) sept jours après sa fin ou sa révocation, avec une ligne de journal et une pierre tombale ; les accès manuels ne sont jamais supprimés.                                              |
+| 189 | Accès partagés : suppression des accès externes terminés              | ✅     | Amende la spec 181 R10 : le ménage supprime un accès externe (plateforme de réservation) sept jours après sa fin ou sa révocation, avec une ligne de journal et un marqueur de suppression ; les accès manuels ne sont jamais supprimés.                                      |
 | 190 | Type d'équipement Porte                                               | ✅     | Nouveau type `door`, frère de `shutter` (modèle de la spec 115) réutilisant `shutter_move`/`shutter_position`, `doorsOpen`/`doorsTotal` de zone ; le formulaire d'édition permet de passer entre volet, store et porte. Shipped in v1.76.0.                                   |
 | 191 | Recharges et coût par voiture                                         | ✅     | Recharges sur `ev_charger` : part réseau/solaire par 5 min (la voiture passe après la maison), coût HP/HC figé, attribution à un `electric_vehicle` avec correction manuelle, bilan mensuel et coût aux 100 km mesuré. Shipped in v1.76.0.                                    |
 | 192 | Recharge en cours sur la fiche voiture                                | ✅     | Carte de la recharge en cours sur la fiche voiture (en charge, en pause avec la raison, terminée en attente d'attribution, bouton de confirmation) ; `GET /api/v1/ev-sessions/current` ; complète la spec 191, issue #1100. Shipped in v1.77.0.                               |
@@ -373,7 +373,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 242 | Page Recettes                                                     | 🟡     | `/recipes` liste les recettes installées et les pièces où elles tournent, avec catalogue, fiche et activation dans une pièce (`recipe-fit.ts`, `recipe-house.ts`) ; elles quittent la page Plugins. UI seule, amende la spec 137. Livrée en v1.101.0.                  |
 | 243 | Page Connexions : les intégrations et leurs services              | 🟡     | `/connections` remplace les pages Intégrations, Plugins et Services : un formulaire ajoute une intégration et ses services (`SetupRunner`), une source par intégration, pannes et leur remède, ajout d'un appareil. Amende la spec 238. Livrée en v1.102.1.            |
 | 247 | Un seul jeu de boutons                                            | 🟡     | Un fichier dessine tous les boutons (`buttons.ts`, `PageAddButton`) : le bleu plein valide un formulaire ou répare une panne, l'ajout a un contour bleu, une valeur choisie est en bleu clair (`choice`), trois hauteurs. UI seule. Livrée en v1.102.1.                |
-| 248 | Onglet Caméras                                                    | 🟡     | `/cameras` montre toutes les caméras de la maison ; onglet du téléphone et entrée du menu dès qu'il y en a une, Modes passe dans « Plus » si Énergie est là (`phone-tabs.ts`) ; surveillance coupée dite. UI seule, amende 208. Livrée en v1.103.0.                    |
+| 248 | Onglet Caméras                                                    | 🟡     | `/cameras` montre toutes les caméras de la maison ; onglet du téléphone et entrée du menu dès qu'il y en a une, Modes passe dans « Plus » si Énergie est là (`phone-tabs.ts`) ; une surveillance coupée est signalée. UI seule, amende 208. Livrée en v1.103.0.        |
 | 249 | Mises à jour en vue                                               | 🟡     | Ouvrir Connexions ou Recettes cherche les nouvelles versions (`?auto=true`, une fois en 10 min), une ligne dit quand ; bandeau dès la première mise à jour, en rouge ; les chiffres du menu suivent seuls. Amende 243. Livrée en v1.103.0.                             |
 | 250 | Notifications des détections caméra                               | 🟡     | Une notification sur une détection de caméra part à chaque fois, même pour un type déjà vu ; l'anti-spam compte par type ; texte en FR ou EN. Pas encore d'image. Livrée en v1.105.0.                                                                                  |
 | 251 | Notifications depuis la page d'une caméra                         | 🟡     | Un interrupteur sur la caméra, et à son ajout : tous les téléphones prévenus, types et délai au choix. Ni liaison, ni ligne dans Administration. Un appui ouvre la caméra. Amende 250. Livrée en v1.106.0.                                                             |
@@ -406,9 +406,9 @@ Les specs sont regroupées par thème et annotées d'un statut :
 3. **Ouvrez `specs/XXX-name/architecture.md`** pour le design technique, les changements de modèle de données, l'impact au niveau fichier
 4. **Ouvrez `specs/XXX-name/plan.md`** pour les étapes d'implémentation
 
-Pour l'architecture actuelle basée sur les plugins, commencez par la **spec 053** (PackageManager), c'est la racine de tout ce qui touche aux plugins.
+Pour l'architecture actuelle basée sur les plugins, commencez par la **spec 053** (PackageManager) : c'est la racine de tout ce qui touche aux plugins.
 
-Pour l'auto-update, commencez par la **spec 060**, elle remplace la spec 057 et est le design actuel.
+Pour l'auto-update, commencez par la **spec 060** : elle remplace la spec 057 et est le design actuel.
 
 Pour la vue d'ensemble du système, voir [technical/architecture.md](technical/architecture.md).
 

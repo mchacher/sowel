@@ -87,14 +87,14 @@ The result is kept in memory, the last known while the link is down, and served 
 - It asks at startup and when `GET /api/v1/annexes/discovered` is read, at most every 10 s. It also asks for the address of a box heard without one.
 - It joins the PTR, SRV, TXT and A records, whatever packets they come in, and answers `http://<private IPv4>[:port]`. The TXT keys it reads are `name`, `version` and `attached`, all optional.
 - A box is kept for a minute after it was last heard, and dropped at once when it says goodbye. 64 are kept at most.
-- A socket that fails (port refused, no multicast) logs one warning, and the list stays empty. So it does in Docker's bridge network, which hears nothing: the address is then typed by hand.
+- A socket that fails (port refused, no multicast) logs one warning, and the list stays empty. The same happens in Docker's bridge network, which hears nothing: the address is then typed by hand.
 - It does not start in shadow mode.
 
 See also the [user guide](../../user/annexes.md), the [API](../api-reference.md#annexes-spec-230) and [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes).
 
 ## Managed services { #managed-services-spec-238 }
 
-Spec 238. `src/services/` installs and runs the programs a home needs beside Sowel, Mosquitto and Zigbee2MQTT, through the Docker socket. The page is **Administration > Connections** (spec 243), route `/connections`, where `/integrations`, `/plugins` and `/services` also lead. The code knows no integration and no service by name, and a test scans it for that.
+Spec 238. `src/services/` installs and runs the programs a home needs beside Sowel, Mosquitto and Zigbee2MQTT, through the Docker socket. The page is **Administration > Connections** (spec 243), route `/connections`, where `/integrations`, `/plugins` and `/services` also lead. The code knows no integration and no service by name, and a test checks this.
 
 !!! warning "The Docker socket gives control of the machine"
 

@@ -12,19 +12,19 @@ The Live page is the instant picture. Three figures and two flows: what the hous
 
 ![The live energy flows: consumption, grid exchange, production](../screenshots/energy-tour-live-en.png)
 
-With a home battery, a fourth figure joins them: the battery, with its power, its level and what it charges from or supplies. What goes into the battery is not counted as consumption, so the house's figure stays the house's.
+With a home battery, a fourth figure joins them: the battery, with its power, its level and what it charges from or supplies. What goes into the battery is not counted as consumption, so it does not inflate the house's figure.
 
 Below it, the consumption breakdown says where the watts are going, live, per metered load. A pool pump filtering at 525 W is 64 % of the house at that instant; the rest is the fridge, the router, the life of the house, grouped under Other.
 
 ![The live consumption breakdown per load](../screenshots/energy-tour-breakdown-en.png)
 
-A load whose plug has gone quiet for too long reads **reading outdated**, with no figure and no share, rather than showing the last value it sent. "Too long" is two minutes for a declared meter, which the engine already expects to report continuously, and ten minutes for anything else, because several integrations poll on a five-minute cycle and a healthy appliance must not flicker in and out on every poll. That matters more than it sounds. A stale `0 W` looks exactly like an appliance that is off, and nothing on screen would tell you the number was a quarter of an hour old. It also matters most during surplus, because the house total is then a small difference between two large numbers, so a leftover reading can dwarf it (issue #744).
+A load whose plug has gone quiet for too long reads **reading outdated**, with no figure and no share, rather than showing the last value it sent. "Too long" is two minutes for a declared meter, which the engine already expects to report continuously, and ten minutes for anything else, because several integrations poll on a five-minute cycle and a healthy appliance must not flicker in and out on every poll. A stale `0 W` looks exactly like an appliance that is off, and nothing on screen would tell you the number was a quarter of an hour old. This matters most during surplus, because the house total is then a small difference between two large numbers, so a leftover reading can dwarf it (issue #744).
 
 ### Over time: the Consumption page
 
-Day, week, month or year, with one bar per hour or per day. Two things make this page more than a chart:
+Day, week, month or year, with one bar per hour or per day. Two things to notice on this page:
 
-- **Peak and off-peak hours are colored on the bars.** You do not read a schedule; you see it, bar by bar, exactly as your contract slices your days.
+- **Peak and off-peak hours are colored on the bars.** You see, bar by bar, how your contract slices your days.
 - **One toggle switches the whole page from kWh to euros.** The same month reads either as energy or as money, with the peak and off-peak split priced separately: a month at 65,62 € of grid electricity, of which 47,81 € at peak rate, tells you more than 534 kWh ever will.
 
 ![A month of consumption, in euros, split by tariff](../screenshots/energy-tour-consumption-en.png)
@@ -37,7 +37,7 @@ The Production page splits every bar in two: what the house consumed of its own 
 
 ![A month of production, split between self-consumption and grid injection](../screenshots/energy-tour-production-en.png)
 
-Below the chart, two more cards watch the installation itself: the **production forecast** (what the panels should produce today and tomorrow, and how accurate the forecast has been) and **panel health** (whether the installation still performs at its usual level, judged on clear days only). Both deserve their own story: [the forecast and health monitoring](pv-health.md), and [the surplus arbiter](surplus-arbiter.md) that puts the surplus to work.
+Below the chart, two more cards watch the installation itself: the **production forecast** (what the panels should produce today and tomorrow, and how accurate the forecast has been) and **panel health** (whether the installation still performs at its usual level, judged on clear days only). Two other articles go further: [the forecast and health monitoring](pv-health.md), and [the surplus arbiter](surplus-arbiter.md) that puts the surplus to work.
 
 ### Setting it up: two declarations
 
@@ -57,11 +57,11 @@ Everything above comes from two things you declare once.
 
 ## Part 2: Under the hood, briefly
 
-This article stays light on purpose; the details live in the [energy monitoring guide](../user/energy.md) and in the two companion deep dives. Four facts are worth knowing anyway:
+The details are in the [energy monitoring guide](../user/energy.md) and in the two companion deep dives. Four facts are worth knowing here:
 
 - **Everything is local.** History lives in an InfluxDB that ships inside Sowel's own Docker deployment: raw data for 7 days, hourly aggregates for 2 years, daily aggregates for 10 years, downsampled automatically. No cloud account, no data leaving the house.
 - **The self-consumption split is computed at the meter, minute by minute.** Self-consumed power is what the panels produced minus what was injected, clamped so that meter drift between two devices never invents energy.
 - **Day boundaries are your midnight.** Aggregates respect the local timezone, so the bar labeled Tuesday contains Tuesday.
-- **The tariff classifier follows your declared slots**, including slots that cross midnight, and the peak and off-peak totals shown above the chart are computed from the same classification that colors the bars. What you see priced is what was measured.
+- **The tariff classifier follows your declared slots**, including slots that cross midnight, and the peak and off-peak totals shown above the chart are computed from the same classification that colors the bars.
 
 Where to go next: [The surplus arbiter](surplus-arbiter.md) explains how the surplus you see on the Live page gets shared between your flexible loads. [Watching over the panels](pv-health.md) explains how the forecast learns your installation and how a silent fault gets caught.

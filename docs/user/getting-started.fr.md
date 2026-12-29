@@ -5,7 +5,7 @@ Cette page vous guide à travers l'installation de Sowel, la première connexion
 ## Prérequis
 
 - **Docker** (recommandé) ou **Node.js 24+** pour une installation manuelle
-- Au moins une intégration installée depuis le catalogue intégré (**Administration > Connexions**). Sowel propose des plugins pour Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, et bien d'autres. Un nouveau plugin s'installe en quelques secondes et le catalogue s'enrichit régulièrement.
+- Au moins une intégration installée depuis le catalogue intégré (**Administration > Connexions**). Sowel propose des plugins pour Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, et bien d'autres. Un plugin s'installe en quelques secondes, et de nouveaux s'ajoutent régulièrement.
 
 !!! tip "Hôte vierge ?"
 
@@ -15,7 +15,7 @@ Cette page vous guide à travers l'installation de Sowel, la première connexion
 
 ### Option 1 : Installation en une commande (recommandée)
 
-Le plus rapide. Récupère le `docker-compose.yml` officiel, démarre Sowel et InfluxDB ensemble, attend que le moteur réponde, et affiche l'URL quand c'est prêt :
+C'est le plus rapide. Le script récupère le `docker-compose.yml` officiel, démarre Sowel et InfluxDB ensemble, attend que le moteur réponde, et affiche l'URL quand c'est prêt :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mchacher/sowel/main/scripts/install.sh | sh
@@ -23,9 +23,9 @@ curl -fsSL https://raw.githubusercontent.com/mchacher/sowel/main/scripts/install
 
 Valeurs par défaut :
 
-- Installe dans `~/sowel/` (override avec `SOWEL_DIR=/your/path`)
-- Expose Sowel sur le port `3000` (override avec `SOWEL_PORT=8080` par exemple)
-- Détecte automatiquement le fuseau horaire de l'hôte et patche le compose
+- Installe dans `~/sowel/` (à changer avec `SOWEL_DIR=/your/path`)
+- Expose Sowel sur le port `3000` (à changer avec `SOWEL_PORT=8080` par exemple)
+- Détecte automatiquement le fuseau horaire de l'hôte et l'inscrit dans le fichier compose
 
 À la fin, ouvrez l'URL affichée dans votre navigateur.
 
@@ -46,8 +46,8 @@ Cela lance :
 
 Ouvrez ensuite votre navigateur :
 
-- **Installation locale** — `http://localhost:3000`
-- **Installation distante** (ex. Raspberry Pi, NAS, serveur dédié) — `http://<ip-de-l'hôte>:3000`, où `<ip-de-l'hôte>` est l'adresse LAN de la machine qui fait tourner Sowel
+- **Installation locale** : `http://localhost:3000`
+- **Installation distante** (ex. Raspberry Pi, NAS, serveur dédié) : `http://<ip-de-l'hôte>:3000`, où `<ip-de-l'hôte>` est l'adresse LAN de la machine qui fait tourner Sowel
 
 ### Option 3 : Depuis les sources (développement)
 
@@ -70,7 +70,7 @@ cd ui && npm install && npm run dev    # frontend sur :5173 avec hot reload
 
 À la première ouverture de Sowel, une **page de configuration** vous demande de créer le compte administrateur :
 
-![Page de configuration — création de l'admin](../screenshots/getting-started-setup-fr.png)
+![Page de configuration : création de l'admin](../screenshots/getting-started-setup-fr.png)
 
 Remplissez :
 
@@ -86,7 +86,7 @@ Cela crée le premier compte administrateur. Vous pourrez ajouter d'autres utili
 
 Changer votre mot de passe depuis **Mon compte → Sécurité** déconnecte tous les autres navigateurs connectés à votre compte par mot de passe. L'appareil depuis lequel vous faites le changement reste connecté. Si vous pensez que quelqu'un d'autre connaît votre mot de passe, changez-le, puis vérifiez les tokens d'API listés dans **Mon compte → Sécurité** : un token reste valide après un changement de mot de passe, supprimez donc ceux que vous ne reconnaissez pas.
 
-Une fois connecté, vous pouvez activer l'**authentification à deux facteurs** (code d'une application d'authentification, plus des codes de secours à usage unique) depuis **Mon compte → Sécurité → Authentification à deux facteurs**. Elle est optionnelle et désactivée par défaut. Comme pour le mot de passe ci-dessus, il n'y a pas de récupération par email : si vous perdez à la fois votre application d'authentification et vos codes de secours, un autre admin peut réinitialiser votre authentification à deux facteurs depuis Administration → Utilisateurs, ou — si vous êtes le seul admin — depuis l'hôte via `docker exec sowel node scripts/auth/reset-mfa.mjs <username>`.
+Une fois connecté, vous pouvez activer l'**authentification à deux facteurs** (code d'une application d'authentification, plus des codes de secours à usage unique) depuis **Mon compte → Sécurité → Authentification à deux facteurs**. Elle est optionnelle et désactivée par défaut. Comme pour le mot de passe ci-dessus, il n'y a pas de récupération par email : si vous perdez à la fois votre application d'authentification et vos codes de secours, un autre admin peut réinitialiser votre authentification à deux facteurs depuis Administration → Utilisateurs. Si vous êtes le seul admin, faites-le depuis l'hôte via `docker exec sowel node scripts/auth/reset-mfa.mjs <username>`.
 
 Une fois le premier compte créé, l'**écran de connexion** classique vous accueille à chaque visite suivante :
 
@@ -148,7 +148,7 @@ Utilisez les onglets d'intégration en haut pour filtrer par source. Si les devi
 
 !!! tip "Les devices d'un second coordinateur Zigbee n'apparaissent pas"
 
-    Chaque instance Zigbee2MQTT a son propre base topic, et le plugin n'écoute que ceux listés dans son réglage **Zigbee2MQTT Base Topic(s)**. Si tout un réseau manque, son base topic est probablement absent de cette liste — voir [Plusieurs coordinateurs Zigbee](host-setup.md#plusieurs-coordinateurs-zigbee). Si la liste est correcte, les devices sont bien là mais triés sous leur préfixe de base topic, tout en bas du tableau.
+    Chaque instance Zigbee2MQTT a son propre base topic, et le plugin n'écoute que ceux listés dans son réglage **Zigbee2MQTT Base Topic(s)**. Si tout un réseau manque, son base topic est probablement absent de cette liste : voir [Plusieurs coordinateurs Zigbee](host-setup.md#plusieurs-coordinateurs-zigbee). Si la liste est correcte, les devices sont bien là mais triés sous leur préfixe de base topic, tout en bas du tableau.
 
 ### Étape 4 : Créer la topologie de vos zones
 
@@ -156,7 +156,7 @@ Allez dans **Administration > Topologie**.
 
 ![Page topologie](../screenshots/getting-started-zones-fr.png)
 
-Construisez la structure spatiale de votre maison sous forme d'arbre imbriquable. Une configuration typique :
+Construisez la structure spatiale de votre maison sous forme d'arbre. Une configuration typique :
 
 ```
 Home
@@ -173,7 +173,7 @@ Home
     Garage
 ```
 
-Utilisez le bouton **+ Ajouter une zone** pour créer des zones, et les boutons fléchés pour les réordonner. Les zones peuvent être imbriquées sur n'importe quelle profondeur. L'arbre des zones apparaît dans la page Maison pour la navigation quotidienne.
+Utilisez le bouton **+ Ajouter une zone** pour créer des zones, et les boutons fléchés pour les réordonner. Les zones s'imbriquent sans limite de profondeur. L'arbre des zones apparaît dans la page Maison pour la navigation quotidienne.
 
 ### Étape 5 : Créer les équipements
 
@@ -226,7 +226,7 @@ Sowel fonctionne d'emblée avec des valeurs par défaut raisonnables. Pour une c
 | ----------------------- | ----------------------- | --------------------------------------------------------------- |
 | `SQLITE_PATH`           | `./data/sowel.db`       | Emplacement du fichier de base de données                       |
 | `API_PORT`              | `3000`                  | Port du serveur HTTP                                            |
-| `API_HOST`              | `0.0.0.0`               | Adresse de bind                                                 |
+| `API_HOST`              | `0.0.0.0`               | Adresse d'écoute                                                |
 | `LOG_LEVEL`             | `info`                  | Niveau de log (`debug`, `info`, `warn`, `error`)                |
 | `CORS_ORIGINS`          | `*`                     | Origines CORS autorisées                                        |
 | `SOWEL_TRUSTED_PROXIES` | (vide)                  | Adresse du reverse proxy / tunnel, voir le guide de déploiement |
@@ -236,4 +236,4 @@ Sowel fonctionne d'emblée avec des valeurs par défaut raisonnables. Pour une c
 
 !!! note
 
-    `JWT_SECRET` et `INFLUX_TOKEN` sont auto-générés au premier lancement et persistés dans le répertoire `data/`. Vous n'avez pas besoin de les définir manuellement.
+    `JWT_SECRET` et `INFLUX_TOKEN` sont générés automatiquement au premier lancement et conservés dans le répertoire `data/`. Vous n'avez pas besoin de les définir manuellement.

@@ -30,7 +30,7 @@ Cliquez sur **Suivant : Sélectionner les devices** pour voir la liste des devic
 - Sélectionnez un ou plusieurs devices
 - Cliquez sur **Créer**
 
-**C'est tout.** Sowel lie les valeurs et les commandes utiles à ce type d'équipement (température, humidité, batterie...), et elles y sont aussitôt disponibles. En cas de problème, aucun équipement n'est créé et le formulaire dit pourquoi.
+Sowel lie les valeurs et les commandes utiles à ce type d'équipement (température, humidité, batterie...), et elles y sont aussitôt disponibles. En cas de problème, aucun équipement n'est créé et le formulaire dit pourquoi.
 
 !!! tip "Vous pouvez ignorer la sélection de device"
 
@@ -38,9 +38,9 @@ Cliquez sur **Suivant : Sélectionner les devices** pour voir la liste des devic
 
 ### Liaison multi-devices
 
-Un seul équipement peut se lier à **plusieurs devices**. C'est une des fonctionnalités les plus puissantes de Sowel.
+Un seul équipement peut se lier à **plusieurs devices**.
 
-**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les fait varier tous les trois.
+**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois, et un seul curseur les fait varier.
 
 Une lampe sur plusieurs modules, ou sur plusieurs canaux d'un même module, est une seule lampe partout : sa page, sa ligne, sa tuile, le téléphone, les commandes de zone, les recettes et les assistants.
 
@@ -85,14 +85,10 @@ Une **prise ou un relais** peut recevoir une famille, parce que la même prise a
 
 #### Lumière (On/Off)
 
-Contrôle simple on/off d'une lumière.
-
 - **Contrôles :** Bascule Marche / Arrêt
 - **Données attendues :** état (on/off)
 
 #### Lumière (Variateur)
-
-Lumière à luminosité réglable.
 
 - **Contrôles :** Bascule Marche / Arrêt + curseur de luminosité
 - **Données attendues :** état, niveau de luminosité
@@ -122,7 +118,7 @@ Store banne extérieur motorisé.
 - **Contrôles :** Boutons Rétracter / Stop / Déployer, affichage de la position
 - **Données attendues :** position (0 % = rétracté, 100 % = déployé)
 
-Le store banne partage la surface de contrôle du volet (même binding `shutter_position`, mêmes boutons OPEN/STOP/CLOSE) mais affiche un vocabulaire dédié dans toute l'UI : pastilles _Déployé / Rétracté_, boutons _Déployer / Rétracter_, groupe "Stores bannes" séparé dans la vue zone. Mapping : RF-up = rétracter = position 0, RF-down = déployer = position 100. Le plugin [somfy-rts](https://github.com/mchacher/sowel-plugin-somfy-rts) couvre les deux familles (volets + stores) sur le même matériel Somfy RTS.
+Le store banne se pilote comme le volet (même liaison `shutter_position`, mêmes boutons OPEN/STOP/CLOSE) mais affiche son propre vocabulaire dans toute l'UI : pastilles _Déployé / Rétracté_, boutons _Déployer / Rétracter_, groupe "Stores bannes" séparé dans la vue zone. Correspondance : RF-up = rétracter = position 0, RF-down = déployer = position 100. Le plugin [somfy-rts](https://github.com/mchacher/sowel-plugin-somfy-rts) couvre les deux familles (volets + stores) sur le même matériel Somfy RTS.
 
 #### Fenêtre
 
@@ -145,9 +141,9 @@ Contrôle de chauffage ou de climatisation : climatiseur, poêle à granulés, p
 - **Cœur :** température courante, consigne, état de marche, alimentation, mode de fonctionnement
 - **Extras** (selon le device) : tout le reste, vitesse du ventilateur, ioniseur, profil de poêle…
 
-Un thermostat a un **cœur** et des **extras**. Le cœur est le petit ensemble que tous les thermostats partagent et sur lequel toutes les surfaces de Sowel s'appuient : `temperature`, `setpoint`, `state`, `power`, `operationMode`, plus `outsideTemperature` quand l'unité a une sonde extérieure. Sowel reconnaît un device comme thermostat dès qu'on peut lui donner une consigne, quel que soit le nom de la clé chez le plugin. Tout ce que le device offre en plus (une vitesse de ventilation, un ioniseur, le programme et la remise à zéro d'alarme d'un poêle à granulés, un réglage d'un fabricant que Sowel n'a jamais rencontré) est lié aussi, mais comme **extra** : la carte mène avec le cœur et liste les extras dans une section secondaire, un contrôle par commande liée (des boutons pour un choix, un interrupteur pour un marche/arrêt, un bouton d'action pour un déclenchement, un pas à pas pour un nombre) et une puce par lecture. Les extras varient d'un thermostat à l'autre et ne définissent jamais le type. Le mode de fonctionnement utilise un vocabulaire commun : `auto`, `heat`, `cool`, `dry`, `fan`, et `off` sur les unités dont le mode porte l'arrêt.
+Un thermostat a un **cœur** et des **extras**. Le cœur est le petit ensemble que tous les thermostats partagent et que toutes les parties de Sowel utilisent : `temperature`, `setpoint`, `state`, `power`, `operationMode`, plus `outsideTemperature` quand l'unité a une sonde extérieure. Sowel reconnaît un device comme thermostat dès qu'on peut lui donner une consigne, quel que soit le nom de la clé chez le plugin. Tout ce que le device offre en plus (une vitesse de ventilation, un ioniseur, le programme et la remise à zéro d'alarme d'un poêle à granulés, un réglage d'un fabricant que Sowel n'a jamais rencontré) est lié aussi, mais comme **extra** : la carte montre d'abord le cœur et liste les extras dans une section secondaire, un contrôle par commande liée (des boutons pour un choix, un interrupteur pour un marche/arrêt, un bouton d'action pour un déclenchement, des boutons − / + pour un nombre) et une puce par mesure. Les extras varient d'un thermostat à l'autre et ne définissent jamais le type. Le mode de fonctionnement utilise un vocabulaire commun : `auto`, `heat`, `cool`, `dry`, `fan`, et `off` sur les unités dont l'arrêt est un mode.
 
-Sur un thermostat, l'état marche/arrêt rapporté par le device lui-même est lié sous l'alias `state`, le même alias marche/arrêt que les équipements à relais. C'est important sur un thermostat **sous-compté** (une pompe à chaleur mesurée par une pince) : l'alias `power` y porte la puissance instantanée, et un wattage ne dit pas à l'interface si l'unité est allumée ou en veille. Si la carte du thermostat ne passe jamais à « Marche », ouvrez le panneau des liaisons manquantes de l'équipement et ajoutez la donnée d'alimentation du device : elle est proposée sous `state`. Les thermostats existants dont le booléen est lié directement sous `power` continuent de fonctionner sans changement.
+Sur un thermostat, l'état marche/arrêt rapporté par le device lui-même est lié sous l'alias `state`, le même alias marche/arrêt que les équipements à relais. C'est important sur un thermostat **avec sous-compteur** (une pompe à chaleur mesurée par une pince) : l'alias `power` y porte la puissance instantanée, et une puissance en watts ne dit pas à l'interface si l'unité est allumée ou en veille. Si la carte du thermostat ne passe jamais à « Marche », ouvrez le panneau des liaisons manquantes de l'équipement et ajoutez la donnée d'alimentation du device : elle est proposée sous `state`. Les thermostats existants dont le booléen est lié directement sous `power` continuent de fonctionner sans changement.
 
 La consigne a les mêmes boutons − / + sur la page de l'équipement, dans les lignes de Maison, sur l'Accueil et dans son panneau sur téléphone, comme les extras numériques d'un thermostat, le courant d'une borne et la limite de charge d'une voiture. La valeur suit chaque toucher tout de suite et un seul ordre part après le dernier : environ 0,6 s plus tard pour un appareil cloud, 0,15 s pour un appareil local. Voir [Accueil](dashboard.md#widget-dequipement).
 
@@ -186,7 +182,7 @@ Portail, portail coulissant, ou porte de garage.
 
 Un portail peut être piloté par n'importe quel relais on/off : un module contact sec Zigbee (par ex. SONOFF MINI-ZBD), un canal de relais LoRa, ou une télécommande Somfy RTS. Le bouton de commande agit en impulsion ; configurez le comportement d'impulsion (inching / auto-off) sur le module lui-même. Si la page du portail indique **Cette commande ne fait pas bouger le portail**, vérifiez d'abord les modes, les recettes et les boutons qui l'utilisent, car ils le feront bouger une fois réparé. Appuyez ensuite sur **Changer d'appareil** et choisissez de nouveau le même appareil. Si l'un d'eux fait bouger le portail aujourd'hui avec l'ordre `state`, remplacez-le ensuite par `command` : la réparation retire `state`. Associez un capteur d'ouverture (par ex. SONOFF SNZB-04P) au même équipement pour obtenir l'état ouvert/fermé ; sans capteur, l'état s'affiche comme inconnu.
 
-Un administrateur peut activer la **Confirmation avant action** sur la page de l'équipement du portail. Chaque appui qui ferait bouger le portail demande alors d'abord — sur l'Accueil, dans la vue Maison, dans la liste des Équipements et sur la page de l'équipement, avec un curseur à glisser sur un écran tactile et une boîte de dialogue à la souris. **Arrêter** ne demande jamais rien : l'ordre part tout de suite. Voir [Portails qui demandent confirmation](dashboard.md#gate-confirmation).
+Un administrateur peut activer la **Confirmation avant action** sur la page de l'équipement du portail. Chaque appui qui ferait bouger le portail demande alors une confirmation. C'est le cas sur l'Accueil, dans la vue Maison, dans la liste des Équipements et sur la page de l'équipement, avec un curseur à glisser sur un écran tactile et une boîte de dialogue à la souris. **Arrêter** ne demande jamais rien : l'ordre part tout de suite. Voir [Portails qui demandent confirmation](dashboard.md#gate-confirmation).
 
 #### Porte
 
@@ -324,7 +320,7 @@ Sowel détermine ensuite **quelle voiture a chargé**, d'après ce que les voitu
 
 - **Une borne mesurée** ne dit pas quand une voiture est branchée : sa recharge commence quand sa puissance atteint 500 W et se termine après 30 minutes sous 500 W, datée de sa dernière minute active ; une pause de moins de 30 minutes reste dans la recharge. Le reste est identique : coût, part solaire, attribution, carte sur la voiture (sans la raison d'une pause).
 - **Deux bornes.** Une voiture ne charge que sur une borne à la fois : une voiture que Sowel donne à une recharge sur une borne n'est pas candidate pour une recharge au même moment sur une autre. Et une borne peut avoir une **voiture habituelle** (sur sa fiche, pour un administrateur) : quand plusieurs voitures ont pu charger pendant une de ses recharges, la recharge lui revient (_voiture habituelle_). Elle ne prend jamais une recharge qu'aucune voiture ne revendique, celle d'un invité par exemple.
-- **Deux voitures qui chargent en même temps** sur deux bornes remontent leurs relevés aux deux recharges. Sowel les distingue par ce qui est mesuré : la puissance à laquelle chaque voiture dit charger, comparée à celle de chaque borne (quand son intégration la remonte), puis l'énergie prise par la batterie de chaque voiture, comparée à l'énergie de chaque recharge (une fois que Sowel a appris l'énergie par point de batterie de chaque voiture). La liste affiche alors _auto · puissance_ ou _auto · énergie_. Quand rien ne les sépare nettement, les deux restent à attribuer. La voiture habituelle ne sert qu'à une borne qui charge toujours la même voiture.
+- **Deux voitures qui chargent en même temps** sur deux bornes remontent leurs relevés aux deux recharges. Sowel les distingue par ce qui est mesuré : la puissance à laquelle chaque voiture dit charger, comparée à celle de chaque borne (quand son intégration la remonte), puis l'énergie prise par la batterie de chaque voiture, comparée à l'énergie de chaque recharge (une fois que Sowel a appris l'énergie par point de batterie de chaque voiture). La liste affiche alors _auto (puissance)_ ou _auto (énergie)_. Quand rien ne les sépare nettement, les deux restent à attribuer. La voiture habituelle ne sert qu'à une borne qui charge toujours la même voiture.
 - **Quand Sowel suppose, il le dit.** Une recharge attribuée par la voiture habituelle s'affiche _voiture habituelle_, comme celle de l'autre borne qu'elle a tranchée. Une voiture que Sowel a vue hors de la maison en dernier doit y être revue avant de pouvoir prendre une recharge. Quand deux voitures chargent en même temps, elles se partagent l'import réseau de la maison et son solaire.
 
 Le coût aux 100 km est le prix payé par kWh à la maison, multiplié par la consommation de la voiture, que Sowel mesure lui-même : la batterie utilisée par km en roulant, et le nombre de kWh d'un point de batterie, appris sur vos recharges à la maison. Recharger ailleurs (au travail, sur autoroute) ne le fausse pas : un trajet pendant lequel la batterie est montée est écarté. Il apparaît après une première recharge à la maison d'au moins 10 % et 50 km mesurés dans le mois. Pour une **hybride rechargeable** (case sur sa fiche, pour un administrateur), il n'est pas affiché : une partie de ses km se fait à l'essence.
@@ -394,11 +390,11 @@ La tuile et la page de l'équipement affichent l'état, puis la phase, la progre
 
 Vanne d'arrosage connectée pour le jardin. Conçue pour des devices comme la SONOFF SWV qui exposent `state`, `flow`, et les propriétés `irrigation_*`.
 
-- **Contrôles :** Bascule Marche / Arrêt, sur une vanne Zigbee, action minutée "Arroser X min" qui ouvre la vanne et laisse le firmware du device la refermer automatiquement après la durée configurée
-- **Métriques live affichées si liées :** débit (m³/h), batterie, statut device (normal / manque d'eau / fuite)
-- **Alias standards :** `state`, `flow`, `battery`, `status`, `duration`, `cycles`, `interval`, `capacity`, `autoCloseOnShortage`, seul `state` est requis, l'UI s'adapte à ce qui est lié
-- **Agrégation de zone :** compte les vannes ouvertes/totales et somme le débit live sur l'arbre des zones
-- **Base pour** de futures recettes d'arrosage automatique (planification consciente de la pluie)
+- **Contrôles :** Bascule Marche / Arrêt ; sur une vanne Zigbee, action minutée "Arroser X min" qui ouvre la vanne et laisse le firmware du device la refermer automatiquement après la durée configurée
+- **Mesures en direct, affichées si elles sont liées :** débit (m³/h), batterie, statut device (normal / manque d'eau / fuite)
+- **Alias standards :** `state`, `flow`, `battery`, `status`, `duration`, `cycles`, `interval`, `capacity`, `autoCloseOnShortage`. Seul `state` est requis : l'UI s'adapte à ce qui est lié
+- **Agrégation de zone :** compte les vannes ouvertes/totales et additionne le débit en direct sur l'arbre des zones
+- **Base pour** de futures recettes d'arrosage automatique (planification qui tient compte de la pluie)
 
 #### Pompe à chaleur de piscine
 
@@ -420,9 +416,9 @@ Type générique, indépendant du fabricant : tout plugin caméra qui remonte le
 
 !!! tip "Chaque fonctionnalité est activée à la carte, par caméra"
 
-    Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte des détections dépend uniquement des données/ordres que vous liez — le même mécanisme de liaison que pour tous les autres types d'équipement. Créer une caméra à partir d'un device détecté lie automatiquement l'aperçu, le flux en direct et la bascule de surveillance ; le spot, la sirène et les détections restent à activer manuellement depuis la page de détail ("Ajouter une liaison") si vous le souhaitez. Une fonctionnalité non liée reste inaccessible même via l'API, pas seulement masquée dans l'interface — c'est un choix de confidentialité délibéré, pas qu'une préférence d'affichage.
+    Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte des détections dépend uniquement des données/ordres que vous liez, avec le même mécanisme de liaison que pour tous les autres types d'équipement. Créer une caméra à partir d'un device détecté lie automatiquement l'aperçu, le flux en direct et la bascule de surveillance ; le spot, la sirène et les détections restent à activer manuellement depuis la page de détail ("Ajouter une liaison") si vous le souhaitez. Une fonctionnalité non liée reste inaccessible même via l'API, pas seulement masquée dans l'interface. C'est un choix de confidentialité délibéré.
 
-L'aperçu et le flux en direct passent par le backend de Sowel — votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
+L'aperçu et le flux en direct passent par le backend de Sowel : votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
 
 ##### Détection par la caméra
 
@@ -483,7 +479,7 @@ Cliquez sur n'importe quel équipement pour voir sa page de détail. Elle met d'
 
 - **Usage** : l'en-tête donne le type et la pièce (« Thermostat, Salon »), puis viennent les contrôles adaptés au type (valeur, consigne, mode, boutons), la commande temporisée quand elle est réglée, les recharges d'une voiture ou d'une borne, et le **graphique d'historique**, ouvert sur la série principale des dernières 24 heures (température d'un thermostat, puissance d'une borne, position d'un volet, puissance d'une batterie domestique, batterie d'une voiture). Les réglages fins restent repliés : les **Autres réglages** d'un thermostat (ouverts ou fermés, mémorisé par équipement), les **Détails de la borne**. Le graphique permet toujours de choisir une autre série ou une autre durée.
 - **Énergie** : sur un compteur ou un équipement mesuré, une seule carte avec les cumuls d'énergie et les mesures électriques en direct.
-- **Configuration** (administrateurs) : une carte en bas de page. Chaque réglage y est une ligne repliée qui dit où il en est (« Commande temporisée · Désactivée ») : confirmation avant action, suivi du résultat des ordres, accès partagés, commande temporisée, inversion du sens, déjà compté par, pilotage énergie, actions du bouton, puis les appareils, l'historique et les liaisons. Un **?** à côté d'un réglage l'explique. **Supprimer l'équipement** est au pied de cette carte ; **Modifier** reste dans l'en-tête.
+- **Configuration** (administrateurs) : une carte en bas de page. Chaque réglage y est une ligne repliée qui dit où il en est (« Commande temporisée, Désactivée ») : confirmation avant action, suivi du résultat des ordres, accès partagés, commande temporisée, inversion du sens, déjà compté par, pilotage énergie, actions du bouton, puis les appareils, l'historique et les liaisons. Un **?** à côté d'un réglage l'explique. **Supprimer l'équipement** est au pied de cette carte ; **Modifier** reste dans l'en-tête.
 
 Le lien **Retour** ramène d'où l'on vient : la pièce, l'accueil, un mode, la liste des équipements. Ouverte depuis un lien direct, la page renvoie à la pièce de l'équipement (« Retour à Salon »). La barre latérale et le fil d'Ariane suivent la même règle : la page est rangée sous **Maison › pièce**, et sous Administration seulement quand on l'a ouverte depuis la liste des équipements ou des appareils.
 
@@ -567,13 +563,13 @@ Appuyer de nouveau sur la tuile pendant le créneau prolonge le délai au lieu d
 
 #### Paliers : chaque appui demande plus longtemps
 
-Une durée unique répond « pas encore » mais jamais « combien de temps encore ». Cochez **Paliers** sous la commande temporisée et choisissez les durées que les appuis parcourent — un quart d'heure, une demi-heure, une heure, par exemple. Ensuite :
+Avec une durée unique, vous ne pouvez pas dire combien de temps il vous faut encore. Cochez **Paliers** sous la commande temporisée et choisissez les durées que les appuis parcourent, par exemple un quart d'heure, une demi-heure et une heure. Ensuite :
 
 - le **premier appui** agit et lance la durée la plus courte ;
 - **chaque appui suivant** passe à la durée au-dessus, comptée à partir de cet instant, et n'envoie rien ;
-- un **appui au-delà de la dernière** arrête le décompte et laisse l'équipement exactement tel qu'il est — le portail reste ouvert, et plus rien ne le refermera.
+- un **appui au-delà de la dernière** arrête le décompte et laisse l'équipement exactement tel qu'il est : le portail reste ouvert, et plus rien ne le refermera.
 
-Ce dernier appui n'est volontairement pas la même chose qu'annuler : annuler envoie la commande de fermeture, arrêter le décompte non. Les deux sont sur la tuile, côte à côte.
+Ce dernier appui n'est pas la même chose qu'annuler : annuler envoie la commande de fermeture, arrêter le décompte non. Les deux sont sur la tuile, côte à côte.
 
 De deux à six paliers, du plus court au plus long. Le premier est la durée, donc le sélecteur de durée le suit au lieu d'annoncer une valeur à lui. Modifier les paliers pendant qu'un créneau court ne le dérange pas : le créneau garde sa propre échéance et l'appui suivant repart du palier le plus proche.
 
@@ -589,7 +585,7 @@ tuile temporisée) et sur la page de l'équipement. C'est actif par défaut sur 
 **porte**, inactif sur un volet, une fenêtre ou un store ; un admin le règle équipement par équipement sur la
 page de l'équipement (« Suivre le résultat des ordres »).
 
-- **Une impulsion de portail** — un ordre de valeur `pulse` sur un portail — quand l'état du
+- **Une impulsion de portail** (un ordre de valeur `pulse` sur un portail), quand l'état du
   portail est connu (son capteur de position, `closed`, ou son `state`). Fermé, le portail doit
   s'ouvrir en 15 s ; ouvert, il doit se fermer en 60 s (une impulsion sur un portail ouvert peut
   l'arrêter ou l'inverser avant qu'il se ferme). Toute autre valeur envoyée à un portail reste
@@ -613,7 +609,7 @@ page de l'équipement (« Suivre le résultat des ordres »).
 
 Un défaut ou une confirmation manquante lève aussi une alarme, envoyée comme les autres, qui se
 retire d'elle-même quand l'état attendu finit par arriver, même tard. L'alarme dit ce qu'a fait le
-portail ou la porte (« Portail : toujours ouvert après la commande — perdue ou arrêtée en route »,
+portail ou la porte (« Portail : toujours ouvert après la commande, perdue ou arrêtée en route »,
 « Porte du poulailler : défaut (contact bas) ») : dans votre langue dans le bandeau et le fil
 d'activité, et dans la notification push dans la langue de l'utilisateur qui l'a activée (sa
 préférence **Langue**). Telegram la reçoit en anglais. Une porte arrêtée (`STOP`) ne lève pas

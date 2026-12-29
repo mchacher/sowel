@@ -45,7 +45,7 @@ npm run test:upgrade -- --db /chemin/vers/la/copie.db
 
 Une différence est un échec, sauf si `expected.json` l'annonce avec sa raison. Ce fichier est donc la liste de ce qu'une mise à jour change dans une maison existante. Le [README](https://github.com/mchacher/sowel/blob/main/scripts/upgrade-trial/README.md) (en anglais) donne les options et ce que l'essai ne voit pas.
 
-Sur une pull request, le job est à côté des vérifications obligatoires et ne retient pas un merge. Regardez-le avant de merger : rouge, il dit qu'une installation verra la différence. **Sur une release, il arrête tout** : aucune image n'est construite. Lancez-le sur `main` avant de poser le tag.
+Sur une pull request, le job ne fait pas partie des vérifications obligatoires et ne bloque pas un merge. Regardez-le avant de merger : s'il est rouge, une installation verra la différence. **Sur une release, il arrête tout** : aucune image n'est construite. Lancez-le sur `main` avant de poser le tag.
 
 ## Interface { #interface }
 
@@ -63,4 +63,4 @@ Quelques tests lisent le code source plutôt qu'un écran : contraste des couleu
 - **Un nouveau type d'équipement, ou un appareil qui s'associe autrement** : une ligne dans le filet de sécurité.
 - **Un nom renommé ou supprimé** : à refuser pour un rôle. Pour une catégorie, traduisez l'ancien nom, puis annoncez-le dans l'essai de mise à jour.
 - **Une migration, ou un changement dans ce qui est stocké** : lancez l'essai de mise à jour.
-- **Un nouvel écran ou une nouvelle commande** : un test d'interface, et un coup d'œil sur le vrai.
+- **Un nouvel écran ou une nouvelle commande** : un test d'interface, et un coup d'œil sur un vrai Sowel.

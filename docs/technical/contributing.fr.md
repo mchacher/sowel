@@ -1,6 +1,6 @@
 # Contribuer à Sowel
 
-Ce guide couvre tout ce qu'un contributeur doit savoir pour mettre en place l'environnement de développement, suivre les conventions du projet et soumettre des changements.
+Ce guide explique comment mettre en place l'environnement de développement, suivre les conventions du projet et soumettre des changements.
 { .sowel-lead }
 
 ## Mise en place du dev
@@ -41,7 +41,7 @@ npm run dev          # Vite dev server (hot module replacement)
 docker compose up -d     # Starts InfluxDB 2.x
 ```
 
-InfluxDB est obligatoire : Sowel se connecte au démarrage et auto-crée les buckets, les tâches de downsampling et les tâches d'agrégation énergétique. Aucune configuration manuelle n'est nécessaire.
+InfluxDB est obligatoire : Sowel se connecte au démarrage et crée lui-même les buckets, les tâches de downsampling et les tâches d'agrégation énergétique. Aucune configuration manuelle n'est nécessaire.
 
 ### Build
 
@@ -63,7 +63,7 @@ npm test                          # Run all tests
 npm test -- --grep "pattern"      # Run specific tests
 ```
 
-Les tests utilisent Vitest avec des bases SQLite en mémoire et de faux timers. La [stratégie de tests](testing.md) dit quel niveau attrape quoi.
+Les tests utilisent Vitest avec des bases SQLite en mémoire et de faux timers. La [stratégie de tests](testing.md) dit quelles erreurs chaque niveau détecte.
 
 ## Workflow Git
 
@@ -97,17 +97,17 @@ docs(api): update endpoint documentation
 - Le **strict mode** est activé sur tout le projet.
 - Tous les types sont définis dans `src/shared/types.ts` et partagés entre les modules backend.
 - Utilisez les unions discriminées TypeScript pour l'Event Bus typé (type `EngineEvent`).
-- Exécutez toujours `npx tsc --noEmit` avant de committer pour attraper les erreurs de type.
+- Exécutez toujours `npx tsc --noEmit` avant de committer pour détecter les erreurs de type.
 
 ### IDs et données
 
 - UUID v4 pour tous les IDs d'entité : `crypto.randomUUID()`.
 - Toutes les dates en format ISO 8601.
-- Toutes les interfaces vivent dans `src/shared/types.ts`.
+- Toutes les interfaces sont dans `src/shared/types.ts`.
 
 ### Base de données
 
-- SQLite via l'API synchrone de `better-sqlite3`, volontairement synchrone, très rapide.
+- SQLite via l'API synchrone de `better-sqlite3`, un choix volontaire : elle est très rapide.
 - Mode WAL : `PRAGMA journal_mode=WAL`.
 - Migrations dans le répertoire `migrations/`, exécutées automatiquement au démarrage.
 - Utilisez les transactions pour les opérations en lot.
@@ -117,7 +117,7 @@ docs(api): update endpoint documentation
 
 - `EventEmitter` typé avec union discriminée TypeScript (type `EngineEvent`).
 - Tous les handlers doivent être **non bloquants** et **ne jamais lever d'exception**.
-- Wrappez toute la logique de handler dans try/catch avec logging.
+- Placez toute la logique d'un handler dans un try/catch qui journalise l'erreur.
 
 ### Intégrations
 
@@ -125,8 +125,8 @@ docs(api): update endpoint documentation
 - Les plugins s'enregistrent dans `IntegrationRegistry` qui gère le cycle de vie (start/stop/reconnect).
 - Les intégrations basées sur MQTT utilisent `mqtt.js` avec `connectAsync` pour async/await.
 - Les intégrations cloud utilisent du polling avec des intervalles configurables.
-- Tous les handlers de message/événement ne doivent jamais lever d'exception, wrappez en try/catch avec logging.
-- Les réglages stockés en SQLite dans la table `settings` sous `integration.<id>.<key>`, configurables depuis l'UI.
+- Un handler de message ou d'événement ne doit jamais lever d'exception : placez sa logique dans un try/catch qui journalise l'erreur.
+- Les réglages sont stockés en SQLite dans la table `settings` sous `integration.<id>.<key>`, et configurables depuis l'UI.
 
 ### Authentification
 
@@ -137,15 +137,15 @@ docs(api): update endpoint documentation
 
 ### Moteur d'expressions
 
-- Parser d'expressions sûr (PAS `eval`), à envisager `expr-eval` ou un parseur maison.
+- Parser d'expressions sûr (pas `eval`) : envisager `expr-eval` ou un parser maison.
 - Références : `binding.<alias>`, `equipment.<id>.<key>`, `zone.<zoneId>.<key>`.
 - Opérateurs : `OR`, `AND`, `NOT`, `AVG`, `MIN`, `MAX`, `SUM`, `IF`, `THRESHOLD`.
 
 ### Frontend
 
 - Stores **Zustand** mis à jour par les événements WebSocket.
-- WebSocket auto-reconnect avec récupération d'état (incrémental ou complet).
-- **Tailwind CSS utility classes uniquement**, pas de fichiers CSS personnalisés.
+- Reconnexion automatique du WebSocket avec récupération d'état (incrémental ou complet).
+- **Classes utilitaires Tailwind CSS uniquement**, pas de fichiers CSS personnalisés.
 - Design responsive **mobile-first** (breakpoints : 640 px, 1024 px).
 - **Dark mode** via la stratégie `class` de Tailwind.
 - **Icônes** : Lucide React, stroke 1.5px.
@@ -198,23 +198,23 @@ Logs JSON structurés via pino (par défaut Fastify) avec multistream : ring buf
 
 ### Niveaux de log
 
-| Niveau    | Usage                                                         | Visible en prod   | Exemples                                                                                     |
-| --------- | ------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------- |
-| **fatal** | Le processus est sur le point de crasher, irrécupérable       | Oui               | Exception non capturée, corruption de base                                                   |
-| **error** | Opération échouée, le moteur continue. Demande attention      | Oui               | Poll d'intégration échoué, erreur de dispatch d'ordre, erreur d'exécution de recette         |
-| **warn**  | Situation inattendue, gérée proprement                        | Oui               | MQTT en reconnexion, device offline, retry de refresh de token, nettoyage de device obsolète |
-| **info**  | Événements métier significatifs, un par opération             | Oui               | Démarrage/arrêt moteur, device découvert/supprimé, CRUD d'équipement, mode activé            |
-| **debug** | Détail opérationnel pour le dépannage                         | Non (dev/UI seul) | Évaluation de binding, étapes d'agrégation, migration appliquée, config chargée              |
-| **trace** | Données de chemin chaud à haut volume, debugging profond seul | Non (dev/UI seul) | Chaque émission d'event bus, chaque message MQTT, chaque mise à jour de point de donnée      |
+| Niveau    | Usage                                                                                      | Visible en prod   | Exemples                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------------------------- |
+| **fatal** | Le processus est sur le point de planter, sans récupération possible                       | Oui               | Exception non capturée, corruption de base                                                   |
+| **error** | Opération échouée, le moteur continue. Demande attention                                   | Oui               | Poll d'intégration échoué, erreur de dispatch d'ordre, erreur d'exécution de recette         |
+| **warn**  | Situation inattendue, gérée proprement                                                     | Oui               | MQTT en reconnexion, device offline, retry de refresh de token, nettoyage de device obsolète |
+| **info**  | Événements métier significatifs, un par opération                                          | Oui               | Démarrage/arrêt moteur, device découvert/supprimé, CRUD d'équipement, mode activé            |
+| **debug** | Détail opérationnel pour le dépannage                                                      | Non (dev/UI seul) | Évaluation de binding, étapes d'agrégation, migration appliquée, config chargée              |
+| **trace** | Données très fréquentes du chemin le plus sollicité, pour un débogage approfondi seulement | Non (dev/UI seul) | Chaque émission d'event bus, chaque message MQTT, chaque mise à jour de point de donnée      |
 
 ### Règles d'attribution de niveau
 
 - **info = tableau de bord admin** : un opérateur qui lit les logs info doit comprendre _ce qui s'est passé_ sans se noyer. Un log par opération métier, pas par item traité.
-- **debug = session développeur** : assez détaillé pour tracer un problème spécifique. Un humain peut lire ces logs sur un module pendant une session de debug.
+- **debug = session développeur** : assez détaillé pour suivre un problème précis. Un humain peut lire ces logs sur un module pendant une session de debug.
 - **trace = mode replay** : permet de reproduire les transitions d'état exactes. Volume élevé, jamais activé en production.
 - **error inclut toujours `{ err }`** : passez l'objet Error en contexte structuré, par ex. `logger.error({ err }, "Poll failed")`.
-- **warn = auto-réparation** : le système a géré, mais des warnings répétés signalent une dégradation.
-- **N'utilisez jamais `console.log/error/warn`** : utilisez toujours le logger pino structuré. Les appels console contournent le ring buffer, la rotation des fichiers et la redaction.
+- **warn = auto-réparation** : le système s'est rétabli seul, mais des warnings répétés signalent une dégradation.
+- **N'utilisez jamais `console.log/error/warn`** : utilisez toujours le logger pino structuré. Les appels console contournent le ring buffer, la rotation des fichiers et le masquage des données sensibles.
 
 ### Que mettre où (par domaine)
 
@@ -238,7 +238,7 @@ Logs JSON structurés via pino (par défaut Fastify) avec multistream : ring buf
 - **Nom de propriété** : utilisez `this.logger` dans les classes, `logger` dans les fonctions standalone. Jamais `this.log`, `log`, ou `console`.
 - **Child loggers** : chaque module crée un child logger avec `{ module: "module-name" }` pour le filtrage.
 - **Contexte structuré** : passez les données comme premier argument objet, le message comme second : `logger.info({ deviceId, status }, "Device status changed")`.
-- **Données sensibles** : auto-redactées par la config pino (mots de passe, tokens, secrets, clés d'API). Ne loggez jamais des credentials manuellement.
+- **Données sensibles** : masquées automatiquement par la config pino (mots de passe, tokens, secrets, clés d'API). Ne loggez jamais d'identifiants vous-même.
 - **Pas d'interpolation de chaîne dans les messages** : utilisez `logger.info({ count }, "Devices discovered")` plutôt que ``logger.info(`Discovered ${count} devices`)``.
 
 ## Référence du design system
@@ -262,7 +262,7 @@ Quand vous ajoutez ou modifiez des composants UI, suivez ces design tokens :
 
 ## Fichier de prix de l'électricité
 
-`tariffs/electricity-prices.json` contient les prix de l'électricité publiés par les fournisseurs, par type de contrat, puissance souscrite et période (spec 203). Les instances dont le contrat suit le fichier le lisent sur `main` une fois par jour : ce qui y est fusionné est ce avec quoi les foyers sont valorisés.
+`tariffs/electricity-prices.json` contient les prix de l'électricité publiés par les fournisseurs, par type de contrat, puissance souscrite et période (spec 203). Les instances dont le contrat suit le fichier le lisent sur `main` une fois par jour : les prix fusionnés là sont ceux que les foyers utilisent.
 
 - **Format.** `format` (la version que les instances vérifient), `generatedAt`, et `suppliers` : chacun avec un `id`, un `name`, sa `source` et son `sourceUrl`, et `prices`, une ligne par prix : `contractType` (`hphc` ou `base`), `kva`, `startDate` (`YYYY-MM-DD`), `hp` et `hc` en €/kWh TTC (une ligne `base` porte son prix unique dans les deux), `fixedFeeYear` en €/an TTC. Les lignes sont triées et uniques par type de contrat, puissance et date de début. `src/energy/price-file/price-file.ts` est la seule définition d'un fichier valide.
 - **EDF Tarif Bleu** est reconstruit à partir des deux fichiers open data de la CRE par `npx tsx scripts/tariffs/update-edf-tarif-bleu.ts`. Le script n'écrit rien quand les lignes n'ont pas changé, et échoue sans écrire quand un fichier de la CRE n'est pas conforme ou qu'une ligne publiée disparaîtrait ; `--allow-removal` accepte une suppression une fois la source vérifiée.
@@ -285,7 +285,7 @@ Quand vous ajoutez ou modifiez des composants UI, suivez ces design tokens :
 
 ## Variables d'environnement
 
-Tous les réglages sont optionnels avec des valeurs par défaut raisonnables, Sowel tourne sans configuration. Surchargez via `.env` au besoin :
+Chaque réglage est optionnel et a une valeur par défaut : Sowel tourne donc sans configuration. Surchargez via `.env` au besoin :
 
 | Variable          | Défaut                  | Notes                                                   |
 | ----------------- | ----------------------- | ------------------------------------------------------- |
@@ -316,16 +316,16 @@ workspace/
 └── sowel-ops/      # votre dépôt privé : hôtes, cibles SSH, contexte agent
 ```
 
-Il suffit d'au plus deux fichiers :
+Deux fichiers au plus suffisent :
 
 | Fichier         | Rôle                                                                                                                                                                                                                 |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ops.env`       | Vos hôtes et cibles SSH. Partez de [`scripts/ops.env.example`](https://github.com/mchacher/sowel/blob/main/scripts/ops.env.example). Sourcé automatiquement par `scripts/run-swap.sh` et `scripts/shadow-deploy.sh`. |
 | `CLAUDE.ops.md` | Optionnel. Contexte privé pour les agents IA (topologie de production, accès aux logs, règles de sécurité). Importé par `CLAUDE.md` via `@../sowel-ops/CLAUDE.ops.md`.                                               |
 
-Les deux points d'intégration se dégradent proprement : sans `sowel-ops`, les scripts d'exploitation refusent les opérations distantes avec une erreur claire et l'import de `CLAUDE.md` est simplement ignoré. Le développement local n'a besoin de rien de tout cela.
+Sans `sowel-ops`, les scripts d'exploitation refusent les opérations distantes avec une erreur claire et l'import de `CLAUDE.md` est ignoré. Le développement local n'a besoin de rien de tout cela.
 
-Bénéfices : les détails de votre installation sont versionnés et sauvegardés sur GitHub (en privé), tandis que le dépôt public reste réutilisable par tous.
+Les détails de votre installation sont alors versionnés et sauvegardés sur GitHub (en privé), et le dépôt public reste réutilisable par tous.
 
 ## Structure du projet
 
@@ -340,7 +340,7 @@ V0.1 Devices -> V0.2 Zones -> V0.3 Equipments+Bindings -> V0.4 UI Home -> V0.5 S
 - [ ] `npx tsc --noEmit` passe (backend)
 - [ ] `cd ui && npx tsc --noEmit` passe (frontend, si modifié)
 - [ ] `npm test` passe
-- [ ] Aucun appel `console.log`, utilisez le logger pino
+- [ ] Aucun appel `console.log` : utilisez le logger pino
 - [ ] Logging structuré avec les bons niveaux (voir règles ci-dessus)
 - [ ] Migrations ajoutées si changement de schéma
 - [ ] Branche feature avec un nom descriptif

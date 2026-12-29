@@ -22,9 +22,9 @@ Displays a single equipment with its current state and quick controls.
 
 On/off equipments (lights, switches, plugs, water heaters, water valves, heaters, pool pumps, media players, single-action gates) toggle when you click **anywhere on the tile**, not just the button under the icon. A heater on a pilot-wire module opens its panel instead, to choose among its modes. A plug that measures its power and a TV you can control beyond on/off open their panel too (see below). Tiles with several controls (shutters, thermostats, pool covers, VMC) keep their own buttons. In edit mode the tile stops acting, so you can drag and rename it safely.
 
-A **setpoint** is set the same way everywhere: a thermostat, a pool heat pump, a zone's heating, an EV charger's current, a car's charge limit: − / + buttons, 44 px on a tile, 56 px in the phone panel. Tap as many times as you need: the value moves at once, shown in blue with a dot until the device confirms it, and **one** order leaves after your last tap: about 0.6 s later for a device reached through its maker's cloud (Panasonic, MCZ, Legrand, Renault...), about 0.15 s for one on your network. Closing the panel right after the last tap still sends it. A cloud device only reports on its next poll, so the value you asked for stays on screen until it does (90 s at most) instead of jumping back meanwhile. A zone's heating keeps it until the average of its thermostats reaches it, not just until the first of them reports. If the order fails, the old value returns with « Setpoint not applied ». A car's charge limit says why instead, in the words of the car's maker, once. On a tile the setpoint is written the tile way, « 20,5° », like the temperature beside it.
+A **setpoint** is set the same way everywhere (a thermostat, a pool heat pump, a zone's heating, an EV charger's current, a car's charge limit), with − / + buttons, 44 px on a tile and 56 px in the phone panel. Tap as many times as you need: the value moves at once, shown in blue with a dot until the device confirms it, and **one** order leaves after your last tap, about 0.6 s later for a device reached through its maker's cloud (Panasonic, MCZ, Legrand, Renault...), about 0.15 s for one on your network. Closing the panel right after the last tap still sends it. A cloud device only reports on its next poll, so the value you asked for stays on screen until it does (90 s at most) instead of jumping back meanwhile. A zone's heating keeps it until the average of its thermostats reaches it, not just until the first of them reports. If the order fails, the old value returns with « Setpoint not applied ». A car's charge limit says why instead, in the words of the car's maker, once. On a tile the setpoint is written the tile way, « 20,5° », like the temperature beside it.
 
-On a phone, the thermostat and pool heat pump cards show the setpoint next to the temperature: « 21.0° → 20.0° », or « 21.0° · off » when the unit is off.
+On a phone, the thermostat and pool heat pump cards show the setpoint next to the temperature: « 21.0° → 20.0° », or « 21.0° – off » when the unit is off.
 
 A thermostat opens its panel when you tap its card on a phone, or click its tile outside the buttons on a computer. The panel holds the same controls as its equipment page: the setpoint, the operation mode (auto, heat, cool...) and, folded under **Other settings**, everything else the unit offers, such as a heat pump's fan speed or a stove's profile.
 
@@ -52,7 +52,7 @@ A tile with no sign does nothing on a tap, and does not press in under your fing
 
 To reach the equipment's own page (its 24-hour chart, its settings), click the **tile title** on a computer, or tap **Open the page ›** at the foot of the panel a tile opens on a phone. **Back** on that page returns to the dashboard.
 
-A tile that shows a **power draw** in watts (a metering plug, a water heater, a solar panel, an energy meter) only shows it while the reading is recent. Past that, the figure gives way to a dash and the tile says how old the last reading is, instead of presenting a value the house has no reason to doubt. The budget follows how often the source actually speaks: two minutes for a meter that reports continuously, ten for everything else, because several integrations poll on a five-minute cycle and a healthy appliance must not flicker on every poll. Readings that share a device age together: a solar tile drops its current and voltage along with the power, and the live measures on an equipment page do the same, because a silence that hid one figure hid them all. When the equipment is offline, its page shows a dash for all of them, with the age of the last reading under the power. A panel that simply wound down for the night still reads **Standby**, not outdated: it stopped producing, it did not stop being heard from. This is the same rule as the consumption breakdown on the Energy page.
+A tile that shows a **power draw** in watts (a metering plug, a water heater, a solar panel, an energy meter) only shows it while the reading is recent. Past that, the figure gives way to a dash and the tile says how old the last reading is, instead of presenting an old value as a current one. The budget follows how often the source actually speaks: two minutes for a meter that reports continuously, ten for everything else, because several integrations poll on a five-minute cycle and a healthy appliance must not flicker on every poll. Readings that share a device age together: a solar tile drops its current and voltage along with the power, and the live measures on an equipment page do the same, since they all stopped arriving together. When the equipment is offline, its page shows a dash for all of them, with the age of the last reading under the power. A panel that simply wound down for the night still reads **Standby**, not outdated: it has stopped producing, but Sowel still hears from it. This is the same rule as the consumption breakdown on the Energy page.
 
 The **weather forecast** tile shows tomorrow, and says how much the models agree on it: a badge at the foot of the tile (green reliable, orange fairly reliable, red unreliable). Click or tap the tile, on a computer as well as on a phone, to open a panel showing the five forecast days side by side, each with its condition, maximum, minimum, wind and a reliability badge, plus the model the forecast came from. It is the same badge as on the equipment page.
 
@@ -62,7 +62,7 @@ A **rain gauge** (a weather equipment that measures only rain, such as a tipping
 
 #### Gates that ask first { #gate-confirmation }
 
-On a tablet or a computer, a gate tile says what a click does: a button under the state reads **Open**, **Close** or **Operate** (when Sowel cannot see the gate's state), and a gate with several commands shows them in words — **Open**, **Close**, **Stop** — rather than as raw values.
+On a tablet or a computer, a gate tile says what a click does: a button under the state reads **Open**, **Close** or **Operate** (when Sowel cannot see the gate's state), and a gate with several commands shows them in words (**Open**, **Close**, **Stop**) rather than as raw values.
 
 When an administrator turned on **Confirmation before action** on the gate's equipment page, every press that would move it asks first. On a phone or a tablet, a panel opens with a slide to confirm; with a mouse or a trackpad, a dialog asks with **Cancel** and a button naming the action (Enter confirms, Escape cancels). The question says what the press will do: _Close Portail?_ on an open gate, _Open Portail?_ on a closed one, _Operate Portail?_ when the state is unknown, and on a gate with several commands, the one you pressed. Nothing is sent until you confirm. **Stop** never asks: a stop that waits for a confirmation comes too late, so it is sent at once.
 
@@ -81,27 +81,25 @@ Displays aggregated data for an entire zone. You choose which **family** of data
 | **Heating**  | Average temperature, heating status; with heaters, their common mode (or « Mixed ») and a flame button to put them all in a mode; the on/off button only when a thermostat of the zone can be switched |
 | **Sensors**  | Average temperature and humidity, motion status; opens a panel with each sensor                                                                                                                        |
 
-Zone widgets give you a quick overview of an entire room.
-
 A **Sensors** widget covers the zone and its sub-zones, and shows motion as soon as one of their sensors detects it. When a smoke or leak detector is in alert, the tile says so first, in red, with the drawing of that detector. A sensor that is offline counts neither in the averages, nor in the motion status, nor in the alerts. Click or tap it to open its panel: the averages, then one row per sensor with its own readings, so a cold room does not hide behind a warm one. A low battery is flagged on the row of its sensor, and an offline sensor shows « Disconnected » instead of its last readings. A row opens the sensor's page.
 
 ### Recipe tile
 
-Some recipes offer a tile of their own — a delivery window on a gate, a filtration cycle, a heating mode. Only recipes that **declare** one appear in the picker: most automations have nothing to watch at a glance and offer nothing.
+Some recipes offer a tile of their own: a delivery window on a gate, a filtration cycle, a heating mode. Only recipes that declare one appear in the picker: most automations have nothing to watch at a glance and offer nothing.
 
 What a recipe tile shows is chosen by the recipe itself, out of three things:
 
-- a **status line** — what the automation is doing right now, in one sentence;
-- a **countdown** — when it will act on its own, ticking down each second;
+- a **status line**: what the automation is doing right now, in one sentence;
+- a **countdown**: when it will act on its own, ticking down each second;
 - one or more **buttons** cycling through the recipe's modes, which you can press straight from the Dashboard.
 
-When a tile carries **one** button, you do not have to aim at it: a click anywhere on the tile does the same thing. A tile carrying two buttons keeps them as the only way in — the tile itself cannot know which of the two you meant. Nothing happens on a click while the Dashboard is in edit mode.
+When a tile carries **one** button, you do not have to aim at it: a click anywhere on the tile does the same thing. A tile carrying two buttons keeps them as the only way in, since the tile itself cannot know which of the two you meant. Nothing happens on a click while the Dashboard is in edit mode.
 
-A recipe that opens something physical — a gate, a door — asks before it acts: on a phone or a tablet, tapping the tile opens a slide-to-confirm panel naming what it is about to do, so a pocket tap never opens the gate; with a mouse, a click on the tile opens a dialog asking the same question. The small button always acts straight away, whatever the recipe.
+A recipe that opens something physical (a gate, a door) asks before it acts: on a phone or a tablet, tapping the tile opens a slide-to-confirm panel naming what it is about to do, so a pocket tap never opens the gate; with a mouse, a click on the tile opens a dialog asking the same question. The small button always acts straight away, whatever the recipe.
 
-You answer that question **once, on the equipment**. A recipe whose tile opens your gate reads that gate's own **Confirmation before action** setting: turn it on there and the tile asks, like every other tile, row and button that moves that gate ([Gates that ask first](#gate-confirmation)); turn it off and none of them does. No recipe can quietly disagree with what you decided about your own gate. Only a recipe that acts on several equipments at once — or on none in particular — falls back to a setting of its own, next to the rest of the automation's parameters.
+You answer that question **once, on the equipment**. A recipe whose tile opens your gate reads that gate's own **Confirmation before action** setting: turn it on there and the tile asks, like every other tile, row and button that moves that gate ([Gates that ask first](#gate-confirmation)); turn it off and none of them does. No recipe can override what you decided for your own gate. Only a recipe that acts on several equipments at once, or on none in particular, falls back to a setting of its own, next to the rest of the automation's parameters.
 
-A tile whose recipe instance is disabled is greyed out and keeps its place, so a quiet tile is never a mystery. If a recipe stops offering a tile after an update, the widget says so instead of vanishing — remove it yourself if you no longer want it.
+A tile whose recipe instance is disabled is greyed out and keeps its place. If a recipe stops offering a tile after an update, the widget says so instead of vanishing; remove it yourself if you no longer want it.
 
 ## Adding widgets
 
@@ -124,11 +122,11 @@ In edit mode, drag and drop widgets to rearrange them. The order is saved automa
 
 Each widget can have a custom label and icon that override the default equipment or zone name. This is useful when you want shorter names on the dashboard.
 
-The icon picker offers the drawn icons that match the equipment type first, then every other one under **Other icons** — so a plug driving an air compressor or a 3D printer can wear that machine rather than a socket. A media player can wear a home cinema receiver or a loudspeaker, a home battery the house battery, a UPS a house battery or an inverter/charger, and a sensor reading those inverters the inverter/charger.
+The icon picker offers the drawn icons that match the equipment type first, then every other one under **Other icons**, so a plug driving an air compressor or a 3D printer can wear that machine rather than a socket. A media player can wear a home cinema receiver or a loudspeaker, a home battery the house battery, a UPS a house battery or an inverter/charger, and a sensor reading those inverters the inverter/charger.
 
 The **house battery** shows how full the battery is: its three modules fill with the charge, also written beside them. A lightning badge says it is charging, a down arrow that the house runs on it. On a **home battery**, the level and the direction are the ones its tile writes. A UPS may also report the current of its battery (a `battery_current` reading, in A, positive while charging): an arrow beside it then points up or down and grows thicker with the current, up to the battery's rated current (its `max_charge_current` or `max_discharge_current` reading, else 100 A); the direction then follows the current, so a battery that feeds the house at night reads as discharging. It takes the orange or red of the UPS status when there is an alert. The tile of a UPS or a home battery draws the picked icon on a computer and on a phone.
 
-A chosen icon follows the equipment exactly like the default one it replaces: switch the compressor on and its drawing lights up, close the gate and the picked drawing closes. The picker's thumbnails are static previews — what a tile shows is always the current state.
+A chosen icon follows the equipment exactly like the default one it replaces: switch the compressor on and its drawing lights up, close the gate and the picked drawing closes. The picker's thumbnails are static previews; a tile always shows the current state.
 
 ### Sensor widget configuration
 
@@ -147,7 +145,7 @@ Edit mode is an administrator action. On a computer it is toggled with the **Edi
 - Widgets can be **dragged** to reorder
 - Click **Done** (next to **Add a widget**) to exit edit mode; changes are already saved
 
-![Dashboard in edit mode — drag handles, delete buttons, Add widget action](../screenshots/dashboard-edit-en.png)
+![Dashboard in edit mode: drag handles, delete buttons, Add widget action](../screenshots/dashboard-edit-en.png)
 
 !!! tip
 
@@ -155,7 +153,7 @@ Edit mode is an administrator action. On a computer it is toggled with the **Edi
 
 ## Tips
 
-- **Keep it focused**: The dashboard works best with 6 to 12 widgets. Too many widgets reduce the at-a-glance value.
+- **Keep it focused**: The dashboard works best with 6 to 12 widgets. With too many, it is harder to read at a glance.
 - **Use zone widgets for overview**: A zone "Sensors" widget for each floor gives you whole-house temperature at a glance.
 - **Use equipment widgets for control**: Put your most-used lights and shutters on the dashboard for one-tap access.
 - **Mobile-friendly**: On a phone, widgets become compact tiles, two per row; a tablet shows three per row. Put your most important widgets at the top.
