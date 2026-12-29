@@ -110,7 +110,7 @@ At the top of the card, one line gives the state of the house: **Grid import**, 
 
 Under that line, the diagram shows three boxes (Grid, Consumption, Production). The word **import** or **export** under the grid figure says which way it flows (nothing within 5 W of balance). Each route carrying power is a ribbon of one width; a soft wave of colour runs along it, faster when more flows, and an arrowhead where it reaches its destination gives the direction, even on a still screen. With the system's reduced-motion setting the wave stops and the ribbon takes a stronger colour; its arrowhead still says which way, and the bars below how much. The shares sit under the figures: a small bar under the consumption splits it between the grid and the sun, with both percentages at its ends (one colour at night or on export), and while exporting a bar under the production splits it between the house and the grid. The colours sit on the icons and the routes; the figures are in the text colour, so they stay legible in both themes. A screen reader hears the whole flow as one sentence.
 
-On a wide screen (from 1024 px), the flow and the consumption breakdown sit side by side, with the phase bars of a three-phase meter under the breakdown; on a tablet or a phone they stack. The breakdown shows its legend under the donut, centred in its card, on every screen. The breakdown lists only the loads drawing power, largest first. The ones at 0 W are named together on one line underneath ("Off: Pool, Freezer"), and **Other**, the consumption no sub-meter accounts for, comes last, marked "not metered". A load whose reading is late or offline keeps its own line and says so.
+On a wide screen (from 1024 px), the flow and the consumption breakdown sit side by side, with the phase bars of a three-phase meter under the breakdown; on a tablet or a phone they stack. The breakdown shows its legend under the donut, centred in its card, on every screen. The breakdown lists only the loads drawing power, largest first. The ones at 0 W are named together on one line underneath ("Off: Pool, Freezer"), and **Other**, the consumption no sub-meter accounts for, comes last, marked "not metered". A load whose reading is late or offline keeps its own line and says so, without a figure: an old 0 W would look like an appliance that is off. A reading is late after two and a half times the usual interval of its source, between 2 and 30 minutes, and after 10 minutes while Sowel does not know that interval yet.
 
 Tiles are hidden when their underlying equipment is not configured: with no production meter, only Grid and Consumption are shown.
 
@@ -130,9 +130,9 @@ A house with a [home battery](equipments.md#home-battery) gets a fourth box, **B
 A banner appears above the diagram when a reading can no longer be trusted, one line per source and
 each with its own age. It says one of three things:
 
-- **"no reading received for 12 min"**: nothing has arrived from that meter for a while. The
-  window is ten minutes, which is twice the slowest reporting cadence any supported source uses, so
-  a meter polled every five minutes never raises this while it is working.
+- **"no reading received for 12 min"**: nothing has arrived from that meter for longer
+  than its usual interval allows (the same rule as for the loads above). A meter polled every five
+  minutes is late after 12 to 13 minutes, so it does not raise this while it is working.
 - **"reading stuck on the same value for 3 h"**: readings keep arriving, but the value inside
   them stopped moving. That is a source still talking without measuring, and no arrival time can
   reveal it. Sowel compares the value as stored, at full precision, never the rounded figure drawn
@@ -270,7 +270,7 @@ Since v1.57.0 it also carries two panels, both driven by your own installation r
 - **Forecast**, an hourly expected-production curve out to five days (« Expected » as a dashed grey line, the measured production « Actual » as a solid green line, the green of the bars above), learned from your history. It needs the `weather-forecast` plugin at 2.3.0 or later, and about six weeks of production before the model settles. Before that, Sowel shows a provisional clear-sky estimate and says so.
 - **Health**, which tells you when the panels stop performing against what your own history says they should. Declaring a new array in **Administration > Solar installation**, or changing the peak power, re-estimates the gain from the days that follow rather than waiting for the window to drift.
 
-Both are described in [Following your solar production](../deep-dives/pv-health.md).
+The health card is described [below](#panel-health).
 
 **Reading the accuracy figure.** Under the two daily totals the forecast panel states how far it has been off: `± 1.15 kWh (5.2%) over 9 complete days, forecast a day ahead`. It is the error on the **energy of a day**, averaged over the finished days in the window, and the percentage is that error as a share of what those days actually produced. Only complete days count: a day the meter did not cover throughout is dropped rather than blamed on the model.
 
@@ -280,9 +280,29 @@ Before v1.68.0 this figure was a mean of hourly power errors in watts. Roughly h
 
 The buttons above the chart choose how much history it draws: one day, three days, a week, a month or three months. They are a zoom on the curve only. The accuracy figure always looks back at least a week, so zooming in to inspect a single day does not leave it without enough finished days to say anything.
 
+#### Panel health { #panel-health }
+
+A lost panel can hide in a cloudy month. Once a day, Sowel divides what the panels produced by the sunlight that reached them, on clear middle-of-day hours only, and compares the result with the best your installation has shown over its recent clear days. An overcast day gives no verdict, and the card says so.
+
+When production stays more than 10 % below that reference for three clear days in a row, Sowel raises one alarm: a notification, a banner and a line in the activity feed. It closes the alarm when production comes back.
+
+![The forecast panel and the health card during a simulated fault: one panel's worth of production lost](../screenshots/pv-monitoring-en.png)
+
+**Declaring the panels.** In **Administration > Solar installation**, give the tilt, the orientation and the peak power, with one entry per roof pitch. Shading is not declared: Sowel measures it. If you already have production history, **Relearn from my history** builds the reference from it.
+
+![The declaration: orientation, tilt and peak power per roof pitch](../screenshots/pv-settings-en.png)
+
+What the card cannot tell you:
+
+- **Which part failed.** A dead panel, a microinverter channel and a corroded connector look the same from the meter. The card gives the size of the loss.
+- **A quick answer in winter.** Clear days are rare then. The card says how long a loss would take to be confirmed at the current rate, about three days in summer.
+- **A loss under 10 %.** Slow soiling or an inverter that drifts by 3 % is hidden by the weather, so it raises nothing.
+
+The calculation is detailed in [Panel health](../technical/architecture/pv-health.md), in the technical guide.
+
 ## Surplus arbitration
 
-When you have solar production, several automations may want the same surplus at the same time (pre-cooling the house, running the pool pump, heating water). Left uncoordinated they fight over it: each switches on when it sees export, together they overshoot, the export collapses, and everything switches off again. The **surplus arbiter** is the single referee that hands the surplus out in the order you decide.
+The **surplus arbiter** shares your solar surplus between the loads you choose, in the order you decide. The article [Optimise your solar power production](https://sowel.org/en/articles/optimise-your-solar-power-production/) explains why a house needs one.
 
 It is **off by default** and changes nothing until you enable it. On a home without solar production it stays hidden.
 
@@ -304,11 +324,15 @@ An equipment type with no energy behaviour (a plain light or a generic switch) c
 
 Enabling this only _declares_ the load. Nothing acts on it until the arbiter itself is enabled.
 
+![The energy management settings of an equipment](../screenshots/arbiter-energy-profile-en.png)
+
 ### Enabling the arbiter and setting priority
 
-Go to **Administration > Solar installation**, enable **Surplus arbiter**, and order your flexible loads in the priority list. The list is read both ways: the surplus is offered top-down, and when it runs short the bottom load is the first to step back. Advanced timing thresholds live behind a fold with sensible defaults.
+Go to **Administration > Solar installation**, enable **Surplus arbiter**, and order your flexible loads in the priority list. The list is read both ways: the surplus is offered top-down, and when it runs short the bottom load is the first to step back. Advanced timing thresholds live behind a fold with sensible defaults. Each one is explained in [Every setting, documented](../technical/architecture/surplus-arbiter.md#every-setting-documented).
 
-With a **home battery**, the battery is a line of this list too, marked _Runs on its own. Loads placed below it wait for what it leaves._ Sowel does not control it. Its place decides who takes the sun first: the loads above it start before the battery is full, the loads below it wait for what the battery leaves. Move it like any other line. By default it stands just before the first EV charger, or last without one. Wherever it stands, no load is started on the battery's stored energy. The rules are detailed in [the surplus arbiter](../deep-dives/surplus-arbiter.md#with-a-home-battery).
+![The arbiter settings: priority order and advanced thresholds](../screenshots/arbiter-settings-en.png)
+
+With a **home battery**, the battery is a line of this list too, marked _Runs on its own. Loads placed below it wait for what it leaves._ Sowel does not control it. Its place decides who takes the sun first: the loads above it start before the battery is full, the loads below it wait for what the battery leaves. Move it like any other line. By default it stands just before the first EV charger, or last without one. Wherever it stands, no load is started on the battery's stored energy. The rules are detailed in [Surplus arbiter](../technical/architecture/surplus-arbiter.md#with-a-home-battery), in the technical guide.
 
 ### Reading it on the Live page
 
@@ -317,6 +341,8 @@ The **Energy > Live** page gains a surplus-arbitration panel with three parts:
 - a **roster** listing every flexible load in your priority order, with its state and its figures;
 - a **history** of the last hours: the surplus and the deficit as a curve, then one lane per flexible load;
 - a **decision journal** in plain language, covering everything the arbiter does.
+
+![The surplus arbitration panel: states, history and decision journal](../screenshots/arbiter-live-en.png)
 
 The sticker beside the title says where the house stands: _Surplus 1.2 kW_ on a green tint when it exports, _Deficit 4.8 kW_ on the grid's slate blue when it imports. A deficit is the normal state of a morning or an evening, not a fault, so nothing turns red; red is kept for a load whose surplus was withdrawn. While the house imports, one line under the title says _No load can start while the house imports._
 
@@ -338,7 +364,7 @@ At night the arbiter goes dormant: there is no surplus to hand out, every load r
 
 The curve is drawn to scale: zero sits where the window's own peaks put it, a watt has the same height above and below the line, and each half is labelled with what its edge stands for (_+0.3 kW_ at the top, _4.8 kW import_ at the bottom). On the live window the curve runs up to now and ends on a dot carrying the current figure, the one the sticker shows. With a home battery, the curve follows the same surplus as the sticker, what charges the battery included; below zero it reads _deficit_ instead of _import_, since it may be the battery discharging. The battery has no lane.
 
-Each lane draws a stretch of the same state as one bar, so a night at rest reads as one long pale bar rather than forty cells. The legend lists only the states the window shows, plus _At rest_. A load waiting for surplus while the arbiter was dormant (sun down, nothing exported) reads _at rest_ for those quarters too, as the roster did at the time: it was not waiting for anything that could come before sunrise.
+Each lane draws a stretch of the same state as one bar, so a night at rest reads as one long pale bar rather than forty cells. The legend lists only the states the window shows, plus _At rest_. Solid green means the load used the surplus it was granted; a lighter green means it held the grant for more than five minutes without drawing anything, for example a pump that never started. A load without a power reading stays solid green, unless its recipe says it needs nothing: solid green then does not prove that it ran. A load waiting for surplus while the arbiter was dormant (sun down, nothing exported) reads _at rest_ for those quarters too, as the roster did at the time: it was not waiting for anything that could come before sunrise.
 
 Point at the history with a mouse for a readout of that quarter of an hour: its time, the import or surplus, and what every load was doing. On a phone, tap a quarter to bring its decisions up in the journal. With a keyboard, each lane is one Tab stop: the left and right arrows move between quarters, Enter shows them in the journal. The arrows above the curve page back through the last 48 hours, 6 hours at a time on a phone and 12 hours from a tablet.
 
@@ -351,6 +377,8 @@ The measure starts the day the version that brings it is installed: earlier peri
 ### You always win
 
 If you switch a flexible load on or off yourself (in the app, with a physical button, or with the switch on the wall), the arbiter steps back and leaves it alone for two hours. Its equipment page shows _Manual until HH:MM_ with a **resume control now** button if you want to hand it back sooner.
+
+If the grid meter goes silent, the arbiter withdraws the surplus it had granted and grants nothing more until the meter comes back.
 
 ## Data pipeline
 

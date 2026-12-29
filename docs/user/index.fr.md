@@ -2,27 +2,13 @@
 
 Ce guide couvre l'installation, la configuration et l'utilisation de Sowel au quotidien.
 
-## Qu'est-ce que Sowel ?
+Tout le guide utilise trois mots :
 
-Sowel est un moteur de domotique. Au lieu de vous laisser gérer des centaines de devices un par un, il organise votre maison en trois couches :
+- **Device** : le matériel sur votre réseau (un capteur, un interrupteur, un thermostat), trouvé par vos intégrations.
+- **Équipement** : ce que vous utilisez dans une pièce (« Spots Cuisine », « Volets Chambre »), lié à un ou plusieurs devices.
+- **Zone** : une pièce, un étage ou toute la maison. Elle résume l'état de ses équipements.
 
-- **Devices** : le matériel physique sur votre réseau (capteurs, interrupteurs, variateurs, thermostats). Découverts automatiquement depuis vos intégrations.
-- **Équipements** : les unités fonctionnelles avec lesquelles vous interagissez ("Spots Cuisine", "Volets Chambre"). Chaque équipement se lie à un ou plusieurs devices.
-- **Zones** : la structure spatiale de votre maison (Maison > Étage > Pièce). Les zones agrègent automatiquement les données de leurs équipements.
-
-Vous raisonnez alors en pièces et en fonctions plutôt qu'en adresses Zigbee et en topics MQTT.
-
-## Que peut faire Sowel ?
-
-| Fonctionnalité          | Description                                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Auto-découverte**     | Les devices apparaissent automatiquement depuis les intégrations configurées (Zigbee2MQTT, Panasonic CC, MCZ Maestro, Netatmo, et bien d'autres) |
-| **Agrégation de zones** | État de la pièce en temps réel (température, mouvement, nombre de lumières, position des volets), calculé automatiquement                        |
-| **Accueil**             | Page d'accueil personnalisable basée sur des widgets pour l'usage quotidien                                                                      |
-| **Recettes**            | Modèles d'automatisation prêts à l'emploi, à remplir avec une zone, une lumière et un délai par exemple                                          |
-| **Modes**               | Profils de fonctionnement nommés (Confort, Absence, Nuit) avec impacts par zone et planification calendaire                                      |
-| **Suivi énergétique**   | Suivez la consommation avec ventilation HP/HC et autoconsommation                                                                                |
-| **Accès distant**       | Accès sécurisé depuis n'importe où via Cloudflare Tunnel                                                                                         |
+L'article [Organiser la connaissance de votre maison](https://sowel.org/fr/articles/organiser-la-connaissance-de-votre-maison/) explique l'idée derrière ces trois mots.
 
 ## Sections du guide
 
@@ -37,6 +23,10 @@ Vous raisonnez alors en pièces et en fonctions plutôt qu'en adresses Zigbee et
 -   **[Premiers pas](getting-started.md)**
 
     Installation, première connexion et configuration initiale.
+
+-   **[Appareils](devices.md)**
+
+    Ce que vos intégrations trouvent, et comment Sowel reconnaît un appareil dans le temps (en anglais).
 
 -   **[Équipements](equipments.md)**
 
@@ -54,9 +44,33 @@ Vous raisonnez alors en pièces et en fonctions plutôt qu'en adresses Zigbee et
 
     Profils de fonctionnement, impacts, planification calendaire.
 
+-   **[Recettes](recipes.md)**
+
+    Des automatisations prêtes à l'emploi : choisissez-en une, réglez-la, appliquez-la à une pièce.
+
+-   **[Connexions](connections.md)**
+
+    Les intégrations et les services dont elles ont besoin.
+
+-   **[Services](services.md)**
+
+    Les programmes que Sowel installe et fait tourner pour vous, comme un broker MQTT.
+
+-   **[Plugins](plugins.md)**
+
+    Niveaux de confiance, mises à jour et sources personnelles.
+
 -   **[Suivi énergétique](energy.md)**
 
-    Suivi de la consommation, tarifs HP/HC, autoconsommation.
+    Consommation, coûts, production solaire, santé des panneaux et arbitrage du surplus.
+
+-   **[Accès partagés](shared-access.md)**
+
+    Donner à quelqu'un l'accès à une partie de votre maison.
+
+-   **[Solite](annexes.md)**
+
+    Rattacher un Solite à Sowel.
 
 -   **[Accès distant](remote-access.md)**
 

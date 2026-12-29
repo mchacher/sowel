@@ -6,7 +6,7 @@ hide:
 
 # Manuel de Sowel
 
-Sowel est un moteur domotique open source. Il regroupe vos appareils en équipements et en zones, et fait tourner des recettes par-dessus. Ce manuel explique comment installer et utiliser Sowel, comment fonctionnent les fonctions d'énergie, et comment le moteur est construit.
+Sowel est un moteur domotique open source. Il regroupe vos appareils en équipements et en zones, et fait tourner des recettes par-dessus. Ce manuel explique comment installer et utiliser Sowel, et comment le moteur est construit.
 
 ## Pour commencer
 
@@ -20,7 +20,7 @@ Sowel est un moteur domotique open source. Il regroupe vos appareils en équipem
 
 -   :material-book-open-variant-outline: **[Guide utilisateur](user/index.md)**
 
-    Appareils, équipements, zones, modes, recettes, plugins et accès distant.
+    Appareils, équipements, zones, modes, recettes, énergie, plugins et accès distant.
 
 </div>
 
@@ -31,10 +31,6 @@ Sowel est un moteur domotique open source. Il regroupe vos appareils en équipem
 <!-- prettier-ignore-start -->
 
 <div class="grid cards" markdown>
-
--   **[Énergie](deep-dives/energy-tour.md)**
-
-    Où va l'énergie, l'arbitre de surplus et la surveillance des panneaux.
 
 -   **[Notes de version](release-notes.md)**
 

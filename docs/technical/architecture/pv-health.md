@@ -1,48 +1,13 @@
-# Watching over the panels
+# Panel health
 
-_A solar array fails silently: a lost panel looks exactly like a cloudy month. How Sowel learned to tell the difference, validated against a real eight-month outage its own reference installation had lived through._
+How Sowel notices that a solar installation produces less than it should: the daily ratio, the reference, the alert, and the check against a real outage.
+{ .sowel-lead }
 
----
+To declare the panels and read the card, see [Panel health](../../user/energy.md#panel-health) in the user guide.
 
-## Part 1: What it does for you
+Every number below was measured on the reference installation's own 16 months of history, including a real eight-month outage (one microinverter channel down) with a known repair date. Feature history: specs 160 (forecast), 161 (history backfill), 162 (health) in the [specs index](../../specs-index.md).
 
-### The problem it solves
-
-Solar panels don't announce their failures, and in a modern array the panels themselves are rarely what dies first. It is the electronics bolted behind them: a microinverter channel, an optimizer, a corroded connector, a bypass diode. One channel goes silent and one panel's worth of production disappears: an eighth on an eight-panel roof, less than the difference between a nice day and a hazy one. The reference installation this feature was built on **lost one channel of its microinverter, one panel of six silent, for eight months** before anyone noticed. For those eight months, the household paid for electricity the roof should have produced.
-
-The household's usual instrument, the production chart, cannot catch this. Production varies by a factor of five between a clear day and an overcast one; a 12 % fault hides comfortably inside that noise. You need to compare what the panels produced against what _the sky offered them_, and only on days where that offer was clean.
-
-### What Sowel does
-
-Once a day, Sowel divides the energy your panels produced by the sunlight that actually reached them, on **clear middle-of-day hours only**. Overcast days are skipped entirely rather than counted as poor performance: no clear hours, no verdict, and the card says so. The day's score is then compared with what your installation has recently shown itself _capable of_.
-
-When the score stays clearly below that reference (more than 10 % down, three clear days in a row) Sowel raises one alarm, through the same channel as every other alarm: a notification, a banner, a line in the zone activity feed. When production comes back, the alarm resolves and says so.
-
-![The forecast panel and the health card during a simulated fault: one panel's worth of production lost](../screenshots/pv-monitoring-en.png)
-
-The screenshot above shows the two cards on the Energy › Production page during a simulated fault: the expected-versus-actual forecast on top, and below it the health card: the ratio series flat around 100 % for six weeks, then dropping to 74 % and staying there. The banner appeared on the third clear day.
-
-### What it asks of you: three fields
-
-Everything the check needs, the forecast feature (v1.57) already collects. You declare your installation once (tilt, orientation, peak power, one entry per roof pitch) in Administration › Solar installation. Shading is deliberately **never** declared: the model measures it. If you have production history, one click on _Relearn from my history_ builds the reference from what your meter has already recorded.
-
-![The declaration: three fields per roof pitch](../screenshots/pv-settings-en.png)
-
-### What the card will and won't tell you
-
-The card states its own limits:
-
-- **It names the size of a fault, never the culprit.** A dead panel, a failed microinverter channel and a corroded connector leave the same signature: one panel's worth of production missing. Saying which component, and which panel, would require per-panel electronics nothing declares.
-- **It states its current speed.** Detection needs clear days, and clear days arrive at very different rates through the year. In summer the card might say "a loss of more than 10 % would be confirmed in about 3 days"; in December it will admit it is nearly blind.
-- **Anything shallower than 10 % is not flagged at all.** Slow soiling, a drifting inverter losing 3 %: below the alert margin, deliberately, because alerting inside the weather noise means crying wolf weekly.
-
----
-
-## Part 2: How it works, precisely
-
-_Every number below was measured on the reference installation's own 16 months of history, including a real eight-month outage (one microinverter channel down) with a known repair date. Feature history: specs 160 (forecast), 161 (history backfill), 162 (health) in the [specs index](../specs-index.md)._
-
-### The daily ratio
+## The daily ratio
 
 For each day, over hours that qualify:
 
@@ -60,7 +25,7 @@ An hour qualifies when all three hold:
 
 The direct-fraction criterion was measured against the obvious alternative, a cloud-cover proxy: it cut day-to-day noise from 9.5 % to **4.3 %** while keeping 39 of 47 summer days. It also has the right physics: what breaks the production/irradiance proportionality is diffuse light, and beam fraction measures exactly that.
 
-### The reference: a high centile, not a median
+## The reference: a high centile, not a median
 
 The day's ratio is judged against the **80th centile of the trailing 180 qualifying days**, roughly a calendar year of clear days. A median would not have worked:
 
@@ -68,7 +33,7 @@ A rolling median follows the array down. Replayed against the real eight-month o
 
 The reference needs a minimum of **30 qualifying days** before anything is asserted; below that the card says it is still waiting.
 
-### Alerting, and the frozen reference
+## Alerting, and the frozen reference
 
 Three consecutive qualifying days more than **10 %** below the reference raise the alarm. The margin is deliberately above the measured 3σ noise floor (7.5 % over three days) and below one panel of eight (12.5 %): the smallest fault worth waking someone for.
 
@@ -76,7 +41,7 @@ At the raise, the reference is **frozen** into the standing alert. Recomputed ni
 
 A **declared capacity change** (you changed the panels and updated the declaration) resets the judgement: days from before the change describe hardware that is gone, so the reference is rebuilt from the change date, and any standing alert is closed as "monitoring reset", in those words, never as a recovery.
 
-### Validation on the real outage
+## Validation on the real outage
 
 The entire pipeline (the shipped functions, not a re-derivation) was replayed over 16 months of the reference installation's history:
 
@@ -88,7 +53,7 @@ The entire pipeline (the shipped functions, not a re-derivation) was replayed ov
 | +1 kWc extension added, declared                                         | No false alert; reference rebuilt from the declared date; measured +36 % vs +33 % expected              |
 | The 8 healthy months around these events                                 | **Zero** false alerts                                                                                   |
 
-### Where this stands against the literature
+## Where this stands against the literature
 
 Checked after implementation against the published state of the art: pvlib/RdTools (NREL), IEC 61724, Reno-Hansen clear-sky detection, and a 2026 _Solar Energy_ validation of rule-based fault detection on 1 089 residential systems:
 
@@ -99,6 +64,6 @@ Checked after implementation against the published state of the art: pvlib/RdToo
 
 Known gaps the literature would close, deliberately left for future specs: temperature-corrected performance ratio (IEC 61724-1:2021 §14, the standard mitigation for seasonal spread), a slow CUSUM detector alongside the 3-day rule (published methods catch 2-8 % drifts in weeks; such drifts sit under the 10 % margin forever), and a soiling-versus-fault discriminant (Deceglie's rate-and-recovery signature: an abrupt positive jump after an episode means cleaning, not repair).
 
-### Plumbing
+## Plumbing
 
 The hourly samples behind the ratio live 45 days; the daily ratios are kept **500 days**: the reference must outlive the samples, because the real fault this was validated on lasted eight months. The check runs once a night after the forecast refit, and 30 seconds after every startup. The alarm path and the card read the _same_ stored day series with the _same_ capacity cutoff, so they can never disagree about which days exist.

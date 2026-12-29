@@ -3,7 +3,7 @@
 How Sowel shares energy between its sources, decides which load runs on the sun, prices everything and counts each car charge.
 { .sowel-lead }
 
-For the owner's view of the same subjects, read [Where the energy goes](../../deep-dives/energy-tour.md) and [The surplus arbiter](../../deep-dives/surplus-arbiter.md). The buckets and the writers are in [Storage](storage.md#influxdb).
+How the same subjects look on screen is in the [user guide](../../user/energy.md). Two pages go into the detail of the algorithms: [Surplus arbiter](surplus-arbiter.md) and [Panel health](pv-health.md). The buckets and the writers are in [Storage](storage.md#influxdb).
 
 | Part            | Code                                                     | Role                                                      |
 | --------------- | -------------------------------------------------------- | --------------------------------------------------------- |
@@ -118,7 +118,7 @@ An order by hand, or a load switched on at the wall, suspends arbitration for th
 - **A waiting claim does not remove that protection**, it only delays it by one suspension. Otherwise, with a recipe that claims all day, a load that somebody switched on could be stopped.
 - Past its one suspension, the load is recorded as `unclaimed-run`, so that the timeline and the daily metrics do not read it as idle.
 
-Every decision is recorded, in a list of bounded size (`GET /api/v1/energy/arbiter`), and shown on **Energy > Live**: allocation bar, timeline of the day, journal. The full design is in [spec 140](https://github.com/mchacher/sowel/tree/main/specs/140-energy-capacity-arbiter).
+Every decision is recorded, in a list of bounded size (`GET /api/v1/energy/arbiter`), and shown on **Energy > Live**: allocation bar, timeline of the day, journal. The algorithm and every setting are in [Surplus arbiter](surplus-arbiter.md), the original design in [spec 140](https://github.com/mchacher/sowel/tree/main/specs/140-energy-capacity-arbiter).
 
 ## Daily metrics of the arbiter { #daily-metrics-spec-158 }
 

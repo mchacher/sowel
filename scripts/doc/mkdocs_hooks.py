@@ -8,7 +8,10 @@ page has to carry the markup, and so that they work without JavaScript:
   a list of blocks on a phone (docs/stylesheets/extra.css);
 - an HTTP method alone in a cell is coloured by what it does.
 
-A fourth one, at the end of the build: Mermaid, which draws the diagrams, is added
+At the end of the build, a page that moved leaves its old address behind, which leads
+to the new one.
+
+The last one: Mermaid, which draws the diagrams, is added
 to the site. It is downloaded once from the npm registry, at a fixed version whose
 hash is checked, and kept in `.cache/`. Readers get it from the site itself. Without
 a network the site is built all the same, and a diagram shows its source.
@@ -39,6 +42,27 @@ HEAD_CELL = re.compile(r"<th[^>]*>(.*?)</th>", re.S)
 CELL = re.compile(r"<td([^>]*)>(.*?)</td>", re.S)
 CODE = re.compile(r"<code>([^<]*)</code>")
 METHOD = re.compile(r"(?:<code>)?(GET|POST|PUT|PATCH|DELETE)(?:</code>)?")
+
+# Pages that moved: their old address, then the new one, in both languages.
+MOVED = {
+    "deep-dives/energy-tour/": "user/energy/",
+    "deep-dives/surplus-arbiter/": "technical/architecture/surplus-arbiter/",
+    "deep-dives/pv-health/": "technical/architecture/pv-health/",
+}
+# The script keeps the section a link points to; without JavaScript the page is reached at its top.
+MOVED_PAGE = """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sowel</title>
+<link rel="canonical" href="{url}">
+<meta name="robots" content="noindex">
+<script>location.replace("{path}" + location.hash)</script>
+<meta http-equiv="refresh" content="0; url={path}">
+</head>
+<body><a href="{path}">{url}</a></body>
+</html>
+"""
 
 # A name longer than this may break over two lines in a table cell.
 LONG_NAME = 34
@@ -137,7 +161,22 @@ def _mermaid_archive(root):
     return archive
 
 
+def _moved(site, site_url):
+    for language in ("", "fr/"):
+        # Each language is a build of its own: French is not there yet after the English one.
+        if not (site / language / "index.html").exists():
+            continue
+        for old, new in MOVED.items():
+            if not (site / language / new / "index.html").exists():
+                raise ValueError(f"{old} leads to {language}{new}, which does not exist")
+            page = site / language / old / "index.html"
+            page.parent.mkdir(parents=True, exist_ok=True)
+            path = "../" * (language + old).count("/") + language + new
+            page.write_text(MOVED_PAGE.format(path=path, url=f"{site_url.rstrip('/')}/{language}{new}"))
+
+
 def on_post_build(config, **_):
+    _moved(Path(config["site_dir"]), config["site_url"])
     vendor = Path(config["site_dir"]) / "javascripts" / "vendor"
     try:
         archive = _mermaid_archive(Path(config["config_file_path"]).parent)

@@ -110,7 +110,7 @@ En haut de la carte, une ligne donne l'état de la maison : **Import réseau**, 
 
 Sous cette ligne, le diagramme montre trois cases (Réseau, Consommation, Production). Le mot **import** ou **export** sous la valeur du réseau dit dans quel sens elle circule (rien à moins de 5 W de l'équilibre). Chaque trajet parcouru par de la puissance est un ruban d'une largeur unique ; une vague de couleur le parcourt, plus vite quand il en passe davantage, et une pointe de flèche à son arrivée donne le sens, même sur un écran figé. Avec le réglage système qui réduit les animations, la vague s'arrête et le ruban prend une couleur plus soutenue ; sa pointe dit encore dans quel sens, et les barres dessous combien. Les parts sont sous les valeurs : une petite barre sous la consommation la répartit entre le réseau et le soleil, avec les deux pourcentages à ses bouts (une seule couleur la nuit ou à l'export), et pendant l'export une barre sous la production la répartit entre la maison et le réseau. Les couleurs sont portées par les icônes et les trajets ; les valeurs sont dans la couleur du texte, pour rester lisibles dans les deux thèmes. Un lecteur d'écran entend tout le flux en une phrase.
 
-Sur un écran large (à partir de 1024 px), le flux et la décomposition de la consommation sont côte à côte, les barres par phase d'un compteur triphasé sous la décomposition ; sur tablette et téléphone, ils s'empilent. Sur tous les écrans, la légende de la décomposition se place sous l'anneau, centrée dans sa carte. La décomposition ne liste que les charges qui consomment, de la plus forte à la plus faible. Celles à 0 W sont nommées ensemble sur une ligne dessous (« À l'arrêt : Piscine, Congélateur »), et **Autre**, la consommation qu'aucun sous-compteur ne mesure, vient en dernier, marquée « non mesuré ». Une charge dont la mesure est en retard ou hors ligne garde sa propre ligne et le dit.
+Sur un écran large (à partir de 1024 px), le flux et la décomposition de la consommation sont côte à côte, les barres par phase d'un compteur triphasé sous la décomposition ; sur tablette et téléphone, ils s'empilent. Sur tous les écrans, la légende de la décomposition se place sous l'anneau, centrée dans sa carte. La décomposition ne liste que les charges qui consomment, de la plus forte à la plus faible. Celles à 0 W sont nommées ensemble sur une ligne dessous (« À l'arrêt : Piscine, Congélateur »), et **Autre**, la consommation qu'aucun sous-compteur ne mesure, vient en dernier, marquée « non mesuré ». Une charge dont la mesure est en retard ou hors ligne garde sa propre ligne et le dit, sans chiffre : un vieux 0 W ressemblerait à un appareil éteint. Une mesure est en retard après deux fois et demie l'intervalle habituel de sa source, entre 2 et 30 minutes, et après 10 minutes tant que Sowel ne connaît pas encore cet intervalle.
 
 Les cases sont masquées quand l'équipement correspondant n'est pas configuré : sans compteur de production, seules Réseau et Consommation sont affichées.
 
@@ -130,10 +130,10 @@ Une maison équipée d'une [batterie domestique](equipments.md#home-battery) a u
 Un bandeau apparaît au-dessus du diagramme quand une mesure n'est plus fiable, une ligne par
 source et chacune avec son propre âge. Il dit l'une de ces trois choses :
 
-- **« aucune mesure reçue depuis 12 min »** : plus rien n'arrive de ce compteur. La fenêtre est de
-  dix minutes, soit le double de la cadence la plus lente parmi les sources supportées, si bien
-  qu'un compteur interrogé toutes les cinq minutes ne déclenche jamais ce bandeau tant qu'il
-  fonctionne.
+- **« aucune mesure reçue depuis 12 min »** : plus rien n'arrive de ce compteur depuis plus
+  longtemps que son intervalle habituel ne le permet (la même règle que pour les charges ci-dessus).
+  Un compteur interrogé toutes les cinq minutes est en retard après 12 à 13 minutes : il ne
+  déclenche donc pas ce bandeau tant qu'il fonctionne.
 - **« mesure figée sur la même valeur depuis 3 h »** : les mesures continuent d'arriver, mais la
   valeur qu'elles portent a cessé de bouger. C'est une source qui parle encore sans mesurer, et
   aucun horodatage ne peut le révéler. Sowel compare la valeur telle qu'elle est stockée, en pleine
@@ -272,7 +272,7 @@ Depuis la v1.57.0 elle porte aussi deux panneaux, tous deux calculés à partir 
 - **Prévision**, une courbe horaire de production attendue jusqu'à cinq jours (« Attendu » en pointillé gris, la production mesurée « Réalisé » en trait plein vert, le vert des barres au-dessus), apprise sur votre historique. Elle demande le plugin `weather-forecast` en 2.3.0 ou plus, et environ six semaines de production avant que le modèle ne se stabilise. En attendant, Sowel affiche une estimation ciel clair provisoire et le dit.
 - **Santé**, qui signale quand les panneaux cessent de produire ce que votre propre historique laisse attendre. Déclarer un nouveau pan de toiture dans **Administration > Installation solaire**, ou changer la puissance crête, ré-estime le gain sur les jours qui suivent au lieu d'attendre que la fenêtre glisse.
 
-Les deux sont détaillés dans [Suivre sa production solaire](../deep-dives/pv-health.md).
+La carte de santé est décrite [plus bas](#panel-health).
 
 **Lire la justesse.** Sous les deux totaux journaliers, le panneau de prévision indique de combien il s'est trompé : `± 1,15 kWh (5,2 %) sur 9 jours complets, prévus la veille`. C'est l'erreur sur l'**énergie d'une journée**, moyennée sur les jours terminés de la fenêtre, et le pourcentage rapporte cette erreur à ce que ces jours ont réellement produit. Seuls les jours complets comptent : une journée que le compteur n'a pas couverte de bout en bout est écartée plutôt que mise sur le dos du modèle.
 
@@ -282,9 +282,29 @@ Avant la v1.68.0, ce chiffre était une moyenne d'erreurs de puissance horaire, 
 
 Les boutons au-dessus du graphe choisissent la profondeur d'historique affichée : un jour, trois jours, une semaine, un mois ou trois mois. Ils ne zooment que la courbe. La justesse, elle, regarde toujours au moins une semaine en arrière : zoomer sur une seule journée ne la prive donc pas des jours terminés dont elle a besoin.
 
+#### Santé des panneaux { #panel-health }
+
+Un panneau perdu peut se cacher derrière un mois nuageux. Une fois par jour, Sowel divise ce que les panneaux ont produit par la lumière qui les a atteints, sur les seules heures claires de mi-journée, et compare le résultat au meilleur niveau que votre installation a montré sur ses derniers jours clairs. Un jour couvert ne donne pas de verdict, et la carte le dit.
+
+Quand la production reste plus de 10 % sous cette référence pendant trois jours clairs de suite, Sowel lève une seule alarme : une notification, une bannière et une ligne dans le fil d'activité. Il la ferme quand la production revient.
+
+![Le panneau de prévision et la carte de santé pendant une panne simulée : la production d'un panneau en moins](../screenshots/pv-monitoring-fr.png)
+
+**Déclarer les panneaux.** Dans **Administration > Installation solaire**, donnez l'inclinaison, l'orientation et la puissance crête, avec une entrée par pan de toit. L'ombrage ne se déclare pas : Sowel le mesure. Si vous avez déjà un historique de production, **Réapprendre depuis mon historique** construit la référence à partir de lui.
+
+![La déclaration : orientation, inclinaison et puissance crête par pan de toit](../screenshots/pv-settings-fr.png)
+
+Ce que la carte ne peut pas vous dire :
+
+- **Quelle pièce est en panne.** Un panneau mort, une voie de micro-onduleur et un connecteur oxydé se ressemblent vus du compteur. La carte donne l'ampleur de la perte.
+- **Une réponse rapide en hiver.** Les jours clairs sont alors rares. La carte dit en combien de temps une perte serait confirmée au rythme du moment, environ trois jours en été.
+- **Une perte de moins de 10 %.** Un encrassement lent ou un onduleur qui dérive de 3 % se perd dans les variations de la météo, donc rien n'est signalé.
+
+Le calcul est détaillé dans [Santé des panneaux](../technical/architecture/pv-health.md), dans le guide technique.
+
 ## Arbitrage du surplus
 
-Quand vous produisez du solaire, plusieurs automatisations peuvent vouloir le même surplus au même moment (pré-refroidir la maison, faire tourner la pompe de piscine, chauffer l'eau). Sans coordination elles se le disputent : chacune s'allume en voyant de l'injection, ensemble elles dépassent, l'injection s'effondre, et tout s'éteint. Un seul acteur, l'**arbitre de surplus**, distribue le surplus dans l'ordre que vous décidez.
+L'**arbitre de surplus** partage votre surplus solaire entre les charges que vous choisissez, dans l'ordre que vous décidez. L'article [Optimiser votre production photovoltaïque](https://sowel.org/fr/articles/optimiser-votre-production-photovoltaique/) explique pourquoi une maison en a besoin.
 
 Il est **désactivé par défaut** et ne change rien tant que vous ne l'activez pas. Sur une maison sans production solaire, il reste masqué.
 
@@ -306,11 +326,15 @@ Un type d'équipement sans comportement énergétique (une simple lumière ou un
 
 Activer ceci ne fait que _déclarer_ la charge. Rien ne la pilote tant que l'arbitre lui-même n'est pas activé.
 
+![Le pilotage énergie sur la fiche d'un équipement](../screenshots/arbiter-energy-profile-fr.png)
+
 ### Activer l'arbitre et définir la priorité
 
-Allez dans **Administration > Installation solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont dans une section repliée, avec des valeurs par défaut raisonnables.
+Allez dans **Administration > Installation solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont dans une section repliée, avec des valeurs par défaut raisonnables. Chacun est expliqué dans [Chaque réglage, documenté](../technical/architecture/surplus-arbiter.md#chaque-reglage-documente).
 
-Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste, marquée _Se règle seule. Les charges placées dessous attendent ce qu'elle laisse._ Sowel ne la pilote pas. Sa place décide qui prend le soleil en premier : les charges au-dessus d'elle démarrent avant que la batterie soit pleine, celles au-dessous attendent ce que la batterie laisse. Elle se déplace comme les autres lignes. Par défaut, elle se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Où qu'elle soit, aucune charge ne démarre sur l'énergie stockée dans la batterie. Les règles sont détaillées dans [l'arbitre de surplus](../deep-dives/surplus-arbiter.md#avec-une-batterie-domestique).
+![Les réglages de l'arbitre : ordre de priorité et seuils avancés](../screenshots/arbiter-settings-fr.png)
+
+Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste, marquée _Se règle seule. Les charges placées dessous attendent ce qu'elle laisse._ Sowel ne la pilote pas. Sa place décide qui prend le soleil en premier : les charges au-dessus d'elle démarrent avant que la batterie soit pleine, celles au-dessous attendent ce que la batterie laisse. Elle se déplace comme les autres lignes. Par défaut, elle se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Où qu'elle soit, aucune charge ne démarre sur l'énergie stockée dans la batterie. Les règles sont détaillées dans [Arbitre de surplus](../technical/architecture/surplus-arbiter.md#avec-une-batterie-domestique), dans le guide technique.
 
 ### La lire sur la page En direct
 
@@ -319,6 +343,8 @@ La page **Énergie > En direct** gagne un panneau d'arbitrage du surplus en troi
 - un **tableau** listant chaque charge pilotable dans votre ordre de priorité, avec son état et ses chiffres ;
 - un **historique** des dernières heures : le surplus et le déficit en courbe, puis un couloir par charge pilotable ;
 - un **journal des décisions** en langage clair, qui couvre tout ce que fait l'arbitre.
+
+![Le panneau d'arbitrage du surplus : états, historique et journal des décisions](../screenshots/arbiter-live-fr.png)
 
 La pastille à côté du titre dit où en est la maison : _Surplus 1,2 kW_ sur une teinte verte quand elle exporte, _Déficit 4,8 kW_ sur le bleu ardoise du réseau quand elle importe. Un déficit est l'état normal d'un matin ou d'un soir, pas une panne, donc rien ne passe au rouge ; le rouge est réservé à une charge dont le surplus a été retiré. Tant que la maison importe, une ligne sous le titre dit _Aucune charge ne peut démarrer tant que la maison importe._
 
@@ -340,7 +366,7 @@ La nuit, l'arbitre se met en veille : il n'y a pas de surplus à distribuer, cha
 
 La courbe est à l'échelle : le zéro se place là où le mettent les pics de la fenêtre, un watt a la même hauteur au-dessus et au-dessous de la ligne, et chaque moitié porte ce que vaut son bord (_+0,3 kW_ en haut, _4,8 kW import_ en bas). Sur la fenêtre en direct, la courbe va jusqu'à maintenant et finit sur un point qui porte le chiffre actuel, celui de la pastille. Avec une batterie domestique, la courbe suit le même surplus que la pastille, charge de la batterie comprise ; sous zéro, elle affiche _déficit_ au lieu d'_import_, car il peut s'agir de la batterie qui se décharge. La batterie n'a pas de couloir.
 
-Chaque couloir dessine une suite de quarts d'heure dans le même état comme une seule barre : une nuit au repos se lit comme une longue barre pâle plutôt que quarante cases. La légende ne liste que les états présents dans la fenêtre, plus _Au repos_. Une charge en attente de surplus pendant que l'arbitre était en veille (soleil couché, rien d'exporté) se lit _au repos_ sur ces quarts d'heure aussi, comme le tableau la montrait à ce moment-là : elle n'attendait rien qui pouvait venir avant le lever du soleil.
+Chaque couloir dessine une suite de quarts d'heure dans le même état comme une seule barre : une nuit au repos se lit comme une longue barre pâle plutôt que quarante cases. La légende ne liste que les états présents dans la fenêtre, plus _Au repos_. Le vert plein dit que la charge a utilisé le surplus accordé ; un vert plus clair, qu'elle l'avait depuis plus de cinq minutes sans rien consommer, par exemple une pompe qui n'a jamais démarré. Une charge sans mesure de puissance reste en vert plein, sauf si sa recette dit qu'elle n'a besoin de rien : le vert plein ne prouve alors pas qu'elle a tourné. Une charge en attente de surplus pendant que l'arbitre était en veille (soleil couché, rien d'exporté) se lit _au repos_ sur ces quarts d'heure aussi, comme le tableau la montrait à ce moment-là : elle n'attendait rien qui pouvait venir avant le lever du soleil.
 
 Pointez l'historique à la souris pour lire un quart d'heure : son heure, l'import ou le surplus, et ce que faisait chaque charge. Sur un téléphone, touchez un quart d'heure pour faire remonter ses décisions dans le journal. Au clavier, chaque couloir est un seul arrêt de tabulation : les flèches gauche et droite passent d'un quart d'heure à l'autre, Entrée les montre dans le journal. Les flèches au-dessus de la courbe remontent les 48 dernières heures, 6 heures à la fois sur un téléphone et 12 heures dès une tablette.
 
@@ -353,6 +379,8 @@ La mesure commence le jour où la version qui l'apporte est installée : les pé
 ### Vous avez toujours le dernier mot
 
 Si vous allumez ou éteignez vous-même une charge pilotable (dans l'application, avec un bouton physique ou avec l'interrupteur mural), l'arbitre s'efface et la laisse tranquille pendant deux heures. Sa fiche d'équipement affiche _Manuel jusqu'à HH:MM_ avec un bouton **reprendre le pilotage** si vous voulez la lui rendre plus tôt.
+
+Si le compteur du réseau devient muet, l'arbitre retire le surplus accordé et n'accorde plus rien jusqu'à son retour.
 
 ## Pipeline de données
 

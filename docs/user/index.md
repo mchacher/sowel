@@ -2,27 +2,13 @@
 
 This guide covers setting up, configuring and using Sowel on a daily basis.
 
-## What is Sowel?
+The whole guide uses three words:
 
-Sowel is a home automation engine. Instead of leaving you with hundreds of individual devices to manage, it organizes your home into three layers:
+- **Device**: the hardware on your network (a sensor, a switch, a thermostat), found by your integrations.
+- **Equipment**: what you use in a room ("Living Room Spots", "Bedroom Shutters"), linked to one or more devices.
+- **Zone**: a room, a floor or the whole home. It sums up its equipments.
 
-- **Devices**: the physical hardware on your network (sensors, switches, dimmers, thermostats). Discovered automatically from your integrations.
-- **Equipments**: the functional units you interact with ("Living Room Spots", "Bedroom Shutters"). Each equipment binds to one or more devices.
-- **Zones**: the spatial structure of your home (Home > Floor > Room). Zones automatically aggregate data from their equipments.
-
-You then think in terms of rooms and functions instead of Zigbee addresses and MQTT topics.
-
-## What can Sowel do?
-
-| Feature               | Description                                                                                                           |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Auto-discovery**    | Devices appear automatically from configured integrations (Zigbee2MQTT, Panasonic CC, MCZ Maestro, Netatmo, and more) |
-| **Zone aggregation**  | Real-time room status (temperature, motion, lights count, shutter positions), computed automatically                  |
-| **Dashboard**         | Customizable widget-based dashboard for daily use                                                                     |
-| **Recipes**           | Pre-built automation templates you fill in, with a zone, a light and a timeout for example                            |
-| **Modes**             | Named operating profiles (Comfort, Away, Night) with per-zone impacts and calendar scheduling                         |
-| **Energy monitoring** | Track consumption with HP/HC tariff breakdown and autoconsumption                                                     |
-| **Remote access**     | Secure access from anywhere via Cloudflare Tunnel                                                                     |
+The article [Organise the knowledge of your home](https://sowel.org/en/articles/organise-the-knowledge-of-your-home/) explains the idea behind them.
 
 ## Guide sections
 
@@ -37,6 +23,10 @@ You then think in terms of rooms and functions instead of Zigbee addresses and M
 -   **[Getting Started](getting-started.md)**
 
     Installation, first login, and initial configuration.
+
+-   **[Devices](devices.md)**
+
+    What your integrations find, and how Sowel recognises a device over time.
 
 -   **[Equipments](equipments.md)**
 
@@ -54,9 +44,33 @@ You then think in terms of rooms and functions instead of Zigbee addresses and M
 
     Operating profiles, impacts, calendar scheduling.
 
+-   **[Recipes](recipes.md)**
+
+    Ready-made automations: choose one, fill in its settings, apply it to a room.
+
+-   **[Connections](connections.md)**
+
+    Integrations and the services they need.
+
+-   **[Services](services.md)**
+
+    The programs Sowel installs and runs for you, such as an MQTT broker.
+
+-   **[Plugins](plugins.md)**
+
+    Trust levels, updates and personal sources.
+
 -   **[Energy Monitoring](energy.md)**
 
-    Consumption tracking, HP/HC tariffs, autoconsumption.
+    Consumption, costs, solar production, panel health and surplus arbitration.
+
+-   **[Shared Access](shared-access.md)**
+
+    Give someone access to part of your home.
+
+-   **[Solite](annexes.md)**
+
+    Attach a Solite to Sowel.
 
 -   **[Remote Access](remote-access.md)**
 

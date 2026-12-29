@@ -6,7 +6,7 @@ hide:
 
 # Sowel manual
 
-Sowel is an open-source home automation engine. It groups your devices into equipments and zones, and runs recipes on top of them. This manual covers how to install and use Sowel, how the energy features work, and how the engine is built.
+Sowel is an open-source home automation engine. It groups your devices into equipments and zones, and runs recipes on top of them. This manual covers how to install and use Sowel, and how the engine is built.
 
 ## Start here
 
@@ -20,7 +20,7 @@ Sowel is an open-source home automation engine. It groups your devices into equi
 
 -   :material-book-open-variant-outline: **[User guide](user/index.md)**
 
-    Devices, equipments, zones, modes, recipes, plugins and remote access.
+    Devices, equipments, zones, modes, recipes, energy, plugins and remote access.
 
 </div>
 
@@ -31,10 +31,6 @@ Sowel is an open-source home automation engine. It groups your devices into equi
 <!-- prettier-ignore-start -->
 
 <div class="grid cards" markdown>
-
--   **[Energy](deep-dives/energy-tour.md)**
-
-    Where the energy goes, the surplus arbiter and the monitoring of the panels.
 
 -   **[Release notes](release-notes.md)**
 

@@ -1,59 +1,13 @@
-# L'arbitre de surplus
+# Arbitre de surplus
 
-_Comment Sowel décide, toutes les dix secondes, lequel de vos appareils mérite le surplus solaire, et pourquoi un seul arbitre vaut mieux que quatre automatisations astucieuses._
+Comment l'arbitre choisit la charge qui tourne sur le surplus solaire : l'algorithme, chaque réglage, et ce qui se passe en cas de panne.
+{ .sowel-lead }
 
----
+Pour l'activer et le lire à l'écran, voir [Arbitrage du surplus](../../user/energy.md#arbitrage-du-surplus) dans le guide utilisateur. L'article [Optimiser votre production photovoltaïque](https://sowel.org/fr/articles/optimiser-votre-production-photovoltaique/) explique pourquoi une maison a besoin d'un seul arbitre. Le code, les mesures quotidiennes et le compteur de gain sont dans [Énergie](energy.md#energy-capacity-arbiter-spec-140).
 
-## Partie 1 : Ce que ça vous apporte
+Historique de la fonctionnalité : specs 140 (arbitre), 148 (frise), 158 (métriques de référence), 164 (accordée mais inactive), 165 (modèle d'état unique), 166 (besoin déclaré par la recette), 258 (batterie domestique), 270 (passage de relais) dans l'[index des specs](../../specs-index.md).
 
-### Le problème qu'il résout
-
-Une maison avec des panneaux solaires et quelques grosses charges pilotables (une pompe de piscine, un chauffe-eau, une ou deux pompes à chaleur) se pose la même question toute la journée : **il y a du courant solaire en trop en ce moment ; qui doit en profiter ?**
-
-La réponse naïve consiste à donner à chaque appareil sa propre automatisation « marche sur solaire ». Elle échoue d'une manière prévisible : chaque automatisation voit le _même_ surplus et le revendique en même temps. Trois charges s'allument pour 800 W disponibles, la maison se met à importer, les trois automatisations voient l'import et s'éteignent, le surplus réapparaît, et le cycle recommence. Chaque automatisation a raison localement, et la maison a tort globalement.
-
-La réponse de Sowel est un arbitre unique : l'**arbitre de surplus**. Les automatisations n'allument plus rien elles-mêmes sur le solaire : elles _demandent de la capacité_. L'arbitre connaît le seul vrai surplus, votre ordre de priorité, et ce que chaque charge consomme réellement, et il accorde ou retire la capacité une décision à la fois. Les recettes demandent ; **l'ordre vous appartient**.
-
-### Ce que vous voyez
-
-La page Énergie › En direct répond d'un coup d'œil à « qui reçoit le surplus en ce moment, et pourquoi » :
-
-![La carte d'arbitrage du surplus : états courants, frise du jour et journal des décisions](../screenshots/arbiter-live-fr.png)
-
-Trois étages, de haut en bas :
-
-- **La table d'état** : chaque charge pilotable avec son état du moment (_Accordé_, _Accordé, inactif_, _En attente_, _Au repos_), ce qu'elle a demandé, ce qu'elle consomme réellement, et l'import réseau qu'elle est autorisée à tolérer. La table et la frise disent le même mot pour le même état : ce sont deux vues d'une même lecture.
-- **La frise** : la journée en créneaux de 15 minutes par charge, face à la courbe de surplus/déficit. On y voit la pompe de piscine prendre le surplus du matin, le chauffe-eau la rejoindre à midi, la PAC de piscine attendre son tour. Le vert plein dit que la charge a bien consommé le surplus qu'on lui a accordé ; un vert plus clair dit qu'elle l'avait, et que sa mesure de puissance ne montre rien : un chauffe-eau dont le disjoncteur est resté ouvert, une pompe qui n'a jamais démarré. Il faut cinq minutes sans consommation pour passer au vert clair, si bien qu'un thermostat qui cycle ne fait pas clignoter la frise, et un peu plus d'une minute de consommation pour revenir au vert plein. Une charge sans mesure de puissance restait en vert plein, au motif que Sowel n'affiche pas une information qu'il n'a pas. Depuis la spec 166, la recette qui détient l'octroi peut dire si sa charge a réellement besoin de courant : une charge non mesurée qui déclare n'avoir besoin de rien est donc dessinée comme ne consommant pas, elle aussi. Quand une mesure existe, elle l'emporte toujours sur la déclaration.
-- **Le journal des décisions** : chaque octroi et chaque retrait, horodatés, en toutes lettres. Quand vous vous demandez « pourquoi la PAC s'est arrêtée à 15 h 04 », la réponse y est écrite.
-
-### Ce que vous configurez
-
-Trois endroits, par ordre croissant de « vous n'en aurez probablement jamais besoin » :
-
-**1. Déclarer une charge pilotable.** Sur la fiche de l'équipement, cochez _Charge pilotable_ et donnez la puissance nominale. Cela suffit :
-
-![Le profil énergie par équipement](../screenshots/arbiter-energy-profile-fr.png)
-
-**2. Ordonner vos priorités.** Dans Administration › Installation solaire, classez vos charges dans l'ordre qui correspond à votre vie. La charge du haut reçoit le surplus en premier ; celle du bas s'éteint en premier. Cette liste est la décision la plus importante que vous prenez ici, et elle vous appartient :
-
-![Les réglages de l'arbitre : ordre de priorité et seuils avancés](../screenshots/arbiter-settings-fr.png)
-
-**3. Les seuils avancés.** Sept réglages avec des valeurs par défaut raisonnables, expliquées en partie 2. La plupart des installations n'y touchent jamais.
-
-### Les comportements que vous avez gratuitement
-
-- **Votre main gagne toujours.** Allumez ou éteignez une charge à la main : l'arbitre s'efface pour cette charge pendant deux heures, puis reprend discrètement.
-- **Pas de cycles courts.** Une charge accordée tourne une durée minimale avant de pouvoir être retirée, et se repose une durée minimale avant d'être ré-accordée. Les compresseurs et les garnitures de pompe coûtent cher, trop cher pour les user à courir après les nuages.
-- **La puissance réelle, pas la puissance déclarée.** L'arbitre apprend ce que chaque charge consomme vraiment au fil de ses marches et budgète avec la mesure : une pompe déclarée à 600 W qui tire en réalité 650 W ne pousse pas silencieusement la maison vers l'import.
-- **En cas de panne, il reste prudent.** Si le compteur devient muet, l'arbitre cesse d'accorder. Si l'état réel d'une charge contredit sa décision, parce que quelqu'un a utilisé l'interrupteur mural, il se retire. La frise le dit dans sa propre couleur, **pilotage manuel** : une charge dont l'arbitre s'est retiré n'est pas la même chose qu'une charge qui tourne simplement hors arbitrage, et seule la première se règle avec « reprendre le pilotage ».
-
----
-
-## Partie 2 : Comment ça marche, précisément
-
-_Cette section documente l'algorithme réel et chaque réglage, avec les décisions de conception et leurs raisons. Historique de la fonctionnalité : specs 140 (arbitre), 148 (frise), 158 (métriques de référence), 164 (accordée mais inactive), 165 (modèle d'état unique), 166 (besoin déclaré par la recette), 258 (batterie domestique), 270 (passage de relais) dans l'[index des specs](../specs-index.md)._
-
-### Architecture
+## Architecture
 
 Un seul `CapacityArbiter` tourne dans le moteur Sowel. Les recettes et les automatisations d'équipement ne commandent jamais directement « allume, il y a du soleil » ; elles soumettent une **demande de capacité** (charge, watts souhaités). L'arbitre tient toute la boucle décision-action :
 
@@ -65,11 +19,11 @@ compteur ──► surplus lissé ──► boucle de décision ──► octroi
 
 Les décisions sont des événements sur le bus du moteur, persistées dans la frise, poussées à l'UI par WebSocket, et journalisées. La carte En direct est un pur modèle de lecture : tout ce qu'elle montre est ce que l'arbitre a réellement fait, pas une estimation parallèle.
 
-### Ce que « surplus » veut dire : un seul nombre, mesuré
+## Ce que « surplus » veut dire : un seul nombre, mesuré
 
 Le surplus de l'arbitre est **l'échange réseau signé mesuré au compteur principal** : positif en export, négatif en import. Ce n'est délibérément _pas_ « production moins consommation » calculée depuis des compteurs séparés (deux compteurs dérivent ; l'écrêtage à la minute fait mentir leur différence), et le surplus affiché partout dans Sowel (la pastille, la courbe, l'API des recettes) est ce même nombre mesuré. La comptabilité interne des réservations (la part du surplus déjà promise aux charges accordées) existe mais n'est jamais affichée comme « surplus » : quand la pastille montrait ce résidu, elle contredisait le compteur mural, et c'est le compteur qui fait foi.
 
-### Avec une batterie domestique
+## Avec une batterie domestique
 
 Une batterie en autoconsommation charge et décharge pour garder le compteur près de zéro. Le compteur seul cache alors le surplus comme le déficit. Quand un équipement `home_battery` existe (spec 258), l'arbitre lit les deux et travaille sur leur **solde** :
 
@@ -99,7 +53,7 @@ Les règles qui en découlent :
 
 **Limite connue.** Une charge placée au-dessous de la batterie, démarrée sur un vrai export, continue de tourner quand le soleil baisse tant que la batterie charge encore, même lentement. Elle ne fait jamais décharger la batterie au-delà de la tenue avant retrait, mais la batterie finit la journée plus bas que sa place ne le laisse penser. En simulation, un jour clair avec une batterie trop grande pour se remplir, une pompe de 2 kW lui coûte 3,8 kWh et une borne de recharge 5,5 kWh. Le coût est nul les jours où la batterie se remplit. De même, placer la batterie au-dessus d'une charge qui tourne déjà ne l'arrête pas : la nouvelle place compte à partir de son prochain démarrage.
 
-### La boucle de décision
+## La boucle de décision
 
 À chaque tour, l'arbitre :
 
@@ -123,7 +77,7 @@ Un chauffe-eau qui consomme encore 20 minutes après son arrêt retarde donc la 
 
 La priorité est stricte, et c'est vous qui la fixez : la liste de la page Installation solaire, le haut d'abord pour les octrois, le bas d'abord pour les délestages. Deux classes de charge précisent ce qu'un octroi veut dire : une charge **reportable** (pompe de piscine, chauffe-eau) est allumée et éteinte franchement ; une charge **confort** (une PAC qui tourne déjà pour le foyer) n'est jamais éteinte par l'arbitre : un octroi ne fait que la _booster_, et un retrait la ramène à sa consigne normale.
 
-### Chaque réglage, documenté
+## Chaque réglage, documenté
 
 **Par charge** (fiche équipement › Pilotage énergie) :
 
@@ -148,13 +102,13 @@ La priorité est stricte, et c'est vous qui la fixez : la liste de la page Insta
 | Compteur muet après (s)       | 300    | Si le compteur n'envoie rien pendant cette durée, la donnée est jugée périmée et les octrois cessent. C'est un garde-fou.                         |
 | Confirmation interrupteur (s) | 60     | Durée pendant laquelle l'état réel d'une charge doit contredire la décision de l'arbitre avant qu'il s'efface. Le détecteur d'interrupteur mural. |
 
-### Les pannes et leurs réponses
+## Les pannes et leurs réponses
 
 - **Compteur silencieux** → _compteur muet après_ stoppe tout octroi et retire ceux en cours : sans mesure, l'arbitre ne distingue plus un surplus d'un import. Avec une batterie domestique, une batterie muette a le même effet. Le journal nomme la mesure manquante, et les octrois reprennent avec elle.
 - **Une main sur l'interrupteur mural** → _confirmation interrupteur_ détecte la divergence durable entre décision et réalité et suspend l'arbitrage pour cette charge ; le journal le dit. Une suspension répond à cet **événement**, pas à l'état qu'il laisse derrière lui : une charge laissée en marche hors arbitrage vaut une suspension, et le même état inchangé n'en arme jamais une seconde. Sinon le délai de reprise manuelle expirait sur une suspension identique une minute plus tard, indéfiniment, et la charge ne pouvait plus jamais être reprise. Même « reprendre le pilotage » était annulé 62 s après chaque appui. Une demande en attente sur cette charge n'y change rien : une recette qui demande pendant toute la journée solaire laisserait sinon une charge allumée par quelqu'un sans protection pour la journée, et l'arbitre la retirerait sous ses pieds au premier déficit. La protection est différée d'un délai, jamais supprimée. Une fois ce délai passé, la charge est journalisée comme tournant hors arbitrage, pour que la frise et le bilan du jour disent ce qu'elle fait vraiment au lieu de la dire au repos. Il en va de même pour toute charge rendue à l'arbitre alors qu'elle tourne encore, à l'expiration du délai ou sur « reprendre le pilotage » : la liste des charges et la frise la disent toutes deux en marche hors arbitrage, jusqu'à son arrêt.
 - **La charge qui ment sur sa puissance** → la puissance apprise remplace la déclaration après quelques marches (la carte du profil affiche « Mesuré : N W sur K marches »).
 - **La bande de flottement de 15 h**, un surplus qui oscille pile autour du besoin d'une charge, est amortie trois fois : le lissage aplatit le bruit, les tenues exigent de la persistance, marche mini et arrêt mini imposent une durée minimale aux cycles.
 
-### Ce qu'il ne fait délibérément pas
+## Ce qu'il ne fait délibérément pas
 
 Pas d'optimisation tarifaire, pas de prévision dans la boucle, pas de priorités apprises par machine. L'arbitre applique au surplus mesuré l'ordre que le foyer a déclaré, et chacune de ses décisions se relit en une ligne de journal. La planification prédictive par-dessus (préchauffer avant un après-midi couvert, différer selon le tarif) est une feuille de route séparée et mesurée, avec le journal de décisions de cet arbitre comme référence de départ.

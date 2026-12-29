@@ -25,7 +25,7 @@ set -euo pipefail
 # rows should surface all of them.
 DOCS_IMPACT_MAP='
 ui/src/components/equipments/|docs/user/equipments.md
-ui/src/components/energy/|docs/user/energy.md, docs/deep-dives/energy-tour.md, docs/deep-dives/surplus-arbiter.md
+ui/src/components/energy/|docs/user/energy.md
 ui/src/components/plugins/|docs/user/plugins.md
 ui/src/components/dashboard/|docs/user/dashboard.md
 ui/src/pages/|docs/user/
@@ -38,7 +38,7 @@ src/plugins/|docs/technical/plugin-development.md, docs/technical/architecture/p
 src/packages/|docs/technical/plugin-development.md, docs/technical/architecture/plugins.md
 src/integrations/|docs/technical/architecture/plugins.md
 src/recipes/|docs/technical/recipe-development.md
-src/energy/|docs/deep-dives/surplus-arbiter.md, docs/user/energy.md, docs/technical/architecture/energy.md
+src/energy/|docs/technical/architecture/energy.md, docs/technical/architecture/surplus-arbiter.md, docs/technical/architecture/pv-health.md, docs/user/energy.md
 src/history/|docs/technical/architecture/storage.md
 src/core/influx|docs/technical/architecture/storage.md
 src/core/database.ts|docs/technical/architecture/storage.md
