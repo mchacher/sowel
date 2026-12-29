@@ -57,7 +57,9 @@ export const WRITE_ALARM_GRACE_MS = 5 * 60_000;
 /** Time given to the last flush, inside the 8 s of the whole shutdown. */
 const DISCONNECT_FLUSH_MS = 2_000;
 
-const WRITE_ALARM_ID = "history-writes";
+/** An unstable InfluxDB is logged at most this often per bucket, in ms. */
+const FAILING_LOG_INTERVAL_MS = 60_000;
+
 /** Named in the viewer's language by the UI, like the other core sources. */
 const HISTORY_ALARM_SOURCE = "history";
 
@@ -69,10 +71,13 @@ export interface InfluxClientTuning extends InfluxWriterTuning {
 
 /** A writer whose last request failed. */
 interface FailingWriter {
+  /** Monotonic: a clock set at boot must not count as an outage. */
   sinceMs: number;
   failure: WriteFailure;
-  /** Its failures are part of the standing alarm. */
+  lost: number;
+  /** It failed for longer than the grace: it holds the alarm of its kind. */
   alarmed: boolean;
+  logged: boolean;
 }
 
 export interface RetentionStatus {
@@ -105,10 +110,10 @@ export class InfluxClient {
   private errors24h = 0;
   private counterResetAt = Date.now();
 
-  /** Writers whose last request failed, and the alarm raised for them (#1701). */
+  /** Writers whose last request failed, and the alarms raised for them (#1701). */
   private failing = new Map<InfluxWriter, FailingWriter>();
-  private alarmKind: WriteFailure["kind"] | null = null;
-  private lostSinceFailure = 0;
+  private alarms = new Map<WriteFailure["kind"], { bucket: string; lost: number }>();
+  private failingLoggedAt = new Map<string, number>();
 
   private readonly writerEvents: InfluxWriterEvents = {
     onWritten: (writer, points) => {
@@ -120,8 +125,9 @@ export class InfluxClient {
       this.tickError();
       if (failure) this.onWriteFailing(writer, err, failure);
     },
-    onLost: (points) => {
-      this.lostSinceFailure += points;
+    onLost: (writer, points) => {
+      const state = this.failing.get(writer);
+      if (state) state.lost += points;
     },
   };
 
@@ -586,35 +592,50 @@ export class InfluxClient {
    * every few seconds, and one that has nothing to write misses nothing.
    */
   private onWriteFailing(writer: InfluxWriter, err: Error, failure: WriteFailure): void {
-    const now = Date.now();
-    if (this.failing.size === 0) this.lostSinceFailure = 0;
+    const now = performance.now();
+    const { bucket } = writer;
     let state = this.failing.get(writer);
-    if (!state || state.failure.kind !== failure.kind) {
-      this.logger.warn(
-        { err, bucket: writer.bucket, ...failure },
-        failure.kind === "refused"
-          ? "InfluxDB refuses the writes, the points are lost"
-          : "InfluxDB does not take the writes, the points are kept and sent again",
-      );
-      state = { sinceMs: state?.sinceMs ?? now, failure, alarmed: state?.alarmed ?? false };
-      this.failing.set(writer, state);
+    if (state && state.failure.kind !== failure.kind) {
+      this.stopFailing(writer, state);
+      state = undefined;
     }
+    if (!state) {
+      const loggedAt = this.failingLoggedAt.get(bucket);
+      const logged = loggedAt === undefined || now - loggedAt >= FAILING_LOG_INTERVAL_MS;
+      state = { sinceMs: now, failure, lost: 0, alarmed: false, logged };
+      this.failing.set(writer, state);
+      if (logged) {
+        this.failingLoggedAt.set(bucket, now);
+        this.logger.warn(
+          { err, bucket, ...failure },
+          failure.kind === "refused"
+            ? "InfluxDB refuses the writes, the points are lost"
+            : "InfluxDB does not take the writes, the points are kept and sent again",
+        );
+      }
+    }
+    if (state.alarmed) return;
     if (now - state.sinceMs < (this.tuning.alarmGraceMs ?? WRITE_ALARM_GRACE_MS)) return;
     state.alarmed = true;
-    // One alarm for all the writers. Said again only when it gets worse: points
-    // that were waiting are now refused.
-    if (this.alarmKind === failure.kind || this.alarmKind === "refused") return;
-    this.alarmKind = failure.kind;
+    // One alarm per kind for all the buckets. Said again only when the main
+    // bucket is refused after a side one.
+    const standing = this.alarms.get(failure.kind);
+    if (standing) {
+      if (failure.kind === "unreachable" || bucket !== this.config?.bucket) return;
+      standing.bucket = bucket;
+    } else {
+      this.alarms.set(failure.kind, { bucket, lost: 0 });
+    }
     this.eventBus?.emit({
       type: "system.alarm.raised",
-      alarmId: WRITE_ALARM_ID,
+      alarmId: `history-writes:${failure.kind}`,
       source: HISTORY_ALARM_SOURCE,
       ...(failure.kind === "refused"
         ? {
             level: "error",
-            message: `The history database (InfluxDB) refuses what Sowel sends (error ${failure.status}). Measures and energy are no longer recorded. Check its token, organization and bucket.`,
+            message: `The history database (InfluxDB) refuses what Sowel writes to its bucket ${bucket} (error ${failure.status}). What goes there is no longer recorded. Check the token, the organization and the bucket.`,
             messageKey: "alarms.history.refused",
-            messageParams: { status: failure.status },
+            messageParams: { bucket, status: failure.status },
           }
         : {
             level: "warning",
@@ -627,31 +648,52 @@ export class InfluxClient {
 
   private onWriteRecovered(writer: InfluxWriter): void {
     const state = this.failing.get(writer);
-    if (state) {
-      this.failing.delete(writer);
+    if (!state) return;
+    this.stopFailing(writer, state);
+    if (state.logged) {
       this.logger.info(
         {
           bucket: writer.bucket,
-          failedForS: Math.round((Date.now() - state.sinceMs) / 1000),
+          failedForS: Math.round((performance.now() - state.sinceMs) / 1000),
           waiting: writer.pending,
-          lost: this.lostSinceFailure,
+          lost: state.lost,
         },
         "InfluxDB takes the writes again",
       );
     }
-    if (this.alarmKind && ![...this.failing.values()].some((s) => s.alarmed)) {
-      this.alarmKind = null;
-      const lost = this.lostSinceFailure;
-      this.eventBus?.emit({
-        type: "system.alarm.resolved",
-        alarmId: WRITE_ALARM_ID,
-        source: HISTORY_ALARM_SOURCE,
-        message:
-          lost > 0
-            ? `The history database works again. ${lost} measures could not be kept and are missing from the history.`
-            : "The history database works again. The measures that waited are being saved.",
-      });
+    // A refused writer does not try again by itself. The same refusal is taken
+    // as repaired everywhere (a token, most often); if not, it starts over.
+    if (state.failure.kind === "refused") {
+      for (const [other, s] of [...this.failing]) {
+        if (s.failure.kind === "refused" && s.failure.status === state.failure.status) {
+          this.stopFailing(other, s);
+        }
+      }
     }
+  }
+
+  /** Forget a failure, and end the alarm of its kind with the last writer that held it. */
+  private stopFailing(writer: InfluxWriter, state: FailingWriter): void {
+    this.failing.delete(writer);
+    const { kind } = state.failure;
+    const alarm = this.alarms.get(kind);
+    if (!alarm || !state.alarmed) return;
+    alarm.lost += state.lost;
+    if ([...this.failing.values()].some((s) => s.alarmed && s.failure.kind === kind)) return;
+    this.alarms.delete(kind);
+    const lost =
+      alarm.lost > 0
+        ? ` ${alarm.lost} measures could not be kept and are missing from the history.`
+        : "";
+    this.eventBus?.emit({
+      type: "system.alarm.resolved",
+      alarmId: `history-writes:${kind}`,
+      source: HISTORY_ALARM_SOURCE,
+      message:
+        kind === "refused"
+          ? `The history database accepts what Sowel writes again.${lost}`
+          : `The history database answers again.${lost}`,
+    });
   }
 
   // ============================================================

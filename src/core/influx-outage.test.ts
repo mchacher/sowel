@@ -23,7 +23,10 @@ const FAST: InfluxClientTuning = {
   alarmGraceMs: 100,
 };
 
-type Answer = number | "hang" | { status: number; headers: Record<string, string> };
+type Answer =
+  | number
+  | "hang"
+  | { status: number; headers: Record<string, string>; body?: string; delayMs?: number };
 
 /** Stand-in for InfluxDB's write endpoint: keeps the lines it accepts, per bucket. */
 class FakeInflux {
@@ -51,13 +54,19 @@ class FakeInflux {
         const bucket = new URL(req.url ?? "", "http://x").searchParams.get("bucket") ?? "";
         const answer = typeof this.answer === "function" ? this.answer(bucket, lines) : this.answer;
         if (answer === "hang") return;
-        const { status, headers } =
-          typeof answer === "number" ? { status: answer, headers: {} } : answer;
+        const {
+          status,
+          headers,
+          body: text,
+          delayMs,
+        } = typeof answer === "number"
+          ? { status: answer, headers: {}, body: undefined, delayMs: 0 }
+          : answer;
         if (status === 204) {
           this.batchSizes.push(lines.length);
           this.accepted.set(bucket, [...(this.accepted.get(bucket) ?? []), ...lines]);
         }
-        res.writeHead(status, headers).end();
+        setTimeout(() => res.writeHead(status, headers).end(text), delayMs ?? 0);
       });
     });
   }
@@ -143,7 +152,8 @@ describe("InfluxDB outage (#1701)", () => {
     server.answer = 204;
     await until(() => expect(server.count("raw")).toBe(150));
     expect(new Set(server.accepted.get("raw")?.map((l) => /v=(\d+)/.exec(l)?.[1])).size).toBe(150);
-    expect(client.getStats().pointsWritten24h).toBe(150);
+    // The server counts a request before the client has read its answer.
+    await until(() => expect(client.getStats().pointsWritten24h).toBe(150));
   });
 
   it("loses nothing when the connection is refused, then recovers", async () => {
@@ -159,7 +169,7 @@ describe("InfluxDB outage (#1701)", () => {
     await back.start(port);
     influx.push(back);
     await until(() => expect(back.count("raw")).toBe(100));
-    expect(client.getStats().pointsWritten24h).toBe(100);
+    await until(() => expect(client.getStats().pointsWritten24h).toBe(100));
   });
 
   it("covers the energy-hourly and both rain buckets too", async () => {
@@ -175,7 +185,7 @@ describe("InfluxDB outage (#1701)", () => {
         expect(server.count(b), b).toBe(1);
       }
     });
-    expect(client.getStats().pointsWritten24h).toBe(3);
+    await until(() => expect(client.getStats().pointsWritten24h).toBe(3));
   });
 
   it("writes a late point at the time it was measured", async () => {
@@ -249,7 +259,7 @@ describe("InfluxDB outage (#1701)", () => {
     server.answer = 204;
     await until(() => expect(alarms).toHaveLength(2));
     expect(alarms[1]).toMatchObject({ type: "system.alarm.resolved", alarmId: alarms[0]?.alarmId });
-    expect(alarms[1]?.message).toContain("are being saved");
+    expect(alarms[1]?.message).toContain("answers again");
     await until(() => expect(server.count("raw-energy-hourly")).toBe(25));
 
     // One line per bucket when it starts, one when it ends, not one per try.
@@ -280,7 +290,7 @@ describe("InfluxDB outage (#1701)", () => {
     expect(alarms[0]).toMatchObject({
       level: "error",
       messageKey: "alarms.history.refused",
-      messageParams: { status },
+      messageParams: { bucket: "raw", status },
     });
     await sleep(60);
     const requests = server.requests;
@@ -301,9 +311,105 @@ describe("InfluxDB outage (#1701)", () => {
     await sleep(60);
     write(3);
     await until(() => expect(server.count("raw")).toBe(3));
-    expect(client.getStats()).toEqual({ pointsWritten24h: 3, errors24h: 1 });
+    await until(() => expect(client.getStats()).toEqual({ pointsWritten24h: 3, errors24h: 1 }));
     expect(alarms).toEqual([]);
-    expect(log.some((l) => l.msg.startsWith("InfluxDB rejected a batch"))).toBe(true);
+    expect(log.some((l) => l.msg.startsWith("InfluxDB rejected points"))).toBe(true);
+  });
+
+  it("counts the valid points of a partial write as written", async () => {
+    const { server, client, alarms, write } = await setup({ alarmGraceMs: 0 });
+    // InfluxDB's own answer to a field type conflict.
+    server.answer = {
+      status: 422,
+      headers: { "Content-Type": "application/json" },
+      body: '{"code":"unprocessable entity","message":"failure writing points to database: partial write: field type conflict dropped=1"}',
+    };
+    write(4);
+    await until(() => expect(client.getStats()).toEqual({ pointsWritten24h: 3, errors24h: 1 }));
+    expect(alarms).toEqual([]);
+  });
+
+  it("logs every rejected point, the first at once and the rest together", async () => {
+    const { server, client, log, write } = await setup();
+    server.answer = 400;
+    for (let i = 1; i <= 5; i++) {
+      write(1);
+      await until(() => expect(server.requests).toBe(i));
+    }
+    await client.disconnect();
+    const points = log
+      .filter((l) => l.msg.startsWith("InfluxDB rejected"))
+      .map((l) => (l.ctx as { points: number }).points);
+    expect(points).toEqual([1, 4]);
+  });
+
+  it("ends the alarm of a repaired token although one bucket has nothing new to write", async () => {
+    const { server, client, alarms, write } = await setup();
+    server.answer = 401;
+    for (let i = 0; i < 20; i++) {
+      write(1);
+      client.writeEnergyHourlyPoint(new Point("m").floatField("v", i));
+      await sleep(15);
+    }
+    expect(alarms.map((a) => a.type)).toEqual(["system.alarm.raised"]);
+    server.answer = 204;
+    write(1);
+    await until(() => expect(alarms).toHaveLength(2));
+    expect(alarms[1]?.type).toBe("system.alarm.resolved");
+  });
+
+  it("names the bucket when a side one is refused, the main one being fine", async () => {
+    const { server, client, alarms, write } = await setup();
+    server.answer = (bucket) => (bucket === "raw" ? 204 : 404);
+    for (let i = 0; i < 20; i++) {
+      write(1);
+      client.writeEnergyHourlyPoint(new Point("m").floatField("v", i));
+      await sleep(15);
+    }
+    expect(alarms).toHaveLength(1);
+    expect(alarms[0]).toMatchObject({
+      messageParams: { bucket: "raw-energy-hourly", status: 404 },
+    });
+  });
+
+  it("ends the outage alarm and raises the other when InfluxDB comes back with a wrong token", async () => {
+    const { server, alarms, write } = await setup();
+    server.answer = 503;
+    for (let i = 0; i < 20; i++) {
+      write(1);
+      await sleep(15);
+    }
+    server.answer = 401;
+    for (let i = 0; i < 20; i++) {
+      write(1);
+      await sleep(15);
+    }
+    expect(alarms.map((a) => [a.type, a.alarmId])).toEqual([
+      ["system.alarm.raised", "history-writes:unreachable"],
+      ["system.alarm.resolved", "history-writes:unreachable"],
+      ["system.alarm.raised", "history-writes:refused"],
+    ]);
+  });
+
+  it("does not fill the log when InfluxDB answers one request in two", async () => {
+    const { server, log, write } = await setup();
+    let n = 0;
+    server.answer = () => (n++ % 2 === 0 ? 503 : 204);
+    for (let i = 0; i < 20; i++) {
+      write(1);
+      await sleep(15);
+    }
+    expect(log.filter((l) => l.level === "warn")).toHaveLength(1);
+  });
+
+  it("waits at the disconnect for the request on its way", async () => {
+    const { server, client, log, write } = await setup();
+    server.answer = { status: 204, headers: {}, delayMs: 200 };
+    write(5);
+    await until(() => expect(server.requests).toBe(1));
+    await client.disconnect();
+    expect(client.getStats().pointsWritten24h).toBe(5);
+    expect(log.some((l) => l.msg.includes("are lost"))).toBe(false);
   });
 
   it("does not loop on a Retry-After, which the library reads as milliseconds", async () => {

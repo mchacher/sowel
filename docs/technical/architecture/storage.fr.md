@@ -26,7 +26,7 @@ Ce que Sowel garde, où, combien de temps, et quelle partie l'écrit.
 
 ## InfluxDB { #influxdb }
 
-InfluxDB est facultatif. Quand la connexion échoue, Sowel l'écrit dans ses logs et continue. Quand elle réussit, Sowel crée lui-même les buckets et les tâches ci-dessous.
+InfluxDB vient avec le `docker-compose.yml` officiel. Sans lui, Sowel continue de tourner, mais lève l'alarme décrite [plus bas](#influxdb-outage) à chaque démarrage et ne garde aucun historique. Dès qu'il répond, Sowel crée lui-même les buckets et les tâches ci-dessous.
 
 ```mermaid
 flowchart LR
@@ -73,13 +73,13 @@ Les points passent par la mémoire, avec un tampon par bucket, partent toutes le
 | --------------------------------------------- | ----------------------------------------------------------- | ------------------------------- |
 | Pas de réponse, 429, 5xx                      | Gardés, renvoyés jusqu'à ce qu'ils passent, 7 jours au plus | Après 5 minutes sans succès     |
 | 401, 403, 404 : jeton, organisation ou bucket | Perdus, pas renvoyés                                        | Après 5 minutes sans succès     |
-| 400, 413, 422 : ce lot est en cause           | Perdus, le lot suivant continue                             | Aucune, une ligne dans les logs |
+| 400, 413, 422 : ce lot est en cause           | Perdus, sauf les points qu'InfluxDB dit avoir gardés        | Aucune, une ligne dans les logs |
 
 - **Mémoire** : au plus 200 000 points attendent pour le bucket brut, et 20 000 pour chacun des trois autres écrits directement (`sowel-energy-hourly`, `sowel-hourly`, `sowel-rain-hourly`). Un point prend environ 280 octets, donc environ 55 Mo pour le bucket brut et 75 Mo en tout. À 3 points par seconde, le tampon du bucket brut tient 18 heures. Quand il est plein, les 30 % les plus anciens sont abandonnés, et les logs disent combien.
 - **Retour** : ce qui attendait arrive en deux minutes environ, une requête à la fois.
 - **Redémarrage** : les tampons ne sont qu'en mémoire. Sowel tente un dernier envoi pendant 2 s quand il s'arrête ; ce qu'InfluxDB ne prend pas alors est perdu, et les logs disent combien de points.
-- **Alarme** : une seule pour tous les buckets (source `history`), terminée par la première écriture qui passe. Un redémarrage d'InfluxDB reste silencieux.
-- **Sommes et moyennes** : la somme horaire de l'énergie relit les 7 dernières heures, donc une panne de 6 heures au plus est rattrapée à l'heure pleine suivante. Au-delà, les points sont dans le bucket brut mais les heures plus anciennes manquent dans `sowel-energy-hourly`. La moyenne horaire des autres mesures ne relit qu'une heure : elle reste absente pour les heures de la panne.
+- **Alarme** (source `history`) : une pour la panne, une pour les refus, quel que soit le nombre de buckets. Un redémarrage d'InfluxDB reste silencieux. L'alarme de panne se termine dès qu'InfluxDB reprend les écritures. Celle de refus nomme le bucket et se termine à la prochaine écriture qui y passe, ou quand le même refus cesse dans un autre bucket ; un bucket écrit de temps en temps peut donc la garder un moment après la réparation.
+- **Sommes et moyennes** : la somme horaire de l'énergie relit les 7 dernières heures, donc une panne de 6 heures environ au plus est rattrapée à l'heure pleine suivante. Au-delà, les points sont dans le bucket brut mais les heures plus anciennes manquent dans `sowel-energy-hourly`. La moyenne horaire des autres mesures ne relit qu'une heure : elle reste absente pour les heures de la panne.
 
 `GET /api/v1/history/status` compte les points acceptés par InfluxDB (`pointsWritten24h`) et les requêtes d'écriture en échec, nouveaux essais compris (`errors24h`).
 

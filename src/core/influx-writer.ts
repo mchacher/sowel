@@ -19,7 +19,7 @@ const MAX_RETRY_TIME_MS = 7 * 86_400_000;
 /** In practice `MAX_RETRY_TIME_MS` and the buffer size decide, never the number of tries. */
 const MAX_RETRIES = 1_000_000;
 
-/** A refused batch is logged at most this often per bucket, in ms. */
+/** Rejected points are logged at most this often per bucket, in ms. */
 const REJECTED_LOG_INTERVAL_MS = 60_000;
 
 /** Timings, shortened by the tests. */
@@ -43,8 +43,8 @@ export interface InfluxWriterEvents {
   onWritten(writer: InfluxWriter, points: number): void;
   /** One request failed. `failure` is null when only that batch was at fault. */
   onError(writer: InfluxWriter, err: Error, failure: WriteFailure | null): void;
-  /** `points` will never be written. */
-  onLost(points: number): void;
+  /** `points` will never be written. Comes after the `onError` of their request. */
+  onLost(writer: InfluxWriter, points: number): void;
 }
 
 /**
@@ -63,7 +63,8 @@ export class InfluxWriter {
   private readonly logger: Logger;
   private readonly batchLines: number;
   private closed = false;
-  private rejectedLoggedAt = 0;
+  private failures = 0;
+  private rejectedTimer: ReturnType<typeof setTimeout> | null = null;
   private rejectedSinceLog = 0;
   private droppedSinceLog = 0;
 
@@ -87,10 +88,7 @@ export class InfluxWriter {
       maxBufferLines,
       ...(tuning.minRetryDelayMs !== undefined ? { minRetryDelay: tuning.minRetryDelayMs } : {}),
       ...(tuning.maxRetryDelayMs !== undefined ? { maxRetryDelay: tuning.maxRetryDelayMs } : {}),
-      writeSuccess: (lines) => {
-        this.pending -= lines.length;
-        this.events.onWritten(this, lines.length);
-      },
+      writeSuccess: (lines) => this.written(lines.length),
       writeFailed: (error, lines, _attempt, expires) => this.onWriteFailed(error, lines, expires),
       writeRetrySkipped: ({ lines }) => {
         this.lose(lines.length);
@@ -108,19 +106,28 @@ export class InfluxWriter {
   /**
    * Send what is waiting, for `timeoutMs` at most, then stop. Returns how many
    * points were not written. Never throws.
+   *
+   * The library's flush knows nothing of the request already on its way, so this
+   * goes on until nothing is pending: that request may pass, or give its points
+   * back. The second failure ends it, InfluxDB being away.
    */
   async close(timeoutMs: number): Promise<number> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([
-      // Rejects as soon as one batch fails: nothing more would pass.
-      this.api.flush(true).catch(() => undefined),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, timeoutMs);
-      }),
-    ]);
-    clearTimeout(timer);
+    const deadline = performance.now() + timeoutMs;
+    const giveUpAt = this.failures + 2;
+    while (this.pending > 0 && this.failures < giveUpAt && performance.now() < deadline) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        this.api.flush(true).catch(() => undefined),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, deadline - performance.now());
+        }),
+      ]);
+      clearTimeout(timer);
+      if (this.pending > 0) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
     this.closed = true;
     this.api.dispose();
+    this.logRejectedRest();
     return this.pending;
   }
 
@@ -131,6 +138,7 @@ export class InfluxWriter {
   private onWriteFailed(error: Error, lines: string[], expires: number): Promise<void> | void {
     // The client already counted these as lost.
     if (this.closed) return;
+    this.failures++;
 
     if (expires <= Date.now()) {
       this.lose(lines.length);
@@ -148,8 +156,12 @@ export class InfluxWriter {
       // 400, 413, 422: this batch is at fault, the next one may pass.
       const batchOnly = status === 400 || status === 413 || status === 422;
       this.events.onError(this, error, batchOnly ? null : { kind: "refused", status });
-      this.lose(lines.length);
-      if (batchOnly) this.logRejected(error, lines.length);
+      // InfluxDB stores the valid points of a partial write, and says how many it left out.
+      const dropped = /partial write.*dropped=(\d+)/.exec(error.message)?.[1];
+      const lost = dropped ? Math.min(Number(dropped), lines.length) : lines.length;
+      this.lose(lost);
+      if (batchOnly) this.logRejected(error, lost);
+      if (lost < lines.length) this.written(lines.length - lost);
       return Promise.resolve();
     }
 
@@ -166,9 +178,14 @@ export class InfluxWriter {
     Object.assign(error, { retryAfter: () => 0 });
   }
 
+  private written(points: number): void {
+    this.pending -= points;
+    this.events.onWritten(this, points);
+  }
+
   private lose(points: number): void {
     this.pending -= points;
-    this.events.onLost(points);
+    this.events.onLost(this, points);
   }
 
   /** The library drops many batches in a row when the buffer is full: one line for all. */
@@ -184,15 +201,27 @@ export class InfluxWriter {
     });
   }
 
+  /** The first rejection is logged at once, those of the next minute together. */
   private logRejected(err: Error, points: number): void {
     this.rejectedSinceLog += points;
-    const now = Date.now();
-    if (now - this.rejectedLoggedAt < REJECTED_LOG_INTERVAL_MS) return;
+    if (this.rejectedTimer) return;
     this.logger.warn(
       { err, bucket: this.bucket, points: this.rejectedSinceLog },
-      "InfluxDB rejected a batch of points, they are lost",
+      "InfluxDB rejected points, they are lost",
     );
-    this.rejectedLoggedAt = now;
+    this.rejectedSinceLog = 0;
+    this.rejectedTimer = setTimeout(() => this.logRejectedRest(), REJECTED_LOG_INTERVAL_MS);
+    this.rejectedTimer.unref();
+  }
+
+  private logRejectedRest(): void {
+    if (this.rejectedTimer) clearTimeout(this.rejectedTimer);
+    this.rejectedTimer = null;
+    if (this.rejectedSinceLog === 0) return;
+    this.logger.warn(
+      { bucket: this.bucket, points: this.rejectedSinceLog },
+      "InfluxDB rejected more points, they are lost",
+    );
     this.rejectedSinceLog = 0;
   }
 }

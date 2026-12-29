@@ -135,7 +135,7 @@
   "alarms.source.timedAction": "Actions temporisées",
   "alarms.source.history": "Historique",
   "alarms.history.unreachable": "La base d'historique (InfluxDB) ne répond pas. Les mesures et l'énergie attendent en mémoire et seront enregistrées à son retour. Redémarrer Sowel les ferait perdre.",
-  "alarms.history.refused": "La base d'historique (InfluxDB) refuse ce que Sowel lui envoie (erreur {{status}}). Les mesures et l'énergie ne sont plus enregistrées. Vérifiez son jeton, son organisation et son bucket.",
+  "alarms.history.refused": "La base d'historique (InfluxDB) refuse ce que Sowel écrit dans son bucket {{bucket}} (erreur {{status}}). Ce qui y va n'est plus enregistré. Vérifiez le jeton, l'organisation et le bucket.",
   "alarms.acknowledge": "Acquitter",
   "alarms.unacknowledge": "Réafficher",
   "alarms.acknowledgedSection": "Acquittées",

@@ -26,7 +26,7 @@ What Sowel keeps, where, for how long, and which part writes it.
 
 ## InfluxDB { #influxdb }
 
-InfluxDB is optional. When the connection fails, Sowel logs it and keeps running. When it succeeds, Sowel creates the buckets and the tasks below by itself.
+InfluxDB comes with the official `docker-compose.yml`. Without it Sowel keeps running, but raises the alarm [below](#influxdb-outage) at each start and stores no history. Once it answers, Sowel creates the buckets and the tasks below by itself.
 
 ```mermaid
 flowchart LR
@@ -73,13 +73,13 @@ Points are buffered in memory, one buffer per bucket, sent every 5 s in requests
 | ------------------------------------- | ---------------------------------------------- | ------------------------------ |
 | No answer, 429, 5xx                   | Kept, sent again until they pass, up to 7 days | After 5 minutes without a pass |
 | 401, 403, 404: token, org or bucket   | Lost, not sent again                           | After 5 minutes without a pass |
-| 400, 413, 422: this batch is at fault | Lost, the next batch goes on                   | None, a line in the log        |
+| 400, 413, 422: this batch is at fault | Lost, except the points InfluxDB says it kept  | None, a line in the log        |
 
 - **Memory**: at most 200,000 points wait for the raw bucket, and 20,000 for each of the three others written directly (`sowel-energy-hourly`, `sowel-hourly`, `sowel-rain-hourly`). A point takes about 280 bytes, so about 55 MB for the raw bucket and 75 MB in all. At 3 points a second, the raw buffer holds 18 hours. When it is full, the oldest 30 % are dropped, and the log says how many.
 - **Return**: what waited arrives within about two minutes, one request at a time.
 - **Restart**: the buffers are in memory only. Sowel tries a last send for 2 s when it stops; what InfluxDB does not take then is lost, and the log says how many points.
-- **Alarm**: one for all the buckets (source `history`), ended by the first write that passes. An InfluxDB restart stays silent.
-- **Sums and means**: the hourly energy sum reads the last 7 hours, so an outage of up to 6 hours is caught up at the next full hour. Beyond, the points are in the raw bucket but the hours older than that are missing from `sowel-energy-hourly`. The hourly mean of the other measures reads one hour only: it stays missing for the hours of the outage.
+- **Alarm** (source `history`): one for the outage, one for the refusals, whatever the number of buckets. An InfluxDB restart stays silent. The outage alarm ends once InfluxDB takes writes again. The refusal alarm names the bucket and ends at the next write that passes there, or when the same refusal ends in another bucket; a bucket written once in a while can therefore keep it for some time after the repair.
+- **Sums and means**: the hourly energy sum reads the last 7 hours, so an outage of up to about 6 hours is caught up at the next full hour. Beyond, the points are in the raw bucket but the hours older than that are missing from `sowel-energy-hourly`. The hourly mean of the other measures reads one hour only: it stays missing for the hours of the outage.
 
 `GET /api/v1/history/status` counts the points InfluxDB accepted (`pointsWritten24h`) and the write requests that failed, retries included (`errors24h`).
 
