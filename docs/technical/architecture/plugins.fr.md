@@ -87,15 +87,15 @@ Un ordre envoyé à une intégration déconnectée ne quitte jamais Sowel. Le su
 
 Certains ordres ne sont jamais renvoyés : l'impulsion d'un portail (spec 188), les touches d'une télécommande (`media_key`), un volume (`set_volume`, spec 256), les pas d'une caméra (`move_camera`) et les ordres sur ses positions enregistrées (spec 261).
 
-Avant cela, `EquipmentManager` essaie une deuxième fois, 2 s plus tard, un ordre qui a échoué. Les mêmes ordres sont exclus, sauf un volume, parce qu'un plugin qui annonce une erreur a peut-être quand même envoyé le premier. La règle est à un seul endroit, `src/equipments/order-repeat.ts`, pour les deux.
+Au démarrage, les instances de recettes partent en dernier, parce qu'une instance évalue et envoie ses ordres dès qu'elle commence. Sowel attend d'abord que les intégrations se disent connectées, pendant un temps limité, pour qu'un service cloud injoignable ne retienne pas toutes les automatisations. Un ordre parti trop tôt malgré tout est rattrapé par la règle ci-dessus. L'API et la liste des recettes n'attendent pas.
 
-### Une intégration qui ne répond pas { #an-integration-that-does-not-answer }
+### Un ordre en échec ou sans réponse { #a-failed-or-unanswered-order }
+
+`EquipmentManager` essaie une deuxième fois, 2 s plus tard, un ordre qui a échoué, sauf l'impulsion d'un portail, une touche de télécommande, un pas ou une position enregistrée de caméra : un plugin qui annonce une erreur a peut-être quand même envoyé le premier. Ce qui peut être renvoyé, ici et au retour d'un appareil, est décidé à un seul endroit, `src/equipments/order-repeat.ts`.
 
 Sowel attend `executeOrder` pendant 65 s, plus longtemps qu'aucun plugin publié n'attend un de ses propres appels. Ensuite l'ordre compte comme échoué, avec une alarme sur l'intégration et `noAnswer: true` dans `equipment.order.failed`. Il a peut-être été exécuté : il n'est donc jamais renvoyé, quel qu'il soit. Une réponse plus tardive est seulement écrite dans les logs.
 
 Un ordre de zone part vers toutes les intégrations en même temps. Dans une même intégration, les ordres gardent leur suite et chacun attend le précédent, 20 s au plus.
-
-Au démarrage, les instances de recettes partent en dernier, parce qu'une instance évalue et envoie ses ordres dès qu'elle commence. Sowel attend d'abord que les intégrations se disent connectées, pendant un temps limité, pour qu'un service cloud injoignable ne retienne pas toutes les automatisations. Un ordre parti trop tôt malgré tout est rattrapé par la règle ci-dessus. L'API et la liste des recettes n'attendent pas.
 
 ### Où l'effet d'un ordre est observé { #where-an-orders-effect-is-observed }
 

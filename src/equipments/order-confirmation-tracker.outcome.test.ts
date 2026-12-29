@@ -658,6 +658,7 @@ describe("OrderConfirmationTracker — spec 188 outcomes", () => {
 
     it("a gate's OPEN, held while the integration is down, keeps its single replay", () => {
       gate(true);
+      orderBindings = orderBindings.map((b) => ({ ...b, enumValues: ["OPEN", "CLOSE", "STOP"] }));
       integrationStatus = "disconnected";
       eventBus.emit({
         type: "equipment.order.failed",

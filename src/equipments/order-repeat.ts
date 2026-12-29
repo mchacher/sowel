@@ -1,5 +1,5 @@
 import { CAMERA_PRESET_ORDER_CATEGORIES } from "../shared/camera-contract.js";
-import type { EquipmentType, OrderCategory } from "../shared/types.js";
+import type { EquipmentType, OrderBindingWithDetails, OrderCategory } from "../shared/types.js";
 
 // ============================================================
 // May this order be sent again? The one answer (issue #1699), shared by the two
@@ -26,20 +26,35 @@ export const PRESS_ORDER_CATEGORIES: ReadonlySet<string> = new Set<OrderCategory
 
 export interface OrderToRepeat {
   equipmentType: EquipmentType | undefined;
-  /** The categories of the bindings behind the order. */
-  categories: readonly (string | null | undefined)[];
+  /** The bindings the order is sent through. */
+  bindings: readonly Pick<OrderBindingWithDetails, "category" | "enumValues">[];
   value: unknown;
 }
 
 /**
- * Spec 188 O9: a gate impulse, whatever the gate state. A relay behind a gate
- * takes `ON`, `true` or no value at all, and each one is an impulse: only OPEN
- * and CLOSE say where the gate must end.
+ * Whether a gate's order can only be an impulse: a relay (boolean, no list of
+ * commands) or a trigger with a single command. Whatever value it is given, it
+ * does the one thing it does.
  */
-function isGateImpulse({ equipmentType, value }: OrderToRepeat): boolean {
+export const takesImpulseOnly = (binding: { enumValues?: string[] | undefined }): boolean =>
+  (binding.enumValues?.length ?? 0) <= 1;
+
+/** The gate commands that say what the gate must do, wherever it is. */
+const GATE_COMMANDS: ReadonlySet<string> = new Set(["OPEN", "CLOSE", "STOP"]);
+
+const wordOf = (value: unknown): string =>
+  typeof value === "string" ? value.trim().toUpperCase() : "";
+
+/**
+ * Spec 188 O9: a gate impulse, whatever the gate state and the relay's category.
+ * Only OPEN, CLOSE and STOP, sent to a gate that tells its commands apart, are
+ * not one.
+ */
+function isGateImpulse({ equipmentType, bindings, value }: OrderToRepeat): boolean {
   if (equipmentType !== "gate") return false;
-  const word = typeof value === "string" ? value.trim().toUpperCase() : null;
-  return word !== "OPEN" && word !== "CLOSE";
+  return (
+    !GATE_COMMANDS.has(wordOf(value)) || bindings.length === 0 || bindings.some(takesImpulseOnly)
+  );
 }
 
 /**
@@ -50,14 +65,19 @@ function isGateImpulse({ equipmentType, value }: OrderToRepeat): boolean {
 export function mayRetry(order: OrderToRepeat): boolean {
   return (
     !isGateImpulse(order) &&
-    !order.categories.some((c) => c != null && PRESS_ORDER_CATEGORIES.has(c))
+    !order.bindings.some((b) => b.category !== undefined && PRESS_ORDER_CATEGORIES.has(b.category))
   );
 }
 
 /**
  * Whether the order may be sent again late, when the integration connects or
- * the device comes back. Nor a volume then (spec 256): it must not move by itself.
+ * the device comes back. Nor a volume then (spec 256), which must not move by
+ * itself, nor a gate's STOP, which would cut a later movement short.
  */
 export function mayReplayLate(order: OrderToRepeat): boolean {
-  return mayRetry(order) && !order.categories.includes("set_volume");
+  return (
+    mayRetry(order) &&
+    !order.bindings.some((b) => b.category === "set_volume") &&
+    !(order.equipmentType === "gate" && wordOf(order.value) === "STOP")
+  );
 }

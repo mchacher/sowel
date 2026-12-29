@@ -125,6 +125,10 @@ describe("a gate impulse leaves once (#1699)", () => {
   /** [category of the relay, its type, its enum, the value ordered]. */
   const IMPULSES = [
     ["gate_trigger", "enum", ["OPEN", "CLOSE", "STOP", "PULSE"], "PULSE"],
+    ["gate_trigger", "enum", ["TOGGLE"], null],
+    ["gate_trigger", "enum", ["TOGGLE"], "OPEN"],
+    ["gate_trigger", "enum", ["OPEN"], null],
+    ["gate_trigger", "boolean", undefined, "OPEN"],
     ["gate_trigger", "boolean", undefined, null],
     ["gate_trigger", "boolean", undefined, true],
     ["toggle_power", "enum", ["ON", "OFF"], "ON"],
@@ -151,7 +155,7 @@ describe("a gate impulse leaves once (#1699)", () => {
     expect(orderEvents()).toEqual(["equipment.order.failed"]);
   });
 
-  it.each(["OPEN", "CLOSE"])("%s is still tried a second time", async (value) => {
+  it.each(["OPEN", "CLOSE", "STOP"])("%s is still tried a second time", async (value) => {
     let refusals = 1;
     plugin("relay", () => (refusals-- > 0 ? refuses() : answers()));
     const gate = equipment("Gate", "relay", {
@@ -225,6 +229,26 @@ describe("an integration that never answers (#1700)", () => {
     await comeBack("cloud", "Kitchen");
 
     expect(received).toHaveLength(1);
+  });
+
+  it("leaves no older order to be sent again after it", async () => {
+    let silent = false;
+    plugin("cloud", () => (silent ? never() : answers()));
+    const id = equipment("Lamp", "cloud", { type: "light_onoff", category: "toggle_power" });
+    db.prepare(
+      "INSERT INTO device_data (id, device_id, key, type, category, value) VALUES ('d', 'Lamp', 'command', 'enum', 'on_off_state', '\"OFF\"')",
+    ).run();
+    equipments.addDataBinding(id, "d", "command");
+    db.prepare("UPDATE devices SET status = 'offline' WHERE id = 'Lamp'").run();
+
+    await equipments.executeOrder(id, "command", "ON");
+    silent = true;
+    const second = equipments.executeOrder(id, "command", "OFF");
+    await vi.advanceTimersByTimeAsync(ORDER_TIMEOUT_MS);
+    expect((await second).success).toBe(false);
+    await comeBack("cloud", "Lamp");
+
+    expect(received.map((r) => r.value)).toEqual(["ON", "OFF"]);
   });
 
   // A rejection nobody handles would also fail this run (vitest reports it).

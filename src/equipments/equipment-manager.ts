@@ -2306,7 +2306,7 @@ export class EquipmentManager {
       },
       mayRetry({
         equipmentType: equipment.type,
-        categories: [binding.category],
+        bindings: [rowToOrderBindingWithDetails(binding)],
         value: resolvedValue,
       })
         ? 2

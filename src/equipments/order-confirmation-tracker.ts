@@ -7,6 +7,7 @@ import type {
   DataBindingWithValue,
   DataType,
   Equipment,
+  OrderBindingWithDetails,
   OrderOutcomeExpected,
   OrderOutcomeStatus,
   OrderSource,
@@ -350,8 +351,13 @@ export class OrderConfirmationTracker {
       // the wire. It is held here and replayed once that integration connects.
       this.eventBus.onType("equipment.order.failed", (event) => {
         // Issue #1700: this one was sent, and may have been carried out. Held, it
-        // could be sent again after a newer order and undo it.
-        if (event.noAnswer) return;
+        // could be sent again after a newer order and undo it. For the same
+        // reason, an older order still waiting is not sent again either.
+        if (event.noAnswer) {
+          const older = this.pending.get(`${event.equipmentId}:${event.orderAlias}`);
+          if (older) older.retried = true;
+          return;
+        }
         try {
           this.handleOrderFailed(
             event.equipmentId,
@@ -603,7 +609,7 @@ export class OrderConfirmationTracker {
   private mayReplay(equipmentId: string, alias: string, value: unknown): boolean {
     return mayReplayLate({
       equipmentType: this.equipmentManager.getById(equipmentId)?.type,
-      categories: this.categoriesOf(equipmentId, alias),
+      bindings: this.bindingsOf(equipmentId, alias),
       value,
     });
   }
@@ -1529,15 +1535,16 @@ export class OrderConfirmationTracker {
     alias: string,
     categories: ReadonlySet<string>,
   ): boolean {
-    return this.categoriesOf(equipmentId, alias).some((c) => c !== undefined && categories.has(c));
+    return this.bindingsOf(equipmentId, alias).some(
+      (b) => b.category !== undefined && categories.has(b.category),
+    );
   }
 
-  /** The categories of the bindings behind an order alias. */
-  private categoriesOf(equipmentId: string, alias: string): (string | undefined)[] {
+  /** The bindings behind an order alias. */
+  private bindingsOf(equipmentId: string, alias: string): OrderBindingWithDetails[] {
     return this.equipmentManager
       .getOrderBindingsWithDetails(equipmentId)
-      .filter((b) => b.alias === alias)
-      .map((b) => b.category);
+      .filter((b) => b.alias === alias);
   }
 
   /** Spec 188 O9 — hold a door order that never reached its integration. */
