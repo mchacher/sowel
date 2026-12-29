@@ -266,11 +266,11 @@
     "icon": "Power",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-tasmota",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "tags": ["tasmota", "sonoff", "mqtt", "switch", "shutter"],
     "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "5322589fc4c14bc3af390c2f9c4c1e4cc4de0aabea2652d27e1fa9dfdf848d89",
+    "sha256": "8046a7f70ede5bae5cac0d692552855cb9ce41af7f3362a9b0fd29765de2f0f9",
     "connection": {
       "name": {
         "en": "Tasmota",
@@ -309,6 +309,17 @@
           },
           "pattern": "[^\\s+#]+",
           "advanced": true
+        },
+        "ir_forget": {
+          "label": {
+            "en": "Air conditioner to forget",
+            "fr": "Climatiseur à oublier"
+          },
+          "help": {
+            "en": "Only after replacing the unit behind an infrared bridge: the Topic of that bridge. The plugin forgets the old unit at its next start, then empties this field.",
+            "fr": "Seulement après avoir remplacé le climatiseur d'un pont infrarouge : le Topic de ce pont. Le plugin oublie l'ancien à son prochain démarrage, puis vide ce champ."
+          },
+          "advanced": true
         }
       }
     },
@@ -346,6 +357,12 @@
         "type": "text",
         "required": false,
         "defaultValue": "tasmota"
+      },
+      {
+        "key": "ir_forget",
+        "label": "Forget the air conditioner of this IR bridge (Topic)",
+        "type": "text",
+        "required": false
       }
     ],
     "requires": [
