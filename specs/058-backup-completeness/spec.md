@@ -26,6 +26,9 @@ Startup:
     → same logic for recipe packages
 ```
 
+> **Amended by #1702 (2026-12-29).** The download is `PackageManager.downloadMissing`: the version named by the
+> registry, or the installed version of a personal package. A newer release on GitHub no longer makes it fail.
+
 ### Edge cases
 
 - No internet → download fails, plugin stays unloaded, error logged

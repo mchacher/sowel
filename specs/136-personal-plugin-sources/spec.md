@@ -123,6 +123,11 @@ worth sharing.
   verification in `downloadMissing`). A mismatch refuses the download
   and logs a warning; the user can resolve by reinstalling explicitly.
 
+> **Amended by #1702 (2026-12-29).** The download used to be the latest release, so the pinned hash stopped
+> matching as soon as a newer one existed. It is now the release of the installed version (`plugins.version`),
+> tagged with or without a leading `v`. When that release is missing or is not the pinned archive, the latest one
+> is tried under the same hash. Installs made before the change are covered too, with no migration.
+
 ### R7 — Isolation and observability
 
 - Personal plugins run under the same spec 111 soft isolation as any

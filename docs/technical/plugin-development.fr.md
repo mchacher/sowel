@@ -1203,7 +1203,7 @@ gh release create v0.1.0 \
 
 **Flux d'installation :** quand un utilisateur clique sur "Installer" dans le store de plugins Sowel, Sowel :
 
-1. Récupère la dernière release depuis l'API GitHub
+1. Demande à l'API GitHub la release dont le tag est `v<version>`, avec la version de l'entrée du registre. Une release plus récente est ignorée tant que le registre ne la nomme pas. Sans cette release, l'installation échoue avec `Release <version> of <owner/repo> was not found on GitHub`
 2. Exige un asset de release nommé `sowel-*.tar.gz`. Il n'y a **aucun repli** : sans lui l'installation échoue
 3. Vérifie son SHA256 contre la registry, puis extrait dans `plugins/<id>/`
 4. Enregistre le plugin en base et le charge
@@ -1217,7 +1217,7 @@ Quand une version plus récente est disponible dans `registry.json` par rapport 
 **Flux de mise à jour** (déclenché par un clic sur "Update") :
 
 1. Stoppe le plugin en cours
-2. Télécharge la dernière release depuis GitHub (même logique que l'install)
+2. Télécharge depuis GitHub la release de la version du registre (même logique que l'install)
 3. Remplace les fichiers du plugin dans `plugins/<id>/`
 4. Met à jour la version et le manifest dans la base
 5. Redémarre le plugin s'il était activé
@@ -1291,7 +1291,7 @@ Depuis la spec 136, il existe un troisième niveau de confiance, à côté des n
 - Le `manifest.json` du tarball doit déclarer un `repo` égal au dépôt source (sinon l'installation est refusée).
 - L'`id` du plugin ne doit entrer en collision avec aucun id du registre central (masquer un plugin officiel est refusé).
 
-**Modèle de confiance (TOFU, Trust On First Use) :** il n'existe pas de hash central pour une source personnelle, donc Sowel télécharge le tarball, calcule son SHA256 et l'affiche dans un modal de confirmation avec la version de la release. Une fois confirmé, le hash est épinglé en base. Tout changement de contenu, y compris une nouvelle release, déclenche une nouvelle confirmation montrant la nouvelle empreinte ; les restaurations de backup revérifient les téléchargements contre le hash épinglé. Retirer une source laisse les plugins installés en fonctionnement mais bloque installations et mises à jour futures depuis cette source.
+**Modèle de confiance (TOFU, Trust On First Use) :** il n'existe pas de hash central pour une source personnelle, donc Sowel télécharge le tarball, calcule son SHA256 et l'affiche dans un modal de confirmation avec la version de la release. Une fois confirmé, le hash est épinglé en base. Tout changement de contenu, y compris une nouvelle release, déclenche une nouvelle confirmation montrant la nouvelle empreinte ; les restaurations de backup téléchargent la release de la version installée et la vérifient contre le hash épinglé : gardez donc les releases publiées, avec pour tag la version du manifest. Retirer une source laisse les plugins installés en fonctionnement mais bloque installations et mises à jour futures depuis cette source.
 
 !!! warning "Les plugins personnels exécutent du code non revu"
 

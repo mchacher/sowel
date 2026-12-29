@@ -85,6 +85,9 @@ fetch(asset.browser_download_url)
   → mismatch? unlink tmp file, throw ChecksumMismatchError
 ```
 
+> **Amended by #1702 (2026-12-29).** The asset is the one of the release `v<version>` of the registry entry, not of
+> the latest release. A missing release throws `ReleaseNotFoundError`, which names the version.
+
 Errors surface through the existing error path so UI gets a clean
 message. New error class:
 

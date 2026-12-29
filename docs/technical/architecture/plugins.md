@@ -54,7 +54,7 @@ Each package has its own GitHub repository, such as `mchacher/sowel-plugin-zigbe
 
 Installing a package from **Administration > Connections**, or from **Recipes**, goes like this:
 
-1. `PackageManager` asks GitHub for the latest release of the repository.
+1. `PackageManager` asks GitHub for the release of the version named by the registry, even when the repository has a newer one.
 2. It downloads the archive and checks its SHA-256 against the registry.
 3. It extracts it to `plugins/<id>/`, on the `sowel-plugins` volume.
 4. It adds a row to the `plugins` table.
@@ -72,7 +72,7 @@ Where a package comes from decides what proves its integrity (specs 089 and 136)
 
 A **personal source** (spec 136) is a public GitHub repository that an admin adds, outside the central registry. `PersonalSourceManager` (`src/packages/personal-sources.ts`) keeps the `plugin_sources` table and a cached view of each repository's latest release.
 
-- **The first install is trusted.** Sowel downloads the archive, shows its SHA-256 in a confirmation, then pins it in `plugins.pinned_sha256`. An update whose archive differs asks for a new confirmation. A restore checks its downloads against the pinned hash.
+- **The first install is trusted.** Sowel downloads the archive, shows its SHA-256 in a confirmation, then pins it in `plugins.pinned_sha256`. An update whose archive differs asks for a new confirmation. A restore downloads the release of the installed version and checks it against the pinned hash. If that release is missing, or is not the pinned archive, the latest one is tried under the same hash.
 - **The checks of spec 089 apply unchanged**: hash, extraction flags, refusal of symbolic links that leave the folder.
 - **Three more checks** apply to these packages only: the manifest's `repo` must match the source, the id must not be one of the registry's, and `sowelVersion` must accept this Sowel.
 - An installed package carries `plugins.source`, `registry` or `personal`. The versions of a personal package are read in its own releases, never in the registry.

@@ -41,6 +41,7 @@ The integration then shows up in the list with the blue **Personal** badge. A re
 When you click **Install** on a personal plugin, Sowel downloads the release, computes its **SHA256 fingerprint**, and shows it in a confirmation dialog together with the repository and version.
 
 - Confirming installs exactly the content matching that fingerprint and **pins** it. If the file ever changes behind the same version, Sowel refuses it.
+- After a restore on a new machine, Sowel downloads the version you had approved, even if a newer one exists. Keep its release on GitHub.
 - Every later **update** shows the same dialog again with the new version and new fingerprint, because the content changed since you last approved it.
 - The dialog appears **wherever you start the update**: the integration's page, or the updates panel in the top bar. A personal package is marked with its **Personal** badge there too.
 

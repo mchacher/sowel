@@ -97,6 +97,20 @@ export class ChecksumMismatchError extends Error {
   }
 }
 
+/**
+ * Thrown when the release of the version to download does not exist (#1702).
+ * Another release is never installed in its place without matching the hash.
+ */
+export class ReleaseNotFoundError extends Error {
+  constructor(
+    public readonly repo: string,
+    public readonly version: string,
+  ) {
+    super(`Release ${version} of ${repo} was not found on GitHub`);
+    this.name = "ReleaseNotFoundError";
+  }
+}
+
 /** Thrown when the registry entry is missing required security fields. */
 export class RegistryEntryInvalidError extends Error {
   constructor(
