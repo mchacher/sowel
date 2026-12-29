@@ -63,7 +63,7 @@ npm test                          # Run all tests
 npm test -- --grep "pattern"      # Run specific tests
 ```
 
-Les tests utilisent Vitest avec des bases SQLite en mémoire et de faux timers.
+Les tests utilisent Vitest avec des bases SQLite en mémoire et de faux timers. La [stratégie de tests](testing.md) dit quel niveau attrape quoi.
 
 ## Workflow Git
 
