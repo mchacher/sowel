@@ -1968,7 +1968,7 @@
     "icon": "Timer",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-auto-off",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "tags": ["automation", "timer", "heater", "light", "switch"],
     "i18n": {
       "fr": {
@@ -1978,7 +1978,7 @@
     },
     "sowelVersion": ">=1.35.0",
     "owner": "mchacher",
-    "sha256": "87f1c06f5104e2d980b3bc53b5575ba9febdaff7eb4f0600e0da1dce1b002c0f"
+    "sha256": "1b8a421e6783bc1a3059c934240e883f3a0075d4a437231d3e29a215f22b2746"
   },
   {
     "id": "sunbath-shutters",
