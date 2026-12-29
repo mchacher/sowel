@@ -399,7 +399,7 @@ async function main() {
   await runUnlessShadow("batteryMonitor.init()", () => batteryMonitor.init());
 
   // 11. Create InfluxDB client and connect
-  const influxClient = new InfluxClient(logger);
+  const influxClient = new InfluxClient(logger, eventBus);
   influxClient.connect(config.influx);
 
   // Setup downsampling buckets and tasks (fire-and-forget). On a fresh install

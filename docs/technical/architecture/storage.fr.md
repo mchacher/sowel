@@ -65,6 +65,24 @@ Une requête lit les deux buckets, garde un point par heure, puis additionne par
 
 Une heure de pluie peut arriver une fois terminée, d'une lecture tardive ou d'un plugin qui rattrape son retard (`sourceTimestamp` avant l'heure en cours). L'enregistreur l'écrit alors directement dans `sowel-hourly` et `sowel-rain-hourly`, chacun dans la limite de sa durée, datée de la fin de l'heure comme le fait la tâche (#1036). Au-delà de la durée du bucket brut, il saute celui-ci.
 
+### Quand InfluxDB ne répond pas { #influxdb-outage }
+
+Les points passent par la mémoire, avec un tampon par bucket, partent toutes les 5 s par requêtes de 500 points au plus, et sont datés à leur entrée dans le tampon (`src/core/influx-writer.ts`, #1701). La suite dépend de la réponse :
+
+| Réponse                                       | Points de la requête                                        | Alarme                          |
+| --------------------------------------------- | ----------------------------------------------------------- | ------------------------------- |
+| Pas de réponse, 429, 5xx                      | Gardés, renvoyés jusqu'à ce qu'ils passent, 7 jours au plus | Après 5 minutes sans succès     |
+| 401, 403, 404 : jeton, organisation ou bucket | Perdus, pas renvoyés                                        | Après 5 minutes sans succès     |
+| 400, 413, 422 : ce lot est en cause           | Perdus, le lot suivant continue                             | Aucune, une ligne dans les logs |
+
+- **Mémoire** : au plus 200 000 points attendent pour le bucket brut, et 20 000 pour chacun des trois autres écrits directement (`sowel-energy-hourly`, `sowel-hourly`, `sowel-rain-hourly`). Un point prend environ 280 octets, donc environ 55 Mo pour le bucket brut et 75 Mo en tout. À 3 points par seconde, le tampon du bucket brut tient 18 heures. Quand il est plein, les 30 % les plus anciens sont abandonnés, et les logs disent combien.
+- **Retour** : ce qui attendait arrive en deux minutes environ, une requête à la fois.
+- **Redémarrage** : les tampons ne sont qu'en mémoire. Sowel tente un dernier envoi pendant 2 s quand il s'arrête ; ce qu'InfluxDB ne prend pas alors est perdu, et les logs disent combien de points.
+- **Alarme** : une seule pour tous les buckets (source `history`), terminée par la première écriture qui passe. Un redémarrage d'InfluxDB reste silencieux.
+- **Sommes et moyennes** : la somme horaire de l'énergie relit les 7 dernières heures, donc une panne de 6 heures au plus est rattrapée à l'heure pleine suivante. Au-delà, les points sont dans le bucket brut mais les heures plus anciennes manquent dans `sowel-energy-hourly`. La moyenne horaire des autres mesures ne relit qu'une heure : elle reste absente pour les heures de la panne.
+
+`GET /api/v1/history/status` compte les points acceptés par InfluxDB (`pointsWritten24h`) et les requêtes d'écriture en échec, nouveaux essais compris (`errors24h`).
+
 ## Ce qui est écrit, et quand { #what-is-written }
 
 ### Une valeur retenue est écrite plus tard { #a-held-back-value-is-written-later }

@@ -65,6 +65,24 @@ A query reads both buckets, keeps one point per hour, then sums per hour or per 
 
 An hour of rain can arrive once it is over, from a late poll or a plugin that catches up (`sourceTimestamp` before the current hour). The history writer then writes it straight to `sowel-hourly` and `sowel-rain-hourly`, each within its retention, stamped at the end of the hour like the task does (#1036). Past the retention of the raw bucket, it skips that one.
 
+### When InfluxDB does not answer { #influxdb-outage }
+
+Points are buffered in memory, one buffer per bucket, sent every 5 s in requests of 500 points at most, and stamped when they are buffered (`src/core/influx-writer.ts`, #1701). What happens next depends on the answer:
+
+| Answer                                | Points of the request                          | Alarm                          |
+| ------------------------------------- | ---------------------------------------------- | ------------------------------ |
+| No answer, 429, 5xx                   | Kept, sent again until they pass, up to 7 days | After 5 minutes without a pass |
+| 401, 403, 404: token, org or bucket   | Lost, not sent again                           | After 5 minutes without a pass |
+| 400, 413, 422: this batch is at fault | Lost, the next batch goes on                   | None, a line in the log        |
+
+- **Memory**: at most 200,000 points wait for the raw bucket, and 20,000 for each of the three others written directly (`sowel-energy-hourly`, `sowel-hourly`, `sowel-rain-hourly`). A point takes about 280 bytes, so about 55 MB for the raw bucket and 75 MB in all. At 3 points a second, the raw buffer holds 18 hours. When it is full, the oldest 30 % are dropped, and the log says how many.
+- **Return**: what waited arrives within about two minutes, one request at a time.
+- **Restart**: the buffers are in memory only. Sowel tries a last send for 2 s when it stops; what InfluxDB does not take then is lost, and the log says how many points.
+- **Alarm**: one for all the buckets (source `history`), ended by the first write that passes. An InfluxDB restart stays silent.
+- **Sums and means**: the hourly energy sum reads the last 7 hours, so an outage of up to 6 hours is caught up at the next full hour. Beyond, the points are in the raw bucket but the hours older than that are missing from `sowel-energy-hourly`. The hourly mean of the other measures reads one hour only: it stays missing for the hours of the outage.
+
+`GET /api/v1/history/status` counts the points InfluxDB accepted (`pointsWritten24h`) and the write requests that failed, retries included (`errors24h`).
+
 ## What is written, and when { #what-is-written }
 
 ### A held-back value is written later { #a-held-back-value-is-written-later }
