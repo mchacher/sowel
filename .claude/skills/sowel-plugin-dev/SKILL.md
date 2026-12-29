@@ -185,11 +185,11 @@ Add entry to `plugins/registry.json` with **all** required fields:
 
 `icon` is a Lucide name from the closed set in `ui/src/lib/plugin-icons.ts` (#1187). A name not yet there goes into that file in the same PR, or `plugin-icons.test.ts` fails the frontend job.
 
-**`sha256` and `owner` are mandatory** since spec 089. Compute the hash by running `node scripts/backfill-registry-sha256.mjs` after the plugin's GitHub release exists — the script fetches the latest tarball for every entry and writes the SHA256 in place. Idempotent unless `FORCE=1`.
+**`sha256` and `owner` are mandatory** since spec 089. Compute the hash by running `node scripts/backfill-registry-sha256.mjs` after the plugin's GitHub release exists — the script fetches the tarball of the release `v<version>` of the entry and writes the SHA256 in place. Idempotent unless `FORCE=1`.
 
 If `owner` is outside `OFFICIAL_OWNERS` (currently `["mchacher"]`, hard-coded in `src/packages/registry-types.ts`), the plugin will be flagged "community" in the UI with an explicit confirmation modal at install. That's the intended trust boundary — don't try to bypass it.
 
-**On every plugin release**, the registry MUST be re-hashed and PR'd, or installs of the new version will fail with `ChecksumMismatchError` until the registry catches up.
+**On every plugin release**, the registry MUST be re-hashed and PR'd, or nobody gets the new version: Sowel installs the version the registry names (#1702).
 
 > **GATE 3**: Code is on a feature branch. Plugin repo is created. Registry entry has `sha256` and `owner`. Verify with `git branch --show-current`.
 
@@ -247,7 +247,7 @@ cd <sowel-repo-root>    # back to the sowel repo, on feat/plugin-<name>
 node scripts/backfill-registry-sha256.mjs
 ```
 
-The script fetches the latest release for every registry entry, downloads the tarball, computes SHA256, and writes it in place. Idempotent (entries already hashed are skipped unless `FORCE=1`).
+The script fetches the release `v<version>` of every registry entry, downloads the tarball, computes SHA256, and writes it in place. Idempotent (entries already hashed are skipped unless `FORCE=1`).
 
 Verify the new entry now has both `owner` and `sha256` (64 hex chars). **Without this step, installs will fail with `ChecksumMismatchError`.**
 
@@ -286,6 +286,6 @@ When the plugin author later cuts a new release (v0.2.0, v0.3.0, …), the Sowel
 2. In the sowel repo on a `chore(registry): bump <name> to <new>` branch: set the new `version` in the entry, run `node scripts/backfill-registry-sha256.mjs <id>` (it rewrites `sha256`, and for an integration the `settings` and `requires` of the released manifest: never type them), commit `plugins/registry.json`, open a PR.
 3. Once merged, the new version is live for all Sowel instances within ~1h (CDN cache).
 
-Skipping step 2 will cause **all installs of the new version to fail** with `ChecksumMismatchError` — the SHA256 in the registry won't match the new tarball.
+Without step 2, every instance keeps installing the previous version (#1702). A new `version` with the old `sha256` makes every install fail with `ChecksumMismatchError`.
 
 If the script breaks because the GitHub release was deleted or moved, the entry must be removed from the registry until the release is republished.

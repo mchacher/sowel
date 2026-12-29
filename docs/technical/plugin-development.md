@@ -1269,7 +1269,7 @@ gh release create v0.1.0 \
 
 **Installation flow:** When a user clicks "Install" in the Sowel plugin store, Sowel:
 
-1. Fetches the latest release from the GitHub API
+1. Asks the GitHub API for the release tagged `v<version>`, with the version of the registry entry. A newer release is ignored until the registry names it. Without that release, the install fails with `Release <version> of <owner/repo> was not found on GitHub`
 2. Requires a release asset named `sowel-*.tar.gz`. There is **no fallback**: without one the install fails with `Release <tag> has no pre-built tarball asset`
 3. Verifies its SHA256 against the registry, then extracts to `plugins/<id>/`
 4. Registers the plugin in the database and loads it
@@ -1288,7 +1288,7 @@ When a newer version is available in `registry.json` compared to the installed v
 **Update flow** (triggered by clicking "Update"):
 
 1. Stops the running plugin
-2. Downloads the latest release from GitHub (same logic as install)
+2. Downloads the release of the registry's version from GitHub (same logic as install)
 3. Replaces the plugin files in `plugins/<id>/`
 4. Updates the version and manifest in the database
 5. Restarts the plugin if it was enabled
@@ -1329,7 +1329,7 @@ To make your plugin appear in the Sowel plugin store, submit a PR to the Sowel r
 | `author`               | string   | Yes          | Author name (free-form display)                                                                                                         |
 | `repo`                 | string   | Yes          | GitHub `owner/repo` path (used to fetch releases)                                                                                       |
 | `owner`                | string   | Yes          | GitHub login that owns the repo. Used for the official-vs-community distinction (spec 089). Defaults to `repo.split("/")[0]` if absent. |
-| `version`              | string   | No           | Latest available version (shown in the store "Available" tab)                                                                           |
+| `version`              | string   | Yes          | Version Sowel installs and offers as an update: it downloads the release tagged `v<version>`                                            |
 | `sha256`               | string   | **Yes**      | SHA256 of the release tarball (64 hex chars). Required since spec 089: installs fail without it.                                        |
 | `tags`                 | string[] | Yes          | Searchable tags (e.g. `["camera", "security"]`)                                                                                         |
 | `connection`           | object   | No           | How it is presented, see [above](#how-it-is-presented-connection-spec-243)                                                              |
@@ -1353,7 +1353,7 @@ node scripts/backfill-registry-sha256.mjs my-device
 FORCE=1 node scripts/backfill-registry-sha256.mjs
 ```
 
-The script fetches the latest release asset for each entry and writes the SHA256 in place. Then open a PR like:
+Write the new `version` in the entry first: the script fetches the asset of the release `v<version>` and writes its SHA256 in place. Then open a PR like:
 
 ```
 chore(registry): bump my-device to 0.2.0
@@ -1390,7 +1390,7 @@ Since spec 136 there is a third trust tier next to official and community: **per
 - The tarball's `manifest.json` must declare `repo` equal to the source repository (a mismatch refuses the install).
 - The plugin `id` must not collide with any id in the central registry (shadowing an official plugin is refused).
 
-**Trust model (TOFU, trust on first use):** there is no central hash for a personal source, so Sowel downloads the tarball, computes its SHA256, and shows it in a confirmation modal together with the release version. Once you confirm, the hash is pinned in the database. Any content change, including a new release, triggers a new confirmation showing the new fingerprint; backup restores re-verify downloads against the pinned hash. Removing a source keeps installed plugins running but blocks further installs and updates from it.
+**Trust model (TOFU, trust on first use):** there is no central hash for a personal source, so Sowel downloads the tarball, computes its SHA256, and shows it in a confirmation modal together with the release version. Once you confirm, the hash is pinned in the database. Any content change, including a new release, triggers a new confirmation showing the new fingerprint; backup restores download the release of the installed version and verify it against the pinned hash, so keep the releases you published, tagged with the version of the manifest. Removing a source keeps installed plugins running but blocks further installs and updates from it.
 
 !!! warning "Personal plugins run unreviewed code"
 
@@ -1403,7 +1403,7 @@ When your plugin is ready to share with others, open a registry PR as described 
 1. In your plugin repo: `npm run build` then `tar -czf sowel-plugin-<id>-<version>.tar.gz manifest.json package.json dist/`
 2. Compute the hash locally: `shasum -a 256 sowel-plugin-<id>-<version>.tar.gz`
 3. `gh release create v<version> sowel-plugin-<id>-<version>.tar.gz --title "v<version>" --notes "..."`
-4. In a fork of the Sowel repo, edit `plugins/registry.json`: bump `version` + replace `sha256`. Open a PR titled `chore(registry): bump <id> to <version>`. (Or run `node scripts/backfill-registry-sha256.mjs` and let it backfill for you.)
+4. In a fork of the Sowel repo, edit `plugins/registry.json`: bump `version` + replace `sha256`. Open a PR titled `chore(registry): bump <id> to <version>`. (Or bump `version` only, then run `node scripts/backfill-registry-sha256.mjs <id>` and let it fill in the hash.)
 5. Once merged, the new version is live for all Sowel instances within ~1h (registry CDN cache).
 
 #### Remote registry fetch

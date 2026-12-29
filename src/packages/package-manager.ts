@@ -35,6 +35,7 @@ import {
   CommunityPluginConfirmationRequiredError,
   PersonalPluginConfirmationRequiredError,
   RegistryEntryInvalidError,
+  ReleaseNotFoundError,
   SowelTooOldError,
   SymlinkInTarballError,
   isOfficial,
@@ -443,7 +444,13 @@ export class PackageManager {
 
     const tmpDir = this.makeTmpDir();
     try {
-      const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, entry.sha256, entry.id);
+      const extractDir = await this.downloadPrebuiltAsset(
+        repo,
+        tmpDir,
+        entry.sha256,
+        entry.id,
+        entry.version,
+      );
 
       // Read and validate manifest
       const manifestPath = resolve(extractDir, "manifest.json");
@@ -636,7 +643,9 @@ export class PackageManager {
 
     const tmpDir = this.makeTmpDir();
     try {
-      const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, expectedSha256, logId);
+      const extractDir = entry
+        ? await this.downloadPrebuiltAsset(repo, tmpDir, expectedSha256, logId, entry.version)
+        : await this.downloadPinnedAsset(repo, tmpDir, expectedSha256, logId, row.version);
 
       const manifestPath = resolve(extractDir, "manifest.json");
       if (!existsSync(manifestPath)) {
@@ -704,7 +713,13 @@ export class PackageManager {
 
     const tmpDir = this.makeTmpDir();
     try {
-      const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, entry.sha256, entry.id);
+      const extractDir = await this.downloadPrebuiltAsset(
+        repo,
+        tmpDir,
+        entry.sha256,
+        entry.id,
+        entry.version,
+      );
 
       const manifestPath = resolve(extractDir, "manifest.json");
       if (!existsSync(manifestPath)) {
@@ -1137,23 +1152,47 @@ export class PackageManager {
   // ============================================================
 
   /**
-   * Fetch the latest release of `repo` and download its sowel-*.tar.gz
-   * asset to `<tmpDir>/package.tar.gz`. Returns the tarball path, its
-   * SHA256 and the release version (tag with leading "v" stripped).
+   * What GitHub says of the release of `version`, or of the latest one when no
+   * version is asked. Tags carry a leading "v" or not: the second lookup only
+   * happens when the first one finds nothing.
    */
-  private async downloadTarball(
-    repo: string,
-    tmpDir: string,
-  ): Promise<{ tarballPath: string; sha256: string; version: string }> {
-    // Built through the one checked constructor rather than interpolated here:
+  private async fetchRelease(repo: string, version?: string): Promise<Response> {
+    // Built through the checked constructors rather than interpolated here:
     // `repo` reaches the path of an authenticated outbound request, and a value
     // carrying a traversal or an `@` points it at another host. The install
     // route validates the shape too, but a schema is not a barrier anything
     // downstream can see, and this method is also reached from the store.
-    const apiUrl = PersonalSourceManager.latestReleaseUrl(repo);
-    const releaseRes = await fetch(apiUrl, {
-      headers: { Accept: "application/vnd.github+json" },
-    });
+    const urls =
+      version === undefined
+        ? [PersonalSourceManager.latestReleaseUrl(repo)]
+        : [`v${version}`, version]
+            .filter((tag) => PersonalSourceManager.isValidTag(tag)) // no release can carry another
+            .map((tag) => PersonalSourceManager.taggedReleaseUrl(repo, tag));
+    for (const apiUrl of urls) {
+      const releaseRes = await fetch(apiUrl, {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (releaseRes.status !== 404) return releaseRes;
+    }
+    throw new ReleaseNotFoundError(
+      version === undefined
+        ? `No release of ${repo} was found on GitHub`
+        : `Release ${version} of ${repo} was not found on GitHub`,
+    );
+  }
+
+  /**
+   * Download the sowel-*.tar.gz asset of a release of `repo` to
+   * `<tmpDir>/package.tar.gz`: the release of `version`, or the latest one
+   * without it. Returns the tarball path, its SHA256 and the release version
+   * (tag with leading "v" stripped).
+   */
+  private async downloadTarball(
+    repo: string,
+    tmpDir: string,
+    version?: string,
+  ): Promise<{ tarballPath: string; sha256: string; version: string }> {
+    const releaseRes = await this.fetchRelease(repo, version);
 
     if (!releaseRes.ok) {
       throw new Error(`GitHub API error: ${releaseRes.status} ${releaseRes.statusText}`);
@@ -1168,7 +1207,7 @@ export class PackageManager {
       (a) => a.name.startsWith("sowel-") && a.name.endsWith(".tar.gz"),
     );
     if (!asset) {
-      throw new Error(
+      throw new ReleaseNotFoundError(
         `Release ${release.tag_name} for ${repo} has no pre-built tarball asset (sowel-*.tar.gz)`,
       );
     }
@@ -1210,13 +1249,46 @@ export class PackageManager {
     return { version, sha256 };
   }
 
+  /**
+   * The archive a personal package was pinned on (spec 136), from the release
+   * of its installed version. Nothing makes the tags of a personal repository
+   * follow its manifests: when that release is missing, empty or holds another
+   * archive, the latest one is tried, under the same hash.
+   */
+  private async downloadPinnedAsset(
+    repo: string,
+    tmpDir: string,
+    pinnedSha256: string,
+    packageId: string,
+    version: string,
+  ): Promise<string> {
+    const notThere = (e: unknown) =>
+      e instanceof ReleaseNotFoundError || e instanceof ChecksumMismatchError;
+    try {
+      return await this.downloadPrebuiltAsset(repo, tmpDir, pinnedSha256, packageId, version);
+    } catch (err) {
+      if (!notThere(err)) throw err;
+      this.logger.warn(
+        { err, packageId, repo, version },
+        "The release of the installed version is not the pinned one, trying the latest",
+      );
+      try {
+        return await this.downloadPrebuiltAsset(repo, tmpDir, pinnedSha256, packageId);
+      } catch (latestErr) {
+        // Not there either: the first failure names the version that is missing.
+        throw notThere(latestErr) ? err : latestErr;
+      }
+    }
+  }
+
   private async downloadPrebuiltAsset(
     repo: string,
     tmpDir: string,
     expectedSha256: string,
     logId: string,
+    version?: string,
   ): Promise<string> {
-    const { tarballPath, sha256: actual } = await this.downloadTarball(repo, tmpDir);
+    const { tarballPath, sha256: actual } = await this.downloadTarball(repo, tmpDir, version);
 
     // ── SHA256 integrity check (spec 089 C1, spec 136 TOFU) ───
     const expected = expectedSha256.toLowerCase();
