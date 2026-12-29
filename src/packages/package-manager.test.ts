@@ -1564,7 +1564,7 @@ describe("the release a package is downloaded from (#1702)", () => {
   let db: Database.Database;
   let manager: PackageManager;
   /** Published releases by tag, the newest last. */
-  let releases: Map<string, { path: string; sha256: string }>;
+  let releases: Map<string, { path: string; sha256: string; empty?: boolean }>;
 
   beforeEach(() => {
     originalCwd = process.cwd();
@@ -1595,9 +1595,14 @@ describe("the release a package is downloaded from (#1702)", () => {
       if (!tag || !releases.has(tag)) return new Response("{}", { status: 404 });
       return Response.json({
         tag_name: tag,
-        assets: [
-          { name: "sowel-plugin-test.tar.gz", browser_download_url: `https://dl.invalid/${tag}` },
-        ],
+        assets: releases.get(tag)!.empty
+          ? []
+          : [
+              {
+                name: "sowel-plugin-test.tar.gz",
+                browser_download_url: `https://dl.invalid/${tag}`,
+              },
+            ],
       });
     }
     const release = releases.get(url.replace("https://dl.invalid/", ""));
@@ -1755,15 +1760,33 @@ describe("the release a package is downloaded from (#1702)", () => {
       expect(onDisk()).toBe("1.0.0");
     });
 
-    it("names the version once that release can no longer be found", async () => {
-      await installPersonal(await publish("1.0.0", "first"));
-      await publish("2.0.0");
+    it("restores from the latest release when the one of the version holds no package", async () => {
+      await installPersonal(await publish("1.0.0", "v1.0.1"));
+      releases = new Map([["v1.0.0", { path: "", sha256: "", empty: true }], ...releases]);
+      loseFiles();
+
+      await manager.downloadMissing("test-plugin");
+
+      expect(onDisk()).toBe("1.0.0");
+    });
+
+    it.each([
+      ["is another version", async () => void (await publish("2.0.0"))],
+      [
+        "holds no package",
+        async () => void releases.set("v2.0.0", { path: "", sha256: "", empty: true }),
+      ],
+      ["does not exist", async () => {}],
+    ])("names the missing version when the latest release %s", async (_label, publishNext) => {
+      await installPersonal(await publish("1.0.0"));
+      releases.clear();
+      await publishNext();
       loseFiles();
 
       const restore = manager.downloadMissing("test-plugin");
 
       await expect(restore).rejects.toBeInstanceOf(ReleaseNotFoundError);
-      await expect(restore).rejects.toThrow(/1\.0\.0/);
+      await expect(restore).rejects.toThrow(/Release 1\.0\.0 of mchacher\/sowel-plugin-test/);
       expect(existsSync(packageDir())).toBe(false);
     });
 

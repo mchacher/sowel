@@ -1255,7 +1255,7 @@ Pour que votre plugin apparaisse dans le store de plugins Sowel, soumettez une P
 | `icon`                 | string   | Oui          | Nom d'icône Lucide. Un nouveau nom s'ajoute à `ui/src/lib/plugin-icons.ts` dans la même PR de bump, sinon `plugin-icons.test.ts` échoue    |
 | `author`               | string   | Oui          | Nom de l'auteur                                                                                                                            |
 | `repo`                 | string   | Oui          | Chemin GitHub `owner/repo` (utilisé pour récupérer les releases)                                                                           |
-| `version`              | string   | Non          | Dernière version disponible (affichée dans l'onglet "Available" du store)                                                                  |
+| `version`              | string   | Oui          | Version que Sowel installe et propose en mise à jour : il télécharge la release dont le tag est `v<version>`                               |
 | `tags`                 | string[] | Oui          | Tags cherchables (par ex. `["camera", "security"]`)                                                                                        |
 | `connection`           | object   | Non          | Comment elle est présentée, voir [plus haut](#comment-elle-est-presentee-connection-spec-243)                                              |
 | `settings`, `requires` | array    | Intégrations | Copiés du manifest publié par le script de backfill (spec 243), pour connaître le formulaire avant l'installation. Jamais saisis à la main |

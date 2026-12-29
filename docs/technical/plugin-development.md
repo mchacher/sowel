@@ -1329,7 +1329,7 @@ To make your plugin appear in the Sowel plugin store, submit a PR to the Sowel r
 | `author`               | string   | Yes          | Author name (free-form display)                                                                                                         |
 | `repo`                 | string   | Yes          | GitHub `owner/repo` path (used to fetch releases)                                                                                       |
 | `owner`                | string   | Yes          | GitHub login that owns the repo. Used for the official-vs-community distinction (spec 089). Defaults to `repo.split("/")[0]` if absent. |
-| `version`              | string   | No           | Latest available version (shown in the store "Available" tab)                                                                           |
+| `version`              | string   | Yes          | Version Sowel installs and offers as an update: it downloads the release tagged `v<version>`                                            |
 | `sha256`               | string   | **Yes**      | SHA256 of the release tarball (64 hex chars). Required since spec 089: installs fail without it.                                        |
 | `tags`                 | string[] | Yes          | Searchable tags (e.g. `["camera", "security"]`)                                                                                         |
 | `connection`           | object   | No           | How it is presented, see [above](#how-it-is-presented-connection-spec-243)                                                              |

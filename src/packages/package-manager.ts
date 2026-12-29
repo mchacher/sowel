@@ -1164,14 +1164,16 @@ export class PackageManager {
     // downstream can see, and this method is also reached from the store.
     const headers = { Accept: "application/vnd.github+json" };
     if (version === undefined) {
-      return fetch(PersonalSourceManager.latestReleaseUrl(repo), { headers });
+      const res = await fetch(PersonalSourceManager.latestReleaseUrl(repo), { headers });
+      if (res.status !== 404) return res;
+      throw new ReleaseNotFoundError(`No release of ${repo} was found on GitHub`);
     }
     for (const tag of [`v${version}`, version]) {
       if (!PersonalSourceManager.isValidTag(tag)) continue; // no release can carry it
       const res = await fetch(PersonalSourceManager.taggedReleaseUrl(repo, tag), { headers });
       if (res.status !== 404) return res;
     }
-    throw new ReleaseNotFoundError(repo, version);
+    throw new ReleaseNotFoundError(`Release ${version} of ${repo} was not found on GitHub`);
   }
 
   /**
@@ -1200,7 +1202,7 @@ export class PackageManager {
       (a) => a.name.startsWith("sowel-") && a.name.endsWith(".tar.gz"),
     );
     if (!asset) {
-      throw new Error(
+      throw new ReleaseNotFoundError(
         `Release ${release.tag_name} for ${repo} has no pre-built tarball asset (sowel-*.tar.gz)`,
       );
     }
@@ -1245,8 +1247,8 @@ export class PackageManager {
   /**
    * The archive a personal package was pinned on (spec 136), from the release
    * of its installed version. Nothing makes the tags of a personal repository
-   * follow its manifests: when that release is missing or holds another archive,
-   * the latest one is tried, under the same hash.
+   * follow its manifests: when that release is missing, empty or holds another
+   * archive, the latest one is tried, under the same hash.
    */
   private async downloadPinnedAsset(
     repo: string,
@@ -1255,10 +1257,12 @@ export class PackageManager {
     packageId: string,
     version: string,
   ): Promise<string> {
+    const notThere = (e: unknown) =>
+      e instanceof ReleaseNotFoundError || e instanceof ChecksumMismatchError;
     try {
       return await this.downloadPrebuiltAsset(repo, tmpDir, pinnedSha256, packageId, version);
     } catch (err) {
-      if (!(err instanceof ReleaseNotFoundError || err instanceof ChecksumMismatchError)) throw err;
+      if (!notThere(err)) throw err;
       this.logger.warn(
         { err, packageId, repo, version },
         "The release of the installed version is not the pinned one, trying the latest",
@@ -1266,8 +1270,8 @@ export class PackageManager {
       try {
         return await this.downloadPrebuiltAsset(repo, tmpDir, pinnedSha256, packageId);
       } catch (latestErr) {
-        // The latest release is another version: the first failure is the cause.
-        throw latestErr instanceof ChecksumMismatchError ? err : latestErr;
+        // Not there either: the first failure names the version that is missing.
+        throw notThere(latestErr) ? err : latestErr;
       }
     }
   }

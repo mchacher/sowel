@@ -98,15 +98,12 @@ export class ChecksumMismatchError extends Error {
 }
 
 /**
- * Thrown when the release of the version to download does not exist (#1702).
- * Another release is never installed in its place without matching the hash.
+ * Thrown when GitHub answered and the release to download does not exist, or
+ * holds no package (#1702). A refusal or a network error is not one.
  */
 export class ReleaseNotFoundError extends Error {
-  constructor(
-    public readonly repo: string,
-    public readonly version: string,
-  ) {
-    super(`Release ${version} of ${repo} was not found on GitHub`);
+  constructor(message: string) {
+    super(message);
     this.name = "ReleaseNotFoundError";
   }
 }

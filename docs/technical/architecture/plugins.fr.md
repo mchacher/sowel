@@ -72,7 +72,7 @@ L'origine d'un paquet décide de ce qui prouve son intégrité (specs 089 et 136
 
 Une **source personnelle** (spec 136) est un dépôt GitHub public qu'un admin ajoute, hors du registre central. `PersonalSourceManager` (`src/packages/personal-sources.ts`) tient la table `plugin_sources` et une vue en cache de la dernière version de chaque dépôt.
 
-- **La première installation fait foi.** Sowel télécharge l'archive, montre son SHA-256 dans une confirmation, puis l'épingle dans `plugins.pinned_sha256`. Une mise à jour dont l'archive diffère demande une nouvelle confirmation. Une restauration télécharge la version installée et la compare au hash épinglé. Si cette version est introuvable, ou n'est pas l'archive épinglée, la dernière est essayée avec le même hash.
+- **La première installation fait foi.** Sowel télécharge l'archive, montre son SHA-256 dans une confirmation, puis l'épingle dans `plugins.pinned_sha256`. Une mise à jour dont l'archive diffère demande une nouvelle confirmation. Une restauration télécharge la version installée et la compare au hash épinglé. Si cette version est introuvable, ne contient pas de paquet ou n'est pas l'archive épinglée, la dernière est essayée avec le même hash.
 - **Les contrôles de la spec 089 s'appliquent tels quels** : hash, options de décompression, refus des liens symboliques qui sortent du dossier.
 - **Trois contrôles de plus** ne concernent que ces paquets : le `repo` du manifest doit être celui de la source, l'id ne doit pas être un de ceux du registre, et `sowelVersion` doit accepter ce Sowel.
 - Un paquet installé porte `plugins.source`, `registry` ou `personal`. Les versions d'un paquet personnel se lisent dans son propre dépôt, jamais dans le registre.
