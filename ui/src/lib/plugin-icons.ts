@@ -13,6 +13,7 @@ import {
   Puzzle,
   Radio,
   Smartphone,
+  Sun,
   Tv,
   Zap,
   type LucideIcon,
@@ -46,6 +47,7 @@ export const PLUGIN_ICONS: Record<string, LucideIcon> = {
   Puzzle,
   Radio,
   Smartphone,
+  Sun,
   Tv,
   Zap,
 };
