@@ -573,7 +573,7 @@ export class PackageManager {
         pinnedSha256: expected,
       });
 
-      this.sources.invalidate(repo);
+      this.sources.recordInstalled(repo, manifest.version);
       this.logger.info(
         { packageId: manifest.id, version: manifest.version, type, repo, tier: "personal" },
         "Personal package installed",
@@ -814,7 +814,7 @@ export class PackageManager {
         row.id,
       );
 
-      this.sources.invalidate(repo);
+      this.sources.recordInstalled(repo, newManifest.version);
       this.logger.info(
         { packageId: row.id, from: row.version, to: newManifest.version, tier: "personal" },
         "Personal package updated",
@@ -998,7 +998,7 @@ export class PackageManager {
     const skipped = auto && recent && !this.checking;
     let fetched = true;
     if (!skipped) {
-      this.checking ??= this.checkRemote().finally(() => {
+      this.checking ??= this.checkRemote(auto).finally(() => {
         this.checking = null;
       });
       fetched = await this.checking;
@@ -1011,10 +1011,10 @@ export class PackageManager {
     };
   }
 
-  private async checkRemote(): Promise<boolean> {
+  private async checkRemote(auto: boolean): Promise<boolean> {
     const fetched = await this.fetchRemoteRegistry(true);
     try {
-      await this.sources.refreshAll(true);
+      await this.sources.refreshAll(true, { spareFailed: auto });
     } catch (err) {
       this.logger.warn({ err }, "Failed to refresh personal source cache");
     }

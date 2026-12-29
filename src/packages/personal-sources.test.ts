@@ -161,6 +161,20 @@ describe("PersonalSourceManager", () => {
       await vi.waitFor(() => expect(mock).toHaveBeenCalledTimes(2));
     });
 
+    it("keeps the version just installed when the lookup that follows is refused", async () => {
+      mockReleaseFetch(RELEASE_OK);
+      await sources.add(REPO);
+      const mock = mockReleaseFetch({ message: "rate limited" }, 403);
+      sources.recordInstalled(REPO, "1.3.0");
+      expect(mock).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() =>
+        expect(sources.list()[0]).toMatchObject({
+          latestVersion: "1.3.0",
+          releaseStatus: "unavailable",
+        }),
+      );
+    });
+
     it("refreshAll(force) re-fetches every source", async () => {
       const mock = mockReleaseFetch(RELEASE_OK);
       await sources.add(REPO);
@@ -170,6 +184,128 @@ describe("PersonalSourceManager", () => {
       // Non-forced within TTL: no extra call.
       await sources.refreshAll(false);
       expect(mock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // Issue #1686: every failure used to read as "no release yet".
+  describe("what the last lookup said", () => {
+    const TEN_MINUTES = 10 * 60 * 1000;
+
+    function mockNetworkError(): ReturnType<typeof vi.fn> {
+      const mock = vi.fn(async () => {
+        throw new Error("ECONNREFUSED");
+      });
+      vi.stubGlobal("fetch", mock);
+      return mock;
+    }
+
+    /** Lets a background lookup finish, whether or not one was started. */
+    const settle = () => new Promise((done) => setImmediate(done));
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("is not_checked before the first answer", () => {
+      db.prepare("INSERT INTO plugin_sources (repo, added_at) VALUES (?, ?)").run(REPO, "2026");
+      mockReleaseFetch(RELEASE_OK);
+      expect(sources.list()[0].releaseStatus).toBe("not_checked");
+    });
+
+    it("is available with a package", async () => {
+      mockReleaseFetch(RELEASE_OK);
+      expect(await sources.add(REPO)).toMatchObject({
+        latestVersion: "1.2.0",
+        releaseStatus: "available",
+      });
+    });
+
+    it("is none on a 404 only", async () => {
+      mockReleaseFetch({ message: "Not Found" }, 404);
+      expect((await sources.add(REPO)).releaseStatus).toBe("none");
+      expect(sources.list()[0].releaseStatus).toBe("none");
+    });
+
+    it("is no_package when the release has no sowel-*.tar.gz asset", async () => {
+      mockReleaseFetch({ tag_name: "v1.0.0", assets: [{ name: "random.zip" }] });
+      expect((await sources.add(REPO)).releaseStatus).toBe("no_package");
+    });
+
+    it.each([403, 429, 500])("is unavailable on a %i", async (status) => {
+      mockReleaseFetch({ message: "refused" }, status);
+      expect((await sources.add(REPO)).releaseStatus).toBe("unavailable");
+      expect(sources.list()[0].releaseStatus).toBe("unavailable");
+    });
+
+    it("is unavailable on a network error", async () => {
+      mockNetworkError();
+      expect((await sources.add(REPO)).releaseStatus).toBe("unavailable");
+    });
+
+    it("keeps the known version when a later lookup is refused", async () => {
+      mockReleaseFetch(RELEASE_OK);
+      await sources.add(REPO);
+      mockReleaseFetch({ message: "rate limited" }, 403);
+      await sources.refreshAll(true);
+      expect(sources.list()[0]).toMatchObject({
+        latestVersion: "1.2.0",
+        releaseStatus: "unavailable",
+      });
+      expect(sources.getCachedRelease(REPO)?.version).toBe("1.2.0");
+    });
+
+    it("forgets the known version when GitHub answers that there is none", async () => {
+      mockReleaseFetch(RELEASE_OK);
+      await sources.add(REPO);
+      mockReleaseFetch({ message: "Not Found" }, 404);
+      await sources.refreshAll(true);
+      expect(sources.list()[0].releaseStatus).toBe("none");
+      expect(sources.list()[0].latestVersion).toBeUndefined();
+    });
+
+    it.each([
+      ["a refusal", () => mockReleaseFetch({ message: "rate limited" }, 403)],
+      ["a network error", mockNetworkError],
+    ])("waits 10 minutes after %s before asking again", async (_, refuse) => {
+      const mock = refuse();
+      await sources.add(REPO);
+      expect(mock).toHaveBeenCalledTimes(1);
+
+      for (let i = 0; i < 5; i++) {
+        sources.list();
+        await settle();
+      }
+      await sources.refreshAll();
+      expect(mock).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(Date.now() + TEN_MINUTES + 1);
+      sources.list();
+      await settle();
+      expect(mock).toHaveBeenCalledTimes(2);
+    });
+
+    it("also waits when a stale known release could not be refreshed", async () => {
+      mockReleaseFetch(RELEASE_OK);
+      await sources.add(REPO);
+      const mock = mockReleaseFetch({ message: "rate limited" }, 403);
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+      for (let i = 0; i < 5; i++) {
+        expect(sources.list()[0].latestVersion).toBe("1.2.0");
+        await settle();
+      }
+      expect(mock).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a 404 for the hour, like any other answer", async () => {
+      const mock = mockReleaseFetch({ message: "Not Found" }, 404);
+      await sources.add(REPO);
+      vi.setSystemTime(Date.now() + TEN_MINUTES + 1);
+      sources.list();
+      await settle();
+      expect(mock).toHaveBeenCalledTimes(1);
     });
   });
 });
