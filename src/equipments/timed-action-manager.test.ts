@@ -560,11 +560,12 @@ describe("TimedActionManager", () => {
       await outage(h.gateId, PULSE);
       h.setStatus("connected");
       await vi.advanceTimersByTimeAsync(3_000);
+      // The first report may be Zigbee2MQTT repeating what it had in cache.
       h.contactReports(false);
-      // It may be on its way to closed: one travel time before anything moves.
-      await vi.advanceTimersByTimeAsync(50_000);
+      await vi.advanceTimersByTimeAsync(65_000);
       expect(h.dispatches).toHaveLength(0);
-      await vi.advanceTimersByTimeAsync(10_000);
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(3_000);
 
       expect(h.dispatches.map((d) => d.value)).toEqual([null]);
       expect(h.rows()).toHaveLength(0);
@@ -578,6 +579,8 @@ describe("TimedActionManager", () => {
       await outage(h.gateId, PULSE);
       h.setStatus("connected");
       await vi.advanceTimersByTimeAsync(3_000);
+      h.contactReports(false); // the cached state, from before the outage
+      await vi.advanceTimersByTimeAsync(65_000);
       h.contactReports(true);
       await vi.advanceTimersByTimeAsync(10 * MIN);
 
@@ -594,8 +597,11 @@ describe("TimedActionManager", () => {
 
       expect(h.dispatches).toHaveLength(0);
       expect(h.rows()).toHaveLength(1);
-      expect(raised()).toEqual([expect.stringContaining("position has not been reported")]);
+      expect(raised()).toEqual([expect.stringContaining("position is not confirmed")]);
 
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(65_000);
+      expect(h.dispatches).toHaveLength(0);
       h.contactReports(false);
       await vi.advanceTimersByTimeAsync(3_000);
       expect(h.dispatches).toHaveLength(1);
@@ -615,7 +621,12 @@ describe("TimedActionManager", () => {
         orderAlias: "command",
       });
       await vi.advanceTimersByTimeAsync(34_000);
+      h.contactReports(false); // still travelling
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(h.dispatches).toHaveLength(0);
       h.contactReports(true); // that impulse closed it
+      await vi.advanceTimersByTimeAsync(65_000);
+      h.contactReports(true);
       await vi.advanceTimersByTimeAsync(5 * MIN);
 
       expect(h.dispatches).toHaveLength(0);
@@ -689,6 +700,8 @@ describe("TimedActionManager", () => {
       h.setStatus("connected");
       await vi.advanceTimersByTimeAsync(3_000);
       h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(65_000);
+      h.contactReports(false);
       await vi.advanceTimersByTimeAsync(60 * MIN);
 
       expect(h.dispatches).toHaveLength(1);
@@ -708,6 +721,8 @@ describe("TimedActionManager", () => {
       h.setStatus("connected");
       await vi.advanceTimersByTimeAsync(3_000);
       h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(65_000);
+      h.contactReports(false);
       await vi.advanceTimersByTimeAsync(2 * MIN);
       expect(left).toEqual([0]);
     });
@@ -724,6 +739,47 @@ describe("TimedActionManager", () => {
       await h.manager.arm(h.gateId, PULSE);
       await vi.advanceTimersByTimeAsync(10 * MIN);
       expect(h.dispatches).toHaveLength(3);
+    });
+
+    it("says that the position is missing once the connection is back, and only once", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      await vi.advanceTimersByTimeAsync(3 * MIN);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      h.setStatus("disconnected");
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      expect(raised()).toEqual([
+        expect.stringContaining("not connected"),
+        expect.stringContaining("position is not confirmed"),
+      ]);
+    });
+
+    it("more time on a held revert still asks the contact at the new deadline", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3 * MIN);
+      expect(raised()).toHaveLength(1);
+
+      await revived!.arm(h.gateId, PULSE);
+      expect(resolved()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(15 * MIN);
+      expect(h.dispatches).toHaveLength(0);
+      expect(h.rows()).toHaveLength(1);
+      expect(raised()).toHaveLength(2);
+    });
+
+    it("another command armed over a held revert ends its alarm", async () => {
+      await outage(h.gateId, { ...PULSE, revertValue: "CLOSE" as never });
+      await vi.advanceTimersByTimeAsync(3 * MIN);
+      expect(raised()).toHaveLength(1);
+      const orderId = h.db.prepare("SELECT id FROM device_orders WHERE key = 'command'").get() as {
+        id: string;
+      };
+      h.realEquipments.addOrderBinding(h.gateId, orderId.id, "walk");
+      await revived!.arm(h.gateId, { ...PULSE, alias: "walk" });
+      expect(resolved()).toHaveLength(1);
     });
 
     it("revertNow() is refused while disconnected, and keeps the deadline", async () => {

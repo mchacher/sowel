@@ -132,7 +132,7 @@ Four rules govern its end. They live in the engine so that no recipe has to repe
 
 1. A **hand-revert disarms** it: the mirror binding reporting the revert value means the user already did it, and firing later would undo their own hand.
 2. A **second arm of the same action replaces** the deadline and dispatches nothing.
-3. A **failed revert alarms and stops**. It is never replayed blindly, because a dedicated `CLOSE` is a no-op while a sequential impulse re-opens what it just closed. A revert whose integration is not connected has not failed: it was not sent, so the row stays and the manager looks again every 2 s (#1698). Once late, a command that toggles is sent only to a gate whose contacts have reported it open since the outage.
+3. A **failed revert alarms and stops**. It is never replayed blindly, because a dedicated `CLOSE` is a no-op while a sequential impulse re-opens what it just closed. A revert whose integration is not connected has not failed: it was not sent, so the row stays and the manager looks again every 2 s (#1698). Once late, a command that toggles is sent only to a gate whose contacts have confirmed it open since the outage, in two reports at least a minute apart.
 4. **Deleting the equipment** takes the deadline with it.
 
 The manager reaches `executeOrder` for both halves, so inversion (spec 154), value resolution (spec 150) and delivery confirmation (spec 141) all apply unchanged. It is registered through `registerTimedActionProvider`, which takes one provider and not a list, since an equipment has at most one deadline standing.

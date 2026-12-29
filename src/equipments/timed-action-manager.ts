@@ -47,7 +47,7 @@ import { isTimedCommandEligible, nextStep, resolveStep } from "../shared/timed-c
 // #1698 — rule 4 is about an order whose outcome is unknown. An order whose
 // integration is not connected is known NOT to have been sent: it is not even
 // tried, the row stays, and the revert goes out once the integration connects.
-// A command that toggles goes out late only if the gate has reported, since the
+// A command that toggles goes out late only if the gate has confirmed, since the
 // outage, that it is still open: closed by hand meanwhile, it would be re-opened.
 // ============================================================
 
@@ -76,6 +76,14 @@ interface HeldRevert {
    * seeing it. Only a reading received since says where a gate is.
    */
   unseenUntil: number;
+  /**
+   * When every contact had reported since `unseenUntil`. That first report may
+   * be an old one: Zigbee2MQTT repeats its cached states when it comes back.
+   * What counts is the next, one gate travel later.
+   */
+  heardAt?: number;
+  /** What the alarm standing for this revert says. */
+  alarmed?: "disconnected" | "state_unknown";
 }
 
 type Verdict =
@@ -93,6 +101,12 @@ const wholeSecond = (ms: number): number => Math.floor(ms / 1000) * 1000;
 function heldFromNow(): HeldRevert {
   const now = Date.now();
   return { heldSince: now, unseenUntil: wholeSecond(now) };
+}
+
+/** What was heard so far no longer says where the equipment is. */
+function outOfSight(held: HeldRevert): void {
+  held.unseenUntil = wholeSecond(Date.now());
+  delete held.heardAt;
 }
 
 interface TimedActionRow {
@@ -234,7 +248,7 @@ export class TimedActionManager {
       // before that no longer says where it is.
       this.eventBus.onType("equipment.order.started", (event) => {
         const held = this.held.get(event.equipmentId);
-        if (held) held.unseenUntil = wholeSecond(Date.now());
+        if (held) outOfSight(held);
       }),
       this.eventBus.onType("equipment.removed", (event) => {
         this.clearTimer(event.equipmentId);
@@ -467,7 +481,14 @@ export class TimedActionManager {
       stepIndex: row.step_index,
       durationMs: row.duration_ms,
     });
+    // More time for a held revert does not say where the gate is: the new
+    // deadline asks its contacts as the old one did.
+    const held = extending ? this.held.get(equipmentId) : undefined;
     this.schedule(row);
+    if (held) {
+      this.held.set(equipmentId, { heldSince: row.expires_at, unseenUntil: held.unseenUntil });
+    }
+    if (existing) this.resolveFailed(`${equipmentId}:${existing.alias}`);
     this.resolveFailed(`${equipmentId}:${input.alias}`);
 
     this.logger.info(
@@ -616,12 +637,24 @@ export class TimedActionManager {
       };
     }
     if (!this.areConnected(sensors)) return { kind: "hold", why: "disconnected" };
-    if (Date.now() - held.unseenUntil < GATE_CLOSE_WINDOW_MS) {
-      return { kind: "hold", why: "settling" };
+    const now = Date.now();
+    const heardSince = (at: number): boolean =>
+      sensors.every((s) => Date.parse(s.lastUpdated ?? "") >= at);
+    if (held.heardAt === undefined && heardSince(held.unseenUntil)) held.heardAt = wholeSecond(now);
+    if (
+      state !== null &&
+      held.heardAt !== undefined &&
+      heardSince(held.heardAt + GATE_CLOSE_WINDOW_MS)
+    ) {
+      return { kind: state === "closed" ? "done" : "send" };
     }
-    const reported = sensors.every((s) => Date.parse(s.lastUpdated ?? "") >= held.unseenUntil);
-    if (state === null || !reported) return { kind: "hold", why: "state_unknown" };
-    return { kind: state === "closed" ? "done" : "send" };
+    // One travel time for the first report, one more for the next: a contact
+    // that repeats itself every minute raises no alarm.
+    const quietUntil =
+      held.heardAt === undefined
+        ? held.unseenUntil + GATE_CLOSE_WINDOW_MS
+        : held.heardAt + 2 * GATE_CLOSE_WINDOW_MS;
+    return { kind: "hold", why: now < quietUntil ? "settling" : "state_unknown" };
   }
 
   /** Whether the integration of every one of these devices is connected. */
@@ -651,15 +684,20 @@ export class TimedActionManager {
       this.held.set(equipmentId, held);
       this.logger.warn({ equipmentId, alias: row.alias, why }, "Timed action revert held back");
     }
-    if (why === "disconnected") held.unseenUntil = wholeSecond(Date.now());
+    if (why === "disconnected") outOfSight(held);
 
-    if (why !== "settling" && Date.now() - held.heldSince >= HELD_ALARM_GRACE_MS) {
+    // Said again once when the connection is back and the position is not: the
+    // user has something else to do. Not the other way round, a link may flap.
+    const news =
+      held.alarmed === undefined || (held.alarmed === "disconnected" && why !== held.alarmed);
+    if (why !== "settling" && news && Date.now() - held.heldSince >= HELD_ALARM_GRACE_MS) {
+      held.alarmed = why;
       const name = this.equipmentManager.getById(equipmentId)?.name ?? equipmentId;
       this.raiseFailed(
         `${equipmentId}:${row.alias}`,
         why === "disconnected"
           ? `Timed action could not revert ${name} (${row.alias}) yet: its integration is not connected. Sowel tries again when it is`
-          : `Timed action could not revert ${name} (${row.alias}) yet: its position has not been reported since the outage. Sowel waits for it, check it`,
+          : `Timed action could not revert ${name} (${row.alias}) yet: its position is not confirmed since the outage. Sowel waits for its contact, check it`,
       );
     }
 
@@ -729,13 +767,13 @@ export class TimedActionManager {
     });
     // Removed while the order was retried: nobody would ever end the alarm.
     if (!this.equipmentManager.getById(equipmentId)) return;
-    const key = `${equipmentId}:${row.alias}`;
-    this.failedAlarms.delete(key); // a hold's alarm is said again, as a failure
-    this.raiseFailed(key, `Timed action could not revert ${name} (${row.alias}): ${message}`);
+    this.raiseFailed(
+      `${equipmentId}:${row.alias}`,
+      `Timed action could not revert ${name} (${row.alias}): ${message}`,
+    );
   }
 
   private raiseFailed(key: string, message: string): void {
-    if (this.failedAlarms.has(key)) return;
     this.failedAlarms.add(key);
     this.eventBus.emit({
       type: "system.alarm.raised",
