@@ -8,6 +8,7 @@ import {
 import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
+import { OrderTimeoutError } from "../integrations/integration-registry.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";
 import type { DeviceManager } from "../devices/device-manager.js";
 import { isKeyGone } from "../devices/key-announcement.js";
@@ -68,7 +69,7 @@ import {
 } from "./vmc-controller.js";
 import { deriveEquipmentStatus, isStaleBinding } from "./equipment-status.js";
 import { resolveFreshnessBudget } from "../shared/reading-freshness.js";
-import { PRESS_ORDER_CATEGORIES, RETRY_CHANNEL } from "./order-confirmation-tracker.js";
+import { mayRetry, RETRY_CHANNEL } from "./order-repeat.js";
 import { heaterModeOrder, isPilotWireMode, resolveHeaterState } from "../shared/heater-contract.js";
 import {
   HOME_BATTERY_POWER_CATEGORY,
@@ -103,6 +104,20 @@ export type ComputedDataProvider = (equipmentId: string) => ComputedDataEntry[];
 
 /** Spec 174 — supplies the revert an equipment owes, when a window is running. */
 export type TimedActionProvider = (equipmentId: string) => TimedAction | null;
+
+/**
+ * Issue #1700: how long an order of a zone order waits for the one before it on
+ * the same integration. Above what an integration that works takes, an annex
+ * included (15 s): only one that is silent or nearly so is not waited for.
+ */
+export const ZONE_ORDER_PACE_MS = 20_000;
+
+/** Waits for `work`, which never rejects, for `ms` at most. */
+async function settledWithin(work: Promise<void>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([work, new Promise((r) => (timer = setTimeout(r, ms)))]);
+  clearTimeout(timer);
+}
 
 // ============================================================
 // Valid EquipmentType values
@@ -2144,12 +2159,14 @@ export class EquipmentManager {
     this.eventBus.emit({ type: "equipment.order.started", equipmentId, orderAlias: alias, source });
     let successes = 0;
     let lastError: string | undefined;
+    let noAnswer = false;
     try {
       for (const binding of bindings) {
         const outcome = await this.dispatchToBinding(binding, resolvedValue, equipment, alias);
         if (!outcome) continue; // device missing — binding skipped
         if (outcome.error !== undefined) lastError = outcome.error;
         if (outcome.dispatched) successes++;
+        if (outcome.noAnswer) noAnswer = true;
       }
     } catch (err) {
       // Issue #702 — a missing or disconnected integration aborts the order
@@ -2167,6 +2184,7 @@ export class EquipmentManager {
         successes,
         targets: bindings.length,
         lastError: err instanceof Error ? err.message : String(err),
+        noAnswer,
         source,
         startedAt,
         partOf,
@@ -2181,6 +2199,7 @@ export class EquipmentManager {
       successes,
       targets: bindings.length,
       lastError,
+      noAnswer,
       source,
       startedAt,
       partOf,
@@ -2246,7 +2265,7 @@ export class EquipmentManager {
     resolvedValue: unknown,
     equipment: Equipment,
     alias: string,
-  ): Promise<{ dispatched: boolean; error?: string } | null> {
+  ): Promise<{ dispatched: boolean; error?: string; noAnswer?: boolean } | null> {
     const device = this.deviceManager.getById(binding.device_id);
     if (!device) {
       this.logger.warn({ deviceId: binding.device_id }, "Device not found for order dispatch");
@@ -2277,7 +2296,7 @@ export class EquipmentManager {
       parseWireValue(binding.value_off),
     );
 
-    const { dispatched, lastError } = await this.dispatchWithRetry(
+    const { dispatched, lastError, noAnswer } = await this.dispatchWithRetry(
       device,
       binding.key,
       dispatchValue,
@@ -2285,9 +2304,13 @@ export class EquipmentManager {
         equipment,
         alias,
       },
-      // Spec 256 — a key pressed again 2 s late is another press, and so is a
-      // camera's step (spec 261).
-      binding.category && PRESS_ORDER_CATEGORIES.has(binding.category) ? 1 : 2,
+      mayRetry({
+        equipmentType: equipment.type,
+        categories: [binding.category],
+        value: resolvedValue,
+      })
+        ? 2
+        : 1,
     );
 
     this.updateOrderAlarms(device.integrationId, dispatched, {
@@ -2296,7 +2319,7 @@ export class EquipmentManager {
       lastError,
     });
 
-    return { dispatched, error: lastError };
+    return { dispatched, error: lastError, noAnswer };
   }
 
   /**
@@ -2311,6 +2334,7 @@ export class EquipmentManager {
     successes: number;
     targets: number;
     lastError?: string;
+    noAnswer?: boolean;
     source?: OrderSource;
     startedAt?: number;
     partOf?: string;
@@ -2322,6 +2346,7 @@ export class EquipmentManager {
       successes,
       targets,
       lastError,
+      noAnswer,
       source,
       startedAt,
       partOf,
@@ -2355,6 +2380,7 @@ export class EquipmentManager {
         orderAlias: alias,
         value: resolvedValue,
         error: lastError,
+        ...(noAnswer ? { noAnswer } : {}),
         source,
       });
     }
@@ -2411,8 +2437,10 @@ export class EquipmentManager {
   /**
    * Dispatch one order to an integration with a single 2s retry for transient
    * failures, then log the outcome (debug on success, error after the retry is
-   * exhausted). Returns whether it eventually dispatched and the last error seen
-   * (undefined when the first attempt succeeded).
+   * exhausted). An order the integration never answered is not sent again: it
+   * may have been carried out, or still be on its way. Returns whether it
+   * eventually dispatched and the last error seen (undefined when the first
+   * attempt succeeded).
    */
   private async dispatchWithRetry(
     device: Device,
@@ -2420,9 +2448,10 @@ export class EquipmentManager {
     dispatchValue: unknown,
     ctx: { equipment: Equipment; alias: string },
     maxAttempts: number,
-  ): Promise<{ dispatched: boolean; lastError?: string }> {
+  ): Promise<{ dispatched: boolean; lastError?: string; noAnswer?: boolean }> {
     const { equipment, alias } = ctx;
     let lastError: string | undefined;
+    let noAnswer = false;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await this.integrationRegistry.dispatchOrder(
@@ -2445,6 +2474,8 @@ export class EquipmentManager {
         return { dispatched: true, lastError };
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err);
+        noAnswer = err instanceof OrderTimeoutError;
+        if (noAnswer) break;
         if (attempt < maxAttempts) {
           this.logger.warn(
             { err, equipmentId: equipment.id, alias, deviceId: device.id, attempt },
@@ -2463,9 +2494,9 @@ export class EquipmentManager {
         deviceName: device.name,
         error: lastError,
       },
-      "Integration order dispatch failed after retry",
+      "Integration order dispatch failed",
     );
-    return { dispatched: false, lastError };
+    return { dispatched: false, lastError, noAnswer };
   }
 
   /**
@@ -2707,6 +2738,11 @@ export class EquipmentManager {
    * Execute a zone-level order on all matching equipments across the given zone IDs.
    * For parametric orders (value === "FROM_BODY"), the bodyValue parameter is used.
    * Returns a summary of executed and errored orders.
+   *
+   * Issue #1700: each integration has its own lane, so a slow or silent one does
+   * not hold the equipments of the others. Within a lane the orders keep their
+   * sequence, one at a time (a radio network takes a burst badly), and wait for
+   * the one before for ZONE_ORDER_PACE_MS at most.
    */
   async executeZoneOrder(
     zoneIds: string[],
@@ -2730,8 +2766,7 @@ export class EquipmentManager {
       throw new EquipmentError(`Zone order '${orderKey}' requires a heater mode`, 400);
     }
 
-    let executed = 0;
-    let errors = 0;
+    const lanes = new Map<string, { equipment: Equipment; alias: string; value: unknown }[]>();
 
     for (const zoneId of zoneIds) {
       const equipments = this.getByZone(zoneId);
@@ -2781,35 +2816,62 @@ export class EquipmentManager {
         }
 
         for (const target of targets) {
-          try {
-            const result = await this.executeOrder(eq.id, target.alias, target.value, source);
-            if (result.success) {
-              executed++;
-            } else {
-              errors++;
-            }
-          } catch (err) {
-            errors++;
-            this.logger.warn(
-              {
-                err,
-                equipmentId: eq.id,
-                equipmentName: eq.name,
-                orderKey,
-                alias: target.alias,
-              },
-              "Zone order failed for equipment",
-            );
-          }
+          const lane = this.orderLane(eq, target.alias, orderBindings);
+          const orders = lanes.get(lane) ?? [];
+          orders.push({ equipment: eq, ...target });
+          lanes.set(lane, orders);
         }
       }
     }
+
+    let executed = 0;
+    let errors = 0;
+    const send = async (eq: Equipment, alias: string, value: unknown): Promise<void> => {
+      try {
+        const result = await this.executeOrder(eq.id, alias, value, source);
+        if (result.success) executed++;
+        else errors++;
+      } catch (err) {
+        errors++;
+        this.logger.warn(
+          { err, equipmentId: eq.id, equipmentName: eq.name, orderKey, alias },
+          "Zone order failed for equipment",
+        );
+      }
+    };
+    await Promise.all(
+      [...lanes.values()].map(async (orders) => {
+        const sent: Promise<void>[] = [];
+        for (const { equipment, alias, value } of orders) {
+          if (sent.length > 0) await settledWithin(sent[sent.length - 1], ZONE_ORDER_PACE_MS);
+          sent.push(send(equipment, alias, value));
+        }
+        await Promise.all(sent);
+      }),
+    );
 
     this.logger.info(
       { orderKey, zoneCount: zoneIds.length, executed, errors },
       "Zone order executed",
     );
     return { executed, errors };
+  }
+
+  /**
+   * What the orders of a zone order wait behind: the integration of the device,
+   * or the box of an annex's equipment. An alias bound to devices of several
+   * integrations is sent as one order, so it has a lane of its own.
+   */
+  private orderLane(
+    equipment: Equipment,
+    alias: string,
+    orderBindings: OrderBindingWithDetails[],
+  ): string {
+    if (equipment.annexId) return `annex:${equipment.annexId}`;
+    const integrations = orderBindings
+      .filter((b) => b.alias === alias)
+      .map((b) => this.deviceManager.getById(b.deviceId)?.integrationId ?? "");
+    return [...new Set(integrations)].sort().join("+");
   }
 
   // ============================================================

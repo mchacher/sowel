@@ -87,6 +87,14 @@ An order sent to a disconnected integration never leaves Sowel. The order confir
 
 Some orders are never sent again: the impulse of a gate (spec 188), the keys of a remote (`media_key`), a volume (`set_volume`, spec 256), a camera's steps (`move_camera`) and the orders on its saved positions (spec 261).
 
+Before that, `EquipmentManager` tries an order that failed once more, 2 s later. The same orders are left out, a volume excepted, because a plugin that reports an error may still have sent the first one. The rule is in one place, `src/equipments/order-repeat.ts`, for both.
+
+### An integration that does not answer { #an-integration-that-does-not-answer }
+
+Sowel waits 65 s for `executeOrder`, longer than any published plugin waits for one of its own calls. After that the order counts as failed, with an alarm on the integration, and `noAnswer: true` on `equipment.order.failed`. It may still have been carried out, so it is never sent again, whatever it is. An answer that comes later is only logged.
+
+A zone order sends to all the integrations at the same time. Within one integration, the orders keep their sequence and each waits for the one before, 20 s at most.
+
 Recipe instances start last at boot, because an instance evaluates and sends its orders as soon as it starts. Sowel first waits for the integrations to report connected, for a limited time, so that one unreachable cloud service cannot hold every automation. An order that still leaves too early is caught by the rule above. The API and the list of recipes do not wait.
 
 ### Where an order's effect is observed { #where-an-orders-effect-is-observed }

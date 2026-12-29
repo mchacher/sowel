@@ -1152,6 +1152,8 @@ async executeOrder(device: Device, orderKey: string, value: unknown): Promise<vo
 
 **Important, for MQTT-based plugins:** resolve the full topic at runtime in `executeOrder()`, from the order key and the current `base_topic` setting. Nothing per-order is persisted, so a user changing the base topic does not leave stale topics behind.
 
+**Answer within 65 s.** Give every network call a timeout, and reject when the order did not go through. After 65 s without an answer, Sowel reports the order as failed and does not send it again. When you reject earlier, Sowel calls `executeOrder()` a second time 2 s later, except for an order that must not be repeated: a gate impulse, a remote key, a camera's step or saved position.
+
 If your plugin does not support orders (e.g. a read-only weather plugin), throw an error:
 
 ```typescript

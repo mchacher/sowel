@@ -2217,6 +2217,11 @@ export type EngineEvent =
       orderAlias: string;
       value: unknown;
       error: string;
+      /**
+       * Issue #1700: the integration never answered, so the outcome is unknown
+       * rather than failed for certain. Never sent again by Sowel.
+       */
+      noAnswer?: true;
       source?: OrderSource;
     }
   // Spec 141 — order dispatched but its effect not observed on the mirror binding

@@ -1086,6 +1086,8 @@ async executeOrder(device: Device, orderKey: string, value: unknown): Promise<vo
 
 **Important, pour les plugins basés sur MQTT :** résolvez le topic complet au runtime dans `executeOrder()`, à partir de la clé d'ordre et du réglage `base_topic` courant. Rien n'est persisté par ordre, donc un changement de base topic ne laisse pas de topics périmés derrière lui.
 
+**Répondez en moins de 65 s.** Donnez un délai à chaque appel réseau, et rejetez quand l'ordre n'est pas passé. Après 65 s sans réponse, Sowel annonce l'ordre comme échoué et ne le renvoie pas. Si vous rejetez avant, Sowel appelle `executeOrder()` une deuxième fois 2 s plus tard, sauf pour un ordre qui ne doit pas être répété : l'impulsion d'un portail, une touche de télécommande, un pas ou une position enregistrée de caméra.
+
 Si votre plugin ne supporte pas les ordres (par ex. un plugin météo en lecture seule), levez une erreur :
 
 ```typescript
