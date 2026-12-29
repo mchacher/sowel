@@ -92,9 +92,6 @@ export class NotificationPublishService {
   /** Last notified value per mapping — used to detect real changes when previous is unknown */
   private lastValue: Map<string, unknown> = new Map();
 
-  /** Dedup: last processed timestamp per recipe/zone instance — prevents burst duplicates */
-  private lastEventTs: Map<string, number> = new Map();
-
   /** Spec 128 — running re-notify timer per mapping */
   private repeatTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
 
@@ -227,14 +224,10 @@ export class NotificationPublishService {
     });
   }
 
+  // #1709: zone and recipe events are never dropped for coming close together,
+  // the next one may carry the alarm. What was last notified (`lastValue`) is
+  // what keeps a repeated value from being sent twice.
   private handleZoneDataChanged(zoneId: string, aggregatedData: ZoneAggregatedData): void {
-    // Dedup: ignore repeated zone events within 1 second (can fire multiple times per pipeline cycle)
-    const dedupKey = `zone:${zoneId}`;
-    const now = Date.now();
-    const last = this.lastEventTs.get(dedupKey);
-    if (last && now - last < 1000) return;
-    this.lastEventTs.set(dedupKey, now);
-
     const entries = Object.entries(aggregatedData) as [keyof ZoneAggregatedData, unknown][];
     for (const [field, value] of entries) {
       this.handleSourceChanged("zone", zoneId, field, value, undefined);
@@ -242,16 +235,6 @@ export class NotificationPublishService {
   }
 
   private handleRecipeStateChanged(instanceId: string): void {
-    // Dedup: ignore repeated recipe events within 1 second (can fire multiple times per state change)
-    const dedupKey = `recipe:${instanceId}`;
-    const now = Date.now();
-    const last = this.lastEventTs.get(dedupKey);
-    if (last && now - last < 1000) {
-      this.logger.debug({ instanceId, gap: now - last }, "Recipe event deduped (burst < 1s)");
-      return;
-    }
-    this.lastEventTs.set(dedupKey, now);
-
     const state = this.recipeManager.getInstanceState(instanceId);
     this.logger.debug(
       { instanceId, stateKeys: Object.keys(state) },
@@ -313,8 +296,9 @@ export class NotificationPublishService {
         this.lastSent.set(ref.mappingId, Date.now());
         this.lastValue.set(ref.mappingId, value);
         sent++;
-      } else if (active && value !== effectivePrevious) {
-        // Value changed but stays active — restart the episode.
+      } else if (active && this.shouldNotify(ref, value, effectivePrevious)) {
+        // Value changed but stays active — restart the episode. The throttle
+        // holds here too (spec 128): lights going off one by one are one message.
         this.sendNotification(ref, formatNotificationContent(ref.message, value));
         this.repeatCount.set(ref.mappingId, 0);
         this.startRepeatTimer(ref);
