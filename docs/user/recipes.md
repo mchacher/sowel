@@ -111,9 +111,9 @@ Slots are typed and validated. Depending on the recipe, you might be asked for:
 
 Sowel only shows you devices and equipments that are **compatible** with the slot. You can't bind a thermostat to a "lights" slot.
 
-!!! tip "Most slots are pre-validated"
+!!! tip "If a slot is empty or wrong"
 
-    If a slot looks empty or wrong, the **Save** button stays disabled and the recipe explains what's missing.
+    Sowel refuses to save, and gives the reason under the field.
 
 ### Step 3: Save and let it run
 

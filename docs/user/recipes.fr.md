@@ -111,9 +111,9 @@ Les paramètres sont typés et vérifiés. Selon la recette, on peut vous demand
 
 Sowel ne propose que les appareils et les équipements **compatibles** avec le paramètre. Un thermostat ne peut pas aller dans un paramètre « lumières ».
 
-!!! tip "La plupart des paramètres sont déjà vérifiés"
+!!! tip "Si un paramètre est vide ou faux"
 
-    Si un paramètre semble vide ou faux, le bouton **Enregistrer** reste inactif et la recette dit ce qui manque.
+    Sowel refuse d'enregistrer et donne la raison sous le champ.
 
 ### Étape 3 : enregistrer { #step-3-save-and-let-it-run }
 
