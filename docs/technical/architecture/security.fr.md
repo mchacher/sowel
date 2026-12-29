@@ -21,7 +21,7 @@ Qui a droit à quoi, comment une session commence et finit, et ce qui protège l
 
 - **Un changement de mot de passe** supprime les jetons de renouvellement du compte et augmente `users.token_version`, que chaque jeton d'accès porte dans son champ `tv`. Les jetons d'accès plus anciens sont alors refusés, et l'appelant reçoit une nouvelle paire.
 - **Un changement de rôle, une désactivation ou une remise à zéro du second facteur par un administrateur** supprime les jetons de renouvellement de l'utilisateur.
-- **Un WebSocket est vérifié à sa connexion.** Chacun de ces gestes ferme donc aussi les sockets ouverts de l'utilisateur, avec le code 1008 (issue #1307), qu'ils soient venus avec un JWT ou un jeton d'API. Le client se reconnecte et trouve le compte tel qu'il est, ou 4001 si son jeton est refusé.
+- **Un WebSocket est vérifié à sa connexion.** Chacun de ces gestes ferme donc aussi les sockets ouverts de l'utilisateur, avec le code 1008 (issue #1307), qu'ils aient été ouverts avec un JWT ou un jeton d'API. Le client se reconnecte et trouve le compte tel qu'il est, ou 4001 si son jeton est refusé.
 
 ## Double authentification { #two-factor-authentication-spec-151 }
 
@@ -43,8 +43,8 @@ flowchart TB
 
 - **Le jeton intermédiaire n'ouvre rien.** Un `JwtPayload` a un `purpose`, `access` ou `mfa_pending`, et `AuthService.verifyAccessToken()` refuse le second sur toute route protégée.
 - **Un appareil de confiance** saute la seconde étape à ses connexions suivantes, avec un jeton opaque dont le serveur garde le hash. Il dure le temps choisi par l'utilisateur, `UserPreferences.mfaTrustedDeviceDays` (1 à 90 jours, 30 par défaut). Un changement de mot de passe les supprime tous.
-- **Les essais sont limités** par utilisateur, en plus de la limite par adresse IP. 10 codes faux en 15 minutes, TOTP et codes de secours ensemble, répondent `429` avec `Retry-After` jusqu'à la fin des 15 minutes, même pour un bon code. Un succès, ou un redémarrage, remet le compte à zéro. L'étape du mot de passe n'est pas bloquée, exprès : n'importe qui pourrait alors enfermer le propriétaire dehors.
-- **Un téléphone perdu** ne se récupère ni par e-mail ni par SMS. Un administrateur peut désactiver le second facteur d'un autre (`DELETE /users/:id/mfa`). Un administrateur enfermé dehors lance `scripts/auth/reset-mfa.mjs <nom>` par `docker exec`.
+- **Les essais sont limités** par utilisateur, en plus de la limite par adresse IP. 10 codes faux en 15 minutes, TOTP et codes de secours ensemble, répondent `429` avec `Retry-After` jusqu'à la fin des 15 minutes, même pour un bon code. Un succès, ou un redémarrage, remet le compte à zéro. L'étape du mot de passe n'est volontairement pas bloquée : n'importe qui pourrait alors bloquer l'accès du propriétaire.
+- **Un téléphone perdu** ne se récupère ni par e-mail ni par SMS. Un administrateur peut désactiver le second facteur d'un autre (`DELETE /users/:id/mfa`). Un administrateur qui n'a plus accès à son compte lance `scripts/auth/reset-mfa.mjs <nom>` par `docker exec`.
 - **Tables** : `user_mfa_totp`, `user_mfa_backup_codes` et `mfa_trusted_devices` (migration `022_mfa_totp.sql`).
 
 La conception complète est dans la [spec 151](https://github.com/mchacher/sowel/tree/main/specs/151-mfa-totp).
@@ -73,7 +73,7 @@ Spec 181. `src/shared-access/` permet à quelqu'un sans compte d'ouvrir un équi
 
 - **Un seul gestionnaire tient les règles.** `SharedAccessManager` sert les routes du propriétaire (`/api/v1/shared-access/*`), les routes anonymes de la page du visiteur (`/api/v1/shared-access/public/*`, aussi à `/access/api/*`) et le `deps.sharedAccess` donné aux plugins. Aucun d'eux ne touche directement `SharedAccessStore` (SQLite, migrations `035` et `036`).
 - **Un appui est décidé, puis envoyé.** La décision regarde si l'accès est révoqué ou suspendu, ses dates et ses heures, si le portail est dans la liste et armé, et les plafonds. L'appui attend ensuite dans la file de son portail (`gate-queue.ts` : doubles appuis, 15 s par ordre, 5 en attente au plus) et passe par `EquipmentManager.executeOrder`, avec la source `{ kind: "shared_access" }`. Inversion, résolution de la valeur, suivi de livraison et fil d'activité en découlent.
-- **La page du visiteur** est servie à partir de chaînes de texte par `guest-page.ts`, à `/access/`, à part de l'interface : CSP stricte, `no-store`, aucun cookie. Les échecs comptent dans un budget global qui arrête les devinettes (`guessing.ts`). Limiter les essais d'un visiteur est le travail du reverse proxy.
+- **La page du visiteur** est servie à partir de chaînes de texte par `guest-page.ts`, à `/access/`, à part de l'interface : CSP stricte, `no-store`, aucun cookie. Les échecs comptent dans un budget global qui arrête les tentatives au hasard (`guessing.ts`). Limiter les essais d'un visiteur est le travail du reverse proxy.
 - **Secrets.** Les codes sont gardés en clair, parce que le propriétaire les dicte au téléphone. Les jetons de lien sont dérivés de `sharedAccess.linkSecret`, un par maison, que l'API des réglages ne renvoie jamais. Les jetons de téléphone sont aléatoires. Seuls les hash des jetons de lien et de téléphone sont stockés.
 
 Voir aussi le [guide utilisateur](../../user/shared-access.md), l'[API](../api-reference.md#shared-access-spec-181) et la [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shared-access).

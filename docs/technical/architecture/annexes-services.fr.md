@@ -50,7 +50,7 @@ L'adresse doit être celle que le boîtier accepte lui-même comme `Host` (`anne
 - Les valeurs et les états passent par `DeviceManager.updateDeviceData` et `updateDeviceStatus`, comme ceux d'une intégration. Données d'équipement, résumés de zone, historique et recettes n'ont besoin d'aucun code à part.
 - Après 60 s injoignable, ou tout de suite si le boîtier est détaché, les appareils de l'annexe passent hors ligne.
 
-**Une ligne en miroir ne se modifie que sur le boîtier.** Les gestionnaires de zones, d'équipements et d'appareils refusent tout autre changement, d'où qu'il vienne, avec un 409 : `Managed by the annex "<name>": change it on the box` (`src/shared/annex-ownership.ts`). Le miroir écrit par des méthodes `mirror*`, qui rendent leurs événements pour qu'il les émette après la transaction. Les plugins n'ont pas accès à ces méthodes, par leur `DeviceManager` restreint.
+**Une ligne en miroir ne se modifie que sur le boîtier.** Les gestionnaires de zones, d'équipements et d'appareils refusent tout autre changement, d'où qu'il vienne, avec un 409 : `Managed by the annex "<name>": change it on the box` (`src/shared/annex-ownership.ts`). Le miroir écrit par des méthodes `mirror*`, qui rendent leurs événements pour qu'il les émette après la transaction. Le `DeviceManager` restreint des plugins leur refuse ces méthodes.
 
 Les appareils appartiennent à `solite`, une intégration du moteur (`solite-integration.ts`) sans réglage, connectée quand une annexe l'est. Elle refuse `executeOrder` : les ordres vont aux équipements du boîtier, comme ci-dessous.
 
@@ -85,8 +85,8 @@ Le résultat est gardé en mémoire, le dernier connu tant que le lien est coup�
 `AnnexDiscovery` (`annex-discovery.ts`) cherche `_solite._tcp` en mDNS (`multicast-dns`), sur le port UDP 5353, partagé avec le répondeur du système.
 
 - Il demande au démarrage et quand `GET /api/v1/annexes/discovered` est lu, au plus toutes les 10 s. Il demande aussi l'adresse d'un boîtier entendu sans elle.
-- Il réunit les enregistrements PTR, SRV, TXT et A, dans quelque paquet qu'ils arrivent, et répond `http://<IPv4 privée>[:port]`. Les clés TXT qu'il lit sont `name`, `version` et `attached`, toutes facultatives.
-- Un boîtier est gardé une minute après avoir été entendu, et retiré aussitôt s'il dit au revoir. 64 sont gardés au plus.
+- Il réunit les enregistrements PTR, SRV, TXT et A, quel que soit le paquet qui les apporte, et répond `http://<IPv4 privée>[:port]`. Les clés TXT qu'il lit sont `name`, `version` et `attached`, toutes facultatives.
+- Un boîtier est gardé une minute après avoir été entendu, et retiré aussitôt s'il annonce son départ. 64 sont gardés au plus.
 - Un socket en échec (port refusé, pas de multicast) écrit un avertissement, et la liste reste vide. Il en va de même dans le réseau bridge de Docker, qui n'entend rien : l'adresse se tape alors à la main.
 - Il ne démarre pas en mode shadow.
 

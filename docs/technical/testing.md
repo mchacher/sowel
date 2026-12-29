@@ -45,7 +45,7 @@ npm run test:upgrade -- --db /path/to/copy.db
 
 A difference fails, unless `expected.json` announces it with its reason. That file is therefore the list of what an update changes for an existing house. The [README](https://github.com/mchacher/sowel/blob/main/scripts/upgrade-trial/README.md) gives the options and what the trial does not see.
 
-On a pull request the job is beside the required checks and does not hold a merge back. Read it before merging: a red one means that an installation will notice. **On a release it stops everything**: no image is built. Run it on `main` before tagging.
+On a pull request, the job is not one of the required checks and does not block a merge. Read it before merging: a red one means that an installation will notice. **On a release it stops everything**: no image is built. Run it on `main` before tagging.
 
 ## Interface { #interface }
 

@@ -24,7 +24,7 @@ English and French, in `ui/src/i18n/locales/en.json` and `fr.json`. A recipe car
 Issue #1187. The first load has the public pages, the layout, Dashboard and Home. Every other page is a chunk of its own (`lazyPage` in `ui/src/lib/lazy-page.ts`), fetched at the first visit.
 
 - **While a chunk loads**, a direct visit shows a spinner inside the layout. A click inside the application keeps the previous page on screen, because React Router navigates in a transition.
-- **A tab opened before an update** may ask for a chunk the server no longer has. `lazyPage` then reloads the page, once per 10 s at most, and after that the page's error boundary applies. When the server does not answer at all, it does not reload: it tries again when the browser is back online, or every 5 s.
+- **A tab opened before an update** may ask for a chunk the server no longer has. `lazyPage` then reloads the page, once per 10 s at most, and after that the page's error boundary takes over. When the server does not answer at all, it does not reload: it tries again when the browser is back online, or every 5 s.
 - **A page that fails** leaves the top bar and the menu usable, since each page has its own error boundary, reset on navigation.
 - `hls.js` loads when a camera's live view starts. Plugin icons come from the closed set of `ui/src/lib/plugin-icons.ts`. A lint rule refuses a namespace import of `lucide-react` and a static import of `hls.js`.
 - **Offline**, an installed PWA opens any page: the service worker keeps every chunk, within Workbox's limit of 2 MiB a file.

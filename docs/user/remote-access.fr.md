@@ -79,7 +79,7 @@ Remplacez `app.yourdomain.com` par votre sous-domaine réel et mettez à jour le
 cloudflared tunnel route dns sowel app.yourdomain.com
 ```
 
-Cela crée un enregistrement CNAME dans le DNS Cloudflare pointant votre sous-domaine vers le tunnel.
+Cela crée un enregistrement CNAME dans le DNS Cloudflare, qui fait pointer votre sous-domaine vers le tunnel.
 
 ### Étape 6 : lancer le tunnel
 
@@ -95,7 +95,7 @@ En production, installez-le comme service système :
 sudo cloudflared service install
 ```
 
-Cela crée un service système (LaunchDaemon sur macOS, systemd sur Linux) qui démarre le tunnel automatiquement au boot.
+Cela crée un service système (LaunchDaemon sur macOS, systemd sur Linux) qui démarre le tunnel automatiquement avec la machine.
 
 ## Gestion
 
@@ -138,7 +138,7 @@ sudo cloudflared service uninstall
 
 Gérez votre tunnel depuis l'interface web Cloudflare :
 
-- **Zero Trust dashboard** : [https://one.dash.cloudflare.com](https://one.dash.cloudflare.com), statut du tunnel, politiques d'accès
+- **Zero Trust dashboard** : [https://one.dash.cloudflare.com](https://one.dash.cloudflare.com), pour le statut du tunnel et les politiques d'accès
 - **Gestion DNS** : tableau de bord Cloudflare > votre domaine > DNS, pour vérifier les enregistrements
 
 ## Fichiers statiques de l'UI
@@ -189,10 +189,10 @@ section.
 
 Sous la ligne, **Vos appareils** liste chaque téléphone ou ordinateur où vous avez activé le push,
 celui que vous tenez marqué **Cet appareil**. Chacun porte le nom de l'appareil et du navigateur
-(« Android, Chrome 130 »), un iPhone ou un iPad celui de sa version d'iOS (« iPhone, iOS 27.2 » :
-un Sowel ajouté à l'écran d'accueil est le même quel que soit le navigateur qui l'a ajouté),
-jusqu'à ce que vous le renommiez avec le crayon. Deux téléphones sur un même compte se ressemblent :
-donnez un nom à chacun. La seconde ligne dit comment s'est passée la dernière notification :
+(« Android, Chrome 130 »). Un iPhone ou un iPad porte celui de sa version d'iOS (« iPhone,
+iOS 27.2 »), car un Sowel ajouté à l'écran d'accueil est le même quel que soit le navigateur qui l'a
+ajouté. Deux téléphones sur un même compte se ressemblent : donnez un nom à chacun avec le crayon.
+La seconde ligne dit comment s'est passée la dernière notification :
 
 - **Dernière notification acceptée par le service de notification** : Apple, Google ou Mozilla l'a pris. Cela ne prouve
   pas que le téléphone l'a affiché (mode concentration, notifications coupées pour l'app).

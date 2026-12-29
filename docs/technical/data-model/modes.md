@@ -7,7 +7,7 @@ Two entities turn modes on: a physical button ([Button action binding](#button-a
 
 ## Mode
 
-A **Mode** is a named state (e.g. "Day", "Night", "Away", "Vacances") that, when activated, applies a configured set of **impacts** across one or more zones.
+A **Mode** is a named state (e.g. "Day", "Night", "Away", "Vacances"). When activated, it applies a configured set of **impacts** across one or more zones.
 
 ### Interfaces { #1-interfaces }
 
@@ -44,7 +44,7 @@ interface ModeWithDetails extends Mode {
 ### Behavior { #2-behavior }
 
 - Modes are **not exclusive by default**: multiple modes can be active simultaneously.
-- **Groups** (spec 219): a mode may carry a `group` name (trimmed, at most 50 characters). `activateMode(id)` on a grouped mode first deactivates the other active modes of its group, in the same transaction, emitting one `mode.deactivated` each (no impact runs), then activates the mode. Calendar slots, button bindings and the API all go through `activateMode`, so the rule holds everywhere. A group may have no active mode. When `updateMode` moves an active mode into a group that already has one, the mode with the latest `activatedAt` stays active (a mode never activated since spec 219 counts as the oldest) and the others are deactivated. A group has no row of its own: it vanishes with its last mode.
+- **Groups** (spec 219): a mode may carry a `group` name (trimmed, at most 50 characters). `activateMode(id)` on a grouped mode first deactivates the other active modes of its group, then activates the mode, in the same transaction. Each deactivated mode emits one `mode.deactivated`, and none of its impacts run. Calendar slots, button bindings and the API all go through `activateMode`, so the rule holds everywhere. A group may have no active mode. When `updateMode` moves an active mode into a group that already has one, the mode with the latest `activatedAt` stays active (a mode never activated since spec 219 counts as the oldest) and the others are deactivated. A group has no row of its own: it vanishes with its last mode.
 - On `activateMode(id)`, the manager iterates all `ZoneModeImpact` rows for the mode and applies each action: dispatching equipment orders, toggling recipe instances, or updating recipe instance params.
 - `applyModeToZone(modeId, zoneId)` re-runs the impact for a single zone without changing the active flag (useful for "re-apply current mode" on a specific room).
 - Action errors are logged but never abort the rest of the impact set.

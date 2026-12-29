@@ -31,9 +31,9 @@ Pour créer une zone :
 
 1. Cliquez sur **Ajouter une zone**
 2. Saisissez un nom
-3. Sélectionnez une zone parent (ou aucune pour une zone racine)
+3. Sélectionnez une zone parente (ou aucune pour une zone racine)
 
-Vous pouvez imbriquer les zones sur n'importe quelle profondeur, mais 2 à 3 niveaux suffisent généralement (Maison > Étage > Pièce).
+Vous pouvez imbriquer autant de niveaux que vous voulez, mais 2 à 3 suffisent généralement (Maison > Étage > Pièce).
 
 ### Réorganiser les zones
 
@@ -50,7 +50,7 @@ Les zones ont un ordre d'affichage qui contrôle leur apparition dans la barre l
 
 ## Agrégation de zone
 
-C'est l'une des fonctionnalités les plus puissantes de Sowel. Chaque zone calcule automatiquement des **données agrégées** à partir des équipements qu'elle contient. Aucune configuration n'est nécessaire.
+Chaque zone calcule automatiquement des **données agrégées** à partir des équipements qu'elle contient, sans aucune configuration.
 
 ### Ce qui est agrégé
 
@@ -80,11 +80,11 @@ Sowel ne peut pas deviner qu'un thermomètre est dans un congélateur ou une bo�
 
 ### Agrégation récursive
 
-L'agrégation est **récursive** : une zone parent fusionne automatiquement les données de toutes ses zones enfants.
+L'agrégation est **récursive** : une zone parente fusionne automatiquement les données de toutes ses zones enfants.
 
 **Exemple** : la zone "First Floor" agrège les données de Master Bedroom, Kids Room et Office. S'il y a du mouvement dans l'une de ces pièces, le First Floor affiche "Mouvement". La température affichée est la moyenne sur les trois pièces.
 
-Cela signifie que vous pouvez jeter un œil à une zone d'étage et connaître le statut global sans vérifier chaque pièce individuellement.
+Un coup d'œil à la zone d'un étage donne son état global, sans vérifier chaque pièce.
 
 ### Comment cela apparaît dans l'UI
 
@@ -126,12 +126,12 @@ Touchez ou cliquez n'importe où sur la ligne d'un équipement pour ouvrir sa pa
 
 ### Agrégation de puissance
 
-La pastille de puissance répond à « combien tire cette partie de la maison en ce moment ». Elle somme les équipements de la zone qui mesurent une **charge** (un `energy_meter` dédié, une prise avec mesure, tout équipement qui remonte des watts) sur la zone et toutes ses descendantes. C'est ce qui permet à une seule zone de totaliser deux circuits alimentés depuis des tableaux différents, ce qu'aucun compteur seul ne sait faire.
+La pastille de puissance répond à « combien tire cette partie de la maison en ce moment ». Elle additionne les équipements qui mesurent une **charge** (un `energy_meter` dédié, une prise avec mesure, tout équipement qui remonte des watts) dans la zone et toutes ses sous-zones. C'est ce qui permet à une seule zone de totaliser deux circuits alimentés depuis des tableaux différents, ce qu'aucun compteur seul ne sait faire.
 
-Trois règles méritent d'être connues :
+Trois règles s'appliquent :
 
 - **Le compteur principal et les compteurs de production ne comptent jamais.** Une zone qui contient votre compteur réseau ou votre compteur solaire ne les additionne pas : un total ne mélange donc pas ce que la maison consomme avec ce qu'elle soutire ou produit.
-- **Pas de compteur, pas de pastille, et non « 0 W ».** Une zone qui ne mesure rien n'affiche rien. Une zone dont tous les compteurs lisent zéro affiche `0 W` : c'est une mesure, et la différence compte.
+- **Pas de compteur, pas de pastille, et non « 0 W ».** Une zone qui ne mesure rien n'affiche rien. Une zone dont tous les compteurs indiquent zéro affiche `0 W` : c'est une mesure.
 - **Une mesure qui n'arrive plus est écartée, pas comptée comme zéro.** Une pince devenue muette ne dit rien sur le fait que sa charge tourne ou non : elle sort de la somme plutôt que de la tirer vers le bas. Sowel revérifie chaque minute, donc un compteur qui meurt disparaît du total même dans une zone silencieuse.
 
 !!! warning "Un compteur d'arrivée et ses propres sous-compteurs se comptent deux fois"
@@ -140,7 +140,7 @@ Trois règles méritent d'être connues :
 
 ## Fil d'activité
 
-Chaque zone dispose d'un panneau **Activité** en direct sur le côté droit de la vue Maison. C'est un widget de coup d'œil qui montre ce qui vient de se passer dans la zone : ordres dispatchés, mouvement détecté, recettes démarrées, changements de mode, lever/coucher de soleil, alarmes.
+Chaque zone dispose d'un panneau **Activité** en direct sur le côté droit de la vue Maison. Il montre ce qui vient de se passer dans la zone : ordres envoyés, mouvement détecté, recettes démarrées, changements de mode, lever/coucher de soleil, alarmes.
 
 Le panneau se lit comme un journal, du plus récent au plus ancien : une ligne par événement, son heure à gauche, un fil discret qui relie les événements. Quand le journal passe à un autre moment de la journée, un petit repère l'indique : « Ce matin », « Cette nuit », « Hier soir », « Lundi après-midi ». Le moment de la journée en cours n'en porte pas. Les moments suivent l'heure locale : la nuit avant 6 h, le matin jusqu'à midi, l'après-midi jusqu'à 18 h, le soir ensuite.
 
@@ -152,13 +152,13 @@ Le journal garde les événements les plus récents, pas une durée fixe : les 1
 
 | Catégorie        | Déclencheur                                                                               | Exemple                                                       |
 | ---------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| **Ordre**        | Tout ordre dispatché sur un équipement par une recette, un mode, un bouton, l'API         | `Lumière → Marche manuel`, `Lumière → Arrêt par Motion Light` |
-| **Mouvement**    | Front montant d'un capteur de présence (catégorie binding `motion`)                       | `Mouvement détecté sur PIR Salon`                             |
+| **Ordre**        | Tout ordre envoyé à un équipement par une recette, un mode, un bouton, l'API              | `Lumière → Marche manuel`, `Lumière → Arrêt par Motion Light` |
+| **Mouvement**    | Front montant d'un capteur de présence (liaison de catégorie `motion`)                    | `Mouvement détecté sur PIR Salon`                             |
 | **Recette**      | Démarrage ou arrêt d'une instance de recette                                              | `Recette Motion Light démarrée`                               |
 | **Mode**         | Activation ou désactivation d'un mode                                                     | `Mode Nuit activé`                                            |
 | **Soleil**       | Lever ou coucher du soleil                                                                | `Coucher du soleil`                                           |
 | **Alarme**       | Alarme système, erreur de recette, détection fuite d'eau ou fumée                         | `Détecteur Cuisine : Fumée détectée`                          |
-| **Alarme levée** | La fin de la même alarme — secteur revenu, batterie remontée, plugin de nouveau joignable | `nut : Retour secteur — ups est réalimenté (batterie à 58 %)` |
+| **Alarme levée** | La fin de la même alarme : secteur revenu, batterie remontée, plugin de nouveau joignable | `nut : Retour secteur — ups est réalimenté (batterie à 58 %)` |
 
 Chaque ligne indique **qui a déclenché l'événement** : nom de la recette, nom du mode, « manuel » pour les actions directes via l'UI, identifiant du bouton, ou « externe » pour un MQTT entrant.
 
@@ -166,19 +166,19 @@ Une alarme qui appartient à une pièce, comme la batterie faible d'un capteur r
 
 ### Fusion des ordres simultanés
 
-Quand une recette dispatche plusieurs ordres identiques en rafale (par exemple Motion Light qui éteint trois appliques au même instant), le fil regroupe le tout en une seule ligne avec un compteur : `Applique x 1 ×3 → Arrêt par Motion Light`. La fenêtre est de 500 ms ; même alias, même valeur et même source sont requis pour la fusion.
+Quand une recette envoie plusieurs ordres identiques en rafale (par exemple Motion Light qui éteint trois appliques au même instant), le fil regroupe le tout en une seule ligne avec un compteur : `Applique x 1 ×3 → Arrêt par Motion Light`. La fenêtre est de 500 ms ; même alias, même valeur et même source sont requis pour la fusion.
 
 ### Basculer l'activité des sous-zones
 
-Par défaut, le panneau n'affiche que les événements de la zone que vous consultez, plus les événements globaux (changements de mode, lever/coucher de soleil, alarmes système). Quand vous êtes sur une zone parent (par exemple « Maison »), activez le petit bouton avec l'icône Network dans l'en-tête pour inclure aussi les événements de toutes les sous-zones — c'est ce que montre la capture ci-dessus, avec le bouton rempli en bleu.
+Par défaut, le panneau n'affiche que les événements de la zone que vous consultez, plus les événements globaux (changements de mode, lever/coucher de soleil, alarmes système). Quand vous êtes sur une zone parente (par exemple « Maison »), activez le petit bouton avec l'icône Network dans l'en-tête pour inclure aussi les événements de toutes les sous-zones. La capture ci-dessus le montre, avec le bouton rempli en bleu.
 
-Le bouton n'apparaît que sur les zones qui ont des enfants. Votre choix est mémorisé entre les navigations (stocké dans le navigateur).
+Le bouton n'apparaît que sur les zones qui ont des enfants. Votre choix est gardé d'une page à l'autre (stocké dans le navigateur).
 
 ### Mobile
 
-Sur mobile, le panneau se situe sous la section **Comportements** et n'affiche que les 10 événements les plus récents. C'est un coup d'œil, pas un historique. Pour aller plus loin, utilisez la page **Journaux**.
+Sur mobile, le panneau se situe sous la section **Comportements** et n'affiche que les 10 événements les plus récents. Pour aller plus loin, utilisez la page **Journaux**.
 
-![Panneau Activité sur mobile (cap à 10 items)](../screenshots/activity-mobile-fr.png)
+![Panneau Activité sur mobile (10 événements au plus)](../screenshots/activity-mobile-fr.png)
 
 ### Statut live
 
@@ -227,4 +227,4 @@ sur Solite (voir [Ce qui tourne sur Solite](annexes.md#what-runs-on-the-box)).
 - **Calquez la disposition physique** : les zones doivent refléter la façon dont vous pensez votre maison. Si vous dites "la cuisine", ça doit être une zone.
 - **N'imbriquez pas trop** : deux ou trois niveaux (Maison > Étage > Pièce) suffisent en général. Les arbres trop profonds sont moins faciles à parcourir.
 - **Zones extérieures** : créez une zone "Outdoor" pour les capteurs du jardin, le portail et tout équipement extérieur.
-- **L'agrégation crée la valeur** : plus vous affectez de capteurs et d'équipements aux zones, plus le statut agrégé est riche. Même un seul capteur de température dans une pièce rend le bandeau de zone utile.
+- **Affectez vos capteurs aux zones** : plus une zone a de capteurs et d'équipements, plus son statut agrégé en montre. Même un seul capteur de température dans une pièce rend le bandeau de zone utile.

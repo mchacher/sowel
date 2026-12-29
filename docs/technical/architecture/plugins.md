@@ -91,7 +91,7 @@ Recipe instances start last at boot, because an instance evaluates and sends its
 
 ### Where an order's effect is observed { #where-an-orders-effect-is-observed }
 
-`executeOrder` succeeding means that the order reached the integration. To know whether the device acted, the tracker watches for the ordered value to appear, and raises an alarm when it does not. It picks the reading to watch in this order:
+When `executeOrder` succeeds, the order has reached the integration. To know whether the device acted, the tracker watches for the ordered value to appear, and raises an alarm when it does not. It picks the reading to watch in this order:
 
 1. the data binding with the order's alias, **on the device the order was sent to**;
 2. the same binding on another device, when its type could report the ordered value;

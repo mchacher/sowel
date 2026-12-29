@@ -43,7 +43,7 @@ flowchart TB
 
 - **The intermediate token opens nothing.** A `JwtPayload` has a `purpose`, `access` or `mfa_pending`, and `AuthService.verifyAccessToken()` refuses the second one on every protected route.
 - **A trusted device** skips the second step at its next logins, with an opaque token of which the server keeps the hash. It lasts as long as the user chose, `UserPreferences.mfaTrustedDeviceDays` (1 to 90 days, 30 by default). A password change removes them all.
-- **Guessing is limited** per user, beyond the limit per IP address. 10 wrong codes in 15 minutes, TOTP and backup codes together, answer `429` with `Retry-After` until the 15 minutes have passed, even for a right code. A success, or a restart, resets the count. The password step is not locked on purpose, since anyone could then lock the owner out.
+- **Guessing is limited** per user, beyond the limit per IP address. 10 wrong codes in 15 minutes, TOTP and backup codes together, answer `429` with `Retry-After` until the 15 minutes have passed, even for a right code. A success, or a restart, resets the count. The password step is deliberately not locked, since anyone could then lock the owner out.
 - **A lost phone** has no recovery by email or SMS. An administrator can turn off another user's second factor (`DELETE /users/:id/mfa`). An administrator locked out runs `scripts/auth/reset-mfa.mjs <username>` through `docker exec`.
 - **Tables**: `user_mfa_totp`, `user_mfa_backup_codes` and `mfa_trusted_devices` (migration `022_mfa_totp.sql`).
 

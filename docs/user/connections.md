@@ -2,7 +2,7 @@
 
 Everything Sowel talks to is under **Administration > Connections** (admin only). The page has two parts:
 
-- An **integration** brings the devices of one brand or one technology: Zigbee, Shelly, Netatmo, your air conditioner. It is what you add, set and remove.
+- An **integration** brings the devices of one brand or one technology: Zigbee, Shelly, Netatmo, your air conditioner. This is what you add, configure and remove.
 - A **service** is a program some integrations need, such as an MQTT broker. Sowel installs it with the first integration that asks for it, and keeps it running. See [Services](services.md).
 
 ![The Connections page](../screenshots/connections-en.png)
@@ -24,7 +24,7 @@ The rest of the line opens the page of the integration or the service.
 2. Type a brand or a kind of device, and choose the integration. The list says what you must have, such as an account with the maker or a USB dongle.
 3. Fill in what is asked, then choose **Add**. The other settings have a good default and are folded.
 
-You can leave the page during the installation: Sowel goes on. If it stops on a problem, the page gives the reason. **Retry** goes on from there, and what is already done is kept.
+You can leave the page during the installation: Sowel carries on. If it stops on a problem, the page gives the reason. **Retry** resumes from there, and what is already done is kept.
 
 Personal and community integrations ask for a confirmation first: see [Plugins](plugins.md#trust-levels).
 

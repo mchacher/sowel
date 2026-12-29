@@ -1,10 +1,10 @@
 # Preparing the Host
 
-If you are installing Sowel on a freshly-prepared machine (Raspberry Pi, mini-PC, Debian/Ubuntu VM), this page covers the two dependencies that Sowel does not ship with: **Docker** and an **MQTT broker** (optional, depending on which plugins you use).
+If you are installing Sowel on a freshly prepared machine (Raspberry Pi, mini-PC, Debian/Ubuntu VM), this page covers the two dependencies that Sowel does not ship with: **Docker** and an **MQTT broker** (optional, depending on which plugins you use).
 
 !!! info "Already have Docker and/or an MQTT broker?"
 
-    Skip directly to [Getting Started — Installation](getting-started.md#installation).
+    Skip directly to [Getting Started: Installation](getting-started.md#installation).
 
 ## Raspberry Pi specifics
 
@@ -46,7 +46,7 @@ curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker $USER
 ```
 
-Then **logout/login** (or run `newgrp docker`) so the new group membership takes effect:
+Then **log out and back in** (or run `newgrp docker`) so the new group membership takes effect:
 
 ```bash
 newgrp docker
@@ -56,7 +56,7 @@ docker ps     # must work without sudo
 
 !!! warning "Don't skip the re-login"
 
-    If you run the Sowel install script without re-logging in, it fails with `Error: cannot reach the Docker daemon`. Your user is in the `docker` group, but your **current shell session** does not know yet.
+    If you run the Sowel install script without logging in again, it fails with `Error: cannot reach the Docker daemon`. Your user is in the `docker` group, but your **current shell session** does not know yet.
 
 Enable Docker at boot (usually done automatically, but verify):
 
@@ -154,7 +154,7 @@ A single Zigbee coordinator covers most homes. You need a second one when the ho
 
 With [Services](services.md#several-dongles), Sowel installs a Zigbee2MQTT per coordinator, and adds its base topic to the integration. The rest of this section is for instances you run yourself; the advice on base topics and channels holds in both cases.
 
-Zigbee2MQTT drives **one coordinator per instance**. Two coordinators therefore means two Z2M instances — but still **one MQTT broker**, and **one** Zigbee2MQTT plugin in Sowel.
+Zigbee2MQTT drives **one coordinator per instance**. Two coordinators therefore need two Z2M instances, but still **one MQTT broker** and **one** Zigbee2MQTT plugin in Sowel.
 
 !!! warning "Each instance needs its own base topic"
 
@@ -203,7 +203,7 @@ The same settings are reachable from the Z2M web interface under **Settings → 
 
 !!! tip "Use different Zigbee channels"
 
-    Two networks on the same channel within radio range of each other share airtime and both degrade. Pick channels far apart — 11, 15, 20 and 25 are the usual choices. Set the channel **before pairing devices**: changing it later may force you to re-pair part of the network.
+    Two networks on the same channel within radio range of each other share airtime and both degrade. Pick channels far apart: 11, 15, 20 and 25 are the usual choices. Set the channel **before pairing devices**: changing it later may force you to re-pair part of the network.
 
 ### Declare the networks in Sowel
 
@@ -213,7 +213,7 @@ In **Administration → Integrations → Zigbee2MQTT**, list the base topics in 
 zigbee2mqtt, zigbee2mqtt_annex
 ```
 
-The first network keeps its device names as-is. Devices of the following networks are prefixed with their base topic — `zigbee2mqtt_annex/kitchen_lamp` — so that two networks can host the same friendly name without their devices merging in Sowel.
+The first network keeps its device names as-is. Devices of the following networks are prefixed with their base topic (`zigbee2mqtt_annex/kitchen_lamp`), so that two networks can host the same friendly name without their devices merging in Sowel.
 
 !!! warning "The order of the list is part of the device identity"
 

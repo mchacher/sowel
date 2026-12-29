@@ -9,7 +9,7 @@ Sowel ships as a Docker image at `ghcr.io/mchacher/sowel:latest`. A production d
 
 ### Prerequisites
 
-- Linux or macOS host with Docker Engine 20.10+ and `docker compose` v2 (multi-arch images: `linux/amd64` and `linux/arm64`: Raspberry Pi 4/5 supported natively)
+- Linux or macOS host with Docker Engine 20.10+ and `docker compose` v2 (the images are built for `linux/amd64` and `linux/arm64`, so a Raspberry Pi 4/5 runs them natively)
 - At least 2 GB RAM, 10 GB disk (InfluxDB data grows over time)
 - Network access to `ghcr.io` for image pulls and `api.github.com` for version checks
 
@@ -34,7 +34,7 @@ If a previous install is detected at `$SOWEL_DIR`, the script refuses to overwri
 
 ### Option B: manual deployment
 
-For full control over each step:
+To run each step yourself:
 
 ```bash
 # 1. Pick a deployment directory (convention: /opt/sowel)
@@ -74,19 +74,19 @@ On first boot, Sowel:
 | `sowel-plugins` | `/app/plugins`       | Installed plugin files (`dist/`, `manifest.json`, etc.) |
 | `influxdb-data` | `/var/lib/influxdb2` | Time-series storage                                     |
 
-These are **named Docker volumes**, persistent across container recreation. They are what make self-update and backup/restore work: the stateful data survives.
+These are **named Docker volumes**, so their data survives when a container is recreated. Self-update and backup/restore rely on this.
 
 ### Container user (spec 105)
 
-Since v1.7.0, the Sowel container runs as a non-root user (`sowel`, uid 1000). The image's entrypoint (`docker-entrypoint.sh`) starts briefly as root, runs `chown -R sowel:sowel /app/data /app/plugins` idempotently, then drops to the `sowel` user via `gosu`. This makes upgrades from older root-running versions transparent: `docker compose pull && docker compose up -d` is enough, no manual `chown` is required on existing root-owned volumes.
+Since v1.7.0, the Sowel container runs as a non-root user (`sowel`, uid 1000). The image's entrypoint (`docker-entrypoint.sh`) starts briefly as root, runs `chown -R sowel:sowel /app/data /app/plugins` idempotently, then drops to the `sowel` user via `gosu`. To upgrade from an older version that ran as root, `docker compose pull && docker compose up -d` is enough: existing root-owned volumes need no manual `chown`.
 
 If you override `user:` in a `docker-compose.override.yml` to run as a different UID, the entrypoint skips the chown and you must manage volume ownership yourself.
 
 ### Self-update (default on since v1.15.3)
 
-The official `docker-compose.yml` mounts `/var/run/docker.sock` into the Sowel container so that the **"Update now"** button in the Admin UI works out of the box.
+The official `docker-compose.yml` mounts `/var/run/docker.sock` into the Sowel container so that the **"Update now"** button in the Admin UI works without further setup.
 
-**Security trade-off**: mounting the Docker socket gives the container effective control over the Docker daemon on the host. A successful RCE against Sowel (e.g. via a compromised dependency) would escalate to root on the host. For a single-user home install behind a trusted network or a Cloudflare Tunnel + admin auth this is generally acceptable, but it is a conscious trade-off.
+**Security trade-off**: mounting the Docker socket gives the container effective control over the Docker daemon on the host. A successful RCE against Sowel (e.g. via a compromised dependency) would escalate to root on the host. That risk is generally acceptable for a single-user home install behind a trusted network or a Cloudflare Tunnel + admin auth, as long as you accept it knowingly.
 
 To **opt out** (e.g. on a hardened or multi-tenant deployment), remove the `/var/run/docker.sock:/var/run/docker.sock` line from `docker-compose.yml` and run `docker compose up -d`. The "Update now" button becomes disabled and `POST /api/v1/system/update` returns 503; manual updates still work:
 
@@ -127,7 +127,7 @@ services:
       - "127.0.0.1:8086:8086" # InfluxDB published on the host's loopback only
 ```
 
-Sowel then answers on the host's port 3000 directly, and a broker on the host is `localhost`. Without the `INFLUX_URL` and the InfluxDB port, Sowel loses its history and energy writes. Host networking reaches the LAN's multicast on Linux only: Docker Desktop (macOS, Windows) runs containers in a VM that does not see it. A failure to open the mDNS socket is one `warn` line in the logs, never a stop.
+Sowel then answers on the host's port 3000 directly, and a broker on the host is `localhost`. Without the `INFLUX_URL` and the InfluxDB port, Sowel loses its history and energy writes. Host networking reaches the LAN's multicast on Linux only: Docker Desktop (macOS, Windows) runs containers in a VM that does not see it. If the mDNS socket cannot be opened, Sowel writes one `warn` line in the logs and keeps running.
 
 ## Operations
 
@@ -170,13 +170,13 @@ docker compose up -d --force-recreate sowel
 
 ## Updates
 
-Sowel supports **two paths**: self-update from the UI (easy) and manual update via compose (fallback).
+Sowel can be updated in two ways: from the UI, or by hand with compose.
 
 ### Path 1: self-update from UI (preferred)
 
 1. Sign in as admin
 2. Open **Administration > Version**: if an update is available, a badge shows "vX.Y.Z". The refresh button next to the version checks GitHub now; when nothing newer exists, "Up to date" shows for a few seconds, and a refused check (too soon, GitHub unreachable) shows the reason in the same place.
-3. Click the badge → confirm in the modal
+3. Click the badge and confirm in the modal
 4. Sowel creates an automatic backup, then spawns a helper container that does the swap
 5. The UI shows an "Update in progress" overlay
 6. After ~30-90 seconds, the page reloads on the new version
@@ -285,9 +285,9 @@ Each table row is restored with the columns it carries, so an archive whose rows
 
 The instance id stored in the settings table travels inside backups. When a restored database carries another deployment's id (a prod backup opened on a dev machine, a migration to new hardware), the engine starts **inert**: outbound integrations, recipes, publishers, and notifications stay disabled, and a red banner appears in the UI. An admin confirms the takeover from that banner (the engine then restarts armed), or you can pre-confirm with `SOWEL_TAKEOVER=1` in the environment. This prevents a copy of production data from dialing out and fighting the original deployment (MQTT client id collisions, OAuth refresh-token races).
 
-The other half of the comparison is the `.instance-id` marker file next to the database, which describes the deployment currently running. That file is deliberately **never** carried by a backup and never written by a restore, so an instance keeps its own identity whatever archive you feed it. Restoring a production archive onto a second machine therefore trips the banner, which is the point: the restore path is how production data normally arrives somewhere it does not belong. Earlier versions carried the marker inside the archive, which made both halves of the comparison come from the same deployment and left the guardrail silently unable to fire on a restore (issue #790).
+Sowel compares the instance id with the `.instance-id` marker file next to the database, which describes the deployment currently running. That file is **never** carried by a backup and never written by a restore, so an instance keeps its own identity whatever archive you feed it. Restoring a production archive onto a second machine therefore shows the banner, as intended: a restore is how production data normally arrives somewhere it does not belong. Earlier versions carried the marker inside the archive: both sides of the comparison then came from the same deployment, and a restore never showed the banner (issue #790).
 
-An instance started with `SOWEL_SHADOW_MODE=1` is a deliberate copy of production data, so it always has a pending takeover and the banner is suppressed there. The shadow gates already hold it inert, and confirming would stamp the origin's identity onto the shadow's marker, removing the second line of defence for the day the environment variable is forgotten.
+An instance started with `SOWEL_SHADOW_MODE=1` is a deliberate copy of production data, so it always has a pending takeover and the banner is suppressed there. The shadow gates already hold it inert, and confirming would write the origin's identity into the shadow's marker. The copy would then have no protection left on the day the environment variable is forgotten.
 
 ### Archive contents
 
@@ -297,17 +297,17 @@ See [Backup and restore](architecture/operations.md#backup-restore) for the full
 
 ### Three sources
 
-| Source                                       | Retention                           | Use case                                                                             |
-| -------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------ |
-| **Ring buffer** (memory)                     | Lost on restart                     | Live tail via UI Admin → Logs                                                        |
-| **Docker stdout**                            | Capped at 3 × 10 MB per container   | `docker logs sowel`                                                                  |
-| **`pino-roll` files** on `sowel-data` volume | 14 daily files, survives recreation | **Post-incident investigation**: the only source that survives self-update recreates |
+| Source                                       | Retention                           | Use case                                                                                                |
+| -------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Ring buffer** (memory)                     | Lost on restart                     | Live tail via UI Admin → Logs                                                                           |
+| **Docker stdout**                            | Capped at 3 × 10 MB per container   | `docker logs sowel`                                                                                     |
+| **`pino-roll` files** on `sowel-data` volume | 14 daily files, survives recreation | Investigating after an incident: the only source that survives when self-update recreates the container |
 
 ### Docker log size
 
 `docker-compose.yml` caps each container's stdout at `max-size: 10m` /
-`max-file: 3`. Without it, Docker's `json-file` driver is **unbounded**: a chatty
-container quietly grows until the host disk is full, which takes down every
+`max-file: 3`. Without it, Docker's `json-file` driver is **unbounded**: the log
+of a chatty container grows until the host disk is full, which takes down every
 service on the machine, Sowel included. Compose applies the cap when a container
 is **created**, so on an existing install it takes effect at the next
 `docker compose up -d` (or the next self-update, which recreates the container).
@@ -315,8 +315,8 @@ is **created**, so on an existing install it takes effect at the next
 InfluxDB is the chattiest service: it logs every HTTP request at the default
 `info` level (writes, chart/history queries, downsampling task runs), which is
 what fills its log. `docker-compose.yml` therefore sets `INFLUXD_LOG_LEVEL=warn`
-on it, cutting the volume at the source while the size cap above stays as the
-ceiling. Use `error` for an even quieter InfluxDB.
+on it, which cuts the volume at the source. The size cap above still applies.
+Use `error` for an even quieter InfluxDB.
 
 To reclaim space already lost on a running host, and check for other offenders:
 
@@ -367,7 +367,7 @@ SOWEL_URL=http://<host>:3000 SOWEL_PASSWORD='<pwd>' \
   python3 scripts/logs/fetch-logs.py recipe-manager debug 50
 ```
 
-This queries the **ring buffer** via the API, so only logs since the last restart.
+This queries the ring buffer via the API, so you only get the logs since the last restart.
 
 ### Temporarily raising the log level
 
@@ -378,7 +378,7 @@ curl -s -X PUT http://<host>:3000/api/v1/logs/level \
   -d '{"level":"debug"}'
 ```
 
-This affects the ring buffer only (always at debug by default): the file transport is at the root level set via `LOG_LEVEL` env var.
+This affects the ring buffer only (always at debug by default). The log files stay at the root level, set by the `LOG_LEVEL` environment variable.
 
 ## Version check
 
@@ -452,12 +452,12 @@ Recovery: fix the cause and click Update again. There is nothing to clean up:
 the next attempt removes the leftover helper itself. The one case it refuses is
 a helper from the previous attempt that is **still running**: removing it could
 cut a `docker compose up -d` in half, so the update stops with
-`Helper "sowel-updater" from a previous attempt is still running`. Either helper
-counts, an updater blocks a restart and the reverse, since both drive the same
-compose project. Wait for it, or remove it by hand once its logs show it is
-stuck (`docker rm -f sowel-updater`). Past the fifteen-minute window the next
-attempt clears it itself, so a helper orphaned by a container restart does not
-block updates forever.
+`Helper "sowel-updater" from a previous attempt is still running`. This holds
+for both helpers: an updater blocks a restart and the reverse, since both drive
+the same compose project. Wait for it, or remove it by hand once its logs show
+it is stuck (`docker rm -f sowel-updater`). Past the fifteen-minute window the
+next attempt clears it itself, so a helper orphaned by a container restart does
+not block updates forever.
 
 ```bash
 cd /opt/sowel
@@ -467,13 +467,13 @@ docker compose pull && docker compose up -d   # or upgrade by hand
 
 Investigation:
 
-- `docker logs sowel-updater`: the helper container is deliberately kept after it exits (`AutoRemove: false`) for exactly this
+- `docker logs sowel-updater`: the helper container is kept after it exits (`AutoRemove: false`) for this purpose
 - Sowel's own logs: `Update helper spawned` is the last line before a successful swap. `Helper finished without restarting Sowel` marks a helper that exited, `Helper did not return within the watchdog window` one that never answered at all
-- If Sowel never came back at all, `docker ps -a` shows whether its container is Exited
+- If Sowel never came back, `docker ps -a` shows whether its container is Exited
 
 ### Database corrupted
 
-SQLite is WAL mode: safe for abrupt shutdowns in most cases. If corruption:
+SQLite runs in WAL mode, which is safe for abrupt shutdowns in most cases. If the database is corrupted anyway:
 
 ```bash
 # Stop sowel
@@ -494,7 +494,7 @@ If you restore to a fresh machine, InfluxDB may not have buckets yet. The curren
 
 ### Time-based logic broken (shutters at wrong time, HP/HC wrong)
 
-The container defaults to UTC. Set `TZ=Europe/Paris` (or your timezone) in `docker-compose.yml` → restart. See [Time zone](architecture/operations.md#timezone-handling) and spec 061 at [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
+The container defaults to UTC. Set `TZ=Europe/Paris` (or your timezone) in `docker-compose.yml`, then restart. See [Time zone](architecture/operations.md#timezone-handling) and spec 061 at [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).
 
 ## Reference deployment example
 

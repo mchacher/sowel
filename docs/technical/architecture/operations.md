@@ -97,7 +97,7 @@ Spec 055. `.github/workflows/release.yml` runs when a tag `v*` is pushed.
 | `arm64-required`         | Fails the run when the release was held back, so that an arm64 failure shows                   |
 | `prune-ghcr`             | Keeps the 30 newest images, and never touches the `latest` tags                                |
 
-The order matters. `VersionChecker` reads the GitHub release, not the image. A release published while `:<version>` only exists for amd64 would announce an update to every Raspberry Pi, then fail there. So `promote-manifest` and `release` both wait for the arm64 build, and only `promote-manifest` moves `:latest`. If arm64 fails, `:<version>` exists for amd64 alone and nothing is announced.
+The order matters, because `VersionChecker` reads the GitHub release, not the image. A release published while `:<version>` only exists for amd64 would announce an update to every Raspberry Pi, then fail there. So `promote-manifest` and `release` both wait for the arm64 build, and only `promote-manifest` moves `:latest`. If arm64 fails, `:<version>` exists for amd64 alone and nothing is announced.
 
 To recover, use **Re-run all jobs** on that run. Do not dispatch the workflow on the tag: a dispatch takes its version from `test_tag`, so it builds test images and publishes nothing under the version.
 

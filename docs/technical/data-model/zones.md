@@ -47,7 +47,7 @@ Home                  root, parentId: null
 
 ### Zone aggregated data { #3-zone-aggregated-data }
 
-The engine **automatically computes** aggregated data for each Zone based on the Equipments it contains. Aggregation is **recursive**: a parent Zone aggregates its own Equipments plus all children Zones.
+The engine computes aggregated data for each Zone from the Equipments it contains. Aggregation is recursive: a parent Zone aggregates its own Equipments plus all children Zones.
 
 ```typescript
 interface ZoneAggregatedData {

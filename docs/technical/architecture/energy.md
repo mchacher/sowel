@@ -74,7 +74,7 @@ flowchart LR
 
 ### Reading the figures { #reading-the-figures }
 
-The stored shares are priced as they are, nothing is shared a second time.
+The stored shares are priced as they are: nothing is shared a second time.
 
 - `gridSide` (`src/shared/grid-side.ts`) gives what a point bought: `grid_hp` and `grid_hc` when it has them, the consumption less the sun otherwise. A day or a month can hold minutes from before the battery was declared. Their import is what the energy balance leaves over the measured one, shared by tariff in proportion of the consumption.
 - `pricePoints` (`pricing.ts`) keeps `cost_hp` and `cost_hc` as the price of what the house used. It adds the price of the import (`cost_grid_*`), of what the battery gave (`cost_battery_to_house`) and of its charge from the grid (`cost_battery_from_grid`).
@@ -82,7 +82,7 @@ The stored shares are priced as they are, nothing is shared a second time.
 
 ??? example "Two hours, in euros"
 
-    **By day, at 0.25 €/kWh.** The house uses 3 kWh: 1 from the sun, 1.5 from the battery, 0.5 bought. That is worth €0.75. €0.125 is paid, the battery saves €0.375, and the sun the remainder, €0.25.
+    **By day, at 0.25 €/kWh.** The house uses 3 kWh: 1 from the sun, 1.5 from the battery, 0.5 bought. That is worth €0.75: €0.125 is paid, the battery saves €0.375, and the sun the remainder, €0.25.
 
     **The night before, at 0.16 €/kWh.** The house used 0.3 kWh and the battery took 2 kWh from the grid. €0.048 is used and €0.368 is paid, so the battery saved −€0.32 and the sun nothing.
 
@@ -115,7 +115,7 @@ Spec 140. `CapacityArbiter` is the only reader of the grid meter for arbitration
 An order by hand, or a load switched on at the wall, suspends arbitration for that equipment for a set time. The interface offers "resume control now".
 
 - **A suspension answers an event** (#958). A load left running outside arbitration earns one, and the same unchanged state never earns another. Otherwise the suspension would renew itself for ever and the arbiter could never take the load back.
-- **A waiting claim does not remove that protection**, it only delays it by one suspension. Otherwise a recipe that claims all day would leave a load that somebody switched on open to being stopped.
+- **A waiting claim does not remove that protection**, it only delays it by one suspension. Otherwise, with a recipe that claims all day, a load that somebody switched on could be stopped.
 - Past its one suspension, the load is recorded as `unclaimed-run`, so that the timeline and the daily metrics do not read it as idle.
 
 Every decision is recorded, in a list of bounded size (`GET /api/v1/energy/arbiter`), and shown on **Energy > Live**: allocation bar, timeline of the day, journal. The full design is in [spec 140](https://github.com/mchacher/sowel/tree/main/specs/140-energy-capacity-arbiter).
@@ -219,7 +219,7 @@ The grid part is split into peak and off-peak by the `TariffClassifier` at that 
 
 Every report of a vehicle (`plugged`, `charging_state`, `battery_level`, `at_home`) goes into one record per vehicle, at the time the car made it (`reported_at`). `at_home` comes from its own poll and has no such time. A report counts when it was made during the session, and also:
 
-- **up to 15 minutes before the start**, for `plugged`, `charging` or a battery level (#1105): the car dates its report from the real start, and the session may open later. This margin is fixed per car when the session opens. Any session that held that car just before cuts it: always this charger's previous one, and another charger's when it was given that car by hand or saw it charging. The latest level before the start is the session's starting level;
+- **up to 15 minutes before the start**, for `plugged`, `charging` or a battery level (#1105): the car dates its report from the real start, and the session may open later. This margin is fixed per car when the session opens. Any session that held that car just before shortens it: always this charger's previous one, and another charger's when it was given that car by hand or saw it charging. The latest level before the start is the session's starting level;
 - **up to 15 minutes after the end**, for a battery level, which can only raise the highest level.
 
 A car first seen on another charger within the margin may be the one that has just been plugged in here, since a metered charger opens on its first 500 W, minutes after the plug-in. Its report then counts for both sessions, and both stay to attribute.

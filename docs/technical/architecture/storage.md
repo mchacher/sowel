@@ -10,7 +10,7 @@ What Sowel keeps, where, for how long, and which part writes it.
 
 ## SQLite { #sqlite }
 
-- The library is `better-sqlite3`, whose API is synchronous on purpose: no callback, no queue.
+- The library is `better-sqlite3`, whose API is synchronous on purpose, without callbacks or a queue.
 - `PRAGMA journal_mode=WAL` lets reads and writes run together.
 - The files of `migrations/` run at startup, in the order of their numbers.
 - Batches are written in a transaction.

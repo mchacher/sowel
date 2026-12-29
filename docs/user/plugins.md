@@ -26,7 +26,7 @@ Personal sources let you install **your own plugins and recipes** without publis
 
 ### Requirements
 
-A personal source is a **public GitHub repository** that has at least one release with a `sowel-*.tar.gz` asset: the standard Sowel plugin packaging. If you are writing your first recipe, the [Recipe Development guide](../technical/recipe-development.md) walks through producing exactly that.
+A personal source is a **public GitHub repository** that has at least one release with a `sowel-*.tar.gz` asset: the standard Sowel plugin packaging. If you are writing your first recipe, the [Recipe Development guide](../technical/recipe-development.md) shows how to produce one.
 
 ### Adding a source
 
@@ -41,8 +41,8 @@ The integration then shows up in the list with the blue **Personal** badge. A re
 When you click **Install** on a personal plugin, Sowel downloads the release, computes its **SHA256 fingerprint**, and shows it in a confirmation dialog together with the repository and version.
 
 - Confirming installs exactly the content matching that fingerprint and **pins** it. If the file ever changes behind the same version, Sowel refuses it.
-- Every later **update** shows the same dialog again with the new version and new fingerprint, because the content changed since you last approved it. Nothing updates behind your back.
-- The dialog appears **wherever you start the update**: the integration's page, or the updates panel in the top bar. A personal package is marked with its **Personal** badge there too, so the extra step is no surprise.
+- Every later **update** shows the same dialog again with the new version and new fingerprint, because the content changed since you last approved it.
+- The dialog appears **wherever you start the update**: the integration's page, or the updates panel in the top bar. A personal package is marked with its **Personal** badge there too.
 
 !!! warning "You are trusting the repository owner"
 
@@ -54,19 +54,19 @@ Removing a source does **not** uninstall plugins already installed from it: they
 
 ### Renaming a repository
 
-A rename is an uninstall and a fresh install, never an update.
+A rename never goes through as an update: it takes a fresh install.
 
-GitHub redirects the old name, and that redirect is what makes this quiet: the package installed under the old id keeps finding releases, so it keeps advertising an update. That update can never install — the source list now carries the new name, and Sowel refuses to update a package whose source it no longer holds. It says so on the row.
+GitHub redirects the old name, so the package installed under the old id keeps finding releases and keeps advertising an update. That update can never install: the source list now carries the new name, and Sowel refuses to update a package whose source it no longer holds. It says so on the package's row.
 
-So: add the renamed source, install it, then uninstall the old package. Recipe instances do not carry over — recreate them, and pin the new instance again if a Dashboard tile pointed at the old one.
+Add the renamed source, install it, then uninstall the old package. Recipe instances do not carry over: recreate them, and pin the new instance again if a Dashboard tile pointed at the old one.
 
 ---
 
 ## For plugin and recipe authors
 
-Want to build one? The technical guides cover the full journey, from scaffolding to publishing:
+The technical guides cover every step, from scaffolding to publishing:
 
 - [Recipe Development](../technical/recipe-development.md): automation templates
 - [Plugin Development](../technical/plugin-development.md): device integrations, packaging and releases
 
-Once your plugin is worth sharing beyond your own home, the community level is the next step: an entry in the official catalogue, so any Sowel user can install it from the store.
+To share your plugin beyond your own home, the next step is the community level: an entry in the official catalogue, so any Sowel user can install it from the store.

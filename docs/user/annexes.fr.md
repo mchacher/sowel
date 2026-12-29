@@ -1,8 +1,8 @@
 # Solite
 
 Solite est un petit appareil avec une radio Zigbee qui automatise seul une dépendance : un
-garage, un atelier, un studio au fond du jardin. Une fois rattaché à Sowel, il est connu de Sowel,
-qui indique si le lien avec lui fonctionne.
+garage, un atelier, un studio au fond du jardin. Une fois que vous l'avez rattaché, Sowel le
+connaît et indique si le lien avec lui fonctionne.
 
 Solite reste maître de ce qu'il gère. Ses appareils, pièces, équipements et recettes se créent et
 se modifient sur Solite, et ses recettes continuent de tourner quand le lien tombe. Sowel n'y
@@ -42,8 +42,8 @@ son code.
 
 Sowel n'entend les Solite que si son processus reçoit le multicast de votre réseau (mDNS). Le
 `docker-compose.yml` livré avec Sowel le place sur le réseau bridge de Docker, où il n'arrive pas :
-la liste reste vide et le formulaire n'affiche rien de plus qu'avant. Le réseau de l'hôte le
-permet, avec des changements du fichier compose décrits dans le
+la liste reste vide et le formulaire ne l'affiche pas. Le réseau de l'hôte le permet, avec des
+changements du fichier compose décrits dans le
 [guide de déploiement](../technical/deployment.fr.md#trouver-solite-sur-le-reseau-spec-230).
 Un Solite apparaît dans la liste dès que son propre logiciel s'annonce sur le réseau, ce qui
 arrive avec une version ultérieure de Solite. Saisir l'adresse marche toujours.
@@ -82,7 +82,7 @@ pages ouvertes : avec quatre pages de Solite ouvertes, Sowel attend qu'une se fe
 automatismes, après des échecs répétés. La carte ajoute « Ses automatismes sont arrêtés. Ouvrez
 Solite pour en voir la raison. » Solite refuse alors les ordres, avec sa propre raison. Solite
 n'entre en mode sans échec et n'en sort qu'en redémarrant : Sowel le relit donc à chaque
-ouverture du lien. Un Solite dont le logiciel est plus ancien ne dit rien de son mode sans échec :
+ouverture du lien. Un Solite au logiciel plus ancien ne signale pas son mode sans échec :
 Sowel l'affiche **Connecté**, et seul un ordre le révèle.
 
 Un Solite **Détaché** propose **Rattacher à nouveau** : demandez un nouveau code à Solite et
@@ -111,8 +111,8 @@ Le Solite fonctionne alors comme le reste de la maison :
 **Solite : Garage**, ses boutons de modification sont masqués, et **Ouvrir Solite** mène aux
 pages de Solite, où il se modifie. Une pièce renommée, un équipement ajouté ou supprimé sur
 Solite se voit dans Sowel en quelques secondes ; un appareil renommé sur Solite suit aussi en
-quelques secondes (un Solite dont le logiciel n'annonce pas encore un renommage : le nom suit à la
-reconnexion suivante). Sowel refuse toute modification de ces éléments, quel que soit le
+quelques secondes. Si le logiciel du Solite n'annonce pas encore les renommages, le nom suit à la
+reconnexion suivante. Sowel refuse toute modification de ces éléments, quel que soit le
 demandeur : « Géré par le Solite « Garage » : se modifie sur Solite ».
 
 Les réglages Sowel d'un équipement d'un Solite (choix d'historique, confirmation avant un ordre,
@@ -162,8 +162,8 @@ avec Sowel est coupé, et ne se règlent que sur Solite. Sowel les montre, en le
   sous les recettes de Sowel : chaque recette de Solite réglée sur cette pièce, avec son nom et
   son état : **Activée**, **Désactivée**, ou **En erreur** avec la raison donnée par Solite.
   Pendant que le minuteur d'une recette tourne (une lumière sur présence qui s'éteint après un
-  délai), la ligne affiche le compte à rebours, comme sur Solite. Une
-  recette de Solite qui ne nomme aucune pièce apparaît sur la zone du Solite elle-même.
+  délai), la ligne affiche le compte à rebours, comme sur Solite. Une recette de Solite qui ne
+  nomme aucune pièce apparaît sur la zone du Solite elle-même.
   **Régler sur Solite** ouvre Solite, où la recette se modifie ; il n'y a pas d'interrupteur dans
   Sowel.
 - **Sur la carte du Solite**, dans **Administration > Solite**, **Actif sur Solite : Nuit** nomme
