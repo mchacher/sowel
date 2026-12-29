@@ -628,7 +628,14 @@ describe("every caller reaches the box", () => {
   it("a timed action, armed then reverted", async () => {
     await attach();
     const lamp = sowelIdOf(RECORDED_IDS.lamp)!;
-    const timed = new TimedActionManager(db, bus, equipments, silentLogger);
+    const timed = new TimedActionManager(
+      db,
+      bus,
+      equipments,
+      devices,
+      { getById: () => undefined },
+      silentLogger,
+    );
     timed.start();
     try {
       await timed.arm(lamp, {

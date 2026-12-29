@@ -1,9 +1,12 @@
 import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
-import type { OrderSource, TimedAction } from "../shared/types.js";
+import type { EquipmentWithDetails, OrderSource, TimedAction } from "../shared/types.js";
+import type { DeviceManager } from "../devices/device-manager.js";
+import type { IntegrationRegistry } from "../integrations/integration-registry.js";
 import type { EquipmentManager } from "./equipment-manager.js";
-import { valuesMatch } from "./order-confirmation-tracker.js";
+import { gateSensors, knownGateState } from "./intent-handlers.js";
+import { GATE_CLOSE_WINDOW_MS, valuesMatch } from "./order-confirmation-tracker.js";
 import { isTimedCommandEligible, nextStep, resolveStep } from "../shared/timed-command.js";
 
 // ============================================================
@@ -40,6 +43,12 @@ import { isTimedCommandEligible, nextStep, resolveStep } from "../shared/timed-c
 //      which it is, the honest move is to put a human in the loop rather than
 //      guess. (Spec 141 still replays the orders it can confirm — that path is
 //      unchanged and is not a blind retry.)
+//
+// #1698 — rule 4 is about an order whose outcome is unknown. An order whose
+// integration is not connected is known NOT to have been sent: it is not even
+// tried, the row stays, and the revert goes out once the integration connects.
+// A command that toggles goes out late only if the gate has reported, since the
+// outage, that it is still open: closed by hand meanwhile, it would be re-opened.
 // ============================================================
 
 /** Shortest window worth persisting; below it, this is just an order. */
@@ -51,6 +60,40 @@ export const MAX_DURATION_MS = 24 * 3_600_000;
 export const TIMED_ACTION_CHANNEL = "timed-action";
 
 const ALARM_SOURCE = "timed-action";
+
+const ALREADY_BACK = "already back when the deadline came";
+
+/** How often a revert held back is looked at again. */
+const HELD_RECHECK_MS = 2_000;
+/** How long a revert may be held back before the user is told: a restart takes less. */
+const HELD_ALARM_GRACE_MS = 60_000;
+
+/** A revert past its deadline and not sent. In memory: a restart starts it again. */
+interface HeldRevert {
+  heldSince: number;
+  /**
+   * The last instant the equipment may have been moved without the engine
+   * seeing it. Only a reading received since says where a gate is.
+   */
+  unseenUntil: number;
+}
+
+type Verdict =
+  | { kind: "send" }
+  /** The equipment is already back: a toggle would undo that. */
+  | { kind: "done" }
+  /** Not sent for now. `settling`: the gate may still be travelling. */
+  | { kind: "hold"; why: "disconnected" | "settling" | "state_unknown" }
+  /** Nothing will ever say whether sending is safe. */
+  | { kind: "give_up"; error: string };
+
+/** SQLite dates have no milliseconds: compare a reading to a whole second. */
+const wholeSecond = (ms: number): number => Math.floor(ms / 1000) * 1000;
+
+function heldFromNow(): HeldRevert {
+  const now = Date.now();
+  return { heldSince: now, unseenUntil: wholeSecond(now) };
+}
 
 interface TimedActionRow {
   equipment_id: string;
@@ -93,10 +136,14 @@ export class TimedActionManager {
   private readonly db: Database.Database;
   private readonly eventBus: EventBus;
   private readonly equipmentManager: EquipmentManager;
+  private readonly deviceManager: Pick<DeviceManager, "getById">;
+  private readonly integrationRegistry: Pick<IntegrationRegistry, "getById">;
   private readonly logger: Logger;
 
   private readonly timers = new Map<string, NodeJS.Timeout>();
-  /** `equipmentId:alias` of the revert-failed alarms standing; they end with the next good arm or revert. */
+  /** #1698 — by equipment, the reverts past their deadline that wait to be sent. */
+  private readonly held = new Map<string, HeldRevert>();
+  /** `equipmentId:alias` of the alarms standing; they end with the next good arm or revert. */
   private readonly failedAlarms = new Set<string>();
   private readonly unsubscribes: (() => void)[] = [];
   private readonly stmts;
@@ -106,11 +153,15 @@ export class TimedActionManager {
     db: Database.Database,
     eventBus: EventBus,
     equipmentManager: EquipmentManager,
+    deviceManager: Pick<DeviceManager, "getById">,
+    integrationRegistry: Pick<IntegrationRegistry, "getById">,
     logger: Logger,
   ) {
     this.db = db;
     this.eventBus = eventBus;
     this.equipmentManager = equipmentManager;
+    this.deviceManager = deviceManager;
+    this.integrationRegistry = integrationRegistry;
     this.logger = logger.child({ module: "timed-action" });
     this.stmts = this.prepareStatements();
   }
@@ -161,9 +212,11 @@ export class TimedActionManager {
       if (row.expires_at <= now) {
         this.logger.warn(
           { equipmentId: row.equipment_id, expiredBy: now - row.expires_at },
-          "Timed action expired while the engine was down — reverting now",
+          "Timed action expired while the engine was down",
         );
-        void this.fire(row, "expired while the engine was down");
+        const reason = "expired while the engine was down";
+        this.held.set(row.equipment_id, heldFromNow());
+        void this.settle(row, reason);
         continue;
       }
       this.schedule(row);
@@ -177,6 +230,12 @@ export class TimedActionManager {
       this.eventBus.onType("equipment.data.changed", (event) => {
         this.onDataChanged(event.equipmentId, event.alias, event.value);
       }),
+      // Somebody else moves an equipment whose revert is held: what it reported
+      // before that no longer says where it is.
+      this.eventBus.onType("equipment.order.started", (event) => {
+        const held = this.held.get(event.equipmentId);
+        if (held) held.unseenUntil = wholeSecond(Date.now());
+      }),
       this.eventBus.onType("equipment.removed", (event) => {
         this.clearTimer(event.equipmentId);
         for (const key of [...this.failedAlarms]) {
@@ -189,6 +248,7 @@ export class TimedActionManager {
   stop(): void {
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
+    this.held.clear();
     for (const unsubscribe of this.unsubscribes) unsubscribe();
     this.unsubscribes.length = 0;
     this.started = false;
@@ -444,6 +504,7 @@ export class TimedActionManager {
     this.clearTimer(equipmentId);
     this.stmts.remove.run(equipmentId);
     this.logger.info({ equipmentId, reason }, "Timed action disarmed");
+    this.resolveFailed(`${equipmentId}:${row.alias}`);
     this.eventBus.emit({
       type: "equipment.timed_action.disarmed",
       equipmentId,
@@ -454,11 +515,21 @@ export class TimedActionManager {
     return true;
   }
 
-  /** Send the revert now and drop the deadline — the "I changed my mind" path. */
+  /**
+   * Send the revert now and drop the deadline — the "I changed my mind" path.
+   * Refused while the integration is not connected: the deadline stays, and
+   * still puts the equipment back.
+   */
   async revertNow(equipmentId: string, reason: string): Promise<boolean> {
     const row = this.stmts.getOne.get(equipmentId) as TimedActionRow | undefined;
     if (!row) return false;
-    await this.fire(row, reason);
+    // The user is asking and can see the equipment: judged as on time.
+    const verdict = this.judge(row, undefined);
+    if (verdict.kind === "hold") {
+      throw new TimedActionError("The integration is not connected: nothing was sent", 503);
+    }
+    if (verdict.kind === "done") this.disarm(equipmentId, ALREADY_BACK);
+    else await this.fire(row, reason);
     return true;
   }
 
@@ -469,18 +540,135 @@ export class TimedActionManager {
     const delay = Math.max(0, row.expires_at - Date.now());
     const timer = setTimeout(() => {
       this.timers.delete(row.equipment_id);
-      void this.fire(row, "window elapsed");
+      void this.settle(row, "window elapsed");
     }, delay);
     timer.unref?.();
     this.timers.set(row.equipment_id, timer);
   }
 
+  /** Ends the wait for the deadline, or the hold past it. */
   private clearTimer(equipmentId: string): void {
+    this.held.delete(equipmentId);
     const timer = this.timers.get(equipmentId);
     if (timer) {
       clearTimeout(timer);
       this.timers.delete(equipmentId);
     }
+  }
+
+  // ── At the deadline, and past it (#1698) ─────────────────────
+
+  /** The deadline has come: send the revert, hold it back, or end the window. */
+  private async settle(row: TimedActionRow, reason: string): Promise<void> {
+    const equipmentId = row.equipment_id;
+    let verdict: Verdict;
+    try {
+      verdict = this.judge(row, this.held.get(equipmentId));
+    } catch (err) {
+      verdict = { kind: "give_up", error: err instanceof Error ? err.message : String(err) };
+    }
+    switch (verdict.kind) {
+      case "send":
+        return this.fire(row, reason);
+      case "done":
+        this.disarm(equipmentId, ALREADY_BACK);
+        return;
+      case "give_up":
+        this.clearTimer(equipmentId);
+        this.stmts.remove.run(equipmentId);
+        this.fail(row, new Error(verdict.error));
+        return;
+      case "hold":
+        this.hold(row, reason, verdict.why);
+    }
+  }
+
+  /**
+   * Whether the revert may go out. Decided BEFORE sending, from the state of the
+   * integration: once an order has left, its outcome is unknown (rule 4).
+   *
+   * `held` is set when the deadline could not be honoured on time. The engine
+   * was away, so a toggle then needs the gate to say where it is; an absolute
+   * order (OFF, CLOSE) is safe whatever happened meanwhile.
+   */
+  private judge(row: TimedActionRow, held: HeldRevert | undefined): Verdict {
+    const equipment = this.equipmentManager.getByIdWithDetails(row.equipment_id);
+    if (!equipment) return { kind: "send" }; // refused by executeOrder, as any order
+    const targets = equipment.orderBindings.filter((b) => b.alias === row.alias);
+    // An annex's orders go through its own link and are never kept (spec 230).
+    if (!equipment.annexId && !this.areConnected(targets)) {
+      return { kind: "hold", why: "disconnected" };
+    }
+    if (!isToggle(equipment, row)) return { kind: "send" };
+
+    const state =
+      equipment.type === "gate"
+        ? knownGateState(equipment, (id) => this.equipmentManager.isDeviceReachable(id))
+        : null;
+    if (!held) return { kind: state === "closed" ? "done" : "send" };
+
+    const sensors =
+      equipment.type === "gate" && !equipment.annexId ? gateSensors(equipment.dataBindings) : [];
+    if (sensors.length === 0) {
+      return {
+        kind: "give_up",
+        error: "the deadline was missed and nothing tells its position, check it",
+      };
+    }
+    if (!this.areConnected(sensors)) return { kind: "hold", why: "disconnected" };
+    if (Date.now() - held.unseenUntil < GATE_CLOSE_WINDOW_MS) {
+      return { kind: "hold", why: "settling" };
+    }
+    const reported = sensors.every((s) => Date.parse(s.lastUpdated ?? "") >= held.unseenUntil);
+    if (state === null || !reported) return { kind: "hold", why: "state_unknown" };
+    return { kind: state === "closed" ? "done" : "send" };
+  }
+
+  /** Whether the integration of every one of these devices is connected. */
+  private areConnected(bindings: readonly { deviceId: string }[]): boolean {
+    return bindings.every(({ deviceId }) => {
+      const device = this.deviceManager.getById(deviceId);
+      // Not a matter of connection: executeOrder skips or refuses these itself.
+      if (!device || device.missingSince) return true;
+      try {
+        return this.integrationRegistry.getById(device.integrationId)?.getStatus() === "connected";
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  /** Keep the row, look again shortly, and tell the user when it lasts. */
+  private hold(
+    row: TimedActionRow,
+    reason: string,
+    why: Extract<Verdict, { kind: "hold" }>["why"],
+  ): void {
+    const equipmentId = row.equipment_id;
+    let held = this.held.get(equipmentId);
+    if (!held) {
+      held = heldFromNow();
+      this.held.set(equipmentId, held);
+      this.logger.warn({ equipmentId, alias: row.alias, why }, "Timed action revert held back");
+    }
+    if (why === "disconnected") held.unseenUntil = wholeSecond(Date.now());
+
+    if (why !== "settling" && Date.now() - held.heldSince >= HELD_ALARM_GRACE_MS) {
+      const name = this.equipmentManager.getById(equipmentId)?.name ?? equipmentId;
+      this.raiseFailed(
+        `${equipmentId}:${row.alias}`,
+        why === "disconnected"
+          ? `Timed action could not revert ${name} (${row.alias}) yet: its integration is not connected. Sowel tries again when it is`
+          : `Timed action could not revert ${name} (${row.alias}) yet: its position has not been reported since the outage. Sowel waits for it, check it`,
+      );
+    }
+
+    const timer = setTimeout(() => {
+      this.timers.delete(equipmentId);
+      void this.settle(row, reason);
+    }, HELD_RECHECK_MS);
+    timer.unref?.();
+    this.timers.set(equipmentId, timer);
   }
 
   /**
@@ -518,30 +706,44 @@ export class TimedActionManager {
         reason,
       });
     } catch (err) {
-      // Rule 4. The revert did not go out, and the engine has no way to know
+      // Rule 4. The revert may have gone out, and the engine has no way to know
       // whether sending it again would put the equipment back or act on it a
       // second time. Alarm, and stop: a human decides.
-      const message = err instanceof Error ? err.message : String(err);
-      this.logger.error({ err, equipmentId, alias: row.alias }, "Timed action revert failed");
-      this.eventBus.emit({
-        type: "equipment.timed_action.failed",
-        equipmentId,
-        equipmentName: name,
-        orderAlias: row.alias,
-        revertValue,
-        error: message,
-      });
-      // Removed while the order was retried: nobody would ever end the alarm.
-      if (!this.equipmentManager.getById(equipmentId)) return;
-      this.failedAlarms.add(`${equipmentId}:${row.alias}`);
-      this.eventBus.emit({
-        type: "system.alarm.raised",
-        alarmId: `timed-action-failed:${equipmentId}:${row.alias}`,
-        level: "warning",
-        source: ALARM_SOURCE,
-        message: `Timed action could not revert ${name} (${row.alias}): ${message}`,
-      });
+      this.fail(row, err);
     }
+  }
+
+  /** The revert is given up: its row is gone, a human decides. */
+  private fail(row: TimedActionRow, err: unknown): void {
+    const equipmentId = row.equipment_id;
+    const name = this.equipmentManager.getById(equipmentId)?.name ?? equipmentId;
+    const message = err instanceof Error ? err.message : String(err);
+    this.logger.error({ err, equipmentId, alias: row.alias }, "Timed action revert failed");
+    this.eventBus.emit({
+      type: "equipment.timed_action.failed",
+      equipmentId,
+      equipmentName: name,
+      orderAlias: row.alias,
+      revertValue: JSON.parse(row.revert_value) as unknown,
+      error: message,
+    });
+    // Removed while the order was retried: nobody would ever end the alarm.
+    if (!this.equipmentManager.getById(equipmentId)) return;
+    const key = `${equipmentId}:${row.alias}`;
+    this.failedAlarms.delete(key); // a hold's alarm is said again, as a failure
+    this.raiseFailed(key, `Timed action could not revert ${name} (${row.alias}): ${message}`);
+  }
+
+  private raiseFailed(key: string, message: string): void {
+    if (this.failedAlarms.has(key)) return;
+    this.failedAlarms.add(key);
+    this.eventBus.emit({
+      type: "system.alarm.raised",
+      alarmId: `timed-action-failed:${key}`,
+      level: "warning",
+      source: ALARM_SOURCE,
+      message,
+    });
   }
 
   private resolveFailed(key: string): void {
@@ -567,4 +769,17 @@ export class TimedActionManager {
     if (!valuesMatch(JSON.parse(row.revert_value), value)) return;
     this.disarm(equipmentId, "reverted by hand before the deadline");
   }
+}
+
+/**
+ * Whether sending the revert twice would undo it: the revert is the same command
+ * as the action, or an impulse on a gate, where only OPEN and CLOSE say where it
+ * must end (the rule of spec 188 O9).
+ */
+function isToggle(equipment: EquipmentWithDetails, row: TimedActionRow): boolean {
+  const revert = JSON.parse(row.revert_value) as unknown;
+  if (valuesMatch(JSON.parse(row.action_value), revert)) return true;
+  if (equipment.type !== "gate") return false;
+  const word = typeof revert === "string" ? revert.trim().toUpperCase() : "";
+  return word !== "OPEN" && word !== "CLOSE";
 }

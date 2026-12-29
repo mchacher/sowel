@@ -7,7 +7,8 @@ import { DeviceManager } from "../devices/device-manager.js";
 import { ZoneManager } from "../zones/zone-manager.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
-import type { EngineEvent } from "../shared/types.js";
+import type { IntegrationPlugin } from "../integrations/integration-registry.js";
+import type { EngineEvent, IntegrationStatus } from "../shared/types.js";
 
 const logger = createLogger("silent").logger;
 
@@ -28,10 +29,16 @@ function buildHarness() {
   const eventBus = new EventBus(logger);
   const zoneManager = new ZoneManager(db, eventBus, logger);
   const deviceManager = new DeviceManager(db, eventBus, logger);
+  /** What the only integration says of itself (#1698). */
+  let status: IntegrationStatus = "connected";
+  const registry = {
+    getById: () => ({ getStatus: () => status }) as IntegrationPlugin,
+    dispatchOrder: async () => {},
+  };
   const realEquipments = new EquipmentManager(
     db,
     eventBus,
-    { getById: () => null, dispatchOrder: async () => {} } as never,
+    registry as never,
     deviceManager,
     logger,
   );
@@ -51,6 +58,7 @@ function buildHarness() {
     // Issue #1310 — the real shape check, against the real bindings.
     validateOrderValue: (id: string, alias: string, value: unknown) =>
       realEquipments.validateOrderValue(id, alias, value),
+    isDeviceReachable: (id: string) => realEquipments.isDeviceReachable(id),
     executeOrder: async (equipmentId: string, alias: string, value: unknown, source?: never) => {
       dispatches.push({ equipmentId, alias, value, source });
       if (throws) throw throws;
@@ -85,12 +93,48 @@ function buildHarness() {
   const blindRelay = realEquipments.create({ name: "Relais", type: "switch", zoneId: zone.id });
   realEquipments.addOrderBinding(blindRelay.id, commandOrderId, "command");
 
-  const manager = new TimedActionManager(db, eventBus, equipmentManager, logger);
+  // #1698 — an ordinary switch: an absolute OFF, and its state on the same alias.
+  const plug = realEquipments.create({ name: "Prise", type: "switch", zoneId: zone.id });
+  const plugDataId = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO device_data (id, device_id, key, type, category, value)
+     VALUES (?, ?, 'plug', 'boolean', 'on_off_state', 'true')`,
+  ).run(plugDataId, deviceId);
+  const plugOrderId = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO device_orders (id, device_id, key, type) VALUES (?, ?, 'plug', 'boolean')`,
+  ).run(plugOrderId, deviceId);
+  realEquipments.addDataBinding(plug.id, plugDataId, "state");
+  realEquipments.addOrderBinding(plug.id, plugOrderId, "state");
+
+  const newManager = () =>
+    new TimedActionManager(db, eventBus, equipmentManager, deviceManager, registry, logger);
+  const manager = newManager();
+
+  /** The gate's contact, and its report `closed` received now. */
+  const contactId = crypto.randomUUID();
+  const contactReports = (closed: boolean) => {
+    db.prepare(
+      `INSERT INTO device_data (id, device_id, key, type, category, value, last_updated)
+       VALUES (?, ?, 'contact', 'boolean', 'contact_door', ?, datetime(?, 'unixepoch'))
+       ON CONFLICT(id) DO UPDATE SET value = excluded.value, last_updated = excluded.last_updated`,
+    ).run(contactId, deviceId, String(closed), Math.floor(Date.now() / 1000));
+    if (
+      !realEquipments.getByIdWithDetails(gate.id)?.dataBindings.some((b) => b.alias === "contact")
+    )
+      realEquipments.addDataBinding(gate.id, contactId, "contact");
+  };
 
   return {
     db,
     eventBus,
     manager,
+    newManager,
+    contactReports,
+    setStatus: (next: IntegrationStatus) => {
+      status = next;
+    },
+    plugId: plug.id,
     dispatches,
     events,
     gateId: gate.id,
@@ -406,12 +450,7 @@ describe("TimedActionManager", () => {
       await vi.advanceTimersByTimeAsync(10 * 60_000);
       h.manager.stop(); // the engine goes down with the gate open
 
-      const revived = new TimedActionManager(
-        h.db,
-        h.eventBus,
-        h.manager["equipmentManager"],
-        logger,
-      );
+      const revived = h.newManager();
       revived.start();
       expect(h.dispatches).toHaveLength(1); // nothing fired on the way up
 
@@ -428,12 +467,7 @@ describe("TimedActionManager", () => {
       h.manager.stop();
       await vi.advanceTimersByTimeAsync(60 * 60_000); // a long outage
 
-      const revived = new TimedActionManager(
-        h.db,
-        h.eventBus,
-        h.manager["equipmentManager"],
-        logger,
-      );
+      const revived = h.newManager();
       revived.start();
       await vi.advanceTimersByTimeAsync(0);
 
@@ -477,6 +511,229 @@ describe("TimedActionManager", () => {
       await vi.advanceTimersByTimeAsync(60 * 60_000);
       expect(h.dispatches).toHaveLength(1); // the window is still owed, not fired
       expect(h.rows()).toHaveLength(1); // and still remembered for the next start
+    });
+  });
+
+  // ── #1698: the deadline the engine could not honour on time ──
+
+  describe("#1698 — a revert that certainly was not sent is still owed", () => {
+    const PULSE = { alias: "command", value: null, revertValue: null, durationMs: 10 * 60_000 };
+    const PLUG = { alias: "state", value: true, revertValue: false, durationMs: 10 * 60_000 };
+    const MIN = 60_000;
+    let revived: TimedActionManager | null = null;
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => revived?.stop());
+
+    const raised = () =>
+      h.of("system.alarm.raised").map((e) => (e.type === "system.alarm.raised" ? e.message : ""));
+    const resolved = () => h.of("system.alarm.resolved");
+
+    /** Arm, then an outage that outlasts the deadline; the integration is still down. */
+    async function outage(id: string, input: typeof PULSE | typeof PLUG) {
+      await h.manager.arm(id, input);
+      h.dispatches.length = 0;
+      h.manager.stop();
+      h.setStatus("disconnected");
+      await vi.advanceTimersByTimeAsync(30 * MIN);
+      revived = h.newManager();
+      revived.start();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(h.dispatches).toHaveLength(0);
+      expect(h.rows()).toHaveLength(1);
+    }
+
+    it("a switch goes off once its integration connects, without an alarm", async () => {
+      await outage(h.plugId, PLUG);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(h.dispatches.map((d) => d.value)).toEqual([false]);
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(60 * MIN);
+      expect(h.dispatches).toHaveLength(1);
+    });
+
+    it("a gate that still reports open gets one impulse", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      h.contactReports(false);
+      // It may be on its way to closed: one travel time before anything moves.
+      await vi.advanceTimersByTimeAsync(50_000);
+      expect(h.dispatches).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(h.dispatches.map((d) => d.value)).toEqual([null]);
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(60 * MIN);
+      expect(h.dispatches).toHaveLength(1);
+    });
+
+    it("a gate closed by hand during the outage gets no impulse", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      h.contactReports(true);
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+
+      expect(h.dispatches).toHaveLength(0);
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([]);
+    });
+
+    it("what the contact said before the outage is not enough: alarm, then wait", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(5 * MIN);
+
+      expect(h.dispatches).toHaveLength(0);
+      expect(h.rows()).toHaveLength(1);
+      expect(raised()).toEqual([expect.stringContaining("position has not been reported")]);
+
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(h.dispatches).toHaveLength(1);
+      expect(resolved()).toHaveLength(1);
+    });
+
+    it("an impulse sent by somebody else meanwhile makes older readings void", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(40_000);
+      h.eventBus.emit({
+        type: "equipment.order.started",
+        equipmentId: h.gateId,
+        orderAlias: "command",
+      });
+      await vi.advanceTimersByTimeAsync(34_000);
+      h.contactReports(true); // that impulse closed it
+      await vi.advanceTimersByTimeAsync(5 * MIN);
+
+      expect(h.dispatches).toHaveLength(0);
+      expect(h.rows()).toHaveLength(0);
+    });
+
+    it("a gate without a position sensor alarms and disarms, no blind impulse", async () => {
+      await outage(h.gateId, PULSE);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(h.dispatches).toHaveLength(0);
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([expect.stringContaining("nothing tells its position")]);
+      expect(h.of("equipment.timed_action.failed")).toHaveLength(1);
+    });
+
+    it("alarms when the integration stays down, survives a second restart, then ends", async () => {
+      await outage(h.plugId, PLUG);
+      expect(raised()).toEqual([]); // an ordinary restart takes less than a minute
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      expect(raised()).toEqual([expect.stringContaining("not connected")]);
+      expect(h.rows()).toHaveLength(1);
+
+      revived!.stop();
+      revived = h.newManager();
+      revived.start();
+      await vi.advanceTimersByTimeAsync(2 * MIN);
+      expect(raised()).toHaveLength(2);
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(h.dispatches.map((d) => d.value)).toEqual([false]);
+      expect(resolved()).toHaveLength(1);
+    });
+
+    it("holds a deadline that falls while the integration is down, without a restart", async () => {
+      h.manager.start();
+      await h.manager.arm(h.plugId, PLUG);
+      h.setStatus("disconnected");
+      await vi.advanceTimersByTimeAsync(10 * MIN + 5_000);
+      expect(h.dispatches).toHaveLength(1);
+      expect(h.manager.getFor(h.plugId)).not.toBeNull();
+
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(h.dispatches.map((d) => d.value)).toEqual([true, false]);
+      expect(raised()).toEqual([]);
+    });
+
+    it("a held revert ends when the state comes back reverted, and its alarm with it", async () => {
+      h.manager.start();
+      await h.manager.arm(h.plugId, PLUG);
+      h.setStatus("disconnected");
+      await vi.advanceTimersByTimeAsync(20 * MIN);
+      expect(raised()).toHaveLength(1);
+      h.eventBus.emit({
+        type: "equipment.data.changed",
+        equipmentId: h.plugId,
+        alias: "state",
+        value: false,
+        previous: true,
+      });
+      expect(h.rows()).toHaveLength(0);
+      expect(resolved()).toHaveLength(1);
+    });
+
+    it("an order that left and failed is never sent again, even held before", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      h.throwDispatch(new Error("timeout"));
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(60 * MIN);
+
+      expect(h.dispatches).toHaveLength(1);
+      expect(h.rows()).toHaveLength(0);
+      expect(raised()).toEqual([expect.stringContaining("timeout")]);
+    });
+
+    it("the row is gone before the order leaves: a crash there sends nothing twice", async () => {
+      h.contactReports(false);
+      await outage(h.gateId, PULSE);
+      const left: number[] = [];
+      const manager = revived!["equipmentManager"] as unknown as { executeOrder: unknown };
+      manager.executeOrder = async () => {
+        left.push(h.rows().length);
+        return { success: true };
+      };
+      h.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(3_000);
+      h.contactReports(false);
+      await vi.advanceTimersByTimeAsync(2 * MIN);
+      expect(left).toEqual([0]);
+    });
+
+    it("on time too, a gate that reports closed gets no impulse, one that says nothing does", async () => {
+      h.manager.start();
+      await h.manager.arm(h.gateId, PULSE);
+      h.contactReports(true);
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      expect(h.dispatches).toHaveLength(1);
+      expect(h.rows()).toHaveLength(0);
+
+      h.db.prepare("UPDATE device_data SET value = NULL WHERE key = 'contact'").run();
+      await h.manager.arm(h.gateId, PULSE);
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      expect(h.dispatches).toHaveLength(3);
+    });
+
+    it("revertNow() is refused while disconnected, and keeps the deadline", async () => {
+      await h.manager.arm(h.plugId, PLUG);
+      h.setStatus("disconnected");
+      await expect(h.manager.revertNow(h.plugId, "test")).rejects.toMatchObject({
+        statusCode: 503,
+      });
+      expect(h.dispatches).toHaveLength(1);
+      expect(h.rows()).toHaveLength(1);
     });
   });
 

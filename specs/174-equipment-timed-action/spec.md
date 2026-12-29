@@ -38,6 +38,8 @@ What is deliberately _not_ added is the ability to reason about hardware that li
 
 **FR-6 — A failed revert alarms and disarms.** When the revert cannot be dispatched, a `system.alarm.raised` goes out and the row is dropped. The engine has no way to know whether sending it again would put the equipment back or act on it a second time: a dedicated `CLOSE` is a no-op, a sequential impulse re-opens what it just closed. Until an integration can declare which it is, the honest move is to put a human in the loop rather than guess.
 
+> **Amended 2026-12-29 (#1698).** This holds for a revert whose outcome is unknown. A revert whose integration is not connected at the deadline was certainly not sent: the row stays, across restarts too, and the revert goes out once the integration connects (FR-3). An alarm is raised after a minute and ends with the revert. Late, an impulse goes out only to a gate whose contacts have reported it open since the outage; without a contact, FR-6 applies. An impulse never goes to a gate that reports closed, on time either.
+
 **FR-7 — End it early, two ways.** `DELETE …/timed-action` drops the deadline and sends nothing (for a caller who already reverted by hand); `?revert=true` sends the revert now (the "I changed my mind" path).
 
 **FR-8 — Visible in the payload.** `EquipmentWithDetails.timedAction` carries `{ alias, value, revertValue, expiresAt, armedAt, armedBy? }` when a window is running, and is absent otherwise. `expiresAt` is an ISO-8601 instant a UI can tick down.

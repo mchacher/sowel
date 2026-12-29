@@ -548,7 +548,9 @@ Chaque valeur de donnée est historisée vers InfluxDB par défaut, selon sa cat
 
 ### Commande temporisée
 
-Un équipement peut agir maintenant et revenir en arrière au bout d'un délai : ouvrir le portail pour un quart d'heure, allumer la lumière extérieure une demi-heure, arroser vingt minutes. C'est le moteur qui tient l'échéance, donc un redémarrage ou une coupure ne la perd pas, et une échéance dépassée pendant l'arrêt est honorée au retour.
+Un équipement peut agir maintenant et revenir en arrière au bout d'un délai : ouvrir le portail pour un quart d'heure, allumer la lumière extérieure une demi-heure, arroser vingt minutes. C'est le moteur qui tient l'échéance, donc un redémarrage ou une coupure ne la perd pas, et une échéance dépassée pendant l'arrêt est honorée au retour, une fois l'intégration de l'équipement connectée. Il en va de même pour une échéance qui tombe pendant que l'intégration est coupée. Si cela dure plus d'une minute, une alerte et une notification vous préviennent, et l'alerte se termine quand l'équipement est remis en place.
+
+Un portail piloté par une impulsion unique est un cas à part : refermé à la main pendant la coupure, il serait rouvert par une impulsion en retard. Sowel attend donc que son contact ait parlé de nouveau, et au moins une minute. Il envoie l'impulsion si le portail est encore ouvert, et rien s'il est fermé. Un contact sur pile peut mettre du temps à parler : l'alerte vous dit de vérifier le portail en attendant. Un portail sans contact n'est pas refermé en retard : Sowel envoie une alerte et vous laisse la main.
 
 Activez-la depuis la page équipement, sous **Commande temporisée**. Elle est désactivée par défaut. Vous choisissez la commande, celle qui la défait, et la durée. Sur un portail coulissant piloté par une impulsion unique, les deux commandes sont la même et le panneau le dit.
 
@@ -575,7 +577,7 @@ De deux à six paliers, du plus court au plus long. Le premier est la durée, do
 
 !!! warning "Un contact qui ne certifie qu'un seul sens"
 
-    Le contact d'un portail prouve en général qu'il est fermé et ne fait que suggérer qu'il est ouvert. Si vous fermez le portail à la main sans que le contact le voie, le créneau continue de courir et rouvrira le portail à l'échéance. Terminez le créneau depuis Sowel plutôt qu'à la main quand cela compte.
+    Le contact d'un portail prouve en général qu'il est fermé et ne fait que suggérer qu'il est ouvert. Si le contact dit le portail fermé à l'échéance, Sowel n'envoie rien. Si vous fermez le portail à la main sans que le contact le voie, le créneau continue de courir et rouvrira le portail à l'échéance. Terminez le créneau depuis Sowel plutôt qu'à la main quand cela compte.
 
 ### Résultat d'un ordre { #order-outcome }
 
