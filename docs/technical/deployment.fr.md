@@ -225,7 +225,7 @@ Les sessions ne sont pas sauvegardées : après une restauration, tout le mond
 
 ### Backup manuel (export)
 
-**Depuis l'UI** : Admin → Backup → "Télécharger un backup". Le navigateur télécharge un fichier `sowel-backup-<date>.zip`.
+**Depuis l'UI** : Admin → Backup → "Exporter". Le navigateur télécharge un fichier `sowel-backup-<date>.zip`.
 
 **Depuis l'API** :
 
