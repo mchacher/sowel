@@ -263,7 +263,7 @@ This backup is the way back to the previous version. A backup taken on a newer v
 
 ### Manual restore (import)
 
-**From the UI**: Admin → Backup → "Upload a backup".
+**From the UI**: Admin → Backup → "Import". Sowel names the file and asks for a confirmation before it sends it.
 
 **From the API**:
 

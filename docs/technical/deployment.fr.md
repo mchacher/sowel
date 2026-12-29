@@ -257,7 +257,7 @@ Ce backup permet de revenir à la version précédente. Un backup pris sur une v
 
 ### Restauration manuelle (import)
 
-**Depuis l'UI** : Admin → Backup → "Charger un backup".
+**Depuis l'UI** : Admin → Backup → "Importer". Sowel nomme le fichier et demande une confirmation avant de l'envoyer.
 
 **Depuis l'API** :
 

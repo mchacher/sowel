@@ -22,7 +22,9 @@ export function BackupPage() {
   const setRestoreInProgress = useWebSocket((s) => s.setRestoreInProgress);
   const [loadingLocal, setLoadingLocal] = useState(true);
   const [restoringLocal, setRestoringLocal] = useState<string | null>(null);
-  const [confirmRestore, setConfirmRestore] = useState<LocalBackup | null>(null);
+  /** What waits for the confirmation: a local backup, or a file chosen here (#1712). */
+  const [confirmRestore, setConfirmRestore] = useState<LocalBackup | File | null>(null);
+  const restoring = importing || restoringLocal !== null;
 
   const loadLocalBackups = useCallback(async () => {
     setLoadingLocal(true);
@@ -70,9 +72,14 @@ export function BackupPage() {
     }
   };
 
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChosen = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    // Emptied at once: the same file can then be chosen again after a cancel.
+    e.target.value = "";
+    if (file) setConfirmRestore(file);
+  };
+
+  const handleImport = async (file: File) => {
     setError("");
     setSuccess("");
     setImporting(true);
@@ -82,7 +89,7 @@ export function BackupPage() {
       setError(err instanceof Error ? err.message : t("common.error"));
     } finally {
       setImporting(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      setConfirmRestore(null);
     }
   };
 
@@ -152,7 +159,7 @@ export function BackupPage() {
               ref={fileInputRef}
               type="file"
               accept=".zip"
-              onChange={handleImport}
+              onChange={handleFileChosen}
               className="hidden"
             />
           </div>
@@ -226,7 +233,7 @@ export function BackupPage() {
       {confirmRestore && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => restoringLocal === null && setConfirmRestore(null)}
+          onClick={() => !restoring && setConfirmRestore(null)}
         >
           <div
             className="bg-surface rounded-lg p-6 max-w-md w-full shadow-lg"
@@ -236,22 +243,29 @@ export function BackupPage() {
               {t("backup.confirmRestoreTitle")}
             </h3>
             <p className="text-small text-text-secondary mb-4">
-              {t("backup.confirmRestoreMessage", { filename: confirmRestore.filename })}
+              {t("backup.confirmRestoreMessage", {
+                filename:
+                  confirmRestore instanceof File ? confirmRestore.name : confirmRestore.filename,
+              })}
             </p>
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => setConfirmRestore(null)}
-                disabled={restoringLocal !== null}
+                disabled={restoring}
                 className={btnSecondary}
               >
                 {t("common.cancel")}
               </button>
               <button
-                onClick={() => handleRestoreLocal(confirmRestore)}
-                disabled={restoringLocal !== null}
+                onClick={() =>
+                  confirmRestore instanceof File
+                    ? handleImport(confirmRestore)
+                    : handleRestoreLocal(confirmRestore)
+                }
+                disabled={restoring}
                 className={btnDangerFill}
               >
-                {restoringLocal !== null && <Loader2 size={14} className="animate-spin" />}
+                {restoring && <Loader2 size={14} className="animate-spin" />}
                 {t("backup.restore")}
               </button>
             </div>

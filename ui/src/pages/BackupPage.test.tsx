@@ -32,6 +32,14 @@ async function restoreB1() {
   await userEvent.click(screen.getAllByRole("button", { name: "Restore" }).at(-1)!);
 }
 
+async function chooseFile(container: HTMLElement) {
+  await screen.findByText("b1.zip");
+  await userEvent.upload(
+    container.querySelector<HTMLInputElement>("input[type=file]")!,
+    new File(["zip"], "house.zip", { type: "application/zip" }),
+  );
+}
+
 // #1703: the page reloaded after a restore, and the restart it needed was left
 // unsaid.
 describe("BackupPage", () => {
@@ -54,14 +62,35 @@ describe("BackupPage", () => {
   it("asks for the restart when Sowel cannot do it", async () => {
     vi.mocked(importBackup).mockResolvedValue(accepted(false));
     const { container } = render(<BackupPage />);
-    await screen.findByText("b1.zip");
+    await chooseFile(container);
     serverHas({ pending: { stagedAt: "2026-12-29T10:00:00Z" } });
-    await userEvent.upload(
-      container.querySelector<HTMLInputElement>("input[type=file]")!,
-      new File(["zip"], "b.zip", { type: "application/zip" }),
-    );
+    await userEvent.click(screen.getAllByRole("button", { name: "Restore" }).at(-1)!);
     expect(await screen.findByText(/Restart Sowel within 24 hours/)).toBeTruthy();
     expect(useWebSocket.getState().restoreInProgress).toBe(false);
+  });
+
+  // #1712: choosing a file started the restore at once.
+  it("sends a chosen file only once confirmed, and names it", async () => {
+    vi.mocked(importBackup).mockResolvedValue(accepted(true));
+    const { container } = render(<BackupPage />);
+    await chooseFile(container);
+    expect(screen.getByText(/contents of house\.zip/)).toBeTruthy();
+    expect(importBackup).not.toHaveBeenCalled();
+    await userEvent.click(screen.getAllByRole("button", { name: "Restore" }).at(-1)!);
+    await waitFor(() => expect(useWebSocket.getState().restoreInProgress).toBe(true));
+    expect(vi.mocked(importBackup).mock.calls[0][0].name).toBe("house.zip");
+    expect(screen.queryByText(/contents of house\.zip/)).toBeNull();
+  });
+
+  it("sends nothing when cancelled, and takes the same file again", async () => {
+    const { container } = render(<BackupPage />);
+    await chooseFile(container);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText(/contents of house\.zip/)).toBeNull();
+    expect(container.querySelector<HTMLInputElement>("input[type=file]")!.value).toBe("");
+    await chooseFile(container);
+    expect(screen.getByText(/contents of house\.zip/)).toBeTruthy();
+    expect(importBackup).not.toHaveBeenCalled();
   });
 
   it("shows why a backup is refused, and waits for nothing", async () => {
