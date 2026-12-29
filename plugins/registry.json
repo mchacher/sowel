@@ -7,11 +7,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zigbee2mqtt",
-    "version": "2.14.1",
+    "version": "2.15.0",
     "tags": ["zigbee", "mqtt", "z2m", "sensors", "lights", "switches"],
-    "sowelVersion": ">=1.109.0",
+    "sowelVersion": ">=1.110.0",
     "owner": "mchacher",
-    "sha256": "cd19566bfe7bf017c2d9ca42ed6af197514124efc412c793f3c78eceaf9e8f92",
+    "sha256": "be8d1ae70fe4e984004c076e1e052d310136203281898169ba35b51e4f395fa4",
     "connection": {
       "name": {
         "en": "Zigbee",
@@ -168,11 +168,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-lora2mqtt",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "tags": ["lora", "mqtt", "iot", "sensors"],
-    "sowelVersion": ">=1.109.0",
+    "sowelVersion": ">=1.110.0",
     "owner": "mchacher",
-    "sha256": "5518cd8d0a70c7c75724e5aa6819dcbd0aef5ef696013a342592821743d01217",
+    "sha256": "803741026f7605edeef2845beac1a28d3a3487b7800bc5b910418a3769ec5feb",
     "connection": {
       "name": {
         "en": "LoRa",
@@ -1249,7 +1249,7 @@
     "icon": "Eye",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-state-watch",
-    "version": "3.2.1",
+    "version": "3.3.0",
     "tags": ["automation", "monitoring", "alarm", "state"],
     "i18n": {
       "fr": {
@@ -1259,7 +1259,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "8a83d68db896d7b6233593f53c7cca5d21dc07dabf8eb9d3b78b9754b693d3fb"
+    "sha256": "ca2e3b6d94ce6428c7c99a68c8d0ca883fb39cdc1367494d9fc2c72ffc16cd92"
   },
   {
     "id": "appliance-cycle",
@@ -1627,7 +1627,7 @@
     "icon": "Waves",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-polytropic-master",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "tags": ["pool", "heat-pump", "modbus", "polytropic"],
     "i18n": {
       "fr": {
@@ -1635,9 +1635,9 @@
         "description": "PAC piscine Polytropic Master Inverter via Modbus RTU/TCP (passerelle Waveshare)"
       }
     },
-    "sowelVersion": ">=1.4.0",
+    "sowelVersion": ">=1.110.0",
     "owner": "mchacher",
-    "sha256": "3ce4c7a3fe3607ecf44fd6db5b7c5b4f7da3fd665f4a0c88815f3ee46164e1ac",
+    "sha256": "31df2e39644f161ffef129a52df7851163b9d11bcb52ab93f313beac7fcaf446",
     "connection": {
       "name": {
         "en": "Polytropic heat pump",
@@ -1732,7 +1732,7 @@
     "icon": "Monitor",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-displays",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "tags": ["display", "mqtt", "energy-display", "supervision"],
     "i18n": {
       "fr": {
@@ -1740,9 +1740,9 @@
         "description": "Supervision MQTT des afficheurs supervisés par Sowel (energy display, e-paper, ...)"
       }
     },
-    "sowelVersion": ">=1.19.0",
+    "sowelVersion": ">=1.110.0",
     "owner": "mchacher",
-    "sha256": "5bd9c1318d8aa64630df74d5c29c4c0a1b828e7f8ea61575d0947a37f18a64c0",
+    "sha256": "2d180a04bcda26e152fc6b3241342bc775ba3e6f0a4b3353ca82320441d8170a",
     "connection": {
       "name": {
         "en": "Sowel displays",
@@ -1833,7 +1833,7 @@
     "icon": "Monitor",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-display",
-    "version": "0.2.2",
+    "version": "0.3.0",
     "tags": ["automation", "display", "motion", "presence", "sleep", "energy"],
     "i18n": {
       "fr": {
@@ -1843,7 +1843,7 @@
     },
     "sowelVersion": ">=1.19.0",
     "owner": "mchacher",
-    "sha256": "3c5145d699c21ae697e83d5cc0d726573a7f1011a42cd817c5002b9effb98428"
+    "sha256": "bc4439ed82a4e44df42d34c36d9861741b9b353ec1f836be0adae7e1840d41bf"
   },
   {
     "id": "apsystems",
@@ -2413,7 +2413,7 @@
     "icon": "PlugZap",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-tuya",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "tags": ["tuya", "local", "ev", "ev-charger", "charger", "energy"],
     "i18n": {
       "fr": {
@@ -2421,9 +2421,9 @@
         "description": "Appareils Tuya en réseau local, sans cloud en fonctionnement. Premier produit pris en charge : la borne de recharge portable dé (3,7 kW)"
       }
     },
-    "sowelVersion": ">=1.71.0",
+    "sowelVersion": ">=1.110.0",
     "owner": "mchacher",
-    "sha256": "f4e6343032204673f9db76b00c6f7e36e5d2f50ff04a48d122c8bdc84c9aa6b6",
+    "sha256": "3924345e7cb5125794a1d71234dd5c3900b3441e279f1d08bc510f9e633ed5dd",
     "connection": {
       "name": {
         "en": "Dé charging station",
@@ -2532,7 +2532,7 @@
     "icon": "Car",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-renault",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "tags": ["renault", "ev", "electric-vehicle", "car", "cloud", "energy"],
     "i18n": {
       "fr": {
@@ -2540,9 +2540,9 @@
         "description": "Voitures Renault via le cloud MyRenault : niveau de batterie, autonomie, état de charge, limite de charge, et un réveil à distance pour relancer une charge en pause"
       }
     },
-    "sowelVersion": ">=1.73.0",
+    "sowelVersion": ">=1.110.0",
     "owner": "mchacher",
-    "sha256": "b5cc0b0fee7dd9bbdd3375c619e8cd275a597d12fd773041c73a4c395acdb041",
+    "sha256": "e8a79e8a08d8709e52f493a55f7438efd65fb690c04fb3dc5da4a9d18560b6d8",
     "connection": {
       "name": {
         "en": "Renault",
