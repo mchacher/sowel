@@ -7,6 +7,7 @@ import type { IntegrationRegistry } from "../integrations/integration-registry.j
 import type { EquipmentManager } from "./equipment-manager.js";
 import { gateSensors, knownGateState } from "./intent-handlers.js";
 import { GATE_CLOSE_WINDOW_MS, valuesMatch } from "./order-confirmation-tracker.js";
+import { mayRetry } from "./order-repeat.js";
 import { isTimedCommandEligible, nextStep, resolveStep } from "../shared/timed-command.js";
 
 // ============================================================
@@ -836,13 +837,15 @@ export class TimedActionManager {
 
 /**
  * Whether sending the revert twice would undo it: the revert is the same command
- * as the action, or an impulse on a gate, where only OPEN and CLOSE say where it
- * must end (the rule of spec 188 O9).
+ * as the action, or an order that is never sent twice, like a gate impulse (the
+ * shared rule of issue #1699).
  */
 function isToggle(equipment: EquipmentWithDetails, row: TimedActionRow): boolean {
   const revert = JSON.parse(row.revert_value) as unknown;
   if (valuesMatch(JSON.parse(row.action_value), revert)) return true;
-  if (equipment.type !== "gate") return false;
-  const word = typeof revert === "string" ? revert.trim().toUpperCase() : "";
-  return word !== "OPEN" && word !== "CLOSE";
+  return !mayRetry({
+    equipmentType: equipment.type,
+    bindings: equipment.orderBindings.filter((b) => b.alias === row.alias),
+    value: revert,
+  });
 }

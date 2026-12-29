@@ -463,6 +463,10 @@ describe("TimedActionManager", () => {
 
     it("honours a deadline that passed while the engine was down", async () => {
       vi.useFakeTimers();
+      // A gate that tells its commands apart: CLOSE can only close it.
+      h.db
+        .prepare(`UPDATE device_orders SET enum_values = '["OPEN","CLOSE"]' WHERE key = 'command'`)
+        .run();
       await h.manager.arm(h.gateId, ARM);
       h.manager.stop();
       await vi.advanceTimersByTimeAsync(60 * 60_000); // a long outage
@@ -473,6 +477,21 @@ describe("TimedActionManager", () => {
 
       expect(h.dispatches.map((d) => d.value)).toEqual(["OPEN", "CLOSE"]);
       expect(h.rows()).toHaveLength(0);
+      revived.stop();
+    });
+
+    it("a CLOSE owed to a gate with a single command is an impulse: not sent blindly", async () => {
+      vi.useFakeTimers();
+      await h.manager.arm(h.gateId, ARM);
+      h.manager.stop();
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+
+      const revived = h.newManager();
+      revived.start();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(h.dispatches.map((d) => d.value)).toEqual(["OPEN"]);
+      expect(h.rows()).toHaveLength(0); // no contact will ever say where it is: alarm
       revived.stop();
     });
 
