@@ -11,6 +11,69 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.110.x: Equipments that keep everything they measure
+
+### v1.110.0 — 2026-12-29 { #v1-110-0 }
+
+A light, a pump or a ventilation created on a relay that measures now shows what it draws. The surplus arbiter hands over properly between two loads, the room history shows the air conditioning, and every screen agrees on more equipments.
+
+**Before you update**
+
+- Nothing has to be updated together with Sowel: your plugins, your recipes and your Solite boxes keep working as they are. New versions of several plugins and recipes follow this one. They ask for v1.110.0, so they show up in **Connections** and **Recipes** once Sowel is updated.
+- **Your existing equipments do not change.** They keep their readings, their names and their commands. Sowel only offers them the readings they were missing, on their page.
+- **Your own scripts on the API**: some categories have a new name (spec 271). The names of the bindings, such as `state` or `temperature`, do not change.
+
+  | Now                        | Before                                                                         |
+  | -------------------------- | ------------------------------------------------------------------------------ |
+  | `temperature_water`        | `pool_water_temperature`                                                       |
+  | `setpoint`, `set_setpoint` | `pool_temperature_setpoint`, `set_pool_temperature_setpoint`                   |
+  | `battery_level`            | `home_battery_level`, `ev_battery_level`                                       |
+  | `session_energy`           | `cycle_energy`, `ev_session_energy`                                            |
+  | `opening_state`            | `gate_state`, `cover_state`, and `generic` for the state of a door or a window |
+  | `wake`                     | `display_wake`, `ev_wake`                                                      |
+  | `operation_mode`           | `appliance_state` on a pool heat pump                                          |
+  | `on_off_state`             | `appliance_state` on an EV charger                                             |
+  | `water_flow`               | `generic` for a reading named `flow`                                           |
+  | `generic`                  | `uv`, `solar_radiation`                                                        |
+
+- **More readings are kept in the history by default**: the mode of an air conditioner, the water temperature, setpoint and mode of a pool heat pump, the battery level of a car, the on/off of an EV charger. If you had chosen for one of them, your choice stays.
+- **Surplus arbiter**: a load without a power reading needs its shutdown delay set. Without it, Sowel cannot know that the load still draws after it was stopped.
+- **Going back to v1.109.0** works. A « Presence-driven display sleep » recipe may then need a second restart of Sowel.
+
+**New**
+
+- Feat (equipments): **a new equipment keeps what its device measures** (spec 271, #1679). A light, a ventilation, a pool pump, a pool heat pump or a valve on a relay that measures takes its power, energy, voltage and current. You no longer need an energy meter beside it. The consumption is not counted twice: the relay must switch one thing, and no other equipment may already count it. A shutter keeps the battery of its motor, a thermostat its humidity, a weather station its CO₂.
+- To add these readings to an equipment you already have, open its page and choose the bindings Sowel offers. The humidity of a thermostat then counts in the average of its room.
+- Feat (ui): **the room history shows air conditioners and stoves** beside the heaters, in a « Climate » group (#1664). The band is warm when the unit heats, blue when it cools. For the days before the update, an air conditioner reads « running », since its mode was not recorded.
+- New community plugin: **LG webOS TV** (#1661, #1674), by @luca95b, for the remote control added in v1.109.0.
+
+**Fixed**
+
+- Fix (energy): **the surplus arbiter hands over properly to a load higher in your list** (spec 270, #1665). It waits for the surplus to hold, stops only what is needed, and keeps the freed power for that load until it starts. The load that gives way gets less sun than before. This was tested on a simulated house, not on real appliances yet.
+- Fix (equipments): **the water of a pool heat pump** (#1662). Every screen keeps the last temperature measured while the water was flowing for 24 hours, then shows a dash. The filtration relay is now recognised, and a reading taken in still water is no longer kept. An old value can stay up to 24 hours after the update.
+- Fix (ui): **a smoke or leak alert comes first on the Sensors tile of a zone**, in red (#1657). It did not show there before.
+- Fix (ui): **a disabled equipment offers no control**, on any screen (#1671). The buttons were there, and could only fail.
+- Fix (zones): the lights tile of a zone reads and sets the right brightness for lamps that count in percent (#1660).
+- Fix (zones): a shutter with two motors counts once, and Stop is no longer sent to a shutter that cannot stop (#1660).
+- Fix (ui): a sensor that never reported shows a dash on a phone, a TV without a source shows « On », and « Turn on » no longer shows in a zone where nothing can be switched on (#1660).
+- Fix (ui): the **Energy** entry appears in the menu as soon as the first meter is created, without reloading the page (#1693).
+- Fix (ui): on a short screen, the whole side menu scrolls when **Administration** is open (#1690). Its last entries could not be reached.
+- Fix (ui): on a phone, the on/off button of a TV tile is back to the size of the others, and as easy to touch (#1675).
+- Fix (packages): **an update that needs a newer Sowel is no longer offered**, and is refused if it is asked for anyway (#1655).
+- Fix (packages): a personal source says « no release yet » only when GitHub finds none (#1694). When GitHub refuses to answer, the page says so, and Sowel waits 10 minutes before asking again.
+- Fix (recipes): when a light refuses an order sent by a recipe, **the recipe's log says which light and why** (#1656).
+- Fix (solite): a Solite can be attached by its `.local` name again (#1658), and Sowel names Solite's current menus (#1663).
+- Fix (logging): stopping Sowel while it updates a managed service no longer fills the log with thousands of identical lines (#1659).
+
+**Documentation**
+
+- The [technical guide](technical/index.md) has a new look and a new structure, and a page gives [what each of the 34 equipment types reads and accepts](technical/data-model/contracts.md) (#1678, #1683). The whole manual was proofread, in English and in French (#1689, #1692).
+- Before each release, a trial now runs the last version and the new one side by side on the same simulated house, and compares them (#1687). A difference that was not announced stops the release.
+- Docs: [Equipments](user/equipments.md), [Devices](user/devices.md), [Energy](user/energy.md) and [Plugin development](technical/plugin-development.md).
+- Thanks to @luca95b (#1661, #1674, #1675), who also reported #1685 and #1686.
+
+---
+
 ## 1.109.x: A home battery, a TV remote, and equipments on firmer ground
 
 ### v1.109.0 — 2026-12-28 { #v1-109-0 }

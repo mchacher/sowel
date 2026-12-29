@@ -11,6 +11,69 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.110.x : Des équipements qui gardent tout ce qu'ils mesurent
+
+### v1.110.0 — 2026-12-29 { #v1-110-0 }
+
+Une lampe, une pompe ou une ventilation créée sur un relais qui mesure affiche maintenant ce qu'elle consomme. L'arbitre du surplus passe mieux la main d'une charge à l'autre, l'historique d'une pièce montre la climatisation, et les écrans sont d'accord entre eux sur plus d'équipements.
+
+**Avant de mettre à jour**
+
+- Rien n'est à mettre à jour en même temps que Sowel : vos plugins, vos recettes et vos boîtiers Solite continuent de marcher tels quels. De nouvelles versions de plusieurs plugins et recettes suivent celle-ci. Elles demandent la v1.110.0, donc elles apparaissent dans **Connexions** et **Recettes** une fois Sowel à jour.
+- **Vos équipements existants ne changent pas.** Ils gardent leurs mesures, leurs noms et leurs commandes. Sowel leur propose seulement, sur leur page, les mesures qui leur manquaient.
+- **Vos propres scripts sur l'API** : certaines catégories changent de nom (spec 271). Les noms des liaisons, comme `state` ou `temperature`, ne changent pas.
+
+  | Maintenant                 | Avant                                                                              |
+  | -------------------------- | ---------------------------------------------------------------------------------- |
+  | `temperature_water`        | `pool_water_temperature`                                                           |
+  | `setpoint`, `set_setpoint` | `pool_temperature_setpoint`, `set_pool_temperature_setpoint`                       |
+  | `battery_level`            | `home_battery_level`, `ev_battery_level`                                           |
+  | `session_energy`           | `cycle_energy`, `ev_session_energy`                                                |
+  | `opening_state`            | `gate_state`, `cover_state`, et `generic` pour l'état d'une porte ou d'une fenêtre |
+  | `wake`                     | `display_wake`, `ev_wake`                                                          |
+  | `operation_mode`           | `appliance_state` sur une pompe à chaleur de piscine                               |
+  | `on_off_state`             | `appliance_state` sur une borne de recharge                                        |
+  | `water_flow`               | `generic` pour une mesure nommée `flow`                                            |
+  | `generic`                  | `uv`, `solar_radiation`                                                            |
+
+- **Plus de mesures sont gardées dans l'historique par défaut** : le mode d'une climatisation, la température de l'eau, la consigne et le mode d'une pompe à chaleur de piscine, le niveau de batterie d'une voiture, la marche/arrêt d'une borne de recharge. Si vous aviez choisi pour l'une d'elles, votre choix reste.
+- **Arbitre du surplus** : une charge sans mesure de puissance a besoin de son délai d'arrêt. Sans lui, Sowel ne peut pas savoir qu'elle consomme encore après avoir été arrêtée.
+- **Revenir à la v1.109.0** fonctionne. Une recette « Veille afficheur sur absence » peut alors demander un second redémarrage de Sowel.
+
+**Nouveautés**
+
+- Feat (équipements) : **un nouvel équipement garde ce que son appareil mesure** (spec 271, #1679). Une lampe, une ventilation, une pompe de piscine, une pompe à chaleur de piscine ou une vanne sur un relais qui mesure prend sa puissance, son énergie, sa tension et son courant. Un compteur d'énergie à côté n'est plus nécessaire. La consommation n'est pas comptée deux fois : le relais doit commander une seule chose, et aucun autre équipement ne doit déjà la compter. Un volet garde la batterie de son moteur, un thermostat son humidité, une station météo son CO₂.
+- Pour ajouter ces mesures à un équipement que vous avez déjà, ouvrez sa page et choisissez les liaisons que Sowel propose. L'humidité d'un thermostat compte alors dans la moyenne de sa pièce.
+- Feat (interface) : **l'historique d'une pièce montre les climatisations et les poêles** à côté des chauffages, dans un groupe « Climat » (#1664). La bande est d'une teinte chaude quand l'appareil chauffe, bleue quand il refroidit. Pour les jours d'avant la mise à jour, une climatisation est seulement notée en marche, car son mode n'était pas enregistré.
+- Nouveau plugin de la communauté : **LG webOS TV** (#1661, #1674), par @luca95b, pour la télécommande ajoutée en v1.109.0.
+
+**Corrections**
+
+- Fix (énergie) : **l'arbitre du surplus passe bien la main à une charge plus haute dans votre liste** (spec 270, #1665). Il attend que le surplus tienne, n'arrête que le nécessaire, et garde la puissance libérée pour cette charge jusqu'à son démarrage. La charge qui cède sa place reçoit moins de soleil qu'avant. Testé sur une maison simulée, pas encore sur de vrais appareils.
+- Fix (équipements) : **l'eau d'une pompe à chaleur de piscine** (#1662). Tous les écrans gardent 24 heures la dernière température mesurée quand l'eau circulait, puis affichent un tiret. Le relais de filtration est maintenant reconnu, et une mesure prise dans l'eau immobile n'est plus retenue. Une ancienne valeur peut rester jusqu'à 24 heures après la mise à jour.
+- Fix (interface) : **une alerte de fumée ou de fuite passe en premier sur la tuile Capteurs d'une zone**, en rouge (#1657). Elle n'y apparaissait pas.
+- Fix (interface) : **un équipement désactivé ne propose plus aucune commande**, sur aucun écran (#1671). Les boutons étaient là et ne pouvaient qu'échouer.
+- Fix (zones) : la tuile des lumières d'une zone lit et règle la bonne luminosité pour les lampes qui comptent en pourcentage (#1660).
+- Fix (zones) : un volet à deux moteurs compte une fois, et Stop n'est plus envoyé à un volet qui ne sait pas s'arrêter (#1660).
+- Fix (interface) : un capteur qui n'a jamais rien envoyé affiche un tiret sur téléphone, une TV sans source affiche « Marche », et « Allumer » n'apparaît plus dans une zone où rien ne peut être allumé (#1660).
+- Fix (interface) : l'entrée **Énergie** apparaît dans le menu dès la création du premier compteur, sans recharger la page (#1693).
+- Fix (interface) : sur un écran peu haut, tout le menu défile quand **Administration** est ouvert (#1690). Ses dernières entrées étaient hors d'atteinte.
+- Fix (interface) : sur téléphone, le bouton marche/arrêt de la tuile d'une TV reprend la taille des autres, et reste aussi facile à toucher (#1675).
+- Fix (paquets) : **une mise à jour qui demande un Sowel plus récent n'est plus proposée**, et elle est refusée si on la demande quand même (#1655).
+- Fix (paquets) : une source personnelle n'affiche « pas encore de release » que si GitHub n'en trouve pas (#1694). Quand GitHub refuse de répondre, la page le dit, et Sowel attend 10 minutes avant de redemander.
+- Fix (recettes) : quand une lampe refuse un ordre envoyé par une recette, **le journal de la recette dit quelle lampe et pourquoi** (#1656).
+- Fix (solite) : un Solite peut de nouveau être rattaché par son nom en `.local` (#1658), et Sowel cite les menus actuels de Solite (#1663).
+- Fix (logs) : arrêter Sowel pendant qu'il met à jour un service géré ne remplit plus les logs de milliers de lignes identiques (#1659).
+
+**Documentation**
+
+- Le [guide technique](technical/index.md) a une nouvelle présentation et un nouveau plan, et une page donne [ce que lit et accepte chacun des 34 types d'équipement](technical/data-model/contracts.md) (#1678, #1683). Tout le manuel a été relu, en français et en anglais (#1689, #1692).
+- Avant chaque version, un essai fait maintenant tourner la dernière version et la nouvelle côte à côte sur la même maison simulée, et les compare (#1687). Une différence qui n'a pas été annoncée arrête la publication.
+- Docs : [Équipements](user/equipments.md), [Appareils](user/devices.md), [Énergie](user/energy.md) et [Développement de plugins](technical/plugin-development.md).
+- Merci à @luca95b (#1661, #1674, #1675), qui a aussi signalé #1685 et #1686.
+
+---
+
 ## 1.109.x : Une batterie domestique, une télécommande TV et des équipements plus fiables
 
 ### v1.109.0 — 2026-12-28 { #v1-109-0 }
