@@ -32,7 +32,7 @@ A personal source is a **public GitHub repository** that has at least one releas
 
 1. In **Administration > Connections**, choose **Add** and scroll to **Personal sources**, at the bottom.
 2. Enter the repository as `owner/repo` (for example `jdoe/sowel-recipe-my-recipe`) and click **Add**.
-3. The source appears in the list with its latest release version. If the repository has no release yet, it is kept with a "no release yet" hint and becomes installable as soon as you publish one.
+3. The source appears in the list with its latest release version. If the repository has no release yet, it is kept with a "no release yet" hint and becomes installable as soon as you publish one. "No package in the latest release" means that the release lacks the `sowel-*.tar.gz` file. "Could not check, try again later" says nothing about your repository: GitHub did not answer, or refused because your home sent it too many requests (60 an hour without an account, all devices together). Sowel asks again by itself after 10 minutes, the next time a page needs the version.
 
 The integration then shows up in the list with the blue **Personal** badge. A recipe, whose repository name starts with `sowel-recipe-`, shows up in the **Recipes** page instead. That page has the same **Personal sources** section.
 

@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
-import type { PluginSource } from "../shared/types.js";
+import type { PluginSource, SourceReleaseStatus } from "../shared/types.js";
 
 /**
  * "owner/repo" — GitHub login + repository name.
@@ -14,12 +14,17 @@ export const REPO_FORMAT_SOURCE = "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$";
 const REPO_FORMAT = new RegExp(REPO_FORMAT_SOURCE);
 
 const RELEASE_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour, same policy as the registry cache
+/**
+ * Wait after a lookup GitHub did not answer. The lists read the cache on every
+ * page load: without a wait, each read asks again and keeps the house above the
+ * 60 anonymous requests an hour GitHub allows per address (#1686).
+ */
+const FAILED_LOOKUP_RETRY_MS = 10 * 60 * 1000;
 
 /** Latest release of a personal source, as needed by the store and update checks. */
 export interface PersonalRelease {
   /** Version derived from the release tag (leading "v" stripped). */
   version: string;
-  assetName: string;
 }
 
 interface SourceRow {
@@ -28,7 +33,10 @@ interface SourceRow {
 }
 
 interface ReleaseCacheEntry {
+  /** Last known release. Kept when a later lookup gets no answer. */
   release: PersonalRelease | undefined;
+  /** What the last lookup said. */
+  status: SourceReleaseStatus;
   time: number;
 }
 
@@ -89,13 +97,20 @@ export class PersonalSourceManager {
   list(): PluginSource[] {
     const rows = this.stmts.getAll.all() as SourceRow[];
     return rows.map((row) => {
-      const release = this.getCachedRelease(row.repo);
-      return {
-        repo: row.repo,
-        addedAt: row.added_at,
-        ...(release ? { latestVersion: release.version } : {}),
-      };
+      this.getCachedRelease(row.repo); // refreshes a stale entry in the background
+      return this.describe(row.repo, row.added_at);
     });
+  }
+
+  /** A source as the API sends it, from the cache alone. */
+  private describe(repo: string, addedAt: string): PluginSource {
+    const entry = this.releaseCache.get(repo);
+    return {
+      repo,
+      addedAt,
+      releaseStatus: entry?.status ?? "not_checked",
+      ...(entry?.release ? { latestVersion: entry.release.version } : {}),
+    };
   }
 
   /** Membership test — the branch point for the personal install path. */
@@ -121,8 +136,8 @@ export class PersonalSourceManager {
     this.stmts.insert.run({ repo, addedAt });
     this.logger.info({ repo }, "Personal source added");
 
-    const release = await this.fetchLatestRelease(repo);
-    return { repo, addedAt, ...(release ? { latestVersion: release.version } : {}) };
+    await this.fetchLatestRelease(repo);
+    return this.describe(repo, addedAt);
   }
 
   /** Remove a source. Installed packages from it are left untouched. */
@@ -142,31 +157,38 @@ export class PersonalSourceManager {
    */
   getCachedRelease(repo: string): PersonalRelease | undefined {
     const entry = this.releaseCache.get(repo);
-    if (entry && Date.now() - entry.time < RELEASE_CACHE_TTL_MS) {
-      return entry.release;
-    }
-    this.refreshInBackground(repo);
+    if (!this.isFresh(entry)) this.refreshInBackground(repo);
     return entry?.release;
   }
 
+  private isFresh(entry: ReleaseCacheEntry | undefined): boolean {
+    if (!entry) return false;
+    const ttl = entry.status === "unavailable" ? FAILED_LOOKUP_RETRY_MS : RELEASE_CACHE_TTL_MS;
+    return Date.now() - entry.time < ttl;
+  }
+
   /**
-   * Drop the cached release for a repo and re-probe it in the
-   * background. Called after an install or update: those paths download
-   * `releases/latest` live, so once they succeed the cache — which may
-   * still hold whatever release was current up to an hour ago — is known
-   * to be behind reality. Leaving it in place makes the UI offer an
-   * "update" to the older release the user just leapfrogged.
+   * Record the version just installed as the known release, and re-probe
+   * the repo in the background. Called after an install or update: those
+   * paths download `releases/latest` live, so once they succeed the cache,
+   * which may still hold whatever release was current up to an hour ago, is
+   * known to be behind reality. Leaving it in place would offer an "update"
+   * to the older release the user just leapfrogged; dropping it would lose a
+   * known release when GitHub does not answer the new lookup (#1686).
    */
-  invalidate(repo: string): void {
-    this.releaseCache.delete(repo);
+  recordInstalled(repo: string, version: string): void {
+    this.remember(repo, "available", { version });
     this.refreshInBackground(repo);
   }
 
   /**
    * Fetch the latest release of a repo from the GitHub API and update
-   * the cache. Returns undefined (and keeps any previous cache entry
-   * usable) on any failure — a missing release is a normal state for a
-   * source added before its first publication.
+   * the cache with what GitHub said. Never throws. Returns undefined when
+   * this lookup found no installable release.
+   *
+   * Only a 404 means "no release", a normal state for a source added before
+   * its first publication. A refusal (403, 429), a server error or a network
+   * error says nothing about the repository: the release already known stays.
    */
   async fetchLatestRelease(repo: string): Promise<PersonalRelease | undefined> {
     try {
@@ -176,6 +198,8 @@ export class PersonalSourceManager {
       });
       if (!res.ok) {
         this.logger.warn({ repo, status: res.status }, "Personal source release lookup failed");
+        if (res.status === 404) this.remember(repo, "none", undefined);
+        else this.rememberFailure(repo);
         return undefined;
       }
       const release = (await res.json()) as {
@@ -190,19 +214,31 @@ export class PersonalSourceManager {
           { repo, tag: release.tag_name ?? null },
           "Personal source release has no sowel-*.tar.gz asset",
         );
-        this.releaseCache.set(repo, { release: undefined, time: Date.now() });
+        this.remember(repo, "no_package", undefined);
         return undefined;
       }
       const parsed: PersonalRelease = {
         version: release.tag_name.replace(/^v/, ""),
-        assetName: asset.name,
       };
-      this.releaseCache.set(repo, { release: parsed, time: Date.now() });
+      this.remember(repo, "available", parsed);
       return parsed;
     } catch (err) {
       this.logger.warn({ err, repo }, "Personal source release lookup error");
+      this.rememberFailure(repo);
       return undefined;
     }
+  }
+
+  private remember(
+    repo: string,
+    status: SourceReleaseStatus,
+    release: PersonalRelease | undefined,
+  ): void {
+    this.releaseCache.set(repo, { release, status, time: Date.now() });
+  }
+
+  private rememberFailure(repo: string): void {
+    this.remember(repo, "unavailable", this.releaseCache.get(repo)?.release);
   }
 
   /** Refresh all sources' release info. `force` ignores the cache TTL. */
@@ -210,7 +246,7 @@ export class PersonalSourceManager {
     const rows = this.stmts.getAll.all() as SourceRow[];
     for (const row of rows) {
       const entry = this.releaseCache.get(row.repo);
-      if (!force && entry && Date.now() - entry.time < RELEASE_CACHE_TTL_MS) continue;
+      if (!force && this.isFresh(entry)) continue;
       await this.fetchLatestRelease(row.repo);
     }
   }

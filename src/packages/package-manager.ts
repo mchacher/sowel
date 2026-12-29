@@ -573,7 +573,7 @@ export class PackageManager {
         pinnedSha256: expected,
       });
 
-      this.sources.invalidate(repo);
+      this.sources.recordInstalled(repo, manifest.version);
       this.logger.info(
         { packageId: manifest.id, version: manifest.version, type, repo, tier: "personal" },
         "Personal package installed",
@@ -814,7 +814,7 @@ export class PackageManager {
         row.id,
       );
 
-      this.sources.invalidate(repo);
+      this.sources.recordInstalled(repo, newManifest.version);
       this.logger.info(
         { packageId: row.id, from: row.version, to: newManifest.version, tier: "personal" },
         "Personal package updated",

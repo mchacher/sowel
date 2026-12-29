@@ -2,8 +2,16 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderGit2, Loader2, Plus, X } from "lucide-react";
 import { addPluginSource, removePluginSource } from "../../api";
-import type { PluginSource } from "../../types";
+import type { PluginSource, SourceReleaseStatus } from "../../types";
 import { btnSecondary } from "../ui/buttons";
+
+/** Why a source shows no version: only GitHub's own answer means "no release" (#1686). */
+const NO_VERSION_REASON: Record<Exclude<SourceReleaseStatus, "available">, string> = {
+  none: "plugins.sources.noRelease",
+  no_package: "plugins.sources.noPackage",
+  unavailable: "plugins.sources.checkFailed",
+  not_checked: "plugins.sources.notChecked",
+};
 
 /** The user's own GitHub repositories (spec 136), on the Plugins and Recipes pages. */
 export function PersonalSourcesSection({
@@ -93,6 +101,7 @@ function SourceRow({ source, onRefresh }: { source: PluginSource; onRefresh: () 
   const { t } = useTranslation();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const { latestVersion, releaseStatus } = source;
 
   const handleRemove = async () => {
     if (!confirmRemove) {
@@ -113,14 +122,20 @@ function SourceRow({ source, onRefresh }: { source: PluginSource; onRefresh: () 
 
   return (
     <li className="flex items-center gap-3 px-4 py-2.5">
-      <span className="flex-1 min-w-0 text-small font-mono text-text truncate">{source.repo}</span>
-      {source.latestVersion ? (
-        <span className="text-micro px-1.5 py-0.5 bg-border-light rounded-sm text-text-tertiary font-mono shrink-0">
-          {source.latestVersion}
+      {/* On a phone the reason goes under the name, which it would otherwise cut. */}
+      <div className="flex-1 min-w-0 sm:flex sm:items-center sm:gap-3">
+        <span className="block sm:flex-1 min-w-0 text-small font-mono text-text truncate">
+          {source.repo}
         </span>
-      ) : (
-        <span className="text-micro text-text-tertiary shrink-0">
-          {t("plugins.sources.noRelease")}
+        {!latestVersion && releaseStatus !== "available" && (
+          <span className="block text-micro text-text-tertiary sm:shrink-0">
+            {t(NO_VERSION_REASON[releaseStatus])}
+          </span>
+        )}
+      </div>
+      {latestVersion && (
+        <span className="text-micro px-1.5 py-0.5 bg-border-light rounded-sm text-text-tertiary font-mono shrink-0">
+          {latestVersion}
         </span>
       )}
       <button

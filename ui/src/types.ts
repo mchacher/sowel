@@ -1950,11 +1950,24 @@ export type PackageTier = "official" | "community" | "personal";
 /** Which distribution path installed a package (spec 136). */
 export type PackageSource = "registry" | "personal";
 
+/**
+ * What GitHub last said about the releases of a personal source (#1686):
+ * - `available`: the latest release has a package Sowel can install;
+ * - `none`: no release yet (404);
+ * - `no_package`: a release, but without a `sowel-*.tar.gz` asset;
+ * - `unavailable`: no usable answer (refusal, server or network error);
+ * - `not_checked`: not asked yet, just after a start.
+ */
+export type SourceReleaseStatus =
+  "available" | "none" | "no_package" | "unavailable" | "not_checked";
+
 /** A user-added GitHub repo serving as a personal plugin source (spec 136). */
 export interface PluginSource {
   repo: string;
   addedAt: string;
+  /** Latest known release version. Kept when a later lookup gets no answer. */
   latestVersion?: string;
+  releaseStatus: SourceReleaseStatus;
 }
 
 export interface PluginManifest {

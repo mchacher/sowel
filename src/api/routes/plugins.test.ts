@@ -13,10 +13,13 @@
  */
 
 import Fastify, { type FastifyInstance } from "fastify";
+import Database from "better-sqlite3";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { createLogger } from "../../core/logger.js";
 import { registerPluginRoutes } from "./plugins.js";
 import { installValidationErrorHandler, validationAjvOptions } from "../error-handler.js";
+import { applyMigrations } from "../../test-helpers/migrations.js";
+import { PackageManager } from "../../packages/package-manager.js";
 import { SowelTooOldError } from "../../packages/registry-types.js";
 import type { UserRole } from "../../shared/types.js";
 
@@ -32,6 +35,8 @@ interface BuildOpts {
   updateError?: Error;
   /** Integrations the OAuth callback can reach (spec 212). */
   integrations?: Record<string, unknown>;
+  /** Replaces the stub by the real one. */
+  packageManager?: PackageManager;
 }
 
 /** What each stub was asked to do, so a test can prove the handler ran. */
@@ -48,7 +53,7 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
     });
   }
 
-  const packageManager = {
+  const packageManager = opts.packageManager ?? {
     addPersonalSource: async (repo: string) => {
       calls.push(["addPersonalSource", repo]);
       return opts.addSource ? await opts.addSource(repo) : { repo, latestVersion: "1.0.0" };
@@ -191,6 +196,64 @@ describe("POST /api/v1/plugins/sources", () => {
     app = await buildApp({ role: null });
     const res = await app.inject({ method: "POST", url: SOURCES, payload: { repo: "me/plug" } });
     expect(res.statusCode).toBe(403);
+  });
+});
+
+// Issue #1686: through the real PackageManager, only GitHub is replaced.
+describe("the release status of a personal source", () => {
+  let db: Database.Database;
+  let github: () => Response;
+
+  async function buildRealApp(): Promise<FastifyInstance> {
+    db = new Database(":memory:");
+    applyMigrations(db);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (!url.startsWith("https://api.github.com/repos/me/plug/")) throw new Error("offline");
+        return github();
+      }),
+    );
+    return buildApp({ packageManager: new PackageManager(db, logger) });
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    db.close();
+  });
+
+  const release = (assets: string[]) =>
+    Response.json({ tag_name: "v1.2.0", assets: assets.map((name) => ({ name })) });
+  const refused = () => Response.json({ message: "API rate limit exceeded" }, { status: 403 });
+
+  const cases: [string, () => Response, Record<string, string>][] = [
+    [
+      "a package",
+      () => release(["sowel-plugin-plug-1.2.0.tar.gz"]),
+      { releaseStatus: "available", latestVersion: "1.2.0" },
+    ],
+    ["a 404", () => Response.json({}, { status: 404 }), { releaseStatus: "none" }],
+    ["a release without a package", () => release(["x.zip"]), { releaseStatus: "no_package" }],
+    ["a refusal", refused, { releaseStatus: "unavailable" }],
+  ];
+  it.each(cases)("is sent after %s, on add and in the list", async (_, answer, expected) => {
+    github = answer;
+    app = await buildRealApp();
+    const source = { repo: "me/plug", addedAt: expect.any(String), ...expected };
+    const added = await app.inject({ method: "POST", url: SOURCES, payload: { repo: "me/plug" } });
+    expect(added.statusCode).toBe(201);
+    expect(added.json()).toEqual(source);
+    const list = await app.inject({ method: "GET", url: SOURCES });
+    expect(list.json()).toEqual([source]);
+  });
+
+  it("keeps the known version when a refresh is refused", async () => {
+    github = () => release(["sowel-plugin-plug-1.2.0.tar.gz"]);
+    app = await buildRealApp();
+    await app.inject({ method: "POST", url: SOURCES, payload: { repo: "me/plug" } });
+    github = refused;
+    await app.inject({ method: "POST", url: "/api/v1/plugins/store/refresh" });
+    const list = await app.inject({ method: "GET", url: SOURCES });
+    expect(list.json()).toMatchObject([{ releaseStatus: "unavailable", latestVersion: "1.2.0" }]);
   });
 });
 
