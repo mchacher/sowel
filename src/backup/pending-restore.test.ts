@@ -1,6 +1,14 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import AdmZip from "adm-zip";
@@ -266,6 +274,25 @@ describe("a restore waits for the next start (#1703)", () => {
     expect(await restart()).toMatchObject({ status: "failed", error: "Invalid ZIP file" });
     expect(setting()).toBe("current");
     expect(await restart()).toBeNull();
+  });
+
+  it("keeps the archive that waited when the new one cannot be written", async () => {
+    saveSetting("old");
+    const pending = new PendingRestore(dataDir);
+    pending.stage(await backup());
+    saveSetting("new");
+    expect(() => pending.stage({} as never)).toThrow();
+    expect(await restart()).toMatchObject({ status: "restored" });
+    expect(setting()).toBe("old");
+  });
+
+  it("removes what it wrote of an archive it cannot put in place", () => {
+    // A folder in the way: the bytes are on the disk, the rename fails.
+    mkdirSync(resolve(dataDir, "restore", "archive.zip"), { recursive: true });
+    const pending = new PendingRestore(dataDir);
+    expect(() => pending.stage(Buffer.from("zip"))).toThrow();
+    expect(readdirSync(resolve(dataDir, "restore"))).toEqual(["archive.zip"]);
+    expect(pending.isWaiting()).toBe(false);
   });
 
   describe("a start cut short", () => {

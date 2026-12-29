@@ -79,12 +79,21 @@ export class PendingRestore {
     this.lastPath = resolve(this.dir, "last.json");
   }
 
-  /** Put a checked archive aside. It replaces the one that waited, if any. */
+  /**
+   * Put a checked archive aside. It replaces the one that waited, if any. When
+   * it does not fit on the disk, it leaves nothing behind, and the one that
+   * waited stays.
+   */
   stage(archive: Buffer): void {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    rmSync(this.markerPath, { force: true });
-    writeFileSync(this.archivePath, archive, { mode: 0o600 });
-    // Last: without it the archive is ignored, so a half written one is too.
+    const tmp = `${this.archivePath}.tmp`;
+    try {
+      writeFileSync(tmp, archive, { mode: 0o600 });
+      renameSync(tmp, this.archivePath);
+    } catch (err) {
+      rmSync(tmp, { force: true });
+      throw err;
+    }
     this.writeMarker({
       stagedAt: new Date().toISOString(),
       attempts: 0,

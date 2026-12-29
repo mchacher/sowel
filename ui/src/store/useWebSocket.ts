@@ -827,7 +827,14 @@ export const useWebSocket = create<WebSocketState>((set) => ({
       ws.close();
       ws = null;
     }
-    set({ status: "disconnected", integrationStatuses: {}, alarms: new Map() });
+    // The restore too: signed out meanwhile, the next session must not wait for
+    // a restart that is over.
+    set({
+      status: "disconnected",
+      integrationStatuses: {},
+      alarms: new Map(),
+      restoreInProgress: false,
+    });
   },
 
   subscribe: (topics) => {

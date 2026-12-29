@@ -1027,7 +1027,7 @@
   "backup.last.partial": "Dernière restauration : {{date}}, incomplète. La configuration est restaurée, une partie de l'historique ou des fichiers manque.",
   "backup.last.failed": "Dernière restauration : {{date}}, échouée. Sowel tourne avec les données qu'il avait avant.",
   "backup.confirmRestoreTitle": "Restaurer cette sauvegarde ?",
-  "backup.confirmRestoreMessage": "Cette action va remplacer toutes les données actuelles par celles de {{filename}}. Sowel redémarre, et tout le monde, vous compris, devra se reconnecter. Continuer ?",
+  "backup.confirmRestoreMessage": "Cette action va remplacer toutes les données actuelles par celles de {{filename}}. Sowel doit redémarrer pour cela, et tout le monde, vous compris, devra ensuite se reconnecter. Continuer ?",
   "update.checkNow": "Vérifier les mises à jour",
   "update.dockerUnavailable": "Mise à jour automatique indisponible : socket Docker non monté. Pour l'activer, copiez docker-compose.override.example.yml vers docker-compose.override.yml et relancez `docker compose up -d`.",
   "update.notComposeManaged": "Mise à jour automatique disponible uniquement avec docker compose. Mettez à jour manuellement avec : docker compose pull && docker compose up -d",

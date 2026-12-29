@@ -428,6 +428,13 @@ describe("connect", () => {
     });
   });
 
+  it("forgets a restore in progress when the session ends (#1703)", () => {
+    connect();
+    useWebSocket.getState().setRestoreInProgress(true);
+    useWebSocket.getState().disconnect();
+    expect(useWebSocket.getState().restoreInProgress).toBe(false);
+  });
+
   it("words the alarm of a restore that did not go to its end (#1703)", () => {
     const ws = connect();
     ws.simulateMessage({

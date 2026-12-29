@@ -269,7 +269,7 @@ curl -s -X POST http://<host>:3000/api/v1/backup \
 
 ### Ce qui se passe pendant une restauration { #restore-restart }
 
-Une restauration demande un redémarrage, que le backup soit local ou envoyé depuis un fichier (issue #1703). Le Sowel qui tourne ne fait que vérifier l'archive, en entier. Si quelque chose ne peut pas en être restauré, il répond 400 et continue comme avant. Sinon, il met l'archive de côté dans `data/restore/`, et le démarrage suivant la restaure avant que quoi que ce soit d'autre tourne : aucune recette, aucune intégration et aucune requête d'API ne peut toucher aux données pendant ce temps.
+Une restauration demande un redémarrage, que le backup soit local ou envoyé depuis un fichier (issue #1703). Le Sowel qui tourne ne fait que vérifier l'archive, en entier. Si l'archive est abîmée ou incohérente, il répond 400 et continue comme avant. Sinon, il met l'archive de côté dans `data/restore/`, et le démarrage suivant la restaure avant que quoi que ce soit d'autre tourne : aucune recette, aucune intégration et aucune requête d'API ne peut toucher aux données pendant ce temps.
 
 - **Sowel redémarre tout seul** quand son conteneur a accès au socket Docker et la politique de redémarrage `unless-stopped` ou `always`, comme dans le `docker-compose.yml` du projet. La réponse contient `"restarting": true`, et la page attend le retour de Sowel.
 - **Sinon**, la réponse contient `"restarting": false`, et la page demande le redémarrage. D'ici là, Sowel continue avec ses données actuelles. Une archive pour laquelle personne n'a redémarré Sowel dans les 24 heures est abandonnée.

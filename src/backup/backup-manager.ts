@@ -713,7 +713,7 @@ export class BackupManager {
   /**
    * Write an archive over this instance's data. Only where nothing else runs:
    * a live engine would go on acting on the new data with its old state
-   * (#1703). `applyPendingRestore` calls it, before anything has started.
+   * (#1703). `PendingRestore.apply` calls it, before anything has started.
    *
    * `onDatabaseRestored` is called once SQLite holds the archive's data: a
    * failure after that leaves a restore done in part.

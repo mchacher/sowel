@@ -6,6 +6,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { createLogger } from "../../core/logger.js";
 import { registerBackupRoutes } from "./backup.js";
 import { installValidationErrorHandler, validationAjvOptions } from "../error-handler.js";
+import { OperationLock } from "../../services/operation-lock.js";
 import type { UserRole } from "../../shared/types.js";
 
 // Characterization tests for the #482 schema-validation conversion of the backup
@@ -35,6 +36,9 @@ async function buildApp(opts: BuildOpts = {}) {
     });
   }
 
+  const lock = new OperationLock();
+  if (opts.busy) lock.acquire(opts.busy);
+  const heldDuringCheck: (string | null)[] = [];
   const staged: string[] = [];
   const restarts: string[] = [];
   registerBackupRoutes(app, {
@@ -45,6 +49,7 @@ async function buildApp(opts: BuildOpts = {}) {
         return Buffer.from(filename);
       },
       checkArchive: async () => {
+        heldDuringCheck.push(lock.holder);
         if (opts.refusal) throw new Error(opts.refusal);
         return { columnsSkipped: [], filesSkipped: 0 };
       },
@@ -54,7 +59,7 @@ async function buildApp(opts: BuildOpts = {}) {
       status: () => ({ pending: null, last: null }),
     } as never,
     updateManager: {
-      busyWith: () => opts.busy ?? null,
+      hold: (operation) => lock.acquire(operation),
       restartsOnExit: async () => opts.comesBack ?? true,
     },
     requestRestart: (reason) => restarts.push(reason),
@@ -63,7 +68,7 @@ async function buildApp(opts: BuildOpts = {}) {
     logger,
   });
   await app.ready();
-  return { app, staged, restarts };
+  return { app, staged, restarts, lock, heldDuringCheck };
 }
 
 describe("backup routes (schema validation, #482)", () => {
@@ -137,6 +142,9 @@ describe("backup routes (schema validation, #482)", () => {
     });
     expect(built.staged).toEqual(["b1.zip"]);
     expect(built.restarts).toEqual(["backup restore"]);
+    // No update or service operation can start under it, down to the restart.
+    expect(built.heldDuringCheck).toEqual(["Restore"]);
+    expect(built.lock.holder).toBe("Restore");
   });
 
   it("does the same with an uploaded archive", async () => {
@@ -167,6 +175,7 @@ describe("backup routes (schema validation, #482)", () => {
     const res = await restoreLocal();
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: "FK integrity check failed" });
+    expect(built.lock.holder).toBeNull();
     expect(built.staged).toEqual([]);
     expect(built.restarts).toEqual([]);
 

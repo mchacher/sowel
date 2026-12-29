@@ -275,7 +275,7 @@ curl -s -X POST http://<host>:3000/api/v1/backup \
 
 ### What happens during a restore { #restore-restart }
 
-A restore needs a restart, local backup or uploaded file alike (issue #1703). The running Sowel only checks the archive, whole. If something in it cannot be restored, it answers 400 and goes on as before. Otherwise it puts the archive aside in `data/restore/`, and the next start restores it before anything else runs: no recipe, no integration and no API request can touch the data meanwhile.
+A restore needs a restart, local backup or uploaded file alike (issue #1703). The running Sowel only checks the archive, whole. If the archive is damaged or does not fit together, it answers 400 and goes on as before. Otherwise it puts the archive aside in `data/restore/`, and the next start restores it before anything else runs: no recipe, no integration and no API request can touch the data meanwhile.
 
 - **Sowel restarts by itself** when its container has access to the Docker socket and the restart policy `unless-stopped` or `always`, as in the `docker-compose.yml` of the project. The answer says `"restarting": true`, and the page waits for Sowel to come back.
 - **Otherwise** the answer says `"restarting": false`, and the page asks for the restart. Until then Sowel goes on with its current data. An archive nobody restarted for within 24 hours is dropped.

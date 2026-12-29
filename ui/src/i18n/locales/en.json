@@ -1027,7 +1027,7 @@
   "backup.last.partial": "Last restore: {{date}}, incomplete. The configuration is restored, some of the history or of the files is missing.",
   "backup.last.failed": "Last restore: {{date}}, failed. Sowel runs on the data it had before.",
   "backup.confirmRestoreTitle": "Restore this backup?",
-  "backup.confirmRestoreMessage": "This will replace all current data with the contents of {{filename}}. Sowel restarts, and everyone, you included, will have to sign in again. Continue?",
+  "backup.confirmRestoreMessage": "This will replace all current data with the contents of {{filename}}. Sowel has to restart for that, and everyone, you included, will then have to sign in again. Continue?",
   "update.checkNow": "Check for updates",
   "update.dockerUnavailable": "Self-update unavailable: Docker socket not mounted. To enable, copy docker-compose.override.example.yml to docker-compose.override.yml and run `docker compose up -d`.",
   "update.notComposeManaged": "Self-update only available with docker compose. Update manually with: docker compose pull && docker compose up -d",

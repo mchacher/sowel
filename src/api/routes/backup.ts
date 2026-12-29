@@ -4,6 +4,7 @@ import { localDateStr } from "../../shared/local-date.js";
 import type { Logger } from "../../core/logger.js";
 import type { BackupManager } from "../../backup/backup-manager.js";
 import type { PendingRestore } from "../../backup/pending-restore.js";
+import { OperationInProgressError } from "../../services/operation-lock.js";
 import type { UpdateManager } from "../../core/update-manager.js";
 import type { AuditLogger } from "../../core/audit-logger.js";
 import type { UserManager } from "../../auth/user-manager.js";
@@ -13,7 +14,7 @@ import { buildActor } from "../audit-context.js";
 interface BackupRouteDeps {
   backupManager: BackupManager;
   pendingRestore: PendingRestore;
-  updateManager: Pick<UpdateManager, "busyWith" | "restartsOnExit">;
+  updateManager: Pick<UpdateManager, "hold" | "restartsOnExit">;
   requestRestart: (reason: string) => void;
   auditLogger: AuditLogger;
   userManager: UserManager;
@@ -44,9 +45,6 @@ export function registerBackupRoutes(app: FastifyInstance, deps: BackupRouteDeps
     }
   });
 
-  /** From the start of a restore to its end, which is the process's when it restarts. */
-  let restoring = false;
-
   /**
    * Check an archive and put it aside for the next start, which restores it
    * (#1703). A refused archive leaves the engine as it was. The answer goes out
@@ -58,11 +56,15 @@ export function registerBackupRoutes(app: FastifyInstance, deps: BackupRouteDeps
     archive: Buffer,
     meta: Record<string, unknown>,
   ) {
-    const busy = restoring ? "a restore" : updateManager.busyWith();
-    if (busy) {
-      return reply.code(409).send({ error: `Another operation is in progress: ${busy}` });
+    // Held to the end of the process when it restarts: an update or a service
+    // operation started meanwhile would be cut short.
+    let release: () => void;
+    try {
+      release = updateManager.hold("Restore");
+    } catch (err) {
+      if (!(err instanceof OperationInProgressError)) throw err;
+      return reply.code(409).send({ error: err.message });
     }
-    restoring = true;
     let restarting = false;
     let checked = false;
     try {
@@ -84,7 +86,7 @@ export function registerBackupRoutes(app: FastifyInstance, deps: BackupRouteDeps
       const message = err instanceof Error ? err.message : "Restore failed";
       return reply.code(checked ? 500 : 400).send({ error: message });
     } finally {
-      restoring = restarting;
+      if (!restarting) release();
     }
   }
 
