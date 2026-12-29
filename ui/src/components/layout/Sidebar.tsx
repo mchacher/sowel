@@ -95,7 +95,8 @@ export function Sidebar() {
   const analyseSubActive =
     !collapsed && expandedSection === "analyse" && isAnalyseSubRoute(location.pathname);
   const energySubActive = !collapsed && expandedSection === "energy" && energyActive;
-  const adminSubActive = !collapsed && expandedSection === "admin" && adminActive;
+  const adminOpen = isAdmin && !collapsed && expandedSection === "admin";
+  const adminSubActive = adminOpen && adminActive;
   // Spec 220 — the update dot sits on Administration, where both updates are
   // made (Version, Plugins); the section is admin-only, so is the dot.
   const adminIcon = (
@@ -130,233 +131,240 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* Navigation sections — scrollable */}
-      <div className="flex-1 overflow-y-auto py-3 px-2">
-        {/* Dashboard */}
-        <SidebarSectionHeader
-          to="/dashboard"
-          label={t("nav.dashboard")}
-          icon={<LayoutDashboard size={ICON_SIZE} strokeWidth={1.5} />}
-          collapsed={collapsed}
-          title={collapsed ? t("nav.dashboard") : undefined}
-        />
-
-        <SidebarSeparator />
-
-        {/* Maison — when expanded and not collapsed, render the zone tree instead */}
-        {expandedSection === "maison" && !collapsed ? (
-          <SidebarZoneTree collapsed={collapsed} activeZoneId={equipmentRoomId} />
-        ) : (
+      {/* Folded, Administration stays in view at the bottom and the sections above scroll
+          alone. Unfolded, it is taller than a short screen: everything scrolls together,
+          or its last entries would be cut with no way to reach them. */}
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+        {/* Navigation sections */}
+        <div className={`flex-1 py-3 px-2 ${adminOpen ? "" : "min-h-0 overflow-y-auto"}`}>
+          {/* Dashboard */}
           <SidebarSectionHeader
-            to="/home"
-            label={t("nav.maison")}
-            icon={<Home size={ICON_SIZE} strokeWidth={1.5} />}
+            to="/dashboard"
+            label={t("nav.dashboard")}
+            icon={<LayoutDashboard size={ICON_SIZE} strokeWidth={1.5} />}
             collapsed={collapsed}
-            expanded={collapsed ? undefined : false}
-            title={collapsed ? t("nav.maison") : undefined}
-            active={usageEquipmentPage || undefined}
-            onClick={(e) => {
-              if (location.pathname.startsWith("/home")) {
-                e.preventDefault();
-                setExpandedSection("maison");
-              }
-            }}
+            title={collapsed ? t("nav.dashboard") : undefined}
           />
-        )}
 
-        {/* Caméras (spec 248) — visible only when the house has some */}
-        {hasCameras && (
-          <>
-            <SidebarSeparator />
+          <SidebarSeparator />
+
+          {/* Maison — when expanded and not collapsed, render the zone tree instead */}
+          {expandedSection === "maison" && !collapsed ? (
+            <SidebarZoneTree collapsed={collapsed} activeZoneId={equipmentRoomId} />
+          ) : (
             <SidebarSectionHeader
-              to="/cameras"
-              label={t("nav.cameras")}
-              icon={<Camera size={ICON_SIZE} strokeWidth={1.5} />}
+              to="/home"
+              label={t("nav.maison")}
+              icon={<Home size={ICON_SIZE} strokeWidth={1.5} />}
               collapsed={collapsed}
-              title={collapsed ? t("nav.cameras") : undefined}
-            />
-          </>
-        )}
-
-        <SidebarSeparator />
-
-        {/* Modes */}
-        <SidebarSectionHeader
-          to="/modes"
-          label={t("nav.modes")}
-          icon={<Layers size={ICON_SIZE} strokeWidth={1.5} />}
-          collapsed={collapsed}
-          end
-          subActive={modesSubActive}
-          expanded={collapsed ? undefined : expandedSection === "modes"}
-          title={collapsed ? t("nav.modes") : undefined}
-          onClick={(e) => {
-            if (location.pathname.startsWith("/modes")) {
-              e.preventDefault();
-              toggleSection("modes");
-            }
-          }}
-        />
-        {expandedSection === "modes" && !collapsed && <SidebarModeList collapsed={collapsed} />}
-
-        <SidebarSeparator />
-
-        {/* Analyse */}
-        <SidebarSectionHeader
-          to="/analyse"
-          label={t("nav.analyse")}
-          icon={<BarChart3 size={ICON_SIZE} strokeWidth={1.5} />}
-          collapsed={collapsed}
-          end
-          subActive={analyseSubActive}
-          expanded={collapsed ? undefined : expandedSection === "analyse"}
-          title={collapsed ? t("nav.analyse") : undefined}
-          onClick={(e) => {
-            // Suppress navigation only when we are already on the bare
-            // /analyse workspace (no saved-chart sub-route). On a saved-chart
-            // route, the click must navigate back to /analyse so the user can
-            // create a new chart — otherwise the workspace is unreachable.
-            if (location.pathname === "/analyse") {
-              e.preventDefault();
-              toggleSection("analyse");
-            }
-          }}
-        />
-        {expandedSection === "analyse" && !collapsed && <SidebarChartList collapsed={collapsed} />}
-
-        {/* Accès partagés (spec 181) — used day to day, so in the main
-            navigation right after Analyse; admin-only, and only while on */}
-        {isAdmin && sharedAccessEnabled && (
-          <>
-            <SidebarSeparator />
-            <SidebarSectionHeader
-              to="/shared-access"
-              label={t("nav.sharedAccess")}
-              icon={<KeyRound size={ICON_SIZE} strokeWidth={1.5} />}
-              collapsed={collapsed}
-              title={collapsed ? t("nav.sharedAccess") : undefined}
-            />
-          </>
-        )}
-
-        {/* Énergie — visible only when energy data available */}
-        {energyAvailable && (
-          <>
-            <SidebarSeparator />
-            <SidebarSectionHeader
-              to="/energy/live"
-              label={t("nav.energy")}
-              icon={<Zap size={ICON_SIZE} strokeWidth={1.5} />}
-              collapsed={collapsed}
-              active={energyActive}
-              subActive={energySubActive}
-              expanded={collapsed ? undefined : expandedSection === "energy"}
-              title={collapsed ? t("nav.energy") : undefined}
+              expanded={collapsed ? undefined : false}
+              title={collapsed ? t("nav.maison") : undefined}
+              active={usageEquipmentPage || undefined}
               onClick={(e) => {
-                if (location.pathname.startsWith("/energy")) {
+                if (location.pathname.startsWith("/home")) {
                   e.preventDefault();
-                  toggleSection("energy");
+                  setExpandedSection("maison");
                 }
               }}
             />
-            {expandedSection === "energy" && !collapsed && (
-              <div className="space-y-0.5 pl-2 mt-1">
-                <SidebarItem
-                  to="/energy/live"
-                  label={t("nav.energy.live")}
-                  icon={<Activity size={14} strokeWidth={1.5} />}
-                />
-                <SidebarItem
-                  to="/energy/bilan"
-                  label={t("nav.energy.bilan")}
-                  icon={<Wallet size={14} strokeWidth={1.5} />}
-                />
-                <SidebarItem
-                  to="/energy/consumption"
-                  label={t("nav.energy.consumption")}
-                  icon={<PlugZap size={14} strokeWidth={1.5} />}
-                />
-                {hasProduction && (
-                  <SidebarItem
-                    to="/energy/production"
-                    label={t("nav.energy.production")}
-                    icon={<Sun size={14} strokeWidth={1.5} />}
-                  />
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+          )}
 
-      {/* Administration section — admin only */}
-      {isAdmin && (
-        <div className="border-t border-border-light py-2 px-2">
-          {collapsed ? (
-            <SidebarSectionHeader
-              to="/house"
-              label={t("nav.administration")}
-              icon={adminIcon}
-              collapsed
-              active={adminActive}
-              title={t("nav.administration")}
-            />
-          ) : (
+          {/* Caméras (spec 248) — visible only when the house has some */}
+          {hasCameras && (
             <>
+              <SidebarSeparator />
               <SidebarSectionHeader
-                label={t("nav.administration")}
-                icon={adminIcon}
-                active={adminActive}
-                subActive={adminSubActive}
-                expanded={expandedSection === "admin"}
-                onClick={() => toggleSection("admin")}
+                to="/cameras"
+                label={t("nav.cameras")}
+                icon={<Camera size={ICON_SIZE} strokeWidth={1.5} />}
+                collapsed={collapsed}
+                title={collapsed ? t("nav.cameras") : undefined}
               />
-              {expandedSection === "admin" && (
-                <nav className="space-y-0.5 pl-2 mt-1">
-                  {groupAdminNavItems().map((group) => (
-                    <div key={group.id}>
-                      {/* Spec 220 — a small caption per group keeps fifteen
-                          entries readable. */}
-                      <div className="px-3 pt-2 pb-0.5 text-micro font-semibold text-text-tertiary">
-                        {t(group.labelKey)}
-                      </div>
-                      {group.items.map((item) => {
-                        const badge = packageUpdates(item.to, pluginUpdates, serviceUpdates);
-                        const showDot =
-                          (item.to === "/version" && updateAvailable) ||
-                          (item.to === "/solite" && soliteUpdates > 0);
-                        const Icon = item.icon;
-                        return (
-                          <SidebarItem
-                            key={item.to}
-                            to={item.to}
-                            label={t(item.labelKey)}
-                            icon={
-                              <span className="relative">
-                                <Icon size={ICON_SIZE} strokeWidth={1.5} />
-                                {showDot && (
-                                  <span className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full" />
-                                )}
-                              </span>
-                            }
-                            badge={
-                              badge > 0 ? (
-                                <span className="text-micro font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">
-                                  {badge}
-                                </span>
-                              ) : undefined
-                            }
-                          />
-                        );
-                      })}
-                    </div>
-                  ))}
-                </nav>
+            </>
+          )}
+
+          <SidebarSeparator />
+
+          {/* Modes */}
+          <SidebarSectionHeader
+            to="/modes"
+            label={t("nav.modes")}
+            icon={<Layers size={ICON_SIZE} strokeWidth={1.5} />}
+            collapsed={collapsed}
+            end
+            subActive={modesSubActive}
+            expanded={collapsed ? undefined : expandedSection === "modes"}
+            title={collapsed ? t("nav.modes") : undefined}
+            onClick={(e) => {
+              if (location.pathname.startsWith("/modes")) {
+                e.preventDefault();
+                toggleSection("modes");
+              }
+            }}
+          />
+          {expandedSection === "modes" && !collapsed && <SidebarModeList collapsed={collapsed} />}
+
+          <SidebarSeparator />
+
+          {/* Analyse */}
+          <SidebarSectionHeader
+            to="/analyse"
+            label={t("nav.analyse")}
+            icon={<BarChart3 size={ICON_SIZE} strokeWidth={1.5} />}
+            collapsed={collapsed}
+            end
+            subActive={analyseSubActive}
+            expanded={collapsed ? undefined : expandedSection === "analyse"}
+            title={collapsed ? t("nav.analyse") : undefined}
+            onClick={(e) => {
+              // Suppress navigation only when we are already on the bare
+              // /analyse workspace (no saved-chart sub-route). On a saved-chart
+              // route, the click must navigate back to /analyse so the user can
+              // create a new chart — otherwise the workspace is unreachable.
+              if (location.pathname === "/analyse") {
+                e.preventDefault();
+                toggleSection("analyse");
+              }
+            }}
+          />
+          {expandedSection === "analyse" && !collapsed && (
+            <SidebarChartList collapsed={collapsed} />
+          )}
+
+          {/* Accès partagés (spec 181) — used day to day, so in the main
+            navigation right after Analyse; admin-only, and only while on */}
+          {isAdmin && sharedAccessEnabled && (
+            <>
+              <SidebarSeparator />
+              <SidebarSectionHeader
+                to="/shared-access"
+                label={t("nav.sharedAccess")}
+                icon={<KeyRound size={ICON_SIZE} strokeWidth={1.5} />}
+                collapsed={collapsed}
+                title={collapsed ? t("nav.sharedAccess") : undefined}
+              />
+            </>
+          )}
+
+          {/* Énergie — visible only when energy data available */}
+          {energyAvailable && (
+            <>
+              <SidebarSeparator />
+              <SidebarSectionHeader
+                to="/energy/live"
+                label={t("nav.energy")}
+                icon={<Zap size={ICON_SIZE} strokeWidth={1.5} />}
+                collapsed={collapsed}
+                active={energyActive}
+                subActive={energySubActive}
+                expanded={collapsed ? undefined : expandedSection === "energy"}
+                title={collapsed ? t("nav.energy") : undefined}
+                onClick={(e) => {
+                  if (location.pathname.startsWith("/energy")) {
+                    e.preventDefault();
+                    toggleSection("energy");
+                  }
+                }}
+              />
+              {expandedSection === "energy" && !collapsed && (
+                <div className="space-y-0.5 pl-2 mt-1">
+                  <SidebarItem
+                    to="/energy/live"
+                    label={t("nav.energy.live")}
+                    icon={<Activity size={14} strokeWidth={1.5} />}
+                  />
+                  <SidebarItem
+                    to="/energy/bilan"
+                    label={t("nav.energy.bilan")}
+                    icon={<Wallet size={14} strokeWidth={1.5} />}
+                  />
+                  <SidebarItem
+                    to="/energy/consumption"
+                    label={t("nav.energy.consumption")}
+                    icon={<PlugZap size={14} strokeWidth={1.5} />}
+                  />
+                  {hasProduction && (
+                    <SidebarItem
+                      to="/energy/production"
+                      label={t("nav.energy.production")}
+                      icon={<Sun size={14} strokeWidth={1.5} />}
+                    />
+                  )}
+                </div>
               )}
             </>
           )}
         </div>
-      )}
+
+        {/* Administration section — admin only */}
+        {isAdmin && (
+          <div className="border-t border-border-light py-2 px-2">
+            {collapsed ? (
+              <SidebarSectionHeader
+                to="/house"
+                label={t("nav.administration")}
+                icon={adminIcon}
+                collapsed
+                active={adminActive}
+                title={t("nav.administration")}
+              />
+            ) : (
+              <>
+                <SidebarSectionHeader
+                  label={t("nav.administration")}
+                  icon={adminIcon}
+                  active={adminActive}
+                  subActive={adminSubActive}
+                  expanded={expandedSection === "admin"}
+                  onClick={() => toggleSection("admin")}
+                />
+                {expandedSection === "admin" && (
+                  <nav className="space-y-0.5 pl-2 mt-1">
+                    {groupAdminNavItems().map((group) => (
+                      <div key={group.id}>
+                        {/* Spec 220 — a small caption per group keeps fifteen
+                          entries readable. */}
+                        <div className="px-3 pt-2 pb-0.5 text-micro font-semibold text-text-tertiary">
+                          {t(group.labelKey)}
+                        </div>
+                        {group.items.map((item) => {
+                          const badge = packageUpdates(item.to, pluginUpdates, serviceUpdates);
+                          const showDot =
+                            (item.to === "/version" && updateAvailable) ||
+                            (item.to === "/solite" && soliteUpdates > 0);
+                          const Icon = item.icon;
+                          return (
+                            <SidebarItem
+                              key={item.to}
+                              to={item.to}
+                              label={t(item.labelKey)}
+                              icon={
+                                <span className="relative">
+                                  <Icon size={ICON_SIZE} strokeWidth={1.5} />
+                                  {showDot && (
+                                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full" />
+                                  )}
+                                </span>
+                              }
+                              badge={
+                                badge > 0 ? (
+                                  <span className="text-micro font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">
+                                    {badge}
+                                  </span>
+                                ) : undefined
+                              }
+                            />
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </nav>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Mon compte — all users (spec 220) */}
       <div className="border-t border-border-light py-2 px-2">
