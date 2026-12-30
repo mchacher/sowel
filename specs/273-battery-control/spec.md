@@ -1,6 +1,6 @@
 # Spec 273: Sowel commands the home battery
 
-**Status**: draft, waiting for the maintainer's approval
+**Status**: approved 2026-12-30, implementation in progress
 **Amends**: spec 258 (home battery), whose non-goals were "commanding the battery"
 **Follows**: specs 140 (surplus arbiter), 175 (freshness), 202 (dated prices), 270 (handover), 271 (equipment contracts)
 **Companion**: spec 003 of `sowel-plugin-zendure`, the first plugin to take the order
