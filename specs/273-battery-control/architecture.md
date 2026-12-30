@@ -9,8 +9,8 @@
 | `src/shared/home-battery-contract.ts`      | Alias and categories of the order and of its reading.                                                                                   |
 | `src/shared/equipment-contracts.ts`        | `home_battery` gains the role `battery_setpoint` (`battery_setpoint`, `set_battery_power`), if published.                               |
 | `src/shared/category-table.ts`             | The two categories, W, signed.                                                                                                          |
-| `src/equipments/equipment-manager.ts`      | A dedicated `sendBatterySetpoint`; `executeOrder` refuses the category.                                                                 |
-| `src/equipments/order-repeat.ts`           | The category is neither retried nor replayed.                                                                                           |
+| `src/equipments/equipment-manager.ts`      | A dedicated `sendBatterySetpoint`, one attempt; `executeOrder` refuses the category, so nothing repeats it.                             |
+| `ui/src/lib/binding-utils.ts`              | `pickableOrders`: modes and buttons do not offer the order.                                                                             |
 | `src/integrations/integration-registry.ts` | At shutdown, the integration of the commanded battery stops first. The 4 s are shared by all of them.                                   |
 
 ## Why in the core

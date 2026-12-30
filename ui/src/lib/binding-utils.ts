@@ -1,3 +1,4 @@
+import { isReservedOrder } from "../../../src/shared/home-battery-contract";
 import type { EquipmentWithDetails } from "../types";
 
 export { freeCandidates } from "../../../src/shared/binding-candidates";
@@ -34,6 +35,13 @@ export function allSupportStop(equipments: readonly EquipmentLikeForStopCheck[])
     }
   }
   return true;
+}
+
+/** The orders a mode or a button may send: not those Sowel keeps for itself (spec 273). */
+export function pickableOrders<T extends { category?: string | null }>(eq: {
+  orderBindings: readonly T[];
+}): T[] {
+  return eq.orderBindings.filter((o) => !isReservedOrder(o));
 }
 
 /** Build { deviceId → Set<device_order.key> } from all existing equipments.

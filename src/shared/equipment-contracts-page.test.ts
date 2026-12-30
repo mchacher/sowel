@@ -553,6 +553,10 @@ const ROLES: Record<string, Text> = {
     "Positive en charge, négative en décharge.",
   ],
   battery_level: ["Its charge, in %.", "Sa charge, en %."],
+  battery_setpoint: [
+    "The power asked of the battery, signed as `battery_power`: 0 is at rest. Only Sowel sends it.",
+    "La puissance demandée à la batterie, de même signe que `battery_power` : 0, elle est au repos. Seul Sowel l'envoie.",
+  ],
   "home_battery.temperature": ["Its temperature.", "Sa température."],
   status: [
     "On mains, on battery, battery low and so on.",

@@ -26,6 +26,8 @@ export type DataCategory =
   // Spec 271: the charge of a battery that stores (a home's, a car's), never
   // `battery`, a cell someone replaces (spec 143).
   | "battery_level"
+  // Spec 273: the power a home battery was asked for (W, signed as `battery_power`).
+  | "battery_setpoint"
   | "power"
   | "energy"
   // Spec 271: kWh since a cycle or a charge began. It starts again at each one:
@@ -177,6 +179,9 @@ export type OrderCategory =
   // Spec 182 — set an EV charger's charging current (A, bounded by the
   // order's min/max). Not `set_setpoint`: that is the thermostat identity.
   | "set_ev_charge_current"
+  // Spec 273: the power asked of a home battery (W, positive to charge). Sent by
+  // Sowel's regulation only, for 60 s at a time.
+  | "set_battery_power"
   // Spec 183 — electric vehicle: start a charge (momentary, no value), and set the charge limit the car applies by itself (%).
   | "ev_charge_start"
   // Spec 184 — read the car's latest report now (momentary, never wakes it).

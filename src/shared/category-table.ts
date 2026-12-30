@@ -234,6 +234,12 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     ...PERCENT,
     meaning: "The charge of a battery that stores: a home's, a car's. Never `battery`.",
   },
+  battery_setpoint: {
+    types: ["number"],
+    unit: "W",
+    meaning:
+      "The power a home battery says it was asked for: positive to charge, negative to discharge, 0 at rest.",
+  },
   session_energy: {
     types: ["number"],
     unit: "kWh",
@@ -556,6 +562,12 @@ export const ORDER_CATEGORIES: Readonly<Record<OrderCategory, OrderCategoryRule>
     types: ["number"],
     reading: "ev_charge_current",
     meaning: "Set a charger's current, between `min` and `max`.",
+  },
+  set_battery_power: {
+    types: ["number"],
+    reading: "battery_setpoint",
+    meaning:
+      "Ask a home battery for a power in W, between `min` and `max`: positive to charge, negative to discharge, 0 to rest. Only Sowel's own regulation sends it. It is worth 60 s: without a new one, the plugin puts the battery at rest.",
   },
   ev_charge_start: { types: ANY, reading: null, meaning: "Start the charge. No value." },
   ev_refresh: {

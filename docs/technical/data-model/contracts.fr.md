@@ -473,11 +473,12 @@ La batterie d'une maison. Elle n'est ni une consommation, ni une production. Une
 
 `home_battery`, proposé pour un appareil qui donne la puissance d'une batterie, ou un compteur placé sur elle.
 
-| Rôle            | Ce que c'est                              | Donnée                     | Commande | Présence   |
-| --------------- | ----------------------------------------- | -------------------------- | -------- | ---------- |
-| `battery_power` | Positive en charge, négative en décharge. | `battery_power` ou `power` |          | **Requis** |
-| `battery_level` | Sa charge, en %.                          | `battery_level`            |          | Si publié  |
-| `temperature`   | Sa température.                           | `temperature_device`       |          | Si publié  |
+| Rôle               | Ce que c'est                                                                                                        | Donnée                     | Commande            | Présence   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------- | ---------- |
+| `battery_power`    | Positive en charge, négative en décharge.                                                                           | `battery_power` ou `power` |                     | **Requis** |
+| `battery_level`    | Sa charge, en %.                                                                                                    | `battery_level`            |                     | Si publié  |
+| `battery_setpoint` | La puissance demandée à la batterie, de même signe que `battery_power` : 0, elle est au repos. Seul Sowel l'envoie. | `battery_setpoint`         | `set_battery_power` | Si publié  |
+| `temperature`      | Sa température.                                                                                                     | `temperature_device`       |                     | Si publié  |
 
 Les autres données du fabricant, publiées en `generic`, sont gardées sous le nom que leur donne l'appareil. [Nommés par l'appareil](#names) : `temperature`.
 

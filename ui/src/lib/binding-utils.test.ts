@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { freeCandidates, buildBoundDataKeysByDevice, allSupportStop } from "./binding-utils";
+import {
+  allSupportStop,
+  buildBoundDataKeysByDevice,
+  freeCandidates,
+  pickableOrders,
+} from "./binding-utils";
 import type { BindingCandidate } from "./binding-candidates";
 import type { EquipmentWithDetails } from "../types";
 
@@ -131,5 +136,16 @@ describe("allSupportStop", () => {
       { orderBindings: [{ alias: "shutter2_state", enumValues: ["OPEN", "CLOSE"] }] },
     ] as unknown as EquipmentWithDetails[];
     expect(allSupportStop(equipments)).toBe(false);
+  });
+});
+
+describe("pickableOrders", () => {
+  it("leaves out the power of the home battery, whatever its name (spec 273)", () => {
+    const orders = [
+      { alias: "power", category: "set_battery_power" },
+      { alias: "state", category: "toggle_power" },
+      { alias: "led" },
+    ];
+    expect(pickableOrders({ orderBindings: orders }).map((o) => o.alias)).toEqual(["state", "led"]);
   });
 });

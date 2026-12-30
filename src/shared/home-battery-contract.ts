@@ -6,8 +6,8 @@
  * CATEGORY, never by a maker's key. Anything else a plugin binds (temperature,
  * cycles, mode) is an extra: visible, and nothing in the core keys off it.
  *
- * Read-only: the battery regulates itself, Sowel sends it no order. Pure
- * TypeScript, bundled by the UI.
+ * A battery regulates itself, or takes from Sowel the power to give or to store
+ * (spec 273). Pure TypeScript, bundled by the UI.
  */
 
 import { contractNames } from "./equipment-contracts.js";
@@ -18,12 +18,23 @@ export const HOME_BATTERY_ALIASES = {
   power: "battery_power",
   /** State of charge (%), optional. */
   level: "battery_level",
+  /** The power asked for (W, signed as `power`), and the order that asks for it. */
+  setpoint: "battery_setpoint",
 } as const;
 
 /** Not `power`: that category would make the battery a consumption submeter. */
 export const HOME_BATTERY_POWER_CATEGORY = "battery_power";
 /** Not `battery`: that is a cell someone replaces, watched by spec 143. */
 export const HOME_BATTERY_LEVEL_CATEGORY = "battery_level";
+export const HOME_BATTERY_SETPOINT_CATEGORY = "battery_setpoint";
+export const HOME_BATTERY_SETPOINT_ORDER_CATEGORY = "set_battery_power";
+
+/**
+ * An order nobody may send or pick: Sowel's regulation sends it every few
+ * seconds, and would replace at once what a person or a recipe asked for.
+ */
+export const isReservedOrder = (order: { category?: string | null }): boolean =>
+  order.category === HOME_BATTERY_SETPOINT_ORDER_CATEGORY;
 
 /** Category → contract alias. A `power` is that of a meter on the battery's cable. */
 export const HOME_BATTERY_CATEGORY_ALIASES = contractNames("home_battery", true);

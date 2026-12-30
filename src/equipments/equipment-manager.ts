@@ -75,6 +75,7 @@ import {
   HOME_BATTERY_POWER_CATEGORY,
   homeBatteryPowerDevice,
   homeBatteryValue,
+  isReservedOrder,
   meterReadings,
   type HomeBatteryVerdict,
 } from "../shared/home-battery-contract.js";
@@ -251,6 +252,10 @@ const sqlList = (words: ReadonlySet<string>): string =>
 
 const acceptsStop = (values: readonly string[] | undefined): boolean =>
   !values?.length || values.some((v) => v.toUpperCase() === "STOP");
+
+/** Said to a person, a recipe or a mode that orders the power of the battery (spec 273). */
+export const RESERVED_ORDER =
+  "Only Sowel sets the power of the home battery: this order cannot be sent";
 
 export class EquipmentManager {
   private db: Database.Database;
@@ -2080,6 +2085,7 @@ export class EquipmentManager {
     ) as OrderBindingJoinRow[];
     const shapeError = orderValueShapeError(bindings, value);
     if (shapeError) throw new EquipmentError(shapeError, 400);
+    if (bindings.some(isReservedOrder)) throw new EquipmentError(RESERVED_ORDER, 403);
   }
 
   /**
@@ -2134,6 +2140,8 @@ export class EquipmentManager {
     if (shapeError) {
       throw new EquipmentError(shapeError, 400);
     }
+    // Spec 273 — whoever asks: `sendBatterySetpoint` is the only way in.
+    if (bindings.some(isReservedOrder)) throw new EquipmentError(RESERVED_ORDER, 403);
 
     // Spec 154 — per-equipment command inversion for a shutter-family motor
     // wired the opposite way (issue #614). Flip the SEMANTIC value before it is
@@ -2216,6 +2224,50 @@ export class EquipmentManager {
       return { success: false, error: lastError, ...(noAnswer ? { noAnswer } : {}) };
     }
     return { success: true };
+  }
+
+  /**
+   * Spec 273 — the power asked of the home battery (W, positive to charge),
+   * brought within what the battery accepts. For Sowel's regulation alone.
+   *
+   * Every few seconds, so it leaves no trace: none of the `equipment.order.*`
+   * events, which the activity feed, the order confirmation and the arbiter
+   * listen to, no second attempt and no alarm. A failure is thrown, and the
+   * regulation decides what it means.
+   */
+  async sendBatterySetpoint(equipmentId: string, watts: number): Promise<void> {
+    if (!Number.isFinite(watts)) throw new EquipmentError("A setpoint is a number of watts", 400);
+    const equipment = this.getById(equipmentId);
+    if (!equipment) throw new EquipmentError("Equipment not found", 404);
+    if (!equipment.enabled) throw new EquipmentError("Equipment is disabled", 400);
+    const binding = this.batterySetpointBinding(equipmentId);
+    if (!binding) throw new EquipmentError("This battery takes no power setpoint", 400);
+    const device = this.deviceManager.getById(binding.deviceId);
+    if (!device || device.missingSince) throw new EquipmentError("Device not found", 503);
+    const integration = this.integrationRegistry.getById(device.integrationId);
+    if (integration?.getStatus() !== "connected") {
+      throw new EquipmentError(`Integration ${device.integrationId} not connected`, 503);
+    }
+    // Rest is always within: a maker's `min` above 0 would forbid it.
+    const min = Math.min(0, binding.min ?? 0);
+    const max = Math.max(0, binding.max ?? 0);
+    const value = Math.min(max, Math.max(min, Math.round(watts))) + 0; // no -0
+    await this.integrationRegistry.dispatchOrder(device.integrationId, device, binding.key, value);
+  }
+
+  /** The integration that commands the home battery, null when none does. */
+  batteryIntegrationId(): string | null {
+    for (const { id, type, enabled } of this.getAll()) {
+      if (type !== "home_battery" || !enabled) continue;
+      const binding = this.batterySetpointBinding(id);
+      const device = binding && this.deviceManager.getById(binding.deviceId);
+      if (device) return device.integrationId;
+    }
+    return null;
+  }
+
+  private batterySetpointBinding(equipmentId: string): OrderBindingWithDetails | undefined {
+    return this.getOrderBindingsWithDetails(equipmentId).find(isReservedOrder);
   }
 
   /**

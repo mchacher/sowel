@@ -12,7 +12,7 @@ import { useEquipments } from "../../store/useEquipments";
 import { useRecipes } from "../../store/useRecipes";
 import { useZones } from "../../store/useZones";
 import type { ButtonActionBinding, ButtonEffectType, ZoneWithChildren } from "../../types";
-import { allSupportStop } from "../../lib/binding-utils";
+import { allSupportStop, pickableOrders } from "../../lib/binding-utils";
 import { zoneHeaterModes } from "../../lib/heater-contract";
 import { heaterModeKey } from "./heaterMode";
 import { flattenZonesWithPath } from "../../lib/zone-path";
@@ -487,7 +487,8 @@ function AddEffectForm({
   };
 
   const selectedEquipment = equipments.find((e) => e.id === targetEquipmentId);
-  const selectedOrder = selectedEquipment?.orderBindings.find((o) => o.alias === orderAlias);
+  const selectableOrders = selectedEquipment ? pickableOrders(selectedEquipment) : [];
+  const selectedOrder = selectableOrders.find((o) => o.alias === orderAlias);
   const enumVals = selectedOrder?.enumValues ?? [];
 
   const seg = (active: boolean, pos: "first" | "mid" | "last") => {
@@ -639,7 +640,7 @@ function AddEffectForm({
                   const eqId = e.target.value;
                   setTargetEquipmentId(eqId);
                   const eq = equipments.find((x) => x.id === eqId);
-                  const orders = eq?.orderBindings ?? [];
+                  const orders = eq ? pickableOrders(eq) : [];
                   if (orders.length === 1) {
                     setOrderAlias(orders[0].alias);
                     setOrderValue("");
@@ -652,7 +653,7 @@ function AddEffectForm({
               >
                 <option value="">{t("common.select")}</option>
                 {equipments
-                  .filter((eq) => eq.zoneId === eqZoneId && eq.orderBindings.length > 0)
+                  .filter((eq) => eq.zoneId === eqZoneId && pickableOrders(eq).length > 0)
                   .map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.name}
@@ -664,7 +665,7 @@ function AddEffectForm({
           {selectedEquipment && (
             <>
               {/* Command: hidden if single order (auto-selected), select if 2+ */}
-              {selectedEquipment.orderBindings.length > 1 && (
+              {selectableOrders.length > 1 && (
                 <div>
                   <label className={FIELD_LABEL}>{t("modes.form.orderAlias")}</label>
                   <select
@@ -678,7 +679,7 @@ function AddEffectForm({
                     className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
                   >
                     <option value="">{t("common.select")}</option>
-                    {selectedEquipment.orderBindings.map((o) => (
+                    {selectableOrders.map((o) => (
                       <option key={o.alias} value={o.alias}>
                         {o.alias}
                       </option>

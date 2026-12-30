@@ -54,6 +54,8 @@ export const TIMED_EXCLUDED_TYPES: ReadonlySet<string> = new Set([
   "electric_vehicle",
   // Spec 234 — a sensor's only order is a setting (the motion sensitivity).
   "sensor",
+  // Spec 273 — the power of a home battery is asked for by Sowel alone.
+  "home_battery",
 ]);
 
 interface EquipmentLike {

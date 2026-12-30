@@ -131,7 +131,7 @@ describe("engine shutdown completeness", () => {
     const wait = at("await serviceManager.settled(");
     expect(wait).toBeGreaterThan(at("serviceManager.stop();"));
     for (const closed of [
-      "integrationRegistry.stopAll()",
+      "integrationRegistry.stopAll(",
       "\n      db.close();",
       "logHandle.close()",
     ]) {

@@ -1419,12 +1419,13 @@ export const CASES: readonly NetCase[] = [
       data: [
         "battery_level <- zendureBattery.battery_level (battery_level)",
         "battery_power <- zendureBattery.battery_power (battery_power)",
+        "battery_setpoint <- zendureBattery.battery_setpoint (battery_setpoint)",
         "calibrating <- zendureBattery.calibrating (generic)",
         "min_level <- zendureBattery.min_level (generic)",
         "pack_power <- zendureBattery.pack_power (generic)",
         "temperature <- zendureBattery.temperature (temperature_device)",
       ],
-      orders: [],
+      orders: ["battery_setpoint <- zendureBattery.battery_setpoint (set_battery_power)"],
     },
   },
   {

@@ -342,6 +342,8 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
     roles: [
       always("battery_power", ["battery_power", "power"], null, "required"),
       always("battery_level", ["battery_level"]),
+      // Spec 273: sent by Sowel's regulation alone.
+      always("battery_setpoint", ["battery_setpoint"], ["set_battery_power"]),
       reading("temperature", "temperature_device"),
     ],
     extras: "readings",
