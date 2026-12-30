@@ -1,4 +1,5 @@
 /** Spec 258: the battery's word, power and level, on the tile, the row and the page. */
+import { useBatteryControl } from "../store/useBatteryControl";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { cleanup, render, screen, userEvent, waitFor } from "../test-utils";
@@ -286,5 +287,37 @@ describe("the type's entries in the UI tables", () => {
       "acPower",
     );
     expect(mainHistoryAlias("home_battery", [level])).toBeUndefined();
+  });
+});
+
+describe("run by Sowel (spec 273)", () => {
+  const running = (over: object) =>
+    useBatteryControl.setState({
+      control: {
+        enabled: true,
+        missing: null,
+        reason: "following",
+        batteryId: "bat",
+        ...over,
+      } as never,
+      fetch: async () => {},
+    });
+  const page = (id: string) =>
+    render(<HomeBatteryPanel equipment={{ ...battery(-400, 60), id }} />, {
+      wrapper: MemoryRouter,
+    });
+
+  it("its page says how", () => {
+    running({});
+    page("bat");
+    screen.getByText("Run by Sowel, follows the house");
+  });
+
+  it("nothing on another battery, nor while the option is off", () => {
+    running({});
+    page("other");
+    running({ enabled: false });
+    page("bat");
+    expect(screen.queryByText(/Run by Sowel/)).toBeNull();
   });
 });

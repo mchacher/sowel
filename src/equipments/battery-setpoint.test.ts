@@ -105,6 +105,40 @@ describe("the binding", () => {
   });
 });
 
+describe("a battery declared before its plugin took orders", () => {
+  it("is offered the order, and gets it with its reading when Sowel runs it", async () => {
+    discover(null);
+    const id = battery();
+    const reading = equipments
+      .getByIdWithDetails(id)!
+      .dataBindings.find((b) => b.alias === ORDER.key)!;
+    equipments.removeDataBinding(id, reading.id);
+    expect(equipments.batterySetpointOrder(id)).toBeNull();
+    equipments.bindBatterySetpoint(id); // Nothing to bind yet.
+
+    discover();
+    expect(equipments.batterySetpointOrder(id)).toMatchObject({
+      bound: false,
+      min: -900,
+      max: 2400,
+    });
+    await expect(send(id, -100)).rejects.toThrow("takes no power setpoint");
+
+    equipments.bindBatterySetpoint(id);
+    equipments.bindBatterySetpoint(id);
+    const eq = equipments.getByIdWithDetails(id)!;
+    expect(eq.orderBindings.map((b) => b.alias)).toEqual(["battery_setpoint"]);
+    expect(eq.dataBindings.filter((b) => b.category === "battery_setpoint")).toHaveLength(1);
+    expect(equipments.batterySetpointOrder(id)).toMatchObject({
+      bound: true,
+      min: -900,
+      max: 2400,
+    });
+    await send(id, -100);
+    expect(sent).toEqual([{ key: "battery_setpoint", value: -100 }]);
+  });
+});
+
 describe("the setpoint sender", () => {
   it.each([
     [-300, -300],

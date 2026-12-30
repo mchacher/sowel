@@ -755,6 +755,71 @@ describe("AC8: the surplus arbiter", () => {
   });
 });
 
+describe("the settings and what is shown", () => {
+  const KEY = "energy.batteryControl.";
+
+  it("turned on, it starts at once and keeps today's ceilings as the owner's", async () => {
+    const house = sim({ baseW: constant(600), settings: {}, tariff });
+    const changes: unknown[] = [];
+    house.bus.on((e) => {
+      if (e.type === "energy.battery_control.changed") changes.push(e.reason);
+    });
+    await run(house, MIN);
+    expect(house.control.view()).toMatchObject({
+      enabled: false,
+      available: true,
+      batteryId: BATTERY_ID,
+      settings: { maxDischargeW: null, maxChargeW: null, minLevel: 10, discharge: "always" },
+      accepts: { dischargeW: 900, chargeW: 2400 },
+      offPeakHours: true,
+    });
+    house.set(KEY + "enabled", "true");
+    expect(house.control.view()).toMatchObject({
+      enabled: true,
+      reason: "following",
+      settings: { maxDischargeW: 900, maxChargeW: 2400 },
+    });
+    // Raised in the maker's app: the owner's still hold.
+    house.limitBattery({ maxDischargeW: 2400 });
+    await run(house, 3 * MIN);
+    expect(house.control.view()).toMatchObject({
+      accepts: { dischargeW: 2400 },
+      limits: { minW: -900 },
+    });
+    house.set(KEY + "enabled", "false");
+    expect(house.control.view()).toMatchObject({ enabled: false, reason: null, setpointW: null });
+    expect(changes).toEqual(["following", null]);
+    house.stop();
+  });
+
+  it("off, it says what the house lacks", async () => {
+    const house = sim({ settings: {}, battery: { ...BATTERY, commanded: false } });
+    await run(house, MIN);
+    expect(house.control.view()).toMatchObject({
+      available: false,
+      missing: "order",
+      accepts: null,
+      offPeakHours: false,
+    });
+    expect(house.control.settingInfo(KEY + "enabled")).toEqual({ pattern: "false" });
+    house.stop();
+  });
+
+  it("limits each setting to what the battery accepts", async () => {
+    const house = sim({ settings: {} });
+    await run(house, MIN);
+    const info = (key: string) => house.control.settingInfo(KEY + key);
+    expect(info("enabled")).toEqual({ pattern: "true|false" });
+    expect(info("maxDischargeW")).toEqual({ min: 50, max: 900 });
+    expect(info("maxChargeW")).toEqual({ min: 50, max: 2400 });
+    expect(info("minLevel")).toEqual({ min: 0, max: 90 });
+    expect(info("discharge")).toEqual({ pattern: "always|peak" });
+    expect(info("other")).toBeUndefined();
+    expect(house.control.settingInfo("energy.arbiter.enabled")).toBeUndefined();
+    house.stop();
+  });
+});
+
 /** The faults of such a module come from an order of events nobody thought of. */
 it("whatever happens, it stays within the limits and follows the house again", async () => {
   for (let seed = 1; seed <= 40; seed++) {
