@@ -11,6 +11,33 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.112.x: A home battery that stops in time
+
+### v1.112.0 — 2026-12-30 { #v1-112-0 }
+
+On its first real evening, a battery said 10% and was empty: its level is an estimate, and it drifts when the battery has not been full for weeks. Sowel now also reads its cells, and charges it fully from time to time. This is the option added in 1.111.0, still a beta and off by default.
+
+**Before you update**
+
+- Nothing changes if you have no home battery, or if Sowel does not run it.
+- **If Sowel runs your battery, it will charge it to 100% from the grid in the first off-peak hours after the update**, or from 2 am if your tariff has none. Then it does so when the battery has not been full for 14 days. For a 2.4 kWh battery that is about 0.36 € at most. To change it: **Administration > Solar installation > Home battery > Full charge**, every 7, 14 or 30 days, or never.
+- With a three-phase supply, lower the maximum charge power if the battery could trip its phase: Sowel does not know which one it is on.
+- The cells need **Zendure 0.3.0**, which appears in **Connections** once Sowel is up to date.
+
+**New**
+
+- Feat (energy): **the battery eases off, then stops, before it is empty** (spec 275, #1741). When its lowest cell stays low for a minute, it gives half as much, then half again, then nothing. An oven that starts changes nothing. It gives again after a real charge, 10 points. The minimum level stays beside it, and the threshold is a setting, 3.10 V to begin with, to be confirmed on real evenings.
+- Feat (energy): **a full charge now and then, off-peak** (spec 275, #1744). It sets the battery's level right when the sun does not fill it. The house stays under 80% of its subscribed power: the battery gives way to the car or the water heater.
+- Feat (energy): the battery's page says when it charges itself from the grid to protect its cells, and when it was last full (#1741, #1744).
+- Feat (energy): **the battery's readings are kept a year** in InfluxDB, in a bucket of their own, `sowel-battery`, with the power Sowel asked (#1741). It is there to understand the battery, and is created only in a home with one.
+- Feat (energy): on the **Live** page, a home battery at rest fades like the panels at night (#1742). Its level stays easy to read.
+
+**Fixes**
+
+- Fix (energy): at night, panels that produce nothing no longer raise "Production: no reading received" on the **Live** page, nor turn their meter's status to degraded (#1736, #1740). A meter that is really cut is still reported.
+
+How it works: [Letting Sowel run the home battery](user/energy.md#battery-control).
+
 ## 1.111.x: Sowel can run the home battery
 
 ### v1.111.0 — 2026-12-30 { #v1-111-0 }
