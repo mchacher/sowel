@@ -3640,5 +3640,100 @@
       }
     ],
     "sha256": "0258b390924e31ce6ba4deb3c0920eabebb157b12a1e844389f328ce0a789cee"
+  },
+  {
+    "id": "zendure",
+    "type": "integration",
+    "name": "Zendure (local)",
+    "description": "Zendure SolarFlow 2400 AC and AC+ home batteries over the local network, read-only (beta)",
+    "icon": "BatteryCharging",
+    "author": "mchacher",
+    "repo": "mchacher/sowel-plugin-zendure",
+    "version": "0.1.0",
+    "tags": ["zendure", "solarflow", "battery", "energy", "local"],
+    "i18n": {
+      "fr": {
+        "name": "Zendure (local)",
+        "description": "Batteries domestiques Zendure SolarFlow 2400 AC et AC+ par le réseau local, en lecture seule (bêta)"
+      }
+    },
+    "sowelVersion": ">=1.110.0",
+    "owner": "mchacher",
+    "connection": {
+      "name": {
+        "en": "Zendure batteries",
+        "fr": "Batteries Zendure"
+      },
+      "examples": {
+        "en": "SolarFlow 2400 AC and 2400 AC+, over the local network",
+        "fr": "SolarFlow 2400 AC et 2400 AC+, par le réseau local"
+      },
+      "group": "energy",
+      "own": {
+        "en": "Zendure app",
+        "fr": "Application Zendure"
+      },
+      "kind": "local",
+      "keywords": ["solarflow", "battery", "batterie", "hems", "storage", "stockage"],
+      "guide": {
+        "how": {
+          "en": "In the Zendure app, add HEMS, then close the app: the battery then answers on your network. Sowel only reads it, HEMS keeps regulating it.",
+          "fr": "Dans l'application Zendure, ajoutez HEMS, puis fermez l'application : la batterie répond alors sur votre réseau. Sowel ne fait que la lire, HEMS continue de la réguler."
+        },
+        "trouble": [
+          {
+            "en": "Check the address, and that HEMS is still in the Zendure app.",
+            "fr": "Vérifiez l'adresse, et que HEMS est toujours dans l'application Zendure."
+          },
+          {
+            "en": "Leave the battery its internet access.",
+            "fr": "Laissez à la batterie son accès à internet."
+          }
+        ]
+      },
+      "settings": {
+        "host": {
+          "label": {
+            "en": "Address of the battery",
+            "fr": "Adresse de la batterie"
+          },
+          "help": {
+            "en": "Its IP address on your network. Reserve it in your router.",
+            "fr": "Son adresse IP sur votre réseau. Réservez-la dans votre box."
+          }
+        },
+        "poll_interval": {
+          "label": {
+            "en": "Read every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 5,
+          "max": 20,
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "host",
+        "label": "Battery IP address",
+        "type": "text",
+        "required": true,
+        "placeholder": "192.168.1.60"
+      },
+      {
+        "key": "poll_interval",
+        "label": "Read every (seconds, 5 to 20)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "10",
+        "placeholder": "10"
+      }
+    ],
+    "sha256": "d697de4f60493a1e843b988a7e76c01ee15d7f646fe298426a18fed8e7cea621"
   }
 ]
