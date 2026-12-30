@@ -3645,19 +3645,19 @@
     "id": "zendure",
     "type": "integration",
     "name": "Zendure (local)",
-    "description": "Zendure SolarFlow 2400 AC and AC+ home batteries over the local network, read-only (beta)",
+    "description": "Zendure SolarFlow 2400 AC and AC+ home batteries over the local network. Sowel can run the battery, if you ask (beta)",
     "icon": "BatteryCharging",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zendure",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "tags": ["zendure", "solarflow", "battery", "energy", "local"],
     "i18n": {
       "fr": {
         "name": "Zendure (local)",
-        "description": "Batteries domestiques Zendure SolarFlow 2400 AC et AC+ par le réseau local, en lecture seule (bêta)"
+        "description": "Batteries domestiques Zendure SolarFlow 2400 AC et AC+ par le réseau local. Sowel peut gérer la batterie, si vous le demandez (bêta)"
       }
     },
-    "sowelVersion": ">=1.110.0",
+    "sowelVersion": ">=1.111.0",
     "owner": "mchacher",
     "connection": {
       "name": {
@@ -3677,17 +3677,21 @@
       "keywords": ["solarflow", "battery", "batterie", "hems", "storage", "stockage"],
       "guide": {
         "how": {
-          "en": "In the Zendure app, add HEMS, then close the app: the battery then answers on your network. Sowel only reads it, HEMS keeps regulating it.",
-          "fr": "Dans l'application Zendure, ajoutez HEMS, puis fermez l'application : la batterie répond alors sur votre réseau. Sowel ne fait que la lire, HEMS continue de la réguler."
+          "en": "In the Zendure app, add HEMS, then close the app: the battery then answers on your network. Sowel only reads it, unless you turn on its regulation of the battery: remove the battery from HEMS then.",
+          "fr": "Dans l'application Zendure, ajoutez HEMS, puis fermez l'application : la batterie répond alors sur votre réseau. Sowel ne fait que la lire, sauf si vous activez sa régulation de la batterie : retirez-la alors de HEMS."
         },
         "trouble": [
           {
-            "en": "Check the address, and that HEMS is still in the Zendure app.",
-            "fr": "Vérifiez l'adresse, et que HEMS est toujours dans l'application Zendure."
+            "en": "Check the address, and that the local API is on: add HEMS in the Zendure app, then close the app.",
+            "fr": "Vérifiez l'adresse, et que l'API locale est activée : ajoutez HEMS dans l'application Zendure, puis fermez-la."
           },
           {
             "en": "Leave the battery its internet access.",
             "fr": "Laissez à la batterie son accès à internet."
+          },
+          {
+            "en": "Sowel commands the battery and it goes back to another power after about ten seconds: switch \"Add to HEMS\" off for it in the Zendure app.",
+            "fr": "Sowel commande la batterie et elle revient à une autre puissance au bout d'une dizaine de secondes : désactivez « Add to HEMS » pour elle dans l'application Zendure."
           }
         ]
       },
@@ -3734,6 +3738,6 @@
         "placeholder": "10"
       }
     ],
-    "sha256": "d697de4f60493a1e843b988a7e76c01ee15d7f646fe298426a18fed8e7cea621"
+    "sha256": "4380a19d6cd283794a3a65a0a0683d2c9bf4bb8fa3621188edd22d49ab19571c"
   }
 ]
