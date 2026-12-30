@@ -196,6 +196,8 @@ describe("BatteryControlSettings", () => {
       control: { ...ON, fullCharge: { lastAt: null, dueAt: "2999-06-15T12:00:00Z", missed: true } },
     });
     await screen.findByText(/did not reach 100%/);
+    useBatteryControl.setState({ control: { ...ON, reason: "full-charge" } });
+    await waitFor(() => expect(screen.queryByText(/Full charge in/)).toBeNull());
     useBatteryControl.setState({
       control: { ...ON, settings: { ...ON.settings, fullChargeDays: null } },
     });

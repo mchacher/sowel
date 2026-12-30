@@ -18,7 +18,10 @@ export function fullChargeWords(control: BatteryControlView, t: TFunction): stri
   const { lastAt, dueAt, missed } = control.fullCharge;
   const day = (iso: string) => formatDay(localDateStr(new Date(iso)));
   const last = lastAt && t("batteryControl.lastFull", { day: day(lastAt) });
-  if (control.settings.fullChargeDays === null) return last ? [last] : [];
+  // During one, the line above already says so.
+  if (control.settings.fullChargeDays === null || control.reason === "full-charge") {
+    return last ? [last] : [];
+  }
   // A date gone by is one that waits for the next off-peak hours.
   const next =
     dueAt && new Date(dueAt).getTime() > Date.now()
