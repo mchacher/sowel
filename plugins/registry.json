@@ -3649,7 +3649,7 @@
     "icon": "BatteryCharging",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zendure",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "tags": ["zendure", "solarflow", "battery", "energy", "local"],
     "i18n": {
       "fr": {
@@ -3657,7 +3657,7 @@
         "description": "Batteries domestiques Zendure SolarFlow 2400 AC et AC+ par le réseau local. Sowel peut gérer la batterie, si vous le demandez (bêta)"
       }
     },
-    "sowelVersion": ">=1.111.0",
+    "sowelVersion": ">=1.112.0",
     "owner": "mchacher",
     "connection": {
       "name": {
@@ -3738,6 +3738,6 @@
         "placeholder": "10"
       }
     ],
-    "sha256": "4380a19d6cd283794a3a65a0a0683d2c9bf4bb8fa3621188edd22d49ab19571c"
+    "sha256": "bd84b44cb6fcad4afc6e874c271e244e7a4dbb2cc2a9b8c1972327ff6a97a984"
   }
 ]
