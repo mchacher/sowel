@@ -11,6 +11,32 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.111.x : Sowel peut gérer la batterie domestique
+
+### v1.111.0 — 2026-12-30 { #v1-111-0 }
+
+Sowel peut maintenant demander à la batterie domestique la puissance que votre maison consomme à chaque instant. C'est une option, éteinte par défaut, et une bêta : elle a tourné sur des maisons simulées et sur une batterie simulée, et son essai dans une vraie maison vient après cette version.
+
+**Avant de mettre à jour**
+
+- Rien ne change si vous n'avez pas de batterie domestique, ou si vous laissez l'option éteinte.
+- L'option demande une batterie dont le plugin prend des ordres. Pour l'instant, c'est **Zendure 0.2.0**, qui apparaît dans **Connexions** une fois Sowel à jour.
+
+**Nouveautés**
+
+- Feat (énergie) : **Sowel gère la batterie domestique, si vous le demandez** (spec 273, #1729, #1731, #1733). Dans **Administration > Installation solaire**, la carte **Batterie domestique** l'active. La batterie donne alors ce que la maison prend au réseau, et se recharge avec le soleil que la maison laisse. Vous réglez ses puissances maximales de décharge et de recharge, son niveau minimum, et si elle se décharge à toute heure ou en heures pleines seulement. La page de la batterie dit ce que fait Sowel.
+  - **Coupez d'abord la gestion d'énergie de la batterie dans l'application de sa marque**, puis vérifiez la puissance max de décharge sur la carte : quitter cette gestion peut la changer.
+  - Sowel met la batterie au repos quand il s'arrête, quand un compteur ne répond plus ou quand autre chose commande la batterie, et une alarme vous prévient au bout de dix minutes. **Si la machine de Sowel meurt ou se fige, la batterie garde sa dernière puissance** jusqu'au retour de Sowel, ou jusqu'à être pleine ou à son propre minimum. Réglez aussi une puissance maximum et un niveau minimum dans l'application de la marque.
+  - Le fonctionnement et ce qu'il faut en attendre : [Laisser Sowel gérer la batterie domestique](user/energy.md#battery-control).
+- Feat (comptes) : **un jeton en lecture seule pour un écran mural** (spec 274, #1732). Dans **Mon compte > Sécurité**, un jeton d'API peut être limité à ce qu'un écran affiche : il lit les équipements et l'énergie, et ne peut rien changer ni commander. Pour les auteurs d'écrans, `GET /api/v1/energy/installation` donne la puissance souscrite et la crête solaire, et `GET /api/v1/equipments?type=` accepte plusieurs types.
+
+**Plugins et recettes**
+
+- **Zendure** est entré au registre (#1725) : les batteries SolarFlow 2400 AC et 2400 AC+ par le réseau local, en bêta. La version 0.2.0 prend les ordres de l'option ci-dessus (#1734).
+- Nouvelles versions de la recette « Recharge VE intelligente » et de Legrand Control (#1720).
+- Docs : la conception d'une fiche pour la batterie domestique et les compteurs (spec 272, #1697). La fiche elle-même viendra plus tard.
+- Merci à @luca95b (#1697).
+
 ## 1.110.x : Des équipements qui gardent tout ce qu'ils mesurent
 
 ### v1.110.1 — 2026-12-29 { #v1-110-1 }

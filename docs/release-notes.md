@@ -11,6 +11,32 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.111.x: Sowel can run the home battery
+
+### v1.111.0 — 2026-12-30 { #v1-111-0 }
+
+Sowel can now give the home battery the power your house uses at each moment. It is an option, off by default, and a beta: it has run on simulated houses and on one simulated battery, and its trial on a real house comes after this version.
+
+**Before you update**
+
+- Nothing changes if you have no home battery, or if you leave the option off.
+- The option needs a battery whose plugin takes orders. For now that is **Zendure 0.2.0**, which appears in **Connections** once Sowel is up to date.
+
+**New**
+
+- Feat (energy): **Sowel runs the home battery, if you ask** (spec 273, #1729, #1731, #1733). In **Administration > Solar installation**, the **Home battery** card turns it on. The battery then gives what the house takes from the grid and charges with the sun the house leaves. You set its maximum discharge and charge powers, its minimum level, and whether it discharges at all hours or in peak hours only. The battery's page says what Sowel is doing.
+  - **First turn off the battery's energy management in its maker's app**, then check the maximum discharge power on the card: leaving that management can change it.
+  - Sowel puts the battery at rest when it stops, when a meter goes silent or when something else commands the battery, and an alarm tells you after ten minutes. **If the machine that runs Sowel dies or freezes, the battery keeps its last power** until Sowel is back, or until it is full or at its own minimum. Set a maximum power and a minimum level in the maker's app too.
+  - How it works and what to expect: [Letting Sowel run the home battery](user/energy.md#battery-control).
+- Feat (auth): **a read-only token for a wall display** (spec 274, #1732). In **My account > Security**, an API token can be limited to what a display shows: it reads the equipments and the energy, and can neither change nor command anything. For authors of displays, `GET /api/v1/energy/installation` gives the subscribed power and the solar peak, and `GET /api/v1/equipments?type=` takes several types.
+
+**Plugins and recipes**
+
+- **Zendure** joined the registry (#1725): SolarFlow 2400 AC and 2400 AC+ batteries over the local network, in beta. Version 0.2.0 takes the orders of the option above (#1734).
+- New versions of the recipe « Smart EV charging » and of Legrand Control (#1720).
+- Docs: the design of a sheet for the home battery and the meters (spec 272, #1697). The sheet itself comes later.
+- Thanks to @luca95b (#1697).
+
 ## 1.110.x: Equipments that keep everything they measure
 
 ### v1.110.1 — 2026-12-29 { #v1-110-1 }
