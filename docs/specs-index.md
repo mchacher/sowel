@@ -417,6 +417,7 @@ Specs are grouped by theme and annotated with status:
 | 269 | An assistant token for a service that calls Sowel        | 🟡     | A `sowelApi` catalog service gets `{{sowel.token}}`: an assistant token made at install, kept across updates, revoked at uninstall. Shipped in v1.109.0.                                                                                                           |
 | 270 | The arbiter's handover between two loads                 | ✅     | A load is stopped for a higher one only after the engage hold, once, and no more than needed; the freed watts are kept for it until it starts or a deadline passes, then nothing is stopped for it for 30 minutes (#1619). Shipped in v1.110.0.                    |
 | 271 | One contract per equipment type, fewer categories        | ✅     | One table gives the roles and categories of the 34 types (`equipment-contracts.ts`); categories go from 123 to 115, former names translated for plugins, recipes, boxes and backups; no role renamed (#1506). Amends 245, 264. Shipped in v1.110.0.                |
+| 273 | Sowel commands the home battery                          | 🟡     | One option, off by default: the battery follows the house's need within a maximum power, a minimum level and, if chosen, peak hours only. One order in watts for any maker (`battery_setpoint`), worth 60 s. Amends 258.                                           |
 
 ---
 

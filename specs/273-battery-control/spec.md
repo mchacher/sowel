@@ -1,0 +1,140 @@
+# Spec 273: Sowel commands the home battery
+
+**Status**: draft, waiting for the maintainer's approval
+**Amends**: spec 258 (home battery), whose non-goals were "commanding the battery"
+**Follows**: specs 140 (surplus arbiter), 175 (freshness), 202 (dated prices), 270 (handover), 271 (equipment contracts)
+**Companion**: spec 003 of `sowel-plugin-zendure`, the first plugin to take the order
+
+## Why
+
+A battery that does not know what the house uses gives a fixed power. With 200 W given and 700 W used, the house buys 500 W the battery could have supplied. Sowel already reads the grid meter, the battery, the sun and the tariff: it can give the battery the right power at each moment.
+
+What it is worth, simulated hour by hour over twelve months of one real house (2.6 kWh usable, 900 W at most, 93 % each way, injection paid nothing):
+
+| Strategy                                             | Saved a year |
+| ---------------------------------------------------- | ------------ |
+| A fixed 200 W                                        | 55 €         |
+| Follow the house at all hours                        | 136 €        |
+| Follow the house in peak hours, keep it off-peak     | 140 €        |
+| The same, and charge from the grid at off-peak hours | 152 €        |
+
+The gain comes from following the house. A maker's own regulation does as well when it has a meter. Sowel adds the tariff, a single place for the settings, no cloud, and the same behaviour whatever the maker.
+
+## In short
+
+One option, **off by default**. Once on:
+
+- the house uses 700 W: the battery gives nearly 700 W;
+- the house uses 3 000 W: the battery gives its maximum, the grid the rest;
+- the sun gives too much: the battery charges with what is left.
+
+## Non-goals
+
+- **Charging from the grid.** 12 € more a year above, for about 1 400 kWh more through the battery: about 1 cent per extra kWh, less than the likely wear.
+- **Following a forecast** to decide what to keep. It brings less than 2 € a year in the simulation, for three sizes of house.
+- Limiting the subscribed power, selling the battery's energy to the grid, several batteries.
+- Leaving a load out (a car, a water heater). A kWh of the battery avoids the same purchase whatever it feeds. What matters is its price, hence the peak hours setting.
+- Writing the battery's own settings: its country, its ceilings, its limits of charge. They stay in the maker's app.
+
+## Vocabulary
+
+Signs are those of spec 258: grid positive when importing, battery **positive when charging**. The **setpoint** is the power Sowel asks of the battery, with the same sign. **At rest** is a setpoint of 0 W.
+
+## Functional requirements
+
+### FR1: The option and its settings
+
+| Setting                 | Default                                       | Bounds                           |
+| ----------------------- | --------------------------------------------- | -------------------------------- |
+| Sowel runs the battery  | off                                           |                                  |
+| Maximum discharge power | what the battery accepts when first turned on | 50 W to what the battery accepts |
+| Maximum charge power    | what the battery accepts when first turned on | 50 W to what the battery accepts |
+| Minimum level           | 10 %                                          | 0 to 90 %                        |
+| Discharge               | at all hours                                  | at all hours, or peak hours only |
+
+- Off, Sowel sends nothing, ever. A house without a battery, or with a battery that takes no order, sees no change at all.
+- This is the only switch. A plugin has none of its own.
+- The limit applied is the lower of Sowel's and the battery's. Sowel keeps its own because the battery's can change without notice: on the real one, removing it from the maker's energy management raised its ceiling from 900 to 2 400 W and changed three other settings.
+- "Peak hours only" is offered when the tariff has peak and off-peak hours. Otherwise the battery discharges at all hours. It is not the default because it suits a house that uses a lot: with a third of the consumption, "at all hours" saves 120 € and "peak hours only" 115 €.
+- The option cannot be turned on without a grid meter, or with a battery that gives no level: the screen says what is missing.
+- Turning it on asks for the maker's own regulation to be switched off, in one sentence. Turning it off puts the battery at rest, and says that it now waits for its maker's app.
+
+### FR2: The power asked
+
+```
+need     = battery − grid          what the sun gives beyond the house's use
+setpoint = need + 15 W             a small import, so that nothing is given away
+```
+
+`need` does not depend on what the battery is doing: when the battery gives 100 W more, the grid gives 100 W less. It is the arbiter's `balance` (spec 258, FR5), read without its 60 s smoothing.
+
+- The setpoint stays between the two maximum powers.
+- **Down at once, up slowly.** A smaller power, in either direction, is asked at once. A larger one is asked only up to the smallest need of the last 20 s. Energy given to the grid is lost; energy left in the battery is not.
+- A change of less than 25 W is not sent. From rest, the battery starts at 50 W or more: starting takes it 8 to 9 s, while a change in motion takes 2 to 3 s.
+- Two setpoints are at least 2 s apart. A new one waits for a grid reading taken after the battery has followed the last one, so that the same watts are never asked twice.
+
+### FR3: When it does not discharge
+
+It may still charge with the sun in both cases:
+
+- **Off-peak hours**, when the setting is "peak hours only".
+- **At the minimum level.** Discharge resumes 3 points above it, so that it does not start and stop around the limit. The battery's own minimum stays below, as a last resort.
+
+### FR4: The surplus arbiter
+
+Its rules do not change, and the option works with the arbiter off.
+
+- A load ranked above the battery may take the sun that charges it: the need drops, so the battery's charge drops.
+- A load ranked below waits for a real export, that is a battery that is full or at its maximum charge.
+- A discharge remains a deficit for every load: no load is ever started on the battery.
+
+### FR5: When something is wrong
+
+| Case                                                              | What Sowel does                                                  |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Grid meter or battery without a reading for 60 s                  | At rest, resumes by itself with fresh readings                   |
+| Battery's reading contradicted by the other meters (spec 258)     | At rest until it is trusted again                                |
+| The battery holds a power Sowel did not ask, twice in ten minutes | At rest, tries again every 5 minutes: something else commands it |
+| The battery refuses or does not answer                            | Nothing more is asked until it answers                           |
+| Sowel stops or restarts                                           | At rest first, before the other integrations are stopped         |
+| The regulation alone stops                                        | The plugin puts the battery at rest after 60 s                   |
+
+- The reason is always shown (FR7). After ten minutes in one of the first four cases, an alarm is raised, as for an integration that fails. It clears by itself.
+- **Known limit.** If Sowel freezes as a whole, or its machine dies, nothing tells the battery: it keeps its last power until Sowel is back or its own minimum level is reached. The ceiling set in the maker's app bounds that power. The user documentation says so.
+
+### FR6: The order, for any maker
+
+- Order `battery_setpoint`, category `set_battery_power`, in watts, a whole number, **positive to charge, negative to discharge, 0 for rest**. The plugin gives the `min` and `max` the battery accepts and updates them when they change.
+- **An order is worth 60 s.** Sowel repeats it every 20 s, even unchanged. Without news, the plugin puts the battery at rest.
+- Reading `battery_setpoint`, same name and sign: the power the battery says it was asked. Sowel sees with it that something else commands the battery.
+- The plugin decides nothing by itself, and never writes without an order.
+- **Only the regulation sends this order.** A user, a recipe, a mode, a button, the assistant or the API gets a clear refusal: whatever they asked would be replaced two seconds later.
+- It is never repeated after a failure nor held for later: a setpoint is only true now. It is not in the activity feed and is not confirmed like an order given by someone. Its history is not stored: the battery's power already is.
+- A battery already declared gets the order and the reading the way spec 271 offers new bindings. Turning the option on does it.
+
+### FR7: Screens
+
+- **Administration > Solar installation**: a card "Home battery" with the settings of FR1. It is there only with a battery that takes the order.
+- **The battery's page**: one line under its state, for instance "Run by Sowel, follows the house", "Kept for peak hours", "At its minimum level", "Stopped: the grid meter gives no reading".
+- A to-scale mockup of both is approved before any interface code.
+
+## Acceptance criteria
+
+On the simulated house of spec 258 (`home-energy-sim`), with the delays measured on a real battery:
+
+- [ ] AC1. Option off, or no battery: no order is sent, and the arbiter's journal is the one of today, line for line.
+- [ ] AC2. A changing house, meter every 1, 5 and 10 s: at least 85 % of what the battery could supply is supplied, and at most 2 % of what it gives goes to the grid.
+- [ ] AC3. A 2 kW load that stops: the battery is back under the need within 5 s of the meter's reading.
+- [ ] AC4. The setpoint never exceeds either maximum, Sowel's or the battery's, including when the battery's changes.
+- [ ] AC5. "Peak hours only": no discharge during off-peak hours, the sun still charges the battery. Checked at both changes of tariff and on both clock change days.
+- [ ] AC6. The minimum level stops the discharge, once.
+- [ ] AC7. Each line of FR5 has its test: the setpoint, the reason, the return.
+- [ ] AC8. Loads above and below the battery start and stop as spec 258 says, with a battery run by Sowel.
+- [ ] AC9. The order is refused from the API, a recipe, a mode and the assistant. A day of regulation adds nothing to the activity feed.
+- [ ] AC10. A shadow instance never sends it.
+
+On the real battery, with the maintainer:
+
+- [x] AC11. It follows its setpoints without the maker's energy management. 2026-12-30: 100, 600 and 900 W of discharge, rest and 300 W of charge reached to the watt, in 2 to 3 s in motion and 8 to 9 s from rest.
+- [ ] AC12. A supervised hour, then a day: the grid stays near 0 W while the need is under the maximum.
+- [ ] AC13. Sowel stopped, then killed, during a 100 W discharge: at rest at once in the first case, at the restart in the second.
