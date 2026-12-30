@@ -103,5 +103,14 @@
   "batteryControl.reason.other-controller": "At rest: something else commands the battery. Turn off its energy management in its maker's app.",
   "batteryControl.reason.refused": "The battery does not take Sowel's orders",
   "arbiter.batteryCommanded": "Run by Sowel. Loads placed below it wait for what it leaves.",
-  "batteryControl.reason.level-silent": "No longer discharges: the battery no longer gives its level"
+  "batteryControl.reason.level-silent": "No longer discharges: the battery no longer gives its level",
+  "batteryControl.fullChargeDays": "Full charge",
+  "batteryControl.everyDays": "Every {{days}} days",
+  "batteryControl.never": "Never",
+  "batteryControl.fullChargeDaysHelp": "A battery sets its level right only when it is full. When the sun has not filled it for this many days, Sowel charges it to 100% from the grid in off-peak hours, or from 2 am without them. The house stays under 80% of its subscribed power: the battery gives way to the car or the water heater.",
+  "batteryControl.lastFull": "Last full on {{day}}.",
+  "batteryControl.nextFull": "Next full charge from {{day}}, unless the sun does it before.",
+  "batteryControl.nextFullSoon": "Full charge in the next off-peak hours, at night without them.",
+  "batteryControl.missedFull": "The last full charge did not reach 100%: check the maximum level in its maker's app.",
+  "batteryControl.reason.full-charge": "Run by Sowel, full charge from the grid to set its level right"
 }

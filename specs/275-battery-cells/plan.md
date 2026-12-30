@@ -4,7 +4,7 @@
 
 - [x] A. **Recording**: category, roles, bucket, recorder; plugin 0.3.0. Released first: each evening without it is a curve lost.
 - [x] B. **The stop**: `battery-cells`, the setting, the reasons `nearly-empty`, `low-voltage` and `self-charge`. Same release as A if ready.
-- [ ] C. **The full charge**: `battery-full-charge`, its setting, the reason, the date on the page.
+- [x] C. **The full charge**: `battery-full-charge`, its setting, the reason, the date on the page.
 - [ ] D. Two or three evenings recorded, threshold confirmed (AC10), then the first full charge and the evening after it (AC11).
 
 One pull request per slice in the core, one for the plugin.
@@ -33,6 +33,6 @@ One pull request per slice in the core, one for the plugin.
 | `battery-control`     | The battery charges alone at 730 W while asked 0                                                  | `self-charge` within 90 s, no fault, no alarm                                   |
 | `battery-control`     | Restart in a full charge, option turned off                                                       | Goes on, at rest                                                                |
 | `battery-recorder`    | One report, a report at rest, a restart, no battery, InfluxDB away                                | One point with every field, one per 5 minutes, none                             |
-| settings route        | 2.5 V, 3.5 V, `lastFullAt` from outside                                                           | 400                                                                             |
+| settings route        | 2.5 V, 3.5 V, the dates of the full charge from outside                                           | 400                                                                             |
 | plugin `report`       | The three real reports; no pack; two packs; current in both directions                            | The table of the architecture, signs right                                      |
 | Local Sowel           | The real plugin on the simulated battery, cells included                                          | On, stop on the voltage, self charge, full charge                               |

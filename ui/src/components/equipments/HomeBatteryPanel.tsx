@@ -7,7 +7,7 @@ import { updateEquipment } from "../../api";
 import type { EquipmentWithDetails } from "../../types";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { apiErrorText } from "../../lib/api-error";
-import { batteryControlWords } from "../../lib/battery-control";
+import { batteryControlWords, fullChargeWords } from "../../lib/battery-control";
 import { useBatteryControl } from "../../store/useBatteryControl";
 import { EMPTY, formatPower } from "../../lib/format";
 import { extraLabel, extraTextValue } from "../../lib/extra-labels";
@@ -69,6 +69,11 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
           {run && (
             <div className="text-caption text-text-secondary" aria-live="polite">
               {run}
+            </div>
+          )}
+          {run && control && !control.missing && (
+            <div className="text-caption text-text-tertiary">
+              {fullChargeWords(control, t).join(" ")}
             </div>
           )}
           {meter && (

@@ -22,7 +22,11 @@ const BATTERY = {
   maxDischargeW: 900,
   commanded: true,
 };
-const ON = { "energy.batteryControl.enabled": "true" };
+/** A full charge would start in the first night: only its own tests let it. */
+const ON = {
+  "energy.batteryControl.enabled": "true",
+  "energy.batteryControl.fullChargeDays": "never",
+};
 const S = 1 / 3600;
 const MIN = 1 / 60;
 
@@ -760,7 +764,8 @@ describe("the settings and what is shown", () => {
   const KEY = "energy.batteryControl.";
 
   it("turned on, it starts at once and keeps today's ceilings as the owner's", async () => {
-    const house = sim({ baseW: constant(600), settings: {}, tariff });
+    const settings = { ...ON, [KEY + "enabled"]: "false" };
+    const house = sim({ baseW: constant(600), settings, tariff });
     const changes: unknown[] = [];
     house.bus.on((e) => {
       if (e.type === "energy.battery_control.changed") changes.push(e.reason);
@@ -1023,56 +1028,236 @@ describe("its cells (spec 275)", () => {
   });
 });
 
-/** The faults of such a module come from an order of events nobody thought of. */
-it("whatever happens, it stays within the limits and follows the house again", async () => {
-  for (let seed = 1; seed <= 40; seed++) {
-    let state = seed * 7919;
-    const pick = (n: number) => {
-      state = (state * 48_271) % 2_147_483_647;
-      return state % n;
-    };
-    vi.setSystemTime(DAY);
-    let houseW = 300;
-    let sunW = 0;
-    const house = sim({
-      baseW: () => houseW,
-      solarW: () => sunW,
-      meters: { grid: { cadenceS: 1 + pick(10) } },
+describe("its full charge (spec 275, FR4)", () => {
+  const FULL = { "energy.batteryControl.enabled": "true" };
+  /** From midnight, off-peak until 6. */
+  const night = (o: Partial<HomeEnergySimOptions> = {}) =>
+    sim({
+      settings: FULL,
+      tariff,
+      subscribedKva: 6,
+      baseW: constant(300),
+      battery: { ...BATTERY, capacityWh: 6000, soc: 0.3 },
+      ...o,
     });
-    const events = [
-      () => (houseW = pick(30) * 100),
-      () => (houseW = pick(10) * 50),
-      () => (sunW = pick(2) * pick(40) * 100),
-      () => (house.otherW = pick(2) ? null : pick(20) * 100 - 900),
-      () => {
-        const refuses = pick(2) === 0;
-        house.answer = () => {
-          if (refuses) throw new Error("no answer");
-        };
-      },
-      () => house.set("energy.batteryControl.enabled", String(pick(3) > 0)),
-      () => house.equipmentManager.setHomeBatteryVerdict(BATTERY_ID, { contradicted: !pick(3) }),
-    ];
-    let to = 0;
-    for (let i = 0; i < 60; i++) {
-      events[pick(events.length)]();
-      to += [1, 3, 8, 20, 45, 90][pick(6)] * S;
-      await run(house, to);
-    }
-    houseW = 700;
-    sunW = 0;
-    house.otherW = null;
-    house.answer = () => {};
-    house.set("energy.batteryControl.enabled", "true");
-    house.equipmentManager.setHomeBatteryVerdict(BATTERY_ID, {});
-    // Long enough to end the five minutes left to another controller.
-    await run(house, to + 8 * MIN);
-    expect(house.batteryW, `seed ${seed}`).toBeCloseTo(-685, -1);
-    expect(house.control.getState().reason, `seed ${seed}`).toBe("following");
-    for (const { watts } of house.setpoints) {
-      expect(watts).toBeGreaterThanOrEqual(-900);
-      expect(watts).toBeLessThanOrEqual(2400);
-    }
+  const reasonOf = (house: HomeEnergySim) => house.control.getState().reason;
+
+  it("AC5: off-peak, within 80 % of the subscribed power, until 100 %, then the house again", async () => {
+    // A car and a water heater come during it.
+    const loadW = (h: number) =>
+      300 + between(0.5, 1.2, 3000, 0)(h) + between(0.8, 1.1, 2500, 0)(h);
+    const house = night({ baseW: loadW });
+    let overS = 0;
+    let least = Infinity;
+    let doneAt: number | null = null;
+    await run(house, 5, (h) => {
+      if (loadW(h) + house.batteryW > 4825 && house.batteryW > 0) overS += 1;
+      if (h > 0.9 && h < 1.1) least = Math.min(least, house.batteryW);
+      if (h > 0.1 && doneAt === null) {
+        if (reasonOf(house) === "following") doneAt = h;
+        else expect(house.batteryW).toBeGreaterThanOrEqual(0);
+      }
+    });
+    // Alone, all it may take; with both loads, nothing. A load that starts is seen within seconds.
+    expect(Math.max(...house.setpoints.map((s) => s.watts))).toBe(2400);
+    expect(least).toBe(0);
+    expect(overS).toBeLessThan(30);
+    expect(doneAt).toBeGreaterThan(2);
+    expect(house.control.view().fullCharge.missed).toBe(false);
+    const { lastAt, dueAt } = house.control.view().fullCharge;
+    expect((Date.parse(dueAt!) - Date.parse(lastAt!)) / 86_400_000).toBe(14);
+    // Bought for good: it serves the house again.
+    expect(house.batteryW).toBeCloseTo(-285, 0);
     house.stop();
-  }
+  });
+
+  it("AC5: Sowel restarts during it and goes on; full lately, it buys nothing", async () => {
+    const first = night();
+    await run(first, 0.5);
+    first.stop();
+    const kept = Object.fromEntries(first.settings);
+    vi.setSystemTime(DAY);
+    const second = night({ settings: kept });
+    await run(second, 0.2);
+    expect(reasonOf(second)).toBe("full-charge");
+    second.stop();
+
+    vi.setSystemTime(DAY);
+    const lastAt = new Date(DAY.getTime() - 3 * 86_400_000).toISOString();
+    const lately = night({
+      settings: { ...FULL, "energy.batteryControl.fullCharge": JSON.stringify({ lastAt }) },
+    });
+    await run(lately, 6);
+    expect(lately.setpoints.every((s) => s.watts <= 0)).toBe(true);
+    lately.stop();
+  });
+
+  it("the subscribed power is not known: 1 000 W at most", async () => {
+    const house = night({ subscribedKva: undefined });
+    await run(house, 0.5);
+    house.stop();
+    expect(house.setpoints.at(-1)!.watts).toBe(1000);
+  });
+
+  it("without off-peak hours, at 02:00", async () => {
+    const house = night({ tariff: undefined });
+    await run(house, 2);
+    expect(reasonOf(house)).toBe("following");
+    await run(house, 2.1);
+    expect(reasonOf(house)).toBe("full-charge");
+    house.stop();
+  });
+
+  it("the night was too short: it serves the house by day, and goes on the next night", async () => {
+    const house = night({ battery: { ...BATTERY, soc: 0.3 } });
+    await run(house, 7);
+    expect(reasonOf(house)).toBe("following");
+    expect(house.batteryW).toBeCloseTo(-285, 0);
+    await run(house, 22.1);
+    expect(reasonOf(house)).toBe("full-charge");
+    house.stop();
+  });
+
+  it("no room under the 80 % all night: the battery serves the house in the morning", async () => {
+    const house = night({ baseW: between(0, 6, 5500, 600) });
+    await run(house, 3);
+    expect(house.batteryW).toBe(0);
+    await run(house, 7);
+    expect(house.batteryW).toBeCloseTo(-585, 0);
+    house.stop();
+  });
+
+  it("a battery that takes no charge is asked none, and serves the house", async () => {
+    const house = night({ battery: { ...BATTERY, maxChargeW: 0 } });
+    await run(house, 0.5);
+    expect(reasonOf(house)).toBe("following");
+    house.stop();
+  });
+
+  it("full for itself while the house moves its setpoint: seen all the same", async () => {
+    const house = night({
+      battery: { ...BATTERY, capacityWh: 1500, soc: 0.95, gauge: (s) => s * 0.8 },
+      baseW: (h) => 3700 + (Math.floor(h * 12) % 2) * 120,
+    });
+    await run(house, 1.5);
+    expect(reasonOf(house)).toBe("following");
+    house.stop();
+  });
+
+  it("it stops taking power before 100 %: it serves the house at once", async () => {
+    const house = night({
+      battery: { ...BATTERY, capacityWh: 1500, soc: 0.7, gauge: (s) => s * 0.8 },
+    });
+    await run(house, 1.5);
+    expect(reasonOf(house)).toBe("following");
+    expect(house.batteryW).toBeLessThan(0);
+    house.stop();
+  });
+
+  it("turned off during it: at rest, and still due", async () => {
+    const house = night();
+    await run(house, 0.3);
+    house.set("energy.batteryControl.enabled", "false");
+    await run(house, 0.4);
+    expect(house.batteryW).toBe(0);
+    house.set("energy.batteryControl.enabled", "true");
+    await run(house, 0.5);
+    expect(reasonOf(house)).toBe("full-charge");
+    house.set("energy.batteryControl.fullChargeDays", "never");
+    await run(house, 0.6);
+    expect(reasonOf(house)).toBe("following");
+    house.stop();
+  });
+
+  it.each([[["pump", "battery"]], [["battery", "pump"]]])(
+    "AC6: no load starts on it, in the order %s",
+    async (priority) => {
+      const loads: SimLoadOptions[] = [{ id: "pump", type: "pool_pump", watts: 800 }];
+      const house = night({ loads, priority });
+      await run(house, 5);
+      house.stop();
+      expect(house.setpoints.some((s) => s.watts === 2400)).toBe(true);
+      expect(house.runs("pump")).toEqual([]);
+    },
+  );
+
+  it("its own setting", () => {
+    const house = night();
+    expect(house.control.view().settings.fullChargeDays).toBe(14);
+    house.set("energy.batteryControl.fullChargeDays", "7");
+    expect(house.control.view().settings.fullChargeDays).toBe(7);
+    expect(house.control.settingInfo("energy.batteryControl.fullChargeDays")).toEqual({
+      pattern: "7|14|30|never",
+    });
+    house.stop();
+  });
 });
+
+const FULL_CHARGE: Partial<HomeEnergySimOptions> = {
+  settings: { ...ON, "energy.batteryControl.fullChargeDays": "14" },
+  tariff,
+  subscribedKva: 6,
+};
+
+/** The faults of such a module come from an order of events nobody thought of. */
+it.each([
+  ["", {}, 40],
+  [", even in a full charge", FULL_CHARGE, 40],
+])(
+  "whatever happens, it stays within the limits and follows the house again%s",
+  async (_n, more, seeds) => {
+    for (let seed = 1; seed <= seeds; seed++) {
+      let state = seed * 7919;
+      const pick = (n: number) => {
+        state = (state * 48_271) % 2_147_483_647;
+        return state % n;
+      };
+      vi.setSystemTime(DAY);
+      let houseW = 300;
+      let sunW = 0;
+      const house = sim({
+        baseW: () => houseW,
+        solarW: () => sunW,
+        meters: { grid: { cadenceS: 1 + pick(10) } },
+        ...more,
+      });
+      const events = [
+        () => (houseW = pick(30) * 100),
+        () => (houseW = pick(10) * 50),
+        () => (sunW = pick(2) * pick(40) * 100),
+        () => (house.otherW = pick(2) ? null : pick(20) * 100 - 900),
+        () => {
+          const refuses = pick(2) === 0;
+          house.answer = () => {
+            if (refuses) throw new Error("no answer");
+          };
+        },
+        () => house.set("energy.batteryControl.enabled", String(pick(3) > 0)),
+        () => house.equipmentManager.setHomeBatteryVerdict(BATTERY_ID, { contradicted: !pick(3) }),
+      ];
+      let to = 0;
+      for (let i = 0; i < 60; i++) {
+        events[pick(events.length)]();
+        to += [1, 3, 8, 20, 45, 90][pick(6)] * S;
+        await run(house, to);
+      }
+      houseW = 700;
+      sunW = 0;
+      house.otherW = null;
+      house.answer = () => {};
+      house.set("energy.batteryControl.enabled", "true");
+      house.equipmentManager.setHomeBatteryVerdict(BATTERY_ID, {});
+      // The night is over: whatever its charge became, the battery is the house's.
+      if (more.tariff) await run(house, (to = 6));
+      // Long enough to end the five minutes left to another controller.
+      await run(house, to + 8 * MIN);
+      expect(house.batteryW, `seed ${seed}`).toBeCloseTo(-685, -1);
+      expect(house.control.getState().reason, `seed ${seed}`).toBe("following");
+      for (const { watts } of house.setpoints) {
+        expect(watts).toBeGreaterThanOrEqual(-900);
+        expect(watts).toBeLessThanOrEqual(2400);
+      }
+      house.stop();
+    }
+  },
+);

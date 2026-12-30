@@ -188,7 +188,15 @@ describe("the regulation on the real manager", () => {
       deviceIds: [meter.id],
     } as never);
     const tariffs = { getConfig: () => null, classify: () => ({ hp: 1, hc: 0 }) } as never;
-    const control = new BatteryControl(bus, settings, equipments, tariffs, send, logger);
+    const control = new BatteryControl(
+      bus,
+      settings,
+      equipments,
+      tariffs,
+      send,
+      () => null,
+      logger,
+    );
     control.start();
     control.stop();
     return { control, store, bound: equipments.batterySetpointOrder(id)?.bound };

@@ -350,12 +350,14 @@ From then on the battery gives what the house takes from the grid, up to its max
 | Minimum level           | The battery stops giving there, 10% at first, and gives again 3 points above                                                                            |
 | Minimum cell voltage    | Protects the battery when its level is wrong, see below. 3.10 V at first, right for an iron phosphate battery. Only with a battery that gives its cells |
 | Discharge               | At all hours, or in peak hours only: off-peak, the battery then keeps its energy, and the sun still charges it. Only with such a tariff                 |
+| Full charge             | Every 7, 14 or 30 days, or never. 14 days to begin with. See below                                                                                      |
 
 The battery's page says what Sowel is doing: _follows the house_, _kept for peak hours_, _at its minimum level_, _nearly empty_, or why the battery is at rest. Sowel puts it at rest when the main energy meter or the battery gives no reading for a minute, when the other meters contradict its power, or when something else commands it. It starts again by itself, and an alarm tells you after ten minutes.
 
-**The level can be wrong.** A battery estimates its level, and the estimate drifts when it has not been full for weeks: one that says 10% may be empty. It then protects itself by buying from the grid, whatever Sowel asks, and its page says _The battery charges itself from the grid_. Two things keep it away from there:
+**The level can be wrong.** A battery estimates its level, and the estimate drifts when it has not been full for weeks: one that says 10% may be empty. It then protects itself by buying from the grid, whatever Sowel asks, and its page says _The battery charges itself from the grid_. Three things keep it away from there:
 
 - **The voltage of its lowest cell** falls when it is nearly empty, whatever its level says. When it stays under the minimum for a minute, Sowel lets the battery give half as much, then half again, then nothing. An oven that starts makes it dip for a few seconds, which changes nothing. The battery gives again once it has gained 10 points.
+- **A full charge** sets the level right. The sun does it for free most of the year. When the battery has not been full for 14 days, Sowel charges it to 100% from the grid in off-peak hours, or from 2 am if your tariff has none, even the first night. The house stays under 80% of its subscribed power, so the battery gives way to the car or the water heater. With a three-phase supply, Sowel does not know which phase the battery is on: lower its maximum charge power if it could trip that one. For a 2.4 kWh battery, it buys at most 2.8 kWh, about 0.36 €, most of which comes back to the house the next day.
 - **The minimum level in the maker's app** must be lower than Sowel's: the battery buys from the grid up to that one. Raise Sowel's in winter, when the sun rarely fills the battery.
 
 - **Turning the option off** puts the battery at rest. It then waits for its maker's app: turn its energy management back on there.

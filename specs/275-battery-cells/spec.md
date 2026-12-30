@@ -90,11 +90,11 @@ The help says to raise it in winter, and to leave the minimum of the maker's app
 
 - New setting **Full charge**: every 7, 14 or 30 days, or never. **14 days by default**, under the 30 days at which the battery starts one by itself.
 - It is counted from the last time the battery said 100 %. The sun does it for free most of the year: the count then starts again and nothing is bought. 99 % does not count.
-- When it is due, Sowel charges from the grid at the start of the next long off-peak period; without off-peak hours, at 02:00.
+- When it is due, Sowel charges from the grid at the start of the longest off-peak period of the day, the night's when two are as long; without off-peak hours, from 02:00 to 06:00.
 - **Power**: the lowest of the maximum charge power and of what keeps the house under 80 % of its subscribed power, computed again at each reading. 1 000 W at most when the subscribed power is not known.
-- It ends at 100 %. Until then the battery is not discharged. If the period is too short, it goes on in the next one, for 3 at most: after that it is given up until the next date, and the page says so.
+- It ends when the battery has said 100 % for 2 minutes. Until the end of the period it is not discharged. If the period is too short, it goes on in the next one, for 3 at most: after that it is given up until the next date, and the page says so. In between, the battery serves the house: kept at rest until the next period, as first written, it could be of no use for days (weekend tariff, setting changed, a house with no room at night). _Amended on review, 2026-12-30._
 - A battery that has never been seen full is due on the first night. The card says it before the option is turned on.
-- If the maker's app limits the charge under 100 %, it can never be full: the card says so and nothing is bought.
+- A battery that takes nothing for 15 minutes before 100 % (a maximum set in the maker's app, a cold battery) is left for that period and serves the house. Given up after three, the card says to check that maximum. _Amended 2026-12-30: the first text refused to buy at all, but the maximum is no category of the contract, and a plugin may not give it._
 - Cost with a 2.4 kWh battery: at most 2.8 kWh, about 0.36 € at 0.128 € per kWh, most of which is given back in peak hours.
 
 ### FR5: Saying it
@@ -124,8 +124,8 @@ New reasons on the battery's page and on the card:
 - [x] AC2. An oven that beats, or a start that takes the cells far under the threshold for 10 s, changes nothing, whatever the maximum power. Cells that stay low bring 900 W down to 450, 225, then 0, never from 900 to 0.
 - [x] AC3. After a stop, no discharge until the battery has gained 10 points, whether the level fell to 0 % or stayed at 40 %.
 - [x] AC4. A battery without the reading, or that loses it, behaves exactly as with spec 273.
-- [ ] AC5. The full charge starts when due, off-peak, never takes the house above 80 % of its subscribed power, survives a restart of Sowel, and stops at 100 %. A sunny day that reaches 100 % cancels it.
-- [ ] AC6. No load is started by the arbiter on a full charge, above or below the battery.
+- [x] AC5. The full charge starts when due, off-peak, never takes the house above 80 % of its subscribed power, survives a restart of Sowel, and stops at 100 %. A sunny day that reaches 100 % cancels it.
+- [x] AC6. No load is started by the arbiter on a full charge, above or below the battery.
 - [x] AC7. `self-charge` shows within 90 s of the battery's own charge, and never during a charge Sowel asked for.
 - [x] AC8. One point per report, 5 s apart at least, with all the readings of FR1 in the bucket kept a year. None in a house without a battery.
 - [x] AC9. The minimum level, saved or not, is the same after the update.
