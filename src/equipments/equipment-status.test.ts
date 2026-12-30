@@ -485,3 +485,36 @@ describe("electrical bindings on a non-metering equipment", () => {
     expect(result.reason?.staleBindings).toEqual(["temperature"]);
   });
 });
+
+describe("a production meter at rest (#1736)", () => {
+  const status = (powerValue: number, energyAt: string) => {
+    const power = makeBinding({
+      id: "p",
+      alias: "power",
+      value: powerValue,
+      lastUpdated: "2026-05-26 09:56:00Z",
+    });
+    const energy = makeBinding({
+      id: "e",
+      alias: "energy",
+      category: "energy",
+      value: 0,
+      lastUpdated: energyAt,
+    });
+    const device = makeDevice({ status: "online" });
+    const map = new Map([
+      ["p", device],
+      ["e", device],
+    ]);
+    return deriveEquipmentStatus([power, energy], map, NOW, "energy_production_meter");
+  };
+
+  it("stays online while its energy counter arrives", () => {
+    expect(status(0, "2026-05-26 09:59:30Z").status).toBe("online");
+  });
+
+  it("is degraded when the counter stops too, or when it was producing", () => {
+    expect(status(0, "2026-05-26 09:56:00Z").reason?.staleBindings).toEqual(["power"]);
+    expect(status(900, "2026-05-26 09:59:30Z").reason?.staleBindings).toEqual(["power"]);
+  });
+});

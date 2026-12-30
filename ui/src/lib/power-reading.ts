@@ -1,6 +1,7 @@
 import {
   BUDGET_LEARNING_MS,
   classifyPowerReading,
+  powerReportedAt,
   type ReadingVerdict,
 } from "../../../src/shared/reading-freshness";
 import type { DataBindingWithValue, EquipmentWithDetails } from "../types";
@@ -62,7 +63,7 @@ export function resolvePowerReading(
   const verdict = classifyPowerReading({
     status: equipment.status,
     value: binding?.value,
-    lastUpdated: binding?.lastUpdated,
+    lastUpdated: binding && powerReportedAt(equipment.type, binding, equipment.dataBindings),
     equipmentType: equipment.type,
     now,
     // Resolved by the engine from this source's own cadence and carried on the

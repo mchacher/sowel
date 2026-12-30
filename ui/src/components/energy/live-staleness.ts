@@ -29,6 +29,7 @@ import {
   BUDGET_LEARNING_MS,
   classifyPowerReading,
   parseReadingTime,
+  powerReportedAt,
 } from "../../../../src/shared/reading-freshness";
 import type { EquipmentWithDetails } from "../../types";
 import { readHomeBattery } from "../../lib/home-battery";
@@ -88,7 +89,8 @@ function judgeMeter(
   const verdict = classifyPowerReading({
     status: eq.status,
     value: binding.value,
-    lastUpdated: binding.lastUpdated,
+    // Panels at rest: a silent 0 W is no late reading while the meter counts (#1736).
+    lastUpdated: powerReportedAt(eq.type, binding, eq.dataBindings),
     equipmentType: eq.type,
     now,
     budgetMs: binding.freshnessBudgetMs ?? FALLBACK_BUDGET_MS,
