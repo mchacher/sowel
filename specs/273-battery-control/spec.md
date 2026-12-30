@@ -120,13 +120,13 @@ Its rules do not change, and the option works with the arbiter off.
 
 - **Administration > Solar installation**: a card "Home battery" with the settings of FR1. It is there only with a battery that takes the order.
 - **The battery's page**: one line under its state, for instance "Run by Sowel, follows the house", "Kept for peak hours", "At its minimum level", "Stopped: the grid meter gives no reading".
-- A to-scale mockup of both is approved before any interface code.
+- Both are shown to the maintainer as captures of a real Sowel before the option is turned on in a house.
 
 ## Acceptance criteria
 
 On the simulated house of spec 258 (`home-energy-sim`), with the delays measured on a real battery:
 
-- [ ] AC1. Option off, or no battery: no order is sent, and the arbiter's journal is the one of today, line for line.
+- [x] AC1. Option off, or no battery: no order is sent, and the arbiter's journal is the one of today, line for line.
 - [x] AC2. A changing house, meter every 1, 5 and 10 s: at least 85 % of what the battery could supply is supplied, and at most 2 % of what it gives goes to the grid.
 - [x] AC3. A 2 kW load that stops: the battery is back under the need within 5 s of the meter's reading.
 - [x] AC4. The setpoint never exceeds either maximum, Sowel's or the battery's, including when the battery's changes.
@@ -135,7 +135,7 @@ On the simulated house of spec 258 (`home-energy-sim`), with the delays measured
 - [x] AC7. Each line of FR5 has its test: the setpoint, the reason, the return.
 - [x] AC8. Loads above and below the battery start and stop as spec 258 says, with a battery run by Sowel.
 - [ ] AC9. The order is refused from the API, a recipe, a mode and the assistant. A day of regulation adds nothing to the activity feed.
-- [ ] AC10. A shadow instance never sends it.
+- [x] AC10. A shadow instance never sends it.
 
 On the real battery, with the maintainer:
 

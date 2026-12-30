@@ -332,7 +332,29 @@ Go to **Administration > Solar installation**, enable **Surplus arbiter**, and o
 
 ![The arbiter settings: priority order and advanced thresholds](../screenshots/arbiter-settings-en.png)
 
-With a **home battery**, the battery is a line of this list too, marked _Runs on its own. Loads placed below it wait for what it leaves._ Sowel does not control it. Its place decides who takes the sun first: the loads above it start before the battery is full, the loads below it wait for what the battery leaves. Move it like any other line. By default it stands just before the first EV charger, or last without one. Wherever it stands, no load is started on the battery's stored energy. The rules are detailed in [Surplus arbiter](../technical/architecture/surplus-arbiter.md#with-a-home-battery), in the technical guide.
+With a **home battery**, the battery is a line of this list too, marked _Runs on its own. Loads placed below it wait for what it leaves._ When [Sowel runs the battery](#battery-control), the line says so and the rule is the same. Its place decides who takes the sun first: the loads above it start before the battery is full, the loads below it wait for what the battery leaves. Move it like any other line. By default it stands just before the first EV charger, or last without one. Wherever it stands, no load is started on the battery's stored energy. The rules are detailed in [Surplus arbiter](../technical/architecture/surplus-arbiter.md#with-a-home-battery), in the technical guide.
+
+### Letting Sowel run the home battery { #battery-control }
+
+A battery that does not know what the house uses gives a fixed power: with 200 W given and 700 W used, you buy 500 W it could have supplied. Sowel reads your main energy meter, so it can give the battery the right power at each moment. This works with a battery whose plugin takes orders, for now the Zendure one, and it is a beta: it is off until you turn it on.
+
+1. **Turn off the energy management of the battery in its maker's app.** Two controllers would work against each other.
+2. In **Administration > Solar installation**, on the **Home battery** card, turn the switch on. The card is there only with a battery Sowel can run, and says what is missing if it cannot start.
+
+From then on the battery gives what the house takes from the grid, up to its maximum, and charges with the sun the house leaves. Power goes down at once and up within about 20 seconds, so that little is given away to the grid.
+
+| Setting                 | What it does                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Maximum discharge power | The most the battery gives. Lower, it lasts longer in the evening. It starts at what the battery accepted when you turned the option on |
+| Maximum charge power    | The most it takes from the sun. It never goes above what the battery accepts                                                            |
+| Minimum level           | The battery stops giving there, 10% at first, and gives again 3 points above                                                            |
+| Discharge               | At all hours, or in peak hours only: off-peak, the battery then keeps its energy, and the sun still charges it. Only with such a tariff |
+
+The battery's page says what Sowel is doing: _follows the house_, _kept for peak hours_, _at its minimum level_, or why the battery is at rest. Sowel puts it at rest when the main energy meter or the battery gives no reading for a minute, when the other meters contradict its power, or when something else commands it. It starts again by itself, and an alarm tells you after ten minutes.
+
+- **Turning the option off** puts the battery at rest. It then waits for its maker's app: turn its energy management back on there.
+- **Stopping or updating Sowel** puts the battery at rest first.
+- **If Sowel's machine dies or freezes**, nothing tells the battery: it keeps its last power until Sowel is back, or until it is full or at its own minimum. Set a maximum power and a minimum level in the maker's app too: they hold whatever happens.
 
 ### Reading it on the Live page
 

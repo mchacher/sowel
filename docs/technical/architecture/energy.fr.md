@@ -32,10 +32,11 @@ Spec 258. `HomeBatteryIntegrator` transforme la puissance de la batterie, positi
 
 ### Quand Sowel commande la batterie { #battery-control }
 
-Spec 273, en cours : le code ci-dessous existe et il est testé sur une maison simulée, mais aucune version ne le démarre encore.
+Spec 273, éteint par défaut. Le propriétaire l'active dans **Administration > Installation solaire** ; ses réglages sont sous `energy.batteryControl.`, et `GET /api/v1/energy/battery-control` les donne avec l'état. Une instance fantôme ne le démarre jamais.
 
 `SetpointPlanner` (`battery-setpoint.ts`) décide, `BatteryControl` (`battery-control.ts`) lit et envoie. La puissance demandée est ce que le soleil laisse au-delà de la consommation, plus 15 W d'import. Elle baisse tout de suite, et ne monte que jusqu'à la plus petite puissance que les 20 dernières secondes ont demandée.
 
+- **La première fois qu'il tourne**, une batterie déclarée avant que son plugin prenne des ordres reçoit l'ordre et sa mesure, et les plafonds que la batterie donne ce jour-là deviennent les maximums du propriétaire : relevés plus tard dans l'application de la marque, ils ne changent rien ici.
 - **Chaque watt est compté une fois.** La batterie suit un ordre après 2 à 9 s, et les compteurs parlent à des moments différents. Un bilan ne compte donc que si le réseau a été lu après que la batterie tient ce qui lui a été demandé. Entre-temps, seul un excès est corrigé, quand même l'ordre entier serait de trop.
 - **Le silence est sans danger.** Un ordre vaut 60 s pour le plugin, et il est renvoyé toutes les 20 s. Dans le doute (compteur muet depuis 60 s, puissance contredite, autre commande), Sowel demande une fois le repos et ne dit plus rien.
 - **Un compteur lent est un compteur muet.** Après un silence, un compteur est cru de nouveau à sa deuxième mesure, moins de 60 s après la première. Celui qui parle toutes les 65 s arrêterait sinon et relancerait la batterie sans fin.
