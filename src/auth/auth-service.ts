@@ -4,7 +4,7 @@ import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { UserManager } from "./user-manager.js";
 import type { MfaService } from "./mfa-service.js";
-import type { User, UserRole, MfaChallenge } from "../shared/types.js";
+import type { ApiTokenScope, User, UserRole, MfaChallenge } from "../shared/types.js";
 import { toISOUtc } from "../core/database.js";
 
 // ============================================================
@@ -19,8 +19,6 @@ import { toISOUtc } from "../core/database.js";
  * API access before the second factor is ever checked. Omitted `purpose`
  * (tokens signed before this spec) is treated as `"access"`.
  */
-export type ApiTokenScope = "assistant";
-
 export type TokenPurpose = "access" | "mfa_pending";
 
 export interface JwtPayload {

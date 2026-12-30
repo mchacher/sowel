@@ -86,6 +86,8 @@ This creates the first administrator account. You can add more users later from 
 
 Changing your password from **My account → Security** logs out every other browser signed in to your account with a password. The device you made the change from stays signed in. If you think someone else knows your password, change it, then check the API tokens listed in **My account → Security**: a token keeps working after a password change, so delete any you do not recognise.
 
+To connect a wall display, create its token there with the **Display, read only** access: it reads the equipments and the energy, and controls nothing. A **Full access** token can do everything your account can, so keep it for programs you trust.
+
 Once logged in, you can turn on **two-factor authentication** (an authenticator app code, plus one-time backup codes) from **My account → Security → Two-Factor Authentication**. It is optional and off by default. As with the password above, there is no email recovery: if you lose both your authenticator app and your backup codes, another admin can reset your two-factor authentication from Administration → Users. If you are the only admin, reset it from the host via `docker exec sowel node scripts/auth/reset-mfa.mjs <username>`.
 
 After the first account is created, the regular **login screen** greets you on subsequent visits:

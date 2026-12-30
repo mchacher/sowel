@@ -263,7 +263,8 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
   });
 
   // GET /api/v1/equipments — List all equipments with bindings and current data.
-  // Optional ?type=<EquipmentType> narrows the response to a single type.
+  // Optional ?type=<EquipmentType> narrows the response to one type, or several
+  // (comma separated, or the key repeated: spec 274).
   // Optional ?role=submeter returns the consumption submeter set: ANY equipment
   // carrying a numeric power/energy channel except the house total / production
   // meters (#523 — a metering thermostat, appliance, pool_pump, ... all qualify),
@@ -300,11 +301,12 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
   //
   // Unknown ?type values yield an empty list rather than 400 so callers can
   // safely pass-through user input without their own validation.
-  app.get<{ Querystring: { type?: string; role?: string } }>(
+  app.get<{ Querystring: { type?: string | string[]; role?: string } }>(
     "/api/v1/equipments",
     async (request) => {
       const all = equipmentManager.getAllWithDetails().map(forClient);
-      const { type, role } = request.query;
+      const { role } = request.query;
+      const type = [request.query.type ?? []].flat().join(",");
       if (role === "submeter" || type === "energy_meter") {
         const rank = (t: EquipmentType): number =>
           t === "energy_meter" ? 0 : METERING_RELAY_TYPES.has(t) ? 1 : 2;
@@ -351,7 +353,10 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             return { ...eq, powerReadingCurrent };
           });
       }
-      const listed = type ? all.filter((eq) => eq.type === type) : all;
+      // Spec 274: one or several types, comma separated. Alone, `energy_meter`
+      // is the submeter feed above; in a list it is the type itself.
+      const types = type ? new Set(type.split(",").map((t) => t.trim())) : null;
+      const listed = types ? all.filter((eq) => types.has(eq.type)) : all;
       // Spec 258: the same flag on a home battery, for the same reason. A battery
       // can go silent while its device still reads online.
       const now = Date.now();

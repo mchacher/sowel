@@ -1590,9 +1590,13 @@ export interface UserPreferences {
   mfaTrustedDeviceDays?: number;
 }
 
+/** What a restricted token may do; `null` = everything its owner may (specs 241, 274). */
+export type ApiTokenScope = "assistant" | "display";
+
 export interface ApiToken {
   id: string;
   name: string;
+  scope: ApiTokenScope | null;
   lastUsedAt: string | null;
   expiresAt: string | null;
   createdAt: string;

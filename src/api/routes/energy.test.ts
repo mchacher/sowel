@@ -9,6 +9,7 @@ import { PriceFileSync } from "../../energy/price-file/price-file-sync.js";
 import { CONTRACT_SETTING_KEY, resolveContract } from "../../energy/pricing.js";
 import { createMigratedTestDb } from "../../test-helpers/migrations.js";
 import type {
+  SolarProfile,
   TariffConfig,
   TariffVersionInput,
   ArbiterDailyHomeMetrics,
@@ -57,6 +58,7 @@ interface BuildOpts {
     name: string;
     type: "main_energy_meter" | "energy_meter" | "energy_production_meter";
     enabled?: boolean;
+    solarProfile?: SolarProfile;
     /** Spec 173 — "already counted by that meter". */
     meteringParentId?: string | null;
     /** Spec 179 — fed by a separate supply. */
@@ -3242,5 +3244,42 @@ describe("Spec 203 — price file routes", () => {
     const status = (await post("/check")).json();
     expect(await versions()).toHaveLength(2);
     expect(status).toMatchObject({ pending: [], dismissedCount: 1 });
+  });
+});
+
+describe("GET /api/v1/energy/installation (spec 274)", () => {
+  it("answers from the contract, the solar profile and the location, without a price", async () => {
+    const app = await buildApp({
+      equipments: [
+        {
+          id: "pv",
+          name: "Solar",
+          type: "energy_production_meter",
+          enabled: true,
+          solarProfile: { planes: [{ tiltDeg: 35, azimuthDeg: 180, peakWc: 4000 }] },
+        },
+      ],
+      settings: {
+        [CONTRACT_SETTING_KEY]: JSON.stringify({
+          supplier: "edf-tarif-bleu",
+          contractType: "hphc",
+          kva: 9,
+          autoUpdate: true,
+        }),
+        "home.latitude": "48.85",
+        "home.longitude": "2.35",
+      },
+    });
+    const res = await app.inject({ url: "/api/v1/energy/installation" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ subscribedKva: 9, solarPeakWc: 4000, solarMaxW: 3800 });
+    await app.close();
+  });
+
+  it("answers null for what the house has not declared", async () => {
+    const app = await buildApp();
+    const res = await app.inject({ url: "/api/v1/energy/installation" });
+    expect(res.json()).toEqual({ subscribedKva: null, solarPeakWc: null, solarMaxW: null });
+    await app.close();
   });
 });

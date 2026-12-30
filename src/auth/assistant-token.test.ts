@@ -11,7 +11,7 @@ import { registerHealthRoutes } from "../api/routes/health.js";
 import {
   registerAuthMiddleware,
   isStandardWriteAllowed,
-  isAssistantAllowed,
+  isScopeAllowed,
 } from "./auth-middleware.js";
 import { resolveSubscribedTopics } from "../api/websocket.js";
 import { createLogger } from "../core/logger.js";
@@ -158,7 +158,7 @@ describe("assistant-scoped API token (spec 241)", () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(head.statusCode).toBe(403);
-    expect(isAssistantAllowed("GET", undefined)).toBe(false);
+    expect(isScopeAllowed("assistant", "GET", undefined)).toBe(false);
   });
 
   it("uses the swa_ prefix, and refuses it when the row carries no scope", async () => {

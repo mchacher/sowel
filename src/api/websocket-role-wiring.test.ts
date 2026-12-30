@@ -55,6 +55,9 @@ const JWTS: Record<string, UserRole> = {
 
 const authService = {
   verifyApiToken: (token: string) => {
+    if (token.startsWith("swa_")) {
+      return { userId: "u-admin", role: "admin", scope: token.slice(4) };
+    }
     const role = API_TOKENS[token];
     return role ? { userId: "u-" + role, role } : null;
   },
@@ -280,5 +283,29 @@ describe("WebSocket role wiring, end to end (#651)", () => {
       ws.on("error", () => {});
     });
     expect(code).toBe(4001);
+  });
+});
+
+describe("scoped tokens on /ws (spec 274)", () => {
+  /** The close code, or null when the socket is still open after a moment. */
+  const closedWith = (token: string): Promise<number | null> => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, [`bearer.${token}`]);
+    return new Promise((resolve, reject) => {
+      ws.once("error", reject);
+      ws.once("close", (code) => resolve(code));
+      ws.once("open", () =>
+        setTimeout(() => {
+          resolve(null);
+          ws.close();
+        }, 200),
+      );
+    });
+  };
+
+  it("turns away a display token and a scope it does not know, keeps the assistant", async () => {
+    expect(await closedWith("swa_display")).toBe(4003);
+    expect(await closedWith("swa_future")).toBe(4003);
+    expect(await closedWith("swa_assistant")).toBeNull();
+    expect(await closedWith("swl_standard")).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import type {
   User,
   UserPreferences,
   ApiToken,
+  ApiTokenScope,
   AuthTokens,
   MfaStatus,
   MfaSetupResponse,
@@ -121,11 +122,11 @@ export async function getMyTokens(): Promise<ApiToken[]> {
 
 export async function createMyToken(
   name: string,
-  expiresAt?: string,
+  scope?: ApiTokenScope,
 ): Promise<{ token: string; id: string }> {
   return fetchJSON(`${API_BASE}/me/tokens`, {
     method: "POST",
-    body: JSON.stringify({ name, expiresAt }),
+    body: JSON.stringify({ name, scope }),
   });
 }
 
