@@ -5,15 +5,16 @@ Comment Sowel partage l'énergie entre ses sources, choisit quelle charge tourne
 
 Ce que ces sujets donnent à l'écran est dans le [guide utilisateur](../../user/energy.md). Deux pages détaillent les algorithmes : [Arbitre de surplus](surplus-arbiter.md) et [Santé des panneaux](pv-health.md). Les buckets et les enregistreurs sont dans [Stockage](storage.md#influxdb).
 
-| Partie               | Code                                                     | Rôle                                                              |
-| -------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
-| Batterie domestique  | `home-battery-integrator.ts`, `src/shared/home-flows.ts` | Transforme la puissance de la batterie en énergie et la partage   |
-| Arbitre du surplus   | `capacity-arbiter.ts`                                    | Donne le surplus solaire aux charges flexibles                    |
-| Mesures quotidiennes | `arbiter-metrics-rollup.ts`                              | Garde 400 jours de chiffres sur l'arbitre                         |
-| Compteur de gain     | `arbiter-gain-meter.ts`                                  | Mesure ce que l'arbitre rapporte                                  |
-| Prix                 | `pricing.ts`, `tariff-version-store.ts`                  | Met un prix sur l'énergie à la lecture, avec les prix de son jour |
-| Fichier de prix      | `price-file/`                                            | Suit les prix publiés du contrat                                  |
-| Recharges            | `ev-sessions/`                                           | Fait une session de chaque branchement d'une voiture              |
+| Partie                  | Code                                                     | Rôle                                                              |
+| ----------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
+| Batterie domestique     | `home-battery-integrator.ts`, `src/shared/home-flows.ts` | Transforme la puissance de la batterie en énergie et la partage   |
+| Commande de la batterie | `battery-control.ts`, `battery-setpoint.ts`              | Donne sa puissance à la batterie, si son propriétaire le demande  |
+| Arbitre du surplus      | `capacity-arbiter.ts`                                    | Donne le surplus solaire aux charges flexibles                    |
+| Mesures quotidiennes    | `arbiter-metrics-rollup.ts`                              | Garde 400 jours de chiffres sur l'arbitre                         |
+| Compteur de gain        | `arbiter-gain-meter.ts`                                  | Mesure ce que l'arbitre rapporte                                  |
+| Prix                    | `pricing.ts`, `tariff-version-store.ts`                  | Met un prix sur l'énergie à la lecture, avec les prix de son jour |
+| Fichier de prix         | `price-file/`                                            | Suit les prix publiés du contrat                                  |
+| Recharges               | `ev-sessions/`                                           | Fait une session de chaque branchement d'une voiture              |
 
 Les fichiers sont dans `src/energy/`, sauf quand un chemin dit autre chose.
 
@@ -28,6 +29,21 @@ Spec 258. `HomeBatteryIntegrator` transforme la puissance de la batterie, positi
 - Quand le compteur de production est muet ou bloqué, rien ne peut être prouvé. Une puissance de batterie figée est alors seulement `suspect`, et seul l'arbitre l'ignore.
 - Une mesure de 0 W suit les mêmes règles. Une puissance au-dessus de 100 kW n'est pas une mesure (`isHomeBatteryReadingFresh`) : elle est ignorée avec un seul avertissement, et la dernière bonne mesure reste.
 - Quand l'horloge saute de plus de 30 minutes, l'intégration repart de la mesure suivante.
+
+### Quand Sowel commande la batterie { #battery-control }
+
+Spec 273, en cours : le code ci-dessous existe et il est testé sur une maison simulée, mais aucune version ne le démarre encore.
+
+`SetpointPlanner` (`battery-setpoint.ts`) décide, `BatteryControl` (`battery-control.ts`) lit et envoie. La puissance demandée est ce que le soleil laisse au-delà de la consommation, plus 15 W d'import. Elle baisse tout de suite, et ne monte que jusqu'à la plus petite puissance que les 20 dernières secondes ont demandée.
+
+- **Chaque watt est compté une fois.** La batterie suit un ordre après 2 à 9 s, et les compteurs parlent à des moments différents. Un bilan ne compte donc que si le réseau a été lu après que la batterie tient ce qui lui a été demandé. Entre-temps, seul un excès est corrigé, quand même l'ordre entier serait de trop.
+- **Le silence est sans danger.** Un ordre vaut 60 s pour le plugin, et il est renvoyé toutes les 20 s. Dans le doute (compteur muet depuis 60 s, puissance contredite, autre commande), Sowel demande une fois le repos et ne dit plus rien.
+- **Un compteur lent est un compteur muet.** Après un silence, un compteur est cru de nouveau à sa deuxième mesure, moins de 60 s après la première. Celui qui parle toutes les 65 s arrêterait sinon et relancerait la batterie sans fin.
+- **Un niveau perdu** arrête la décharge quand la batterie a donné 100 Wh depuis le dernier : son minimum ne pourrait plus être tenu. Le soleil peut encore la charger.
+- **Ce qui est demandé, pas ce qui est lu.** Quand la mesure de la batterie est à moins de 10 % de l'ordre, ou plus forte (un appareil sur sa prise de secours), c'est l'ordre qui compte dans le bilan : la mesure laisserait toujours la même erreur sur le réseau. Une mesure plus faible est celle d'une batterie pleine, vide ou limitée, et elle compte.
+- **Une autre commande** se voit à la consigne que la batterie renvoie. Sowel reprend la batterie une fois, puis la laisse pendant 5 minutes à chaque essai.
+- **Une horloge reculée** de plus d'une seconde le fait repartir de zéro : tous les instants qu'il garde seraient dans le futur.
+- Après 10 minutes d'ennui, l'alarme `battery-control` est levée. Elle se termine après une minute sans ennui, ou dix après la dernière trace d'une autre commande.
 
 ### Partager une minute { #sharing-a-minute }
 

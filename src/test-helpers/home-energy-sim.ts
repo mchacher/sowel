@@ -17,6 +17,7 @@
 import { EventBus } from "../core/event-bus.js";
 import type { InfluxClient, Point } from "../core/influx-client.js";
 import type { SettingsManager } from "../core/settings-manager.js";
+import { BatteryControl } from "../energy/battery-control.js";
 import { CapacityArbiter } from "../energy/capacity-arbiter.js";
 import { HomeBatteryWatch } from "../energy/home-battery-watch.js";
 import { HomeBatteryIntegrator } from "../energy/home-battery-integrator.js";
@@ -61,7 +62,23 @@ export interface SimBatteryOptions {
   offlineWhenSilent?: boolean;
   /** Power and level come from two devices, and this one alone is silent. */
   silentPart?: "power" | "level";
+  /**
+   * Spec 273: it regulates nothing and takes a setpoint, as measured on a real
+   * one on 2026-12-30. Use `stepS: 1`: it follows within seconds.
+   */
+  commanded?: boolean;
+  /** W at a local hour its backup socket takes: read on its power, unseen by the grid. */
+  backupW?: (hour: number) => number;
 }
+
+/** What it says it was asked is late, as on the real one (s). */
+const READBACK_S = 3;
+/** From rest it starts after 6 s; in motion it follows after 1 s; 900 W take 2 s. */
+const START_S = 6;
+const FOLLOW_S = 1;
+const RAMP_W_PER_S = 450;
+/** The plugin's part: an order is worth 60 s, then the battery rests. */
+const LEASE_S = 60;
 
 export interface SimLoadOptions {
   id: string;
@@ -90,6 +107,8 @@ export interface SimMeterOptions {
   onChange?: boolean;
   /** Windows in which it repeats its last power: the maker's cloud is down. */
   frozen?: { fromH: number; toH: number }[];
+  /** Windows in which it reports nothing. */
+  silent?: { fromH: number; toH: number }[];
 }
 
 export interface HomeEnergySimOptions {
@@ -160,6 +179,7 @@ type SimEquipment = {
 
 interface SimBinding {
   id: string;
+  deviceId: string;
   alias: string;
   category: string;
   type: string;
@@ -233,6 +253,13 @@ export class HomeEnergySim {
   readonly journal: ArbiterDecision[] = [];
   readonly points: StoredPoint[] = [];
   readonly watch: HomeBatteryWatch;
+  readonly control: BatteryControl;
+  /** Every setpoint sent to the battery, with its hour. */
+  readonly setpoints: { h: number; watts: number }[] = [];
+  /** What the battery answers to an order. Throws to refuse. */
+  answer: () => void | Promise<void> = () => {};
+  /** Something else gives it a power, null to leave it to Sowel. */
+  otherW: number | null = null;
   readonly arbiter: CapacityArbiter;
   readonly history: HistoryWriter;
   readonly batteryEnergy: HomeBatteryIntegrator;
@@ -254,12 +281,15 @@ export class HomeEnergySim {
   private readonly startS: number;
   private readonly acc = new Map<string, { wh: number; lastW: number | null }>();
   private battery:
-    (Required<Omit<SimBatteryOptions, "gridCharge" | "silentPart">> & SimBatteryOptions) | null =
-    null;
+    | (Required<Omit<SimBatteryOptions, "gridCharge" | "silentPart" | "commanded" | "backupW">> &
+        SimBatteryOptions)
+    | null = null;
   private storedWh = 0;
   private wanted: { atS: number; w: number }[] = [];
   private nowS = 0;
   private lastBatteryW = 0;
+  private said: { atS: number; watts: number }[] = [];
+  private held = { watts: 0, sinceS: 0, untilS: 0 };
 
   constructor(private readonly opts: HomeEnergySimOptions) {
     this.stepS = opts.stepS ?? 5;
@@ -280,6 +310,18 @@ export class HomeEnergySim {
       getById: (id: string) => this.equipments.get(id) ?? null,
       getAll: () => [...this.equipments.values()],
       getDataBindingsWithValues: (id: string) => this.bindings.get(id) ?? [],
+      getOrderBindingsWithDetails: (id: string) =>
+        id === this.battery?.id && this.battery.commanded
+          ? [
+              {
+                alias: "battery_setpoint",
+                category: "set_battery_power",
+                deviceId: id,
+                min: -this.battery.maxDischargeW,
+                max: this.battery.maxChargeW,
+              },
+            ]
+          : [],
       setHomeBatteryVerdict: (id: string, verdict: HomeBatteryVerdict) => {
         const power = this.bindings.get(id)?.find((b) => b.category === "battery_power");
         if (power) Object.assign(power, { contradicted: false, suspect: false }, verdict);
@@ -370,8 +412,23 @@ export class HomeEnergySim {
       this.history.getTariffClassifier(),
       silentLogger,
     );
+    this.control = new BatteryControl(
+      this.bus,
+      settingsManager,
+      this.equipmentManager,
+      this.history.getTariffClassifier(),
+      async (_id, watts) => {
+        await this.answer();
+        this.setpoints.push({ h: this.hour, watts });
+        const { held } = this;
+        if (held.watts !== watts) this.held = { ...held, watts, sinceS: this.nowS };
+        this.held.untilS = this.nowS + LEASE_S;
+      },
+      silentLogger,
+    );
     this.watch.start();
     this.arbiter.start();
+    this.control.start();
     this.history.init();
     this.batteryEnergy.start();
     this.household.init();
@@ -400,6 +457,7 @@ export class HomeEnergySim {
       id,
       aliases.map(([alias, category, t]) => ({
         id: `${id}:${alias}`,
+        deviceId: id,
         alias,
         category,
         type: t ?? "number",
@@ -460,16 +518,30 @@ export class HomeEnergySim {
       offlineWhenSilent: opts.offlineWhenSilent ?? false,
       silentPart: opts.silentPart,
       gridCharge: opts.gridCharge,
+      commanded: opts.commanded,
+      backupW: opts.backupW,
     };
     this.storedWh = this.battery.soc * this.battery.capacityWh;
     this.addEquipment(id, "home_battery", [
       ["battery_power", "battery_power"],
       ["battery_level", "battery_level"],
+      ...(opts.commanded ? [["battery_setpoint", "battery_setpoint"] as [string, string]] : []),
     ]);
     this.bus.emit({
       type: "equipment.created",
       equipment: this.equipments.get(id),
     } as never);
+  }
+
+  /** The ceilings of the battery change, as in its maker's app. */
+  limitBattery(limits: { maxDischargeW?: number; maxChargeW?: number }): void {
+    Object.assign(this.battery!, limits);
+  }
+
+  /** The other controller goes, and the battery keeps the power it gave it. */
+  otherLeaves(): void {
+    this.held = { watts: this.otherW ?? 0, sinceS: this.nowS, untilS: Infinity };
+    this.otherW = null;
   }
 
   /** Delete the battery from Sowel and from the house. */
@@ -508,6 +580,7 @@ export class HomeEnergySim {
 
   /** Close every pending minute and stop the modules. */
   stop(): void {
+    this.control.stop();
     // First: nothing happens in the house after the last step.
     this.batteryEnergy.stop();
     this.opts.advance(180_000);
@@ -599,6 +672,19 @@ export class HomeEnergySim {
     load.usedWh += (load.drawW * dt) / 3600;
   }
 
+  /** The power of a battery that follows a setpoint: late, then along a ramp. */
+  private followSetpoint(): number {
+    if (this.nowS >= this.held.untilS) this.held.watts = 0;
+    const wanted = this.otherW ?? this.held.watts;
+    this.said.push({ atS: this.nowS, watts: wanted });
+    while (this.said.length > 1 && this.said[1].atS <= this.nowS - READBACK_S) this.said.shift();
+    const w = this.lastBatteryW;
+    const lateS = w === 0 ? START_S : FOLLOW_S;
+    if (this.otherW === null && this.nowS < this.held.sinceS + lateS) return w;
+    const most = RAMP_W_PER_S * this.stepS;
+    return w + Math.max(-most, Math.min(most, wanted - w));
+  }
+
   private batteryPower(surplusW: number, h: number): number {
     const b = this.battery;
     if (!b) return 0;
@@ -612,7 +698,8 @@ export class HomeEnergySim {
     while (this.wanted.length > 1 && this.wanted[1].atS <= this.nowS - b.reactionS) {
       this.wanted.shift();
     }
-    let w = Math.max(-b.maxDischargeW, Math.min(b.maxChargeW, this.wanted[0].w));
+    const asked = b.commanded ? this.followSetpoint() : this.wanted[0].w;
+    let w = Math.max(-b.maxDischargeW, Math.min(b.maxChargeW, asked));
     if (w > 0 && this.storedWh >= b.capacityWh) w = 0;
     if (w < 0 && this.storedWh <= b.reserve * b.capacityWh) w = 0;
     const wh = (w * this.stepS) / 3600;
@@ -691,9 +778,12 @@ export class HomeEnergySim {
       return;
     }
     const last = this.bindings.get(b.id)![0].value;
-    const w = this.isFrozen(meter) ? last : Math.round(batteryW * meter.gain);
+    const w = this.isFrozen(meter)
+      ? last
+      : Math.round(batteryW * meter.gain - (b.backupW?.(this.hour) ?? 0));
     if (meter.onChange && last === w) return;
     this.publish(b.id, "battery_power", w);
+    if (b.commanded) this.publish(b.id, "battery_setpoint", this.said[0].watts);
     if (!levelSilent) this.publish(b.id, "battery_level", Math.round(this.levelPct));
   }
 
@@ -724,6 +814,7 @@ export class HomeEnergySim {
     acc.wh += (watts * (m.gain ?? 1) * dt) / 3600;
     this.acc.set(id, acc);
     if (!this.due(m)) return;
+    if (m.silent?.some((w) => this.hour >= w.fromH && this.hour < w.toH)) return;
     const last = this.bindings.get(id)![0].value;
     this.publish(id, "power", this.isFrozen(m) ? last : watts * (m.gain ?? 1));
     this.publish(id, "energy", acc.wh);
@@ -809,6 +900,12 @@ export class HomeEnergySim {
 
   loadDrawW(loadId: string): number {
     return this.loads.get(loadId)?.drawW ?? 0;
+  }
+
+  /** Changes a setting as the interface does. */
+  set(key: string, value: string): void {
+    this.settings.set(key, value);
+    this.bus.emit({ type: "settings.changed", keys: [key] } as EngineEvent);
   }
 
   /** The journal with times relative to the start, the same in every timezone. */

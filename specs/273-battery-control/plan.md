@@ -3,11 +3,22 @@
 ## Slices
 
 - [x] A. The order and its reading: categories, contract, quiet path, refusals, shutdown order. The plugin drops its switch.
-- [ ] B. The regulation: the pure function, then the service, on the simulated house. Nothing sends yet outside the tests. To settle first: "Reverse the direction" turns `battery_power` and not the setpoint, so the regulation must refuse a reversed battery or turn both.
+- [x] B. The regulation: the pure function, then the service, on the simulated house. Nothing sends yet outside the tests: `src/index.ts` does not build it. A battery whose direction was reversed by hand is refused (`reversed`) when its power and its order come from the same device: its plugin's sign is wrong, and nothing says that the setpoint's is right.
 - [ ] C. Settings card and line on the battery's page, after the mockup is approved. The option becomes usable.
 - [ ] D. Trial on the real battery, with the maintainer (AC12, AC13), then the figures of FR2 are adjusted if needed.
 
 One pull request per slice. No release before D.
+
+## Figures of slice B
+
+Simulated, with the delays of the real battery (900 W at most):
+
+| House                                                                      | Supplied of what the battery could | Lost to the grid |
+| -------------------------------------------------------------------------- | ---------------------------------- | ---------------- |
+| A busy made-up day (oven, hob, washing machine), meter every 1, 5 and 10 s | 89, 90 and 91 %                    | 0.4, 0.9, 1.5 %  |
+| Three recorded days of a real house (a reading every 30 s), same meters    | 99 %                               | 0.1 to 0.3 %     |
+
+An oven that beats every 90 s for a third of the time is the worst case tried: 83 %, 2 to 8 % lost.
 
 ## Test plan
 
