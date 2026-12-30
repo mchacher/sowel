@@ -4,24 +4,17 @@ import { CellGuard, type CellsInput } from "./battery-cells.js";
 const LOW = 3.08;
 const FINE = 3.2;
 
+type Feed = Partial<CellsInput> & { level?: number | null };
+
 /** Readings every 10 s from `t`: what the last one allows. */
-function feed(
-  guard: CellGuard,
-  fromS: number,
-  forS: number,
-  input: Partial<CellsInput>,
-  everyS = 10,
-) {
+function feed(guard: CellGuard, fromS: number, forS: number, input: Feed, everyS = 10) {
   let most: number | null = null;
   for (let s = fromS; s <= fromS + forS; s += everyS) {
-    most = guard.next({
-      at: 1e12 + s * 1000,
-      minV: LOW,
-      powerW: -900,
-      level: 12,
-      thresholdV: 3.1,
-      ...input,
-    });
+    const { level = 12, ...cells } = input;
+    most = guard.next(
+      { at: 1e12 + s * 1000, minV: LOW, powerW: -900, thresholdV: 3.1, ...cells },
+      level,
+    );
   }
   return most;
 }
@@ -56,12 +49,28 @@ describe("CellGuard (spec 275, FR2)", () => {
     }
   });
 
-  it("0.10 V lower: a start says nothing, 15 s make a step, and not to zero", () => {
+  it("an oven that just stopped: its voltage is still low, and it is not taken for empty", () => {
     const guard = new CellGuard();
-    expect(feed(guard, 0, 10, { minV: 2.95 }, 5)).toBeNull();
-    expect(feed(guard, 15, 0, { minV: FINE })).toBeNull();
-    expect(feed(guard, 20, 10, { minV: 3.0 }, 5)).toBeNull();
-    expect(feed(guard, 35, 0, { minV: 3.0 })).toBe(450);
+    feed(guard, 0, 50, {});
+    expect(feed(guard, 60, 0, { powerW: -250 })).toBe(450);
+    expect(feed(guard, 70, 600, { powerW: -250, minV: FINE })).toBe(450);
+  });
+
+  it("two starts read by a battery that speaks once a minute are not a low voltage", () => {
+    const guard = new CellGuard();
+    expect(feed(guard, 0, 60, {}, 60)).toBeNull();
+    expect(feed(guard, 120, 0, { minV: FINE })).toBeNull();
+    expect(feed(guard, 180, 120, {}, 60)).toBeNull();
+    expect(feed(guard, 360, 0, {})).toBe(450);
+  });
+
+  it("without a reading for a moment, the limit stands, and a charge still lifts it", () => {
+    const guard = new CellGuard();
+    expect(guard.next(null, 12)).toBeNull();
+    feed(guard, 0, 60, {});
+    expect(guard.next(null, 12)).toBe(450);
+    expect(guard.next(null, null)).toBe(450);
+    expect(guard.next(null, 22)).toBeNull();
   });
 
   it.each([
@@ -91,9 +100,10 @@ describe("CellGuard (spec 275, FR2)", () => {
     expect(feed(guard, 610, 600, { powerW: 730, minV: 2.9 })).toBeNull();
   });
 
-  it("another threshold starts afresh", () => {
+  it("a lower threshold starts afresh, a higher one keeps the limit", () => {
     const guard = new CellGuard();
     expect(feed(guard, 0, 60, {})).toBe(450);
-    expect(feed(guard, 70, 600, { thresholdV: 3.0 })).toBeNull();
+    expect(feed(guard, 70, 0, { thresholdV: 3.15, minV: FINE })).toBe(450);
+    expect(feed(guard, 80, 600, { thresholdV: 3.0 })).toBeNull();
   });
 });

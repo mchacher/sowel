@@ -61,7 +61,7 @@ flowchart LR
 
 ### Home battery { #battery }
 
-`sowel-battery` keeps the reports of a home battery for a year (spec 275). It is made on the first report, so a home without a battery does not have it. Each point of `battery_report`, tagged `equipmentId`, holds every reading of the battery's device under its key, and `asked_w`, the power Sowel asks: a cell's voltage means something only next to the power of the same instant. One point per report while a power flows or a reading moves, one every 5 minutes at rest. Free texts are left out, since one could be a serial number. It is not in the backup.
+`sowel-battery` keeps the reports of a home battery for a year (spec 275). It is made on the first report, so a home without a battery does not have it. Each point of `battery_report`, tagged `equipmentId`, holds every reading of the battery's device under its key, and `asked_w`, the power Sowel asks: a cell's voltage means something only next to the power of the same instant. One point per report while a power flows or a reading moves, 5 s apart at least, and one every 5 minutes at rest. A reading missing from the report is missing from the point. Free texts are left out, since one could be a serial number. It is not in the backup.
 
 ### Rain { #rain }
 

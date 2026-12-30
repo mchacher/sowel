@@ -11,6 +11,7 @@ import {
   homeBatteryWatts,
   isHomeBatteryDevice,
 } from "../shared/home-battery-contract.js";
+import { parseReadingTime } from "../shared/reading-freshness.js";
 import { findHomeBattery } from "./household-inputs.js";
 
 export const BATTERY_MEASUREMENT = "battery_report";
@@ -19,7 +20,9 @@ export const MIN_INTERVAL_MS = 5_000;
 /** At rest, with nothing that moves. */
 export const REST_INTERVAL_MS = 5 * 60_000;
 /** Without its bucket, how long before it is asked for again. */
-export const BUCKET_RETRY_MS = 10 * 60_000;
+export const BUCKET_RETRY_MS = 60_000;
+/** Older than the device's last report by this much, a reading was not in it. */
+const OLD_MS = 60_000;
 
 type Fields = Record<string, number | boolean | string>;
 
@@ -123,7 +126,12 @@ export class BatteryRecorder {
     for (const deviceId of new Set(bindings.map((b) => b.deviceId))) {
       const data = this.devices.getDeviceData(deviceId);
       if (!isHomeBatteryDevice(data)) continue;
-      for (const { key, type, category, value } of data) {
+      const times = data.map((d) => parseReadingTime(d.lastUpdated));
+      const latest = Math.max(...times.map((at) => at ?? 0));
+      for (const [i, { key, type, category, value }] of data.entries()) {
+        // Some units leave their cells out for up to an hour: an old voltage
+        // beside today's power would be a false curve.
+        if (latest - (times[i] ?? latest) > OLD_MS) continue;
         // A free text may name the owner or the device: a state only.
         const kept =
           (typeof value === "number" && Number.isFinite(value)) ||

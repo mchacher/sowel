@@ -61,7 +61,7 @@ flowchart LR
 
 ### Batterie domestique { #battery }
 
-`sowel-battery` garde un an les relevés d'une batterie domestique (spec 275). Il est créé au premier relevé : une maison sans batterie ne l'a donc pas. Chaque point de `battery_report`, marqué `equipmentId`, contient toutes les mesures de l'appareil sous leur clé, et `asked_w`, la puissance que Sowel demande : la tension d'une cellule n'a de sens qu'à côté de la puissance du même instant. Un point par relevé tant qu'une puissance circule ou qu'une mesure bouge, un toutes les 5 minutes au repos. Les textes libres sont laissés de côté, car l'un d'eux pourrait être un numéro de série. Il n'est pas dans la sauvegarde.
+`sowel-battery` garde un an les relevés d'une batterie domestique (spec 275). Il est créé au premier relevé : une maison sans batterie ne l'a donc pas. Chaque point de `battery_report`, marqué `equipmentId`, contient toutes les mesures de l'appareil sous leur clé, et `asked_w`, la puissance que Sowel demande : la tension d'une cellule n'a de sens qu'à côté de la puissance du même instant. Un point par relevé tant qu'une puissance circule ou qu'une mesure bouge, à 5 s d'écart au moins, et un toutes les 5 minutes au repos. Une mesure absente du relevé est absente du point. Les textes libres sont laissés de côté, car l'un d'eux pourrait être un numéro de série. Il n'est pas dans la sauvegarde.
 
 ### Pluie { #rain }
 

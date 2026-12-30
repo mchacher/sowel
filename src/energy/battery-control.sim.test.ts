@@ -909,25 +909,50 @@ describe("its cells (spec 275)", () => {
     expect(reasons).not.toContain("self-charge");
   });
 
-  it("AC2: an oven that beats, 30 s on and 40 s off, takes nothing away", async () => {
-    // At this charge 900 W take the cells under the threshold, 250 W do not.
-    const house = evening(
-      { soc: 0.095, gauge: undefined, capacityWh: 1e6 },
-      { baseW: (h) => (Math.round(h * 3600) % 70 < 30 ? 2500 : 250) },
-    );
-    house.set("energy.batteryControl.minLevel", "0");
-    let low = 0;
-    const reasons = new Set<unknown>();
-    await run(house, 1, (h) => {
-      const cell = house.equipmentManager
-        .getDataBindingsWithValues(BATTERY_ID)
-        .find((b) => b.category === "battery_cell_voltage")!.value as number;
-      if (cell <= 3.1) low += 1;
-      if (h > MIN) reasons.add(house.control.getState().reason);
-    });
+  it.each([
+    ["at 900 W, at 9 %", 900, 0.095],
+    ["at 2400 W, whose sag is far deeper, at 20 %", 2400, 0.2],
+  ])(
+    "AC2: an oven that beats, 30 s on and 40 s off, takes nothing away: %s",
+    async (_n, w, soc) => {
+      const house = evening(
+        { soc, gauge: undefined, capacityWh: 1e6, maxDischargeW: w },
+        { baseW: (h) => (Math.round(h * 3600) % 70 < 30 ? 2700 : 250) },
+      );
+      house.set("energy.batteryControl.minLevel", "0");
+      let low = 0;
+      const reasons = new Set<unknown>();
+      await run(house, 1, (h) => {
+        const cell = house.equipmentManager
+          .getDataBindingsWithValues(BATTERY_ID)
+          .find((b) => b.category === "battery_cell_voltage")!.value as number;
+        if (cell <= 3.1) low += 1;
+        if (h > MIN) reasons.add(house.control.getState().reason);
+      });
+      house.stop();
+      expect(low).toBeGreaterThan(100);
+      expect([...reasons]).toEqual(["following"]);
+    },
+  );
+
+  it("stopped, its device out of reach for a moment: nothing is asked of empty cells", async () => {
+    const house = evening();
+    let h = 0;
+    while (house.control.getState().reason !== "low-voltage" && h < 2) {
+      h += MIN;
+      await run(house, h);
+    }
+    expect(house.control.getState().reason).toBe("low-voltage");
+    const sent = house.setpoints.length;
+    const cell = house.equipmentManager
+      .getDataBindingsWithValues(BATTERY_ID)
+      .find((b) => b.category === "battery_cell_voltage")!;
+    cell.deviceOffline = true;
+    await run(house, h + 20 * S);
+    cell.deviceOffline = undefined;
+    await run(house, h + 3 * MIN);
     house.stop();
-    expect(low).toBeGreaterThan(100);
-    expect([...reasons]).toEqual(["following"]);
+    expect(new Set(house.setpoints.slice(sent).map((s) => s.watts))).toEqual(new Set([0]));
   });
 
   it("AC3: it gives again only after a real charge", async () => {

@@ -420,9 +420,10 @@ export class BatteryControl {
     this.follow({ watts: powerW!, at: reportedAt! }, now);
     this.observe(grid!, powerW!);
     const cells = homeBatteryCells(equipment.dataBindings);
-    const cellsW =
-      cells &&
-      this.guard.next({ ...cells, powerW: powerW!, level, thresholdV: this.minCellVoltage() });
+    const cellsW = this.guard.next(
+      cells && { ...cells, powerW: powerW!, thresholdV: this.minCellVoltage() },
+      level,
+    );
     const { setpointW, reason } = this.planner.next({
       now,
       currentW: this.asked?.watts ?? 0,

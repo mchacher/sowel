@@ -25,6 +25,8 @@ function house(o: { battery?: boolean } = {}) {
     { key: "pack_current", type: "number", category: "generic", value: null },
     { key: "rssi", type: "number", category: "rssi", value: -60 },
   ];
+  /** Left out of the reports since, by key. */
+  const silent = new Map<string, string>();
   const set = (key: string, value: unknown) => {
     data.find((d) => d.key === key)!.value = value;
   };
@@ -49,7 +51,13 @@ function house(o: { battery?: boolean } = {}) {
   const recorder = new BatteryRecorder(
     bus,
     equipments as never,
-    { getDeviceData: () => data } as never,
+    {
+      getDeviceData: () =>
+        data.map((d) => ({
+          ...d,
+          lastUpdated: silent.get(d.key) ?? new Date(Date.now()).toISOString(),
+        })),
+    } as never,
     influx as never,
     () => asked,
     logger,
@@ -72,6 +80,7 @@ function house(o: { battery?: boolean } = {}) {
   return {
     bus,
     set,
+    silence: (key: string) => silent.set(key, new Date(Date.now()).toISOString()),
     points,
     influx,
     report,
@@ -151,7 +160,7 @@ describe("BatteryRecorder (spec 275, FR1)", () => {
   it("InfluxDB away at the start: asked again later, nothing thrown", async () => {
     const h = house();
     h.influx.ensureBatteryBucket.mockResolvedValueOnce(false);
-    for (let i = 0; i < 10; i++) await h.report();
+    for (let i = 0; i < 5; i++) await h.report();
     expect(h.influx.ensureBatteryBucket).toHaveBeenCalledOnce();
     await h.report(BUCKET_RETRY_MS);
     await h.report();
@@ -170,6 +179,17 @@ describe("BatteryRecorder (spec 275, FR1)", () => {
     h.recorder.stop();
     await h.report();
     expect(h.points).toEqual([]);
+  });
+
+  it("cells left out of the reports are not written again beside a new power", async () => {
+    const h = house();
+    await h.report();
+    h.silence("cell_voltage_min");
+    await h.report(60_000);
+    expect(h.points.at(-1)!.fields).toHaveProperty("cell_voltage_min");
+    await h.report();
+    expect(h.points.at(-1)!.fields).not.toHaveProperty("cell_voltage_min");
+    expect(h.points.at(-1)!.fields).toHaveProperty("battery_power");
   });
 
   it("a clock set back does not stop it", async () => {

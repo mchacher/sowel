@@ -2332,6 +2332,7 @@ export class EquipmentManager {
       if (!isHomeBatteryDevice(data)) continue;
       for (const { id, key, category } of data) {
         if (category !== HOME_BATTERY_CELL_CATEGORY || names.has(key)) continue;
+        names.add(key);
         this.addDataBinding(equipmentId, id, key);
       }
     }

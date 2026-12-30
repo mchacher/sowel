@@ -11,11 +11,10 @@
  * limit. Pure: no clock, no setting, no sending.
  */
 
-/** On every reading for this long, a step. */
+/** Low on every reading for this long, a step. Longer than the beat of an oven. */
 export const LOW_FOR_MS = 60_000;
-/** Shorter when the cells are lower still, by this much (V). */
-export const DEEP_BELOW_V = 0.1;
-export const DEEP_FOR_MS = 15_000;
+/** Of a battery that speaks rarely, two readings could be two starts. */
+export const LOW_READINGS = 4;
 /** A smaller step would give next to nothing: rest. */
 export const LEAST_W = 150;
 /** Points gained since the lowest level seen: a real charge. */
@@ -33,15 +32,13 @@ export interface CellsInput {
   minV: number;
   /** The battery's power, negative while it discharges. */
   powerW: number;
-  /** Percent, null when it is not known. */
-  level: number | null;
   thresholdV: number;
 }
 
 export class CellGuard {
   private mostW: number | null = null;
-  private lowSince: number | null = null;
-  private deepSince: number | null = null;
+  /** Since when every reading is low, how many, and the most given meanwhile. */
+  private low: { since: number; readings: number; mostW: number } | null = null;
   private lastAt = 0;
   private lowestLevel: number | null = null;
   private thresholdV: number | null = null;
@@ -49,50 +46,51 @@ export class CellGuard {
   forget(): void {
     this.mostW = null;
     this.lowestLevel = null;
-    this.lastAt = 0;
     this.restart();
   }
 
   /** A clock set back: the readings start afresh, not the limit. */
   restart(): void {
     this.lastAt = 0;
-    this.lowSince = null;
-    this.deepSince = null;
+    this.low = null;
   }
 
-  /** The most the battery may give (W), 0 at rest, null when its cells limit nothing. */
-  next(input: CellsInput): number | null {
-    const { at, minV, powerW, level, thresholdV } = input;
-    // The owner decided otherwise: what was seen with the other one is void.
-    if (this.thresholdV !== null && this.thresholdV !== thresholdV) this.forget();
-    this.thresholdV = thresholdV;
-    this.lift(level);
-    if (at <= this.lastAt) return this.mostW;
-    if (at - this.lastAt > GAP_MS) this.restart();
-    this.lastAt = at;
-
-    const gives = powerW < -DISCHARGE_W;
-    const since = (before: number | null, limitV: number) =>
-      gives && minV <= limitV + ROUNDING_V ? (before ?? at) : null;
-    this.lowSince = since(this.lowSince, thresholdV);
-    this.deepSince = since(this.deepSince, thresholdV - DEEP_BELOW_V);
-    const held = (from: number | null, forMs: number) => from !== null && at - from >= forMs;
-    if (held(this.lowSince, LOW_FOR_MS) || held(this.deepSince, DEEP_FOR_MS)) {
-      const half = Math.round(Math.min(-powerW, this.mostW ?? Infinity) / 2);
-      this.mostW = half < LEAST_W ? 0 : half;
-      this.lowestLevel ??= level;
-      // What the cells say at the new power is another matter.
-      this.lowSince = null;
-      this.deepSince = null;
+  /**
+   * The most the battery may give (W), 0 at rest, null when its cells limit
+   * nothing. Without a reading of the cells, the limit stands: a battery out of
+   * reach for a moment is as empty as before.
+   */
+  next(cells: CellsInput | null, level: number | null): number | null {
+    if (cells) this.read(cells, level);
+    if (this.mostW !== null && level !== null) {
+      this.lowestLevel = Math.min(this.lowestLevel ?? level, level);
+      if (level >= Math.min(100, this.lowestLevel + LIFT_PTS)) this.forget();
     }
     return this.mostW;
   }
 
-  private lift(level: number | null): void {
-    if (this.mostW === null || level === null) return;
-    this.lowestLevel = Math.min(this.lowestLevel ?? level, level);
-    if (level < Math.min(100, this.lowestLevel + LIFT_PTS)) return;
-    this.mostW = null;
-    this.lowestLevel = null;
+  private read({ at, minV, powerW, thresholdV }: CellsInput, level: number | null): void {
+    // The owner allows more: what was seen with the other one is void.
+    if (this.thresholdV !== null && thresholdV < this.thresholdV) this.forget();
+    this.thresholdV = thresholdV;
+    if (at <= this.lastAt) return;
+    if (at - this.lastAt > GAP_MS) this.low = null;
+    this.lastAt = at;
+
+    const givesW = -powerW;
+    if (givesW < DISCHARGE_W || minV > thresholdV + ROUNDING_V) {
+      this.low = null;
+      return;
+    }
+    this.low ??= { since: at, readings: 0, mostW: 0 };
+    this.low.readings += 1;
+    // The most of the window: the voltage of an oven that just stopped is still low.
+    this.low.mostW = Math.max(this.low.mostW, givesW);
+    if (at - this.low.since < LOW_FOR_MS || this.low.readings < LOW_READINGS) return;
+    const half = Math.round(Math.min(this.low.mostW, this.mostW ?? Infinity) / 2);
+    this.mostW = half < LEAST_W ? 0 : half;
+    this.lowestLevel ??= level;
+    // What the cells say at the new power is another matter.
+    this.low = null;
   }
 }

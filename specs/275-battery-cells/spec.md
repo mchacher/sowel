@@ -62,8 +62,8 @@ For every report of a battery that publishes them:
 | Cell and electronics temperature                                             | Both the voltage and the accepted power depend on it                              |
 | Maker's states: at its lower or upper limit, calibrating, awake, fault level | When the electronics take over                                                    |
 
-- **One point per report**, all readings together: a voltage only means something next to the current of the same instant. Every report (10 s) while a power flows or a value moves, every 5 minutes at rest.
-- **Kept one year**, unlike other measures, kept in detail for 7 days: a full charge every two weeks and a winter against a summer cannot be read in 7 days. Expected size: under 100 MB a year.
+- **One point per report**, all readings together: a voltage only means something next to the current of the same instant. Every report, 5 s apart at least, while a power flows or a value moves, every 5 minutes at rest.
+- **Kept one year**, unlike other measures, kept in detail for 7 days: a full charge every two weeks and a winter against a summer cannot be read in 7 days. Expected size: 100 to 200 MB a year.
 - Only a home battery is concerned. A house without one gets nothing new, not even an empty bucket.
 - The lowest and highest cell also join the ordinary history, and are drawn on the battery's page like its level.
 - Nothing identifies the owner: no serial number.
@@ -72,11 +72,11 @@ For every report of a battery that publishes them:
 
 - New setting **Minimum cell voltage**, 3.10 V by default, 2.90 to 3.30 V. It is there only with a battery that publishes the reading.
 - **Never a hard cut.** A cell sags as soon as an appliance starts, and rises again when less is asked of it: a dip says nothing. When the lowest cell stays at or under the threshold on every reading for **60 s**, the most the battery may give becomes **half** of what it gives. Another 60 s under it, half again. It stops only when the next step would be under **150 W**: from 900 W, 450 then 225 W, then rest. An oven that beats, 30 s on and 40 s off, never counts. _Maintainer's request, 2026-12-30._
-- At 0.10 V under the threshold, each step takes **15 s** instead of 60: still several readings, still in steps, and rest in less than a minute.
+- Four readings at least make those 60 s, and the step is counted from the most the battery gave meanwhile. There is no shorter way for a deeper voltage: the first draft had one, and the first beat of an oven at 2,400 W triggered it.
 - Cost of the steps: about 20 Wh from 900 W. The battery's own protection acts far lower, around 2.5 V.
 - **At rest the voltage rises again, which proves nothing.** The reduced power, or the rest, is lifted only by a real charge: 10 points above the lowest level seen since, and 3 points above the minimum level as today.
 - The minimum level still applies. The first of the two stops the discharge.
-- Without the reading, or if it is lost, the minimum level alone applies, as today.
+- Without the reading, or if it is lost, the minimum level alone applies, as today. A limit already set stands until a real charge.
 
 The default is to be confirmed on the recorded data (AC10).
 
@@ -121,13 +121,13 @@ New reasons on the battery's page and on the card:
 ## Acceptance criteria
 
 - [ ] AC1. A replay of the evening above, with cell voltages sinking as measured: the discharge stops before 3.0 V, and does not resume at 0 W when the voltage rises again.
-- [ ] AC2. An oven that beats, or a start that takes the cells 0.10 V under the threshold for 10 s, changes nothing. Cells that stay low bring 900 W down to 450, 225, then 0, never from 900 to 0.
+- [ ] AC2. An oven that beats, or a start that takes the cells far under the threshold for 10 s, changes nothing, whatever the maximum power. Cells that stay low bring 900 W down to 450, 225, then 0, never from 900 to 0.
 - [ ] AC3. After a stop, no discharge until the battery has gained 10 points, whether the level fell to 0 % or stayed at 40 %.
 - [ ] AC4. A battery without the reading, or that loses it, behaves exactly as with spec 273.
 - [ ] AC5. The full charge starts when due, off-peak, never takes the house above 80 % of its subscribed power, survives a restart of Sowel, and stops at 100 %. A sunny day that reaches 100 % cancels it.
 - [ ] AC6. No load is started by the arbiter on a full charge, above or below the battery.
 - [ ] AC7. `self-charge` shows within 90 s of the battery's own charge, and never during a charge Sowel asked for.
-- [ ] AC8. One point per report with all the readings of FR1 in the bucket kept a year. None in a house without a battery.
+- [ ] AC8. One point per report, 5 s apart at least, with all the readings of FR1 in the bucket kept a year. None in a house without a battery.
 - [ ] AC9. The minimum level, saved or not, is the same after the update.
 
 On the real battery, with the maintainer:
