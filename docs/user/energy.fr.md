@@ -116,7 +116,7 @@ Les cases sont masquées quand l'équipement correspondant n'est pas configuré 
 
 #### Avec une batterie domestique { #live-battery }
 
-Une maison équipée d'une [batterie domestique](equipments.md#home-battery) a une quatrième case, **Batterie**, entre le réseau et la production, et ses propres trajets en violet. Les panneaux la chargent, puis le réseau ; elle alimente la maison, et le réseau quand elle exporte. Sous sa puissance viennent un mot (**en charge** ou **en décharge**) et son niveau, avec une petite barre. Quand rien ne passe, le mot est **au repos**, ou **pleine** à partir de 99,5 %.
+Une maison équipée d'une [batterie domestique](equipments.md#home-battery) a une quatrième case, **Batterie**, entre le réseau et la production, et ses propres trajets en violet. Les panneaux la chargent, puis le réseau ; elle alimente la maison, et le réseau quand elle exporte. Sous sa puissance viennent un mot (**en charge** ou **en décharge**) et son niveau, avec une petite barre. Quand rien ne passe, le mot est **au repos**, ou **pleine** à partir de 99,5 %, et la case s'estompe, comme les panneaux la nuit. Son niveau et sa barre restent lisibles.
 
 - **La consommation de la maison ne compte pas la charge.** 4,2 kW de soleil, dont 1,9 kW vers la batterie et 780 W exportés, donnent une maison qui consomme 1,5 kW. La décomposition utilise le même total.
 - **La ligne du haut dit ce que fait la batterie** : « La maison consomme 1,5 kW et la batterie se charge à 1,9 kW », ou « Le soleil couvre 30 % des 2,4 kW consommés, la batterie 33 % ». Une nuit sur la batterie s'affiche **Autonome**.

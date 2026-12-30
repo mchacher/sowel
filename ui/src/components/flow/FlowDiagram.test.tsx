@@ -257,6 +257,27 @@ describe("FlowDiagram nodes", () => {
     expect(screen.getByTestId("flow-node-icon").className).toContain("opacity-40");
   });
 
+  it("keeps the level and its bar in full ink on a dimmed node", () => {
+    render(
+      <FlowDiagram
+        nodes={[
+          node({
+            dimmed: true,
+            sub: "at rest",
+            level: "25%",
+            bar: { parts: [{ share: 0.25, color: "violet" }] },
+          }),
+        ]}
+        links={[]}
+      />,
+    );
+    const faded = (el: HTMLElement) => el.closest(".opacity-40") !== null;
+    expect(faded(screen.getByText("42"))).toBe(true);
+    expect(faded(screen.getByText("at rest,"))).toBe(true);
+    expect(faded(screen.getByText("25%"))).toBe(false);
+    expect(faded(screen.getByTestId("flow-share-bar"))).toBe(false);
+  });
+
   it("masks the routes with the card's own colour, not a tinted well (spec 197)", () => {
     const { container } = render(<FlowDiagram nodes={[node()]} links={[]} />);
     expect(container.querySelector(".bg-background")).toBeNull();

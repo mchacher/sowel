@@ -538,7 +538,9 @@ function batteryNode(battery: HomeBattery, t: Translate): FlowNodeSpec {
     color: HOME_BATTERY_COLOR,
     value: power.value,
     unit: power.unit,
-    sub: [word, level].filter(Boolean).join(", ") || undefined,
+    sub: word || undefined,
+    level: level ?? undefined,
+    dimmed: battery.fresh && battery.state === "idle",
     ...(battery.level === null
       ? {}
       : { bar: { parts: [{ share: battery.level / 100, color: HOME_BATTERY_COLOR }] } }),
