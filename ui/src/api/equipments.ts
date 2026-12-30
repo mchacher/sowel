@@ -4,6 +4,7 @@ import type {
   EquipmentType,
   EnergyLoadProfile,
   ArbiterPublicState,
+  BatteryControlView,
   ArbiterTimeline,
   EquipmentWithDetails,
   DataBinding,
@@ -95,6 +96,11 @@ export async function updateEquipment(
 
 export async function getArbiterState(): Promise<ArbiterPublicState> {
   return fetchJSON<ArbiterPublicState>(`${API_BASE}/energy/arbiter`);
+}
+
+/** Spec 273 — how Sowel runs the home battery. */
+export async function getBatteryControl(): Promise<BatteryControlView> {
+  return fetchJSON<BatteryControlView>(`${API_BASE}/energy/battery-control`);
 }
 
 // Spec 148 (Phase B) — arbitrage timeline for a 6h window, paged back to 48h.

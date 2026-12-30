@@ -18,6 +18,7 @@ import { useRecipes } from "./useRecipes";
 import { useModes } from "./useModes";
 import { useActivity } from "./useActivity";
 import { useArbiter } from "./useArbiter";
+import { useBatteryControl } from "./useBatteryControl";
 import { useEvSessions } from "./useEvSessions";
 import { useSharedAccess } from "./useSharedAccess";
 import { useAnnexes } from "./useAnnexes";
@@ -683,6 +684,10 @@ function handleEvent(event: EngineEvent): void {
     case "energy.arbiter.status":
       useArbiter.getState().patchStatus(event.state, event.availableSurplusW);
       useArbiter.getState().refreshSoon();
+      break;
+    // Read by the settings card and the battery's page only: nothing to refresh elsewhere.
+    case "energy.battery_control.changed":
+      if (useBatteryControl.getState().control) void useBatteryControl.getState().fetch();
       break;
     case "energy.capacity.granted":
     case "energy.capacity.revoked":

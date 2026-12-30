@@ -25,6 +25,8 @@ interface SettingsDeps {
   userManager: UserManager;
   /** Spec 243 — limits of an integration's setting, by plugin id and key. */
   settingInfo?: (integrationId: string, key: string) => SettingInfo | undefined;
+  /** The same for a setting of Sowel itself, by its full key (spec 273). */
+  coreSettingInfo?: (key: string) => SettingInfo | undefined;
   logger: Logger;
 }
 
@@ -88,10 +90,12 @@ export function registerSettingsRoutes(app: FastifyInstance, deps: SettingsDeps)
       // Only what changes is checked: a value stored before the limit existed
       // must not keep the admin from saving the rest of the form.
       const refused = Object.entries(entries).flatMap(([key, value]) => {
+        if (settingsManager.get(key) === value) return [];
         const match = INTEGRATION_SETTING.exec(key);
-        if (!match || settingsManager.get(key) === value) return [];
-        const problem = settingProblem(deps.settingInfo?.(match[1], match[2]), value);
-        return problem ? [{ key, ...problem, text: describeProblem(match[2], problem) }] : [];
+        const info = match ? deps.settingInfo?.(match[1], match[2]) : deps.coreSettingInfo?.(key);
+        const problem = settingProblem(info, value);
+        const name = match?.[2] ?? key;
+        return problem ? [{ key, ...problem, text: describeProblem(name, problem) }] : [];
       });
       if (refused.length > 0) {
         return reply.code(400).send({

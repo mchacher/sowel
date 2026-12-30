@@ -47,6 +47,7 @@ const SERVICE_OPERATION_DEADLINE_MS = 3000;
  * replays it when the integration connects.
  */
 const RECIPE_START_READINESS_TIMEOUT_MS = 30_000;
+import { BatteryControl } from "./energy/battery-control.js";
 import { CapacityArbiter } from "./energy/capacity-arbiter.js";
 import { ArbiterJournalStore } from "./energy/arbiter-journal-store.js";
 import { ArbiterSurplusStore } from "./energy/arbiter-surplus-store.js";
@@ -314,8 +315,7 @@ async function main() {
     logger,
   );
   // Spec 273 — taken before any recipe or plugin runs, so that none of them can.
-  // The regulation (slice B) is what will use it.
-  equipmentManager.takeBatterySetpointSender();
+  const sendBatterySetpoint = equipmentManager.takeBatterySetpointSender();
   equipmentManager.repairFormerNames();
   equipmentManager.repairMeasureCategories();
 
@@ -528,6 +528,17 @@ async function main() {
     sunlightManager, // spec 165 — daylight for the dormant read-model flag
   );
   capacityArbiter.start();
+
+  // 11d-bis. Sowel gives the home battery its power (spec 273). Off by default.
+  // Started once the battery's plugin is loaded, never in a shadow instance.
+  const batteryControl = new BatteryControl(
+    eventBus,
+    settingsManager,
+    equipmentManager,
+    historyWriter.getTariffClassifier(),
+    sendBatterySetpoint,
+    logger,
+  );
 
   // Spec 158 — daily rollup of the arbiter's own behaviour (short cycles,
   // granted time, missed surplus). Pure instrumentation: it reads the two
@@ -865,6 +876,7 @@ async function main() {
     pluginLoader,
     recipeLoader,
     capacityArbiter,
+    batteryControl, // spec 273
     arbiterMetricsStore, // spec 158 — daily metrics read surface
     arbiterGain: { store: arbiterGainStore, meter: arbiterGainMeter }, // spec 200
     tariffVersions: tariffVersionStore, // spec 202
@@ -971,6 +983,7 @@ async function main() {
     logger,
   );
   homeBatteryIntegrator.start();
+  await runUnlessShadow("batteryControl.start()", () => batteryControl.start());
 
   // 18-bis. Self-consumption writer: derives autoconso/injection from
   // Grid + Solar energy ticks AND owns the grid-side energy/hp/hc series,
@@ -1083,6 +1096,11 @@ async function main() {
       integrationRegistry.stopStatusWatch();
     } catch (err) {
       logger.error({ err }, "Error stopping integration status watch");
+    }
+    try {
+      batteryControl.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping battery control");
     }
     try {
       capacityArbiter.stop();

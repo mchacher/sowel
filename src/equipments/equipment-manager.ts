@@ -72,7 +72,9 @@ import { resolveFreshnessBudget } from "../shared/reading-freshness.js";
 import { mayRetry, RETRY_CHANNEL } from "./order-repeat.js";
 import { heaterModeOrder, isPilotWireMode, resolveHeaterState } from "../shared/heater-contract.js";
 import {
+  HOME_BATTERY_ALIASES,
   HOME_BATTERY_POWER_CATEGORY,
+  HOME_BATTERY_SETPOINT_CATEGORY,
   HOME_BATTERY_SETPOINT_ORDER_CATEGORY,
   homeBatteryPowerDevice,
   homeBatteryValue,
@@ -2285,6 +2287,46 @@ export class EquipmentManager {
       const binding = this.batterySetpointBinding(id);
       const device = binding && this.deviceManager.getById(binding.deviceId);
       if (device) return device.integrationId;
+    }
+    return null;
+  }
+
+  /**
+   * The setpoint order of a home battery: bound, or offered by its device since
+   * its plugin learnt to take one (`bound` false).
+   */
+  batterySetpointOrder(
+    equipmentId: string,
+  ): { deviceId: string; bound: boolean; min?: number; max?: number } | null {
+    const binding = this.batterySetpointBinding(equipmentId);
+    if (binding) {
+      const { deviceId, min, max } = binding;
+      return { deviceId, bound: true, min, max };
+    }
+    const offered = this.offeredBatterySetpoint(equipmentId);
+    return offered && { deviceId: offered.deviceId, bound: false, ...offered.bounds };
+  }
+
+  /** Spec 273 — a battery declared before its plugin took orders gets it when Sowel runs it. */
+  bindBatterySetpoint(equipmentId: string): void {
+    const offered = this.offeredBatterySetpoint(equipmentId);
+    if (!offered || this.batterySetpointBinding(equipmentId)) return;
+    const alias = HOME_BATTERY_ALIASES.setpoint;
+    const read = this.getDataBindingsWithValues(equipmentId).some((b) => b.alias === alias);
+    if (offered.dataId && !read) this.addDataBinding(equipmentId, offered.dataId, alias);
+    this.addOrderBinding(equipmentId, offered.orderId, alias);
+  }
+
+  private offeredBatterySetpoint(equipmentId: string) {
+    const devices = new Set(this.getDataBindingsWithValues(equipmentId).map((b) => b.deviceId));
+    for (const deviceId of devices) {
+      const order = this.deviceManager.getDeviceOrders(deviceId).find(isReservedOrder);
+      if (!order) continue;
+      const data = this.deviceManager
+        .getDeviceData(deviceId)
+        .find((d) => d.category === HOME_BATTERY_SETPOINT_CATEGORY);
+      const bounds = { min: order.min, max: order.max };
+      return { deviceId, orderId: order.id, dataId: data?.id, bounds };
     }
     return null;
   }

@@ -62,6 +62,7 @@ import type { ArbiterGainStore } from "../../energy/arbiter-gain-store.js";
 import type { ArbiterGainMeter } from "../../energy/arbiter-gain-meter.js";
 import { arbiterTile, computeBilan, type UsageSeries } from "../../energy/bilan.js";
 
+import type { BatteryControl } from "../../energy/battery-control.js";
 import { requireAdmin } from "../../auth/auth-middleware.js";
 import { nonEmptyString } from "../schemas.js";
 import type { PvForecaster } from "../../energy/pv/pv-forecaster.js";
@@ -109,6 +110,7 @@ interface EnergyDeps {
   tariffVersions: TariffVersionStore; // spec 202 — the dated prices
   priceFileSync?: PriceFileSync | null; // spec 203 — absent in harnesses that do not exercise it
   capacityArbiter: CapacityArbiter | null; // spec 140 — null in some tests
+  batteryControl?: BatteryControl | null; // spec 273 — absent in some tests
   arbiterMetricsStore: ArbiterMetricsStore | null; // spec 158 — null in some tests
   arbiterGain?: { store: ArbiterGainStore; meter: ArbiterGainMeter } | null; // spec 200
   pvForecaster: PvForecaster | null; // spec 160 — null in some tests
@@ -672,6 +674,15 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
       };
     }
     return capacityArbiter.getPublicState();
+  });
+
+  // ============================================================
+  // GET /api/v1/energy/battery-control — spec 273. Its settings are written
+  // through PUT /settings, under `energy.batteryControl.`.
+  // ============================================================
+  app.get("/api/v1/energy/battery-control", async (_request, reply) => {
+    if (!deps.batteryControl) return reply.status(503).send({ error: "Not available" });
+    return deps.batteryControl.view();
   });
 
   // ============================================================
