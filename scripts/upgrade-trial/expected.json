@@ -1,183 +1,20 @@
 {
-  "since": "1.109.0",
-  "renames": [
-    {
-      "kind": "data",
-      "from": "pool_water_temperature",
-      "to": "temperature_water"
-    },
-    {
-      "kind": "data",
-      "from": "pool_temperature_setpoint",
-      "to": "setpoint"
-    },
-    {
-      "kind": "data",
-      "from": "home_battery_level",
-      "to": "battery_level"
-    },
-    {
-      "kind": "data",
-      "from": "ev_battery_level",
-      "to": "battery_level"
-    },
-    {
-      "kind": "data",
-      "from": "cycle_energy",
-      "to": "session_energy"
-    },
-    {
-      "kind": "data",
-      "from": "ev_session_energy",
-      "to": "session_energy"
-    },
-    {
-      "kind": "data",
-      "from": "gate_state",
-      "to": "opening_state"
-    },
-    {
-      "kind": "data",
-      "from": "cover_state",
-      "to": "opening_state"
-    },
-    {
-      "kind": "data",
-      "from": "uv",
-      "to": "generic"
-    },
-    {
-      "kind": "data",
-      "from": "solar_radiation",
-      "to": "generic"
-    },
-    {
-      "kind": "data",
-      "from": "appliance_state",
-      "to": "on_off_state",
-      "valueType": "boolean"
-    },
-    {
-      "kind": "data",
-      "from": "appliance_state",
-      "to": "operation_mode",
-      "types": ["pool_heat_pump"]
-    },
-    {
-      "kind": "order",
-      "from": "set_pool_temperature_setpoint",
-      "to": "set_setpoint"
-    },
-    {
-      "kind": "order",
-      "from": "display_wake",
-      "to": "wake"
-    },
-    {
-      "kind": "order",
-      "from": "ev_wake",
-      "to": "wake"
-    },
-    {
-      "kind": "data",
-      "from": "generic",
-      "to": "opening_state",
-      "on": "equipment",
-      "types": ["door", "window"],
-      "roles": ["state"]
-    }
-  ],
+  "since": "1.111.0",
+  "renames": [],
   "allowed": [
     {
-      "path": "> computed > effective_water_temperature > value$",
-      "types": ["pool_heat_pump"],
-      "when": {
-        "data > state > value": false
-      },
-      "before": "26",
-      "after": "24",
-      "why": "#1662: while the filtration pump, bound as `state`, is stopped, the last temperature read in flowing water stays"
-    },
-    {
-      "path": "> computed > effective_water_temperature > value$",
-      "types": ["pool_heat_pump"],
-      "before": "null",
-      "why": "#1662: the water is found by its category, whatever its role is called"
-    },
-    {
-      "path": "> zone (Maison|House) > shutters(Total|Open)$",
-      "before": "19",
-      "after": "18",
-      "why": "#1660: a shutter with two motors counts once"
-    },
-    {
-      "path": "> zone Room of shutter > shutters(Total|Open)$",
-      "before": "17",
-      "after": "16",
-      "why": "#1660: a shutter with two motors counts once"
-    },
-    {
-      "path": "^zone order > (Maison|House|Room of shutter) > allShuttersStop > (Legrand shutter / legrandShutter|Legrand shutter, created by the API / legrandShutter|published legrand_control NBR)\\.state=\"STOP\"$",
-      "before": "1",
+      "path": "> stale > (setpoint|targetTemperature|temperature_setpoint)$",
+      "types": ["thermostat", "pool_heat_pump"],
+      "before": "true",
       "after": null,
-      "why": "#1660: no STOP to a motor that lists its commands without it"
+      "why": "#1724: a setpoint is a stored choice, an old one no longer makes the equipment degraded"
     },
     {
-      "path": "^history > .* > operationMode > category$",
-      "before": null,
-      "why": "#1664: the mode of an air conditioning is kept in the history"
-    },
-    {
-      "path": "^history > [^>]+ > [^>]+ > category$",
-      "types": ["electric_vehicle"],
-      "before": null,
-      "after": "\"battery_level\"",
-      "why": "spec 271: now kept in the history, the battery of a car"
-    },
-    {
-      "path": "^history > [^>]+ > [^>]+ > category$",
-      "types": ["pool_heat_pump"],
-      "before": null,
-      "after": "\"temperature_water\"",
-      "why": "spec 271: now kept in the history, the water of a pool heat pump"
-    },
-    {
-      "path": "^history > [^>]+ > [^>]+ > category$",
-      "types": ["pool_heat_pump"],
-      "before": null,
-      "after": "\"operation_mode\"",
-      "why": "spec 271: now kept in the history, the mode of a pool heat pump"
-    },
-    {
-      "path": "^history > [^>]+ > [^>]+ > category$",
-      "types": ["ev_charger"],
-      "before": null,
-      "after": "\"on_off_state\"",
-      "why": "spec 271: now kept in the history, the state of an EV charger"
-    },
-    {
-      "path": "> stale > (voltage|current)$",
-      "types": ["energy_meter", "main_energy_meter", "energy_production_meter"],
-      "after": null,
-      "why": "spec 271, lot 3: an old voltage or current no longer makes a meter stale"
-    },
-    {
-      "path": "> data > (voltage|current) > stale$",
-      "types": ["energy_meter", "main_energy_meter", "energy_production_meter"],
+      "path": "> data > (setpoint|targetTemperature|temperature_setpoint) > stale$",
+      "types": ["thermostat", "pool_heat_pump"],
       "before": "true",
       "after": "false",
-      "why": "spec 271, lot 3: an old voltage or current no longer makes a meter stale"
-    },
-    {
-      "path": "^error > recipe-manager: Failed to restore recipe instance: Display .* has no order of category \"display_wake\"",
-      "back": true,
-      "why": "spec 271: back on 1.109.0, presence-display needs a second restart"
-    },
-    {
-      "path": "^at the start > sent > [^>]+\\.wake=true$",
-      "after": null,
-      "back": true,
-      "why": "spec 271: the order that presence-display did not send, not started"
+      "why": "#1724: a setpoint is a stored choice, an old one no longer makes the equipment degraded"
     }
   ]
 }
