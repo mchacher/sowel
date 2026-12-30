@@ -38,8 +38,12 @@ Spec 273, en cours : le code ci-dessous existe et il est testé sur une maison s
 
 - **Chaque watt est compté une fois.** La batterie suit un ordre après 2 à 9 s, et les compteurs parlent à des moments différents. Un bilan ne compte donc que si le réseau a été lu après que la batterie tient ce qui lui a été demandé. Entre-temps, seul un excès est corrigé, quand même l'ordre entier serait de trop.
 - **Le silence est sans danger.** Un ordre vaut 60 s pour le plugin, et il est renvoyé toutes les 20 s. Dans le doute (compteur muet depuis 60 s, puissance contredite, autre commande), Sowel demande une fois le repos et ne dit plus rien.
+- **Un compteur lent est un compteur muet.** Après un silence, un compteur est cru de nouveau à sa deuxième mesure, moins de 60 s après la première. Celui qui parle toutes les 65 s arrêterait sinon et relancerait la batterie sans fin.
+- **Un niveau perdu** arrête la décharge quand la batterie a donné 100 Wh depuis le dernier : son minimum ne pourrait plus être tenu. Le soleil peut encore la charger.
+- **Ce qui est demandé, pas ce qui est lu.** Quand la mesure de la batterie est à moins de 10 % de l'ordre, ou plus forte (un appareil sur sa prise de secours), c'est l'ordre qui compte dans le bilan : la mesure laisserait toujours la même erreur sur le réseau. Une mesure plus faible est celle d'une batterie pleine, vide ou limitée, et elle compte.
 - **Une autre commande** se voit à la consigne que la batterie renvoie. Sowel reprend la batterie une fois, puis la laisse pendant 5 minutes à chaque essai.
-- Après 10 minutes du même ennui, l'alarme `battery-control` est levée. Elle se termine après une minute sans ennui.
+- **Une horloge reculée** de plus d'une seconde le fait repartir de zéro : tous les instants qu'il garde seraient dans le futur.
+- Après 10 minutes d'ennui, l'alarme `battery-control` est levée. Elle se termine après une minute sans ennui, ou dix après la dernière trace d'une autre commande.
 
 ### Partager une minute { #sharing-a-minute }
 

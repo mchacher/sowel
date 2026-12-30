@@ -16,6 +16,7 @@ import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { BatterySetpointSender, EquipmentManager } from "../equipments/equipment-manager.js";
 import {
+  HOME_BATTERY_LEVEL_CATEGORY,
   HOME_BATTERY_POWER_CATEGORY,
   HOME_BATTERY_SETPOINT_CATEGORY,
   isReservedOrder,
@@ -43,9 +44,7 @@ export const TICK_MS = 2_000;
 export const RENEW_MS = 20_000;
 /** Stricter than the budgets of spec 175, which suit loads that run for minutes. */
 export const SILENT_MS = 60_000;
-/** A report sooner after an order may still show the power of before. */
-const FOLLOW_MIN_MS = 2_000;
-/** A battery that never reaches its setpoint (full, empty) is taken as it is after this. */
+/** A battery that never reaches its setpoint (full, empty, restless) is taken as it is after this. */
 const FOLLOW_MAX_MS = 12_000;
 /** How long a setpoint takes to show, a lost one written again included. */
 const READBACK_MS = 15_000;
@@ -61,13 +60,22 @@ export const HEALTHY_MS = 60_000;
 const RETRY_MS = [2_000, 5_000, 10_000, RENEW_MS];
 /** A plugin that never answers: by then its order is worth nothing. */
 const LOST_MS = 60_000;
+/** Given since the last level read (Wh): beyond, the minimum level can no longer be kept. */
+export const LEVEL_LOST_WH = 100;
+/** A clock set back by less than this changes nothing here. */
+const CLOCK_SLACK_MS = 1_000;
 /** One failed write is a lost packet, not a state to show. */
 const REFUSED_AFTER = 2;
 
 const ALARM_ID = "battery-control";
 
 export type BatteryControlFault =
-  "meter-silent" | "battery-silent" | "contradicted" | "other-controller" | "refused";
+  | "meter-silent"
+  | "battery-silent"
+  | "level-silent"
+  | "contradicted"
+  | "other-controller"
+  | "refused";
 export type BatteryControlReason = SetpointReason | BatteryControlFault;
 /** What the house lacks. `reversed`: the plugin's sign was turned by hand, its setpoint may be too. */
 export type BatteryControlMissing = "battery" | "order" | "level" | "meter" | "reversed";
@@ -84,8 +92,9 @@ export interface BatteryControlState {
 }
 
 const WORDS: Record<BatteryControlFault, string> = {
-  "meter-silent": "the grid meter gives no reading",
-  "battery-silent": "the battery gives no reading",
+  "meter-silent": "the grid meter gives no reading, or too rarely",
+  "battery-silent": "the battery gives no reading, or too rarely",
+  "level-silent": "the battery no longer gives its level",
   contradicted: "the battery's power contradicts the other meters",
   "other-controller": "something else commands the battery",
   refused: "the battery refuses its orders or does not answer",
@@ -102,6 +111,24 @@ interface House {
 interface Reading {
   watts: number;
   at: number;
+}
+
+/**
+ * Whether a source reports often enough. One that comes back after a silence is
+ * believed at its second reading: a meter that speaks every 65 s would otherwise
+ * stop and start the battery for ever.
+ */
+class Pace {
+  private last: number | null = null;
+  private steady = true;
+
+  isLive(at: number, now: number): boolean {
+    if (at !== this.last) {
+      this.steady = this.last === null || at - this.last <= SILENT_MS;
+      this.last = at;
+    }
+    return this.steady && now - at <= SILENT_MS;
+  }
 }
 
 /** What was asked of one battery, and how far it got. */
@@ -127,6 +154,10 @@ export class BatteryControl {
   private failures = 0;
   private notBefore = 0;
 
+  private lastRunAt = 0;
+  private pace = { grid: new Pace(), battery: new Pace() };
+  /** Given since the level last came. */
+  private sinceLevel = { at: null as number | null, wh: 0 };
   private lastBattery: Reading | null = null;
   private lastGridAt = 0;
   /** What the battery may rightly say it holds, with the time each value was replaced. */
@@ -194,6 +225,9 @@ export class BatteryControl {
   }
 
   private evaluate(now: number): void {
+    if (now < this.lastRunAt - CLOCK_SLACK_MS) this.clockSetBack(now);
+    const elapsedMs = Math.min(now - this.lastRunAt, SILENT_MS);
+    this.lastRunAt = now;
     const enabled = this.setting("enabled") === "true";
     if (!enabled && !this.asked && !this.state.enabled) return;
     const house = this.house();
@@ -203,6 +237,7 @@ export class BatteryControl {
     }
     if (!enabled || typeof house === "string") {
       this.leave();
+      this.pace = { grid: new Pace(), battery: new Pace() };
       this.show(off(enabled, missing), now);
       return;
     }
@@ -210,24 +245,51 @@ export class BatteryControl {
       { maxDischargeW: this.watts("maxDischargeW"), maxChargeW: this.watts("maxChargeW") },
       house.limits,
     );
-    const reason = this.regulate(house, limits, now);
+    const reason = this.regulate(house, limits, now, elapsedMs);
     const setpointW = isFault(reason) && reason !== "refused" ? null : (this.asked?.watts ?? null);
     this.show({ enabled, available: true, missing, reason, setpointW, limits }, now);
   }
 
-  private regulate(house: House, limits: PowerLimits, now: number): BatteryControlReason {
+  /** Every time kept here would be in the future, and block what waits for it. */
+  private clockSetBack(now: number): void {
+    this.logger.warn({}, "The clock was set back: battery control starts afresh");
+    this.planner.forget();
+    this.pace = { grid: new Pace(), battery: new Pace() };
+    this.lastBattery = null;
+    this.lastGridAt = 0;
+    this.notBefore = 0;
+    this.known = [];
+    this.overrides = [];
+    if (this.yieldedUntil !== null) this.yieldedUntil = now + YIELD_MS;
+    if (this.sending) this.sending.since = now;
+    if (this.asked) Object.assign(this.asked, { at: now, accepted: false, followedAt: null });
+    if (this.faultSince !== null) this.faultSince = now;
+    if (this.healthySince !== null) this.healthySince = now;
+  }
+
+  private regulate(
+    house: House,
+    limits: PowerLimits,
+    now: number,
+    elapsedMs: number,
+  ): BatteryControlReason {
     const equipment = {
       dataBindings: this.equipments.getDataBindingsWithValues(house.batteryId),
     };
     const { powerW, level, reportedAt, contradicted } = readHomeBattery(equipment, now, SILENT_MS);
     const grid = this.gridReading(house.meterId);
-    const recent = (at: number) => now - at <= SILENT_MS;
+    // Dated ahead of now, a reading comes from before the clock was set back.
+    const isLive = (at: number | null, pace: Pace) =>
+      at !== null && at <= now + CLOCK_SLACK_MS && pace.isLive(at, now);
+    const batteryLive = isLive(reportedAt, this.pace.battery);
+    const gridLive = isLive(grid?.at ?? null, this.pace.grid);
+    const levelLost = this.isLevelLost(equipment.dataBindings, powerW ?? 0, elapsedMs);
 
     let fault: BatteryControlFault | null = null;
-    if (powerW === null || level === null || reportedAt === null || !recent(reportedAt)) {
+    if (powerW === null || level === null || !batteryLive) {
       fault = "battery-silent";
     } else if (contradicted) fault = "contradicted";
-    else if (!grid || !recent(grid.at)) fault = "meter-silent";
+    else if (!gridLive) fault = "meter-silent";
     else if (this.isOverridden(equipment.dataBindings, now)) fault = "other-controller";
     if (fault) {
       this.planner.forget();
@@ -243,10 +305,28 @@ export class BatteryControl {
       limits,
       level: level!,
       minLevel: this.watts("minLevel") ?? DEFAULT_MIN_LEVEL,
-      offPeak: this.setting("discharge") === "peak" && this.isOffPeak(now),
+      offPeak: levelLost || (this.setting("discharge") === "peak" && this.isOffPeak(now)),
     });
     this.ask(house.batteryId, setpointW, now);
-    return this.isRefused(now) ? "refused" : reason;
+    if (this.isRefused(now)) return "refused";
+    // It may still charge: that is what brings back the level of some batteries.
+    return levelLost && reason === "peak-only" ? "level-silent" : reason;
+  }
+
+  /**
+   * The level alone may stop coming: the last one would stand while the battery
+   * empties. Counted in energy, not in time: at rest a level has no reason to move.
+   */
+  private isLevelLost(
+    bindings: readonly { category: string; lastUpdated: string | null }[],
+    powerW: number,
+    elapsedMs: number,
+  ): boolean {
+    const level = bindings.find((b) => b.category === HOME_BATTERY_LEVEL_CATEGORY);
+    const at = parseReadingTime(level?.lastUpdated);
+    if (at !== this.sinceLevel.at) this.sinceLevel = { at, wh: 0 };
+    this.sinceLevel.wh += (Math.max(0, -powerW) * elapsedMs) / 3_600_000;
+    return this.sinceLevel.wh > LEVEL_LOST_WH;
   }
 
   // ── Counting each watt once ─────────────────────────────────
@@ -258,12 +338,10 @@ export class BatteryControl {
     this.lastBattery = battery;
     const { asked } = this;
     if (!asked || asked.followedAt !== null || !asked.accepted) return;
-    const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(20, Math.abs(b) * 0.04);
     const since = battery.at - asked.at;
-    const reached = since >= FOLLOW_MIN_MS && near(battery.watts, asked.watts);
-    const steady =
-      since >= FOLLOW_MAX_MS && previous !== null && near(battery.watts, previous.watts);
-    if (reached || steady) asked.followedAt = Math.min(battery.at, now);
+    const near =
+      Math.abs(battery.watts - asked.watts) <= Math.max(20, Math.abs(asked.watts) * 0.04);
+    if (near || since >= FOLLOW_MAX_MS) asked.followedAt = Math.min(battery.at, now);
   }
 
   private observe(grid: Reading, batteryW: number): void {
@@ -271,7 +349,7 @@ export class BatteryControl {
     const { asked } = this;
     if (!asked || (asked.followedAt !== null && grid.at >= asked.followedAt)) {
       this.lastGridAt = grid.at;
-      this.planner.observe(grid.at, batteryW - grid.watts);
+      this.planner.observe(grid.at, heldPower(asked, batteryW) - grid.watts);
       return;
     }
     // On its way: the battery gives at most the larger of what it showed and what
@@ -294,7 +372,10 @@ export class BatteryControl {
     const same = asked?.accepted === true && asked.watts === watts;
     if (same && now - asked.at < RENEW_MS) return;
     // One at a time: the next tick computes a newer value anyway.
-    if (this.sending && now - this.sending.since > LOST_MS) this.sending = null;
+    if (this.sending && now - this.sending.since > LOST_MS) {
+      this.sending = null;
+      this.failures = Math.max(this.failures + 1, REFUSED_AFTER);
+    }
     if (this.sending || now < this.notBefore) return;
     const next: Asked = same
       ? asked
@@ -317,6 +398,8 @@ export class BatteryControl {
     asked.at = now;
     asked.accepted = err === null;
     if (err === null) {
+      // What it held during the failures may be anything Sowel tried.
+      if (this.failures > 0) this.knownSince = now;
       this.failures = 0;
       this.notBefore = now + TICK_MS;
       return;
@@ -489,7 +572,9 @@ export class BatteryControl {
     }
     if (this.faultSince === null) return;
     this.healthySince ??= now;
-    if (reason !== null && now - this.healthySince < HEALTHY_MS) return;
+    // Given back after five minutes, the battery works until the other one comes again.
+    const contested = this.overrides.some((t) => now - t < OVERRIDE_WINDOW_MS);
+    if (reason !== null && (contested || now - this.healthySince < HEALTHY_MS)) return;
     this.faultSince = null;
     this.healthySince = null;
     if (this.alarmZone === undefined) return;
@@ -505,6 +590,18 @@ export class BatteryControl {
     });
     this.alarmZone = undefined;
   }
+}
+
+/**
+ * The power that answers the setpoint. A reading a little off, or stronger than
+ * asked (a load on the battery's backup socket), would leave the same error on
+ * the grid for ever: what was asked is what the grid sees. A weaker one is a
+ * battery that is full, empty or limited, and it is the truth.
+ */
+function heldPower(asked: Asked | null, batteryW: number): number {
+  if (!asked || asked.watts === 0) return batteryW;
+  const reached = batteryW * Math.sign(asked.watts) >= Math.abs(asked.watts) * 0.9;
+  return reached ? asked.watts : batteryW;
 }
 
 function off(enabled: boolean, missing: BatteryControlMissing | null): BatteryControlState {
