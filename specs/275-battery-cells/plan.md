@@ -3,7 +3,7 @@
 ## Slices
 
 - [ ] A. **Recording**: category, roles, bucket, recorder; plugin 0.3.0. Released first: each evening without it is a curve lost.
-- [ ] B. **The stop**: `battery-cells`, the setting, the default of 20 %, the reasons `low-voltage` and `self-charge`. Same release as A if ready.
+- [ ] B. **The stop**: `battery-cells`, the setting, the reasons `nearly-empty`, `low-voltage` and `self-charge`. Same release as A if ready.
 - [ ] C. **The full charge**: `battery-full-charge`, its setting, the reason, the date on the page.
 - [ ] D. Two or three evenings recorded, threshold confirmed (AC10), then the first full charge and the evening after it (AC11).
 
@@ -19,9 +19,10 @@ One pull request per slice in the core, one for the plugin.
 
 | Module                | Scenario                                                                         | Expected                                            |
 | --------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `battery-cells`       | Under the threshold 40 s, then 60 s; one reading 0.10 V under                    | Goes on, stops, stops at once                       |
+| `battery-cells`       | Under the threshold 40 s, then 60 s, and again; 0.10 V under for 10 s, then 15 s | Nothing, 450 W, 225 W, rest; nothing, a step        |
+| `battery-cells`       | An oven that beats 30 s on, 40 s off, sagging under the threshold                | Nothing                                             |
 | `battery-cells`       | Voltage back to 3.23 V at rest                                                   | Still stopped                                       |
-| `battery-cells`       | Level falls to 0 then climbs to 7 %, 13 %, 23 %; level stuck at 40 %, then 50 %  | Resumes at 23 % (minimum 20 %), at 50 %             |
+| `battery-cells`       | Level falls to 0 then climbs to 7 %, 10 %, 13 %; level stuck at 40 %, then 50 %  | Resumes at 13 % (minimum 10 %), at 50 %             |
 | `battery-cells`       | Readings every 10 s, 60 s, none, frozen                                          | The minimum level alone when they cannot be trusted |
 | `battery-full-charge` | Due, not due, never seen full, sun reaching 100 %, 99 %                          | FR4                                                 |
 | `battery-full-charge` | Two off-peak periods, none, clock changes, period too short three times          | Starts in the long one, at 02:00, given up          |

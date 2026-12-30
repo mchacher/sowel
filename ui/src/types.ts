@@ -28,6 +28,7 @@ export type DataCategory =
   | "battery_level"
   // Spec 273: the power a home battery was asked for (W, signed as `battery_power`).
   | "battery_setpoint"
+  | "battery_cell_voltage"
   | "power"
   | "energy"
   // Spec 271: kWh since a cycle or a charge began. It starts again at each one:
@@ -2907,6 +2908,9 @@ export interface BatteryControlView {
     | "following"
     | "peak-only"
     | "min-level"
+    | "nearly-empty"
+    | "low-voltage"
+    | "self-charge"
     | "meter-silent"
     | "battery-silent"
     | "level-silent"
@@ -2921,8 +2925,11 @@ export interface BatteryControlView {
     maxDischargeW: number | null;
     maxChargeW: number | null;
     minLevel: number;
+    minCellVoltage: number;
     discharge: "always" | "peak";
   };
+  /** The lowest and highest cell (V), null when the battery does not give them. */
+  cells: { minV: number; maxV: number } | null;
   accepts: { dischargeW: number; chargeW: number } | null;
   offPeakHours: boolean;
 }

@@ -54,6 +54,24 @@ describe("powerLimits", () => {
   });
 });
 
+describe("its cells (spec 275)", () => {
+  it.each([
+    ["limit nothing", null, 50, -685, "following"],
+    ["allow more than the need", 700, 50, -685, "following"],
+    ["allow less", 450, 50, -450, "nearly-empty"],
+    ["allow nothing", 0, 50, 0, "low-voltage"],
+    ["and the minimum level, which speaks first", 0, 9, 0, "min-level"],
+  ])("%s", (_name, cellsW, level, setpointW, reason) => {
+    const plan = after(-700, { cellsW, level });
+    expect(plan).toEqual({ setpointW, reason });
+    expect(Object.is(plan.setpointW, -0)).toBe(false);
+  });
+
+  it("never hold back a charge", () => {
+    expect(after(800, { cellsW: 0 })).toEqual({ setpointW: 815, reason: "following" });
+  });
+});
+
 describe("the power asked (FR2)", () => {
   it.each([
     ["a need under the maximum", -700, -685],

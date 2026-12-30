@@ -7,6 +7,7 @@ import {
   clearDay,
   HomeEnergySim,
   type HomeEnergySimOptions,
+  type SimBatteryOptions,
   type SimLoadOptions,
 } from "../test-helpers/home-energy-sim.js";
 import type { TariffConfig } from "../shared/types.js";
@@ -837,6 +838,141 @@ describe("the settings and what is shown", () => {
     expect(info("discharge")).toEqual({ pattern: "always|peak" });
     expect(info("other")).toBeUndefined();
     expect(house.control.settingInfo("energy.arbiter.enabled")).toBeUndefined();
+    house.stop();
+  });
+});
+
+describe("its cells (spec 275)", () => {
+  /** 2.4 kWh whose gauge says 10 points too many, and which saves itself when empty. */
+  const REAL = {
+    ...BATTERY,
+    capacityWh: 2400,
+    reserve: 0,
+    cells: true,
+    gauge: (soc: number) => Math.min(1, soc + 0.12),
+    rescue: { belowSoc: 0.01, toSoc: 0.07, watts: 730 },
+  };
+  const evening = (o: Partial<SimBatteryOptions> = {}, more: Partial<HomeEnergySimOptions> = {}) =>
+    sim({ baseW: constant(900), battery: { ...REAL, soc: 0.3, ...o }, ...more });
+  const steps = (house: HomeEnergySim) =>
+    house.setpoints.map((s) => s.watts).filter((w, i, all) => w !== all[i - 1]);
+
+  it("AC1, AC2: the evening of 2026-12-30: down in steps, then rest before it is empty", async () => {
+    const house = evening();
+    const reasons = new Set<unknown>();
+    let lowest = 100;
+    await run(house, 3, () => {
+      reasons.add(house.control.getState().reason);
+      lowest = Math.min(lowest, house.levelPct);
+    });
+    house.stop();
+    const asked = steps(house);
+    expect(asked.at(-1)).toBe(0);
+    // From the full power, each step is at least half of the one before.
+    const down = asked.slice(asked.indexOf(-885));
+    expect(down.length).toBeGreaterThanOrEqual(4);
+    down.slice(1, -1).forEach((w, i) => expect(w).toBeLessThanOrEqual(down[i] / 2 + 1));
+    expect(down.at(-2)).toBeGreaterThan(-300);
+    expect([...reasons]).toEqual(expect.arrayContaining(["nearly-empty", "low-voltage"]));
+    // Never emptied, so it never had to save itself; the gauge still said more than 10 %.
+    expect(lowest).toBeGreaterThan(2);
+    expect(reasons).not.toContain("self-charge");
+    expect(house.batteryW).toBe(0);
+  });
+
+  it("AC7: asked to rest, it charges by itself: said within 90 s, without an alarm", async () => {
+    const house = sim({
+      baseW: constant(600),
+      battery: { ...REAL, soc: 0.005, gauge: undefined },
+    });
+    const seen: string[] = [];
+    house.bus.on((e) => void (e.type === "system.alarm.raised" && seen.push(e.alarmId)));
+    let charging: number | null = null;
+    let said: number | null = null;
+    await run(house, 0.5, (h) => {
+      if (house.batteryW > 700) charging ??= h;
+      if (house.control.getState().reason === "self-charge") said ??= h;
+    });
+    expect(said! - charging!).toBeLessThan(90 * S);
+    // It ends by itself, and so does what is said.
+    await run(house, 1);
+    expect(house.control.getState().reason).toBe("min-level");
+    expect(seen).toEqual([]);
+    house.stop();
+  });
+
+  it("a charge Sowel asks for is not one it takes by itself", async () => {
+    const house = evening({ soc: 0.3 }, { solarW: constant(3000), baseW: constant(300) });
+    const reasons = new Set<unknown>();
+    await run(house, 0.3, () => reasons.add(house.control.getState().reason));
+    house.stop();
+    expect(reasons).not.toContain("self-charge");
+  });
+
+  it("AC2: an oven that beats, 30 s on and 40 s off, takes nothing away", async () => {
+    // At this charge 900 W take the cells under the threshold, 250 W do not.
+    const house = evening(
+      { soc: 0.095, gauge: undefined, capacityWh: 1e6 },
+      { baseW: (h) => (Math.round(h * 3600) % 70 < 30 ? 2500 : 250) },
+    );
+    house.set("energy.batteryControl.minLevel", "0");
+    let low = 0;
+    const reasons = new Set<unknown>();
+    await run(house, 1, (h) => {
+      const cell = house.equipmentManager
+        .getDataBindingsWithValues(BATTERY_ID)
+        .find((b) => b.category === "battery_cell_voltage")!.value as number;
+      if (cell <= 3.1) low += 1;
+      if (h > MIN) reasons.add(house.control.getState().reason);
+    });
+    house.stop();
+    expect(low).toBeGreaterThan(100);
+    expect([...reasons]).toEqual(["following"]);
+  });
+
+  it("AC3: it gives again only after a real charge", async () => {
+    const house = evening(
+      {},
+      {
+        solarW: between(2, 2.6, 2500, 0),
+      },
+    );
+    const given: number[] = [];
+    await run(house, 2, () => {});
+    expect(house.batteryW).toBe(0);
+    const stoppedAt = house.levelPct;
+    await run(house, 4, (h) => {
+      if (h > 2.6 && house.batteryW < 0) given.push(h);
+    });
+    house.stop();
+    expect(house.setpoints.filter((s) => s.h > 1.5 && s.h < 2 && s.watts < 0)).toEqual([]);
+    expect(stoppedAt).toBeLessThan(15);
+    expect(given.length).toBeGreaterThan(0);
+  });
+
+  it("AC4: with full cells, or none, the setpoints are those of spec 273", async () => {
+    const asked = async (cells: boolean) => {
+      vi.setSystemTime(DAY);
+      const house = sim({
+        baseW: (h) => dayOf(3)[Math.floor(h * 3600) % 86_400],
+        battery: { ...BATTERY, cells },
+      });
+      await run(house, 0.5);
+      house.stop();
+      return house.setpoints;
+    };
+    expect(await asked(true)).toEqual(await asked(false));
+  });
+
+  it("the threshold's own setting: 3.10 V, 2.90 to 3.30", async () => {
+    const house = evening();
+    expect(house.control.view()).toMatchObject({ settings: { minCellVoltage: 3.1 }, cells: null });
+    await run(house, MIN);
+    expect(house.control.view().cells!.minV).toBeGreaterThan(3.1);
+    expect(house.control.settingInfo("energy.batteryControl.minCellVoltage")).toEqual({
+      min: 2.9,
+      max: 3.3,
+    });
     house.stop();
   });
 });

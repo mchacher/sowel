@@ -763,7 +763,7 @@ export const DEVICES = {
     },
   },
   zendureBattery: {
-    from: "zendure (spec 003, unreleased), src/report.ts READINGS",
+    from: "zendure (spec 004), src/report.ts DATA",
     data: [
       num("battery_power", "battery_power", "W"),
       num("battery_level", "home_battery_level", "%"),
@@ -772,6 +772,9 @@ export const DEVICES = {
       num("battery_setpoint", "battery_setpoint", "W"),
       num("min_level", "generic", "%"),
       bool("calibrating", "generic"),
+      num("cell_voltage_min", "battery_cell_voltage", "V"),
+      num("cell_voltage_max", "battery_cell_voltage", "V"),
+      num("pack_voltage", "generic", "V"),
       num("rssi", "rssi", "dBm"),
     ],
     orders: [

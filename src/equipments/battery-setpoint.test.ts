@@ -38,7 +38,7 @@ let answer: () => Promise<void>;
 let status: string;
 let zoneId: string;
 
-const discover = (order: Partial<typeof ORDER> | null = {}): void => {
+const discover = (order: Partial<typeof ORDER> | null = {}, cells: string[] = []): void => {
   devices.upsertFromDiscovery("maker", "maker", {
     friendlyName: "Battery",
     ieeeAddress: "sn1",
@@ -46,6 +46,7 @@ const discover = (order: Partial<typeof ORDER> | null = {}): void => {
       { key: "battery_power", type: "number", category: "battery_power", unit: "W" },
       { key: "battery_level", type: "number", category: "battery_level", unit: "%" },
       { key: "battery_setpoint", type: "number", category: "battery_setpoint", unit: "W" },
+      ...cells.map((key) => ({ key, type: "number", category: "battery_cell_voltage" })),
     ],
     orders: [
       ...(order ? [{ ...ORDER, ...order }] : []),
@@ -103,6 +104,37 @@ describe("the binding", () => {
       "battery_power",
       "battery_setpoint",
     ]);
+  });
+});
+
+describe("a battery declared before its plugin gave its cells (spec 275)", () => {
+  const cellsOf = (id: string) =>
+    equipments
+      .getByIdWithDetails(id)!
+      .dataBindings.filter((b) => b.category === "battery_cell_voltage")
+      .map((b) => b.alias)
+      .sort();
+
+  it("gets them once, and keeps what the owner left out", () => {
+    discover();
+    const id = battery();
+    equipments.bindBatteryCells(id); // Nothing to bind yet.
+    expect(cellsOf(id)).toEqual([]);
+    discover({}, ["cell_voltage_min", "cell_voltage_max"]);
+    equipments.bindBatteryCells(id);
+    equipments.bindBatteryCells(id);
+    expect(cellsOf(id)).toEqual(["cell_voltage_max", "cell_voltage_min"]);
+    const highest = equipments
+      .getByIdWithDetails(id)!
+      .dataBindings.find((b) => b.alias === "cell_voltage_max")!;
+    equipments.removeDataBinding(id, highest.id);
+    equipments.bindBatteryCells(id);
+    expect(cellsOf(id)).toEqual(["cell_voltage_min"]);
+  });
+
+  it("a new battery takes them at once", () => {
+    discover({}, ["cell_voltage_min", "cell_voltage_max"]);
+    expect(cellsOf(battery())).toEqual(["cell_voltage_max", "cell_voltage_min"]);
   });
 });
 

@@ -34,7 +34,7 @@ export function BatteryControlSettings() {
   }, [fetch]);
 
   if (!control || control.missing === "battery" || control.missing === "order") return null;
-  const { enabled, missing, accepts, settings, offPeakHours } = control;
+  const { enabled, missing, accepts, settings, cells, offPeakHours } = control;
 
   const save = async (key: string, value: string) => {
     setSaving(true);
@@ -50,7 +50,12 @@ export function BatteryControlSettings() {
     setSaving(false);
   };
 
-  const number = (key: "maxDischargeW" | "maxChargeW" | "minLevel", min: number, max: number) => {
+  const number = (
+    key: "maxDischargeW" | "maxChargeW" | "minLevel" | "minCellVoltage",
+    min: number,
+    max: number,
+    step = 1,
+  ) => {
     const value = settings[key] ?? max;
     return (
       <div>
@@ -64,7 +69,8 @@ export function BatteryControlSettings() {
           key={`${value} ${refusals}`}
           id={`bat-${key}`}
           type="number"
-          inputMode="numeric"
+          inputMode={step < 1 ? "decimal" : "numeric"}
+          step={step}
           min={min}
           max={max}
           disabled={saving}
@@ -77,13 +83,15 @@ export function BatteryControlSettings() {
               e.target.value = String(value);
               return;
             }
-            const kept = Math.round(Math.min(max, Math.max(min, typed)));
+            const kept = Number(
+              (Math.round(Math.min(max, Math.max(min, typed)) / step) * step).toFixed(2),
+            );
             e.target.value = String(kept);
             if (kept !== value) void save(key, String(kept));
           }}
           className={INPUT}
         />
-        {key !== "minLevel" && (
+        {(key === "maxDischargeW" || key === "maxChargeW") && (
           <p className="text-micro text-text-tertiary mt-1">
             {t("batteryControl.accepts", { power: formatPower(max) })}
           </p>
@@ -124,6 +132,7 @@ export function BatteryControlSettings() {
             {accepts && accepts.dischargeW > 0 && number("maxDischargeW", 50, accepts.dischargeW)}
             {accepts && accepts.chargeW > 0 && number("maxChargeW", 50, accepts.chargeW)}
             {number("minLevel", 0, 90)}
+            {cells && number("minCellVoltage", 2.9, 3.3, 0.01)}
             {offPeakHours && (
               <div>
                 <div className="flex items-center gap-1 mb-1">

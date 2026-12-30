@@ -41,10 +41,14 @@ Spec 273, off by default. The owner turns it on in **Administration > Solar inst
 - **Silence is safe.** An order is worth 60 s for the plugin, and is sent again every 20 s. In doubt (a meter silent for 60 s, a contradicted power, another controller) Sowel asks for rest once and says nothing more.
 - **A slow meter is a silent one.** After a silence, a meter is believed again at its second reading, less than 60 s after the first. One that speaks every 65 s would otherwise stop and start the battery for ever.
 - **A lost level** stops the discharge once the battery gave 100 Wh since the last one: its minimum could no longer be kept. The sun may still charge it.
+- **Its cells speak when its level lies** (spec 275). `CellGuard` (`battery-cells.ts`) follows the lowest reading of category `battery_cell_voltage`. At or under `minCellVoltage` on every reading for 60 s while it discharges, the most it may give becomes half of what it gives, then half again, and 0 under 150 W; 0.10 V lower, a step takes 15 s. A cell sags at each start and rises at rest, so a dip counts for nothing and only 10 points of level gained lift the limit. The minimum level applies beside it.
+- **A battery that charges by itself** is told, not fought: asked to rest, more than 50 W entering for 60 s give the reason `self-charge`, which is no fault.
 - **What was asked, not what is read.** When the battery's reading is within 10 % of the order, or stronger (a load on its backup socket), the order counts in the balance: the reading would leave the same error on the grid for ever. A weaker reading is a battery that is full, empty or limited, and it counts.
 - **Another controller** is seen on the setpoint the battery reads back. Sowel takes the battery back once, then leaves it for 5 minutes at a time.
 - **A clock set back** by more than a second makes it start afresh: every time it kept would be in the future.
 - After 10 minutes of trouble the alarm `battery-control` is raised. It ends after one minute without trouble, or ten after another controller was last seen.
+
+`BatteryRecorder` (`battery-recorder.ts`) writes each report of the battery with the power asked in one point, kept a year in [its own bucket](storage.md#battery), whether Sowel runs it or not. It is there to understand the battery: nothing reads it to decide.
 
 ### Sharing a minute { #sharing-a-minute }
 

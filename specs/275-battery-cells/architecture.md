@@ -9,11 +9,11 @@
 | `src/shared/history-defaults.ts`, `history-writer.ts`                | The category is recorded, deadband 0.01 V                                                                                                                         |
 | `src/energy/battery-recorder.ts` (new)                               | One point per report in the bucket kept a year (FR1)                                                                                                              |
 | `src/core/influx-client.ts`                                          | `ensureBatteryBucket()`, on the model of the rain bucket (spec 186), created when a battery exists                                                                |
-| `src/energy/battery-cells.ts` (new)                                  | Pure: cell readings and levels in, "stopped" or not out (FR2)                                                                                                     |
+| `src/energy/battery-cells.ts` (new)                                  | Pure: cell readings, levels and power in, the most it may give out (FR2)                                                                                          |
 | `src/energy/battery-full-charge.ts` (new)                            | Pure: last full date, tariff, house power in, charge power or nothing out (FR4)                                                                                   |
-| `src/energy/battery-setpoint.ts`                                     | A third cause that forbids a discharge; a charge asked from the grid                                                                                              |
+| `src/energy/battery-setpoint.ts`                                     | A lower limit when the cells are nearly empty; a charge asked from the grid                                                                                       |
 | `src/energy/battery-control.ts`                                      | Feeds the two pure pieces, remembers the last full date, shows the reasons                                                                                        |
-| UI: `BatteryControlSettings`, `lib/battery-control.ts`, battery page | Two settings, three reasons, date of the last full charge                                                                                                         |
+| UI: `BatteryControlSettings`, `lib/battery-control.ts`, battery page | Two settings, four reasons, date of the last full charge                                                                                                          |
 
 ## Why the threshold is in the core
 
@@ -28,7 +28,7 @@ battery report (10 s)
       ├→ battery-recorder → InfluxDB `<bucket>-battery` (1 year)
       ├→ history-writer   → ordinary history (cells, level, power)
       └→ battery-control (every 2 s)
-           ├→ battery-cells: may it discharge?
+           ├→ battery-cells: how much may it give?
            ├→ battery-full-charge: must it charge?
            └→ battery-setpoint → order
 ```

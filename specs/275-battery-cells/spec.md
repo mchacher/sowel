@@ -1,6 +1,6 @@
 # Spec 275: The home battery's cells
 
-**Status**: written 2026-12-30, approval awaited
+**Status**: approved 2026-12-30, implementation in progress
 **Amends**: spec 273 (Sowel commands the home battery): its minimum level is no longer the only stop, its setpoint is now recorded, and one purchase from the grid is allowed, for a full charge
 **Companion**: spec 004 of `sowel-plugin-zendure`, the first plugin to publish these readings
 
@@ -71,9 +71,10 @@ For every report of a battery that publishes them:
 ### FR2: Stopping on the lowest cell
 
 - New setting **Minimum cell voltage**, 3.10 V by default, 2.90 to 3.30 V. It is there only with a battery that publishes the reading.
-- The discharge stops when the lowest cell is at or under it, on every reading for **60 s**. Shorter dips are an appliance starting. At 900 W, 60 s are 15 Wh.
-- It stops **at once** 0.10 V lower.
-- **At rest the voltage rises again, which proves nothing.** The discharge resumes only after a real charge: 10 points above the lowest level seen since the stop, and 3 points above the minimum level as today.
+- **Never a hard cut.** A cell sags as soon as an appliance starts, and rises again when less is asked of it: a dip says nothing. When the lowest cell stays at or under the threshold on every reading for **60 s**, the most the battery may give becomes **half** of what it gives. Another 60 s under it, half again. It stops only when the next step would be under **150 W**: from 900 W, 450 then 225 W, then rest. An oven that beats, 30 s on and 40 s off, never counts. _Maintainer's request, 2026-12-30._
+- At 0.10 V under the threshold, each step takes **15 s** instead of 60: still several readings, still in steps, and rest in less than a minute.
+- Cost of the steps: about 20 Wh from 900 W. The battery's own protection acts far lower, around 2.5 V.
+- **At rest the voltage rises again, which proves nothing.** The reduced power, or the rest, is lifted only by a real charge: 10 points above the lowest level seen since, and 3 points above the minimum level as today.
 - The minimum level still applies. The first of the two stops the discharge.
 - Without the reading, or if it is lost, the minimum level alone applies, as today.
 
@@ -81,7 +82,9 @@ The default is to be confirmed on the recorded data (AC10).
 
 ### FR3: Minimum level
 
-20 % by default instead of 10 % when the setting was never saved. A saved value is not touched. The help says to raise it in winter, and to leave the minimum of the maker's app **lower** than Sowel's: the battery buys from the grid up to that one.
+It stays at 10 % by default. Owners advise 20 %, which would cost 240 Wh an evening on this battery: the stop on the lowest cell is tried first, and the recorded evenings decide. _Maintainer's decision, 2026-12-30._
+
+The help says to raise it in winter, and to leave the minimum of the maker's app **lower** than Sowel's: the battery buys from the grid up to that one.
 
 ### FR4: The full charge
 
@@ -98,11 +101,12 @@ The default is to be confirmed on the recorded data (AC10).
 
 New reasons on the battery's page and on the card:
 
-| Reason        | Words (EN)                                                         |
-| ------------- | ------------------------------------------------------------------ |
-| `low-voltage` | Stopped: its cells are nearly empty, whatever its level says       |
-| `full-charge` | Full charge from the grid, to set its level right                  |
-| `self-charge` | The battery charges itself from the grid: Sowel did not ask for it |
+| Reason         | Words (EN)                                                         |
+| -------------- | ------------------------------------------------------------------ |
+| `nearly-empty` | Its cells are nearly empty: Sowel asks less and less of it         |
+| `low-voltage`  | Stopped: its cells are empty, whatever its level says              |
+| `full-charge`  | Full charge from the grid, to set its level right                  |
+| `self-charge`  | The battery charges itself from the grid: Sowel did not ask for it |
 
 - `self-charge`: Sowel asks 0 W and more than 50 W enter the battery for 60 s. It is information, not a fault: it protects the battery.
 - The page also gives the date of the last full charge.
@@ -110,7 +114,6 @@ New reasons on the battery's page and on the card:
 ## Non-goals
 
 - **Computing the level from the voltage.** Owners tried and gave up: see above.
-- **Lowering the power little by little near the end.** One owner does it. To look at again with the recorded data, if the 60 s stop turns out to come too early or too late.
 - Writing the battery's own settings, its calibration time included.
 - Deciding the full charge from the weather forecast.
 - An alarm on the gap between cells. Recorded first, a threshold later.
@@ -118,14 +121,14 @@ New reasons on the battery's page and on the card:
 ## Acceptance criteria
 
 - [ ] AC1. A replay of the evening above, with cell voltages sinking as measured: the discharge stops before 3.0 V, and does not resume at 0 W when the voltage rises again.
-- [ ] AC2. A dip of 40 s under the threshold does not stop the discharge; one reading 0.10 V under does.
+- [ ] AC2. An oven that beats, or a start that takes the cells 0.10 V under the threshold for 10 s, changes nothing. Cells that stay low bring 900 W down to 450, 225, then 0, never from 900 to 0.
 - [ ] AC3. After a stop, no discharge until the battery has gained 10 points, whether the level fell to 0 % or stayed at 40 %.
 - [ ] AC4. A battery without the reading, or that loses it, behaves exactly as with spec 273.
 - [ ] AC5. The full charge starts when due, off-peak, never takes the house above 80 % of its subscribed power, survives a restart of Sowel, and stops at 100 %. A sunny day that reaches 100 % cancels it.
 - [ ] AC6. No load is started by the arbiter on a full charge, above or below the battery.
 - [ ] AC7. `self-charge` shows within 90 s of the battery's own charge, and never during a charge Sowel asked for.
 - [ ] AC8. One point per report with all the readings of FR1 in the bucket kept a year. None in a house without a battery.
-- [ ] AC9. A saved minimum level of 10 % is still 10 % after the update.
+- [ ] AC9. The minimum level, saved or not, is the same after the update.
 
 On the real battery, with the maintainer:
 
@@ -139,7 +142,7 @@ On the real battery, with the maintainer:
 | Several packs                                           | The lowest cell of all of them. Levels recorded pack by pack                                                |
 | Very cold battery                                       | The voltage sinks sooner, so does the stop. The battery refuses the charge by itself: the full charge waits |
 | The battery calibrates by itself                        | It obeys nobody. The count starts again at 100 %                                                            |
-| Sowel restarts while stopped on the voltage             | The stop is forgotten, and comes back within 60 s of discharge if the cells are low                         |
+| Sowel restarts while stopped on the voltage             | The stop is forgotten, and comes back step by step if the cells are low                                     |
 | The car or the water heater runs during the full charge | The battery's power goes down first, to 0 if needed                                                         |
 | Option turned off during a full charge                  | At rest, as spec 273. Still due                                                                             |
 | InfluxDB away                                           | The points wait like the others. Nothing here reads them to decide                                          |

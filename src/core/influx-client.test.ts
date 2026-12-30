@@ -151,6 +151,36 @@ describe("InfluxClient.ensureRainBuckets", () => {
   });
 });
 
+describe("InfluxClient.ensureBatteryBucket (spec 275)", () => {
+  function primed(buckets: string[], orgId: string | null = "org-1") {
+    const client = new InfluxClient(createLogger("silent").logger);
+    const ensureBucket = vi.fn(async (name: string) => void buckets.push(name));
+    Object.assign(client as unknown as object, {
+      config: { url: "http://x", org: "o", bucket: "sowel", token: "t" },
+      getOrgId: async () => orgId,
+      listBuckets: async () => buckets.map((name) => ({ name })),
+      ensureBucket,
+    });
+    return { client, ensureBucket };
+  }
+
+  it("keeps the reports a year, and says that the bucket is there", async () => {
+    const { client, ensureBucket } = primed([]);
+    expect(await client.ensureBatteryBucket()).toBe(true);
+    expect(ensureBucket).toHaveBeenCalledWith("sowel-battery", 365 * 86_400, "org-1");
+  });
+
+  it("says no when InfluxDB does not answer or refuses, without throwing", async () => {
+    expect(await primed([], null).client.ensureBatteryBucket()).toBe(false);
+    const refused = primed([]);
+    refused.ensureBucket.mockResolvedValue(undefined);
+    expect(await refused.client.ensureBatteryBucket()).toBe(false);
+    refused.ensureBucket.mockRejectedValue(new Error("away"));
+    expect(await refused.client.ensureBatteryBucket()).toBe(false);
+    expect(await new InfluxClient(createLogger("silent").logger).ensureBatteryBucket()).toBe(false);
+  });
+});
+
 // #1284 — a fresh install starts Sowel before InfluxDB answers.
 describe("InfluxClient.waitUntilReady", () => {
   const logger = createLogger("silent").logger;

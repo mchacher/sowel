@@ -693,6 +693,7 @@
   "category.ev_charge_power": "Charging power",
   "category.battery_power": "Battery power",
   "category.battery_level": "Battery level",
+  "category.battery_cell_voltage": "Cell voltage",
   "category.ev_at_home": "At home",
   "category.ev_mileage": "Mileage",
   "category.ev_charge_limit": "Charge limit",

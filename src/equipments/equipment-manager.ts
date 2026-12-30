@@ -74,7 +74,9 @@ import { heaterModeOrder, isPilotWireMode, resolveHeaterState } from "../shared/
 import {
   HOME_BATTERY_ALIASES,
   HOME_BATTERY_POWER_CATEGORY,
+  HOME_BATTERY_CELL_CATEGORY,
   HOME_BATTERY_SETPOINT_CATEGORY,
+  isHomeBatteryDevice,
   HOME_BATTERY_SETPOINT_ORDER_CATEGORY,
   homeBatteryPowerDevice,
   homeBatteryValue,
@@ -2315,6 +2317,24 @@ export class EquipmentManager {
     const read = this.getDataBindingsWithValues(equipmentId).some((b) => b.alias === alias);
     if (offered.dataId && !read) this.addDataBinding(equipmentId, offered.dataId, alias);
     this.addOrderBinding(equipmentId, offered.orderId, alias);
+  }
+
+  /**
+   * Spec 275 — a battery declared before its plugin gave its cells gets them when
+   * Sowel runs it. Does nothing once it has one: an owner may keep a single one.
+   */
+  bindBatteryCells(equipmentId: string): void {
+    const bindings = this.getDataBindingsWithValues(equipmentId);
+    if (bindings.some((b) => b.category === HOME_BATTERY_CELL_CATEGORY)) return;
+    const names = new Set(bindings.map((b) => b.alias));
+    for (const deviceId of new Set(bindings.map((b) => b.deviceId))) {
+      const data = this.deviceManager.getDeviceData(deviceId);
+      if (!isHomeBatteryDevice(data)) continue;
+      for (const { id, key, category } of data) {
+        if (category !== HOME_BATTERY_CELL_CATEGORY || names.has(key)) continue;
+        this.addDataBinding(equipmentId, id, key);
+      }
+    }
   }
 
   private offeredBatterySetpoint(equipmentId: string) {

@@ -693,6 +693,7 @@
   "category.ev_charge_power": "Puissance de charge",
   "category.battery_power": "Puissance de la batterie",
   "category.battery_level": "Niveau de la batterie",
+  "category.battery_cell_voltage": "Tension d'une cellule",
   "category.ev_at_home": "À la maison",
   "category.ev_mileage": "Kilométrage",
   "category.ev_charge_limit": "Limite de charge",

@@ -6,6 +6,7 @@ import {
   isHomeBatteryDevice,
   HOME_BATTERY_MAX_W,
   homeBatteryActivity,
+  homeBatteryCells,
   isHomeBatteryReadingFresh,
   readHomeBattery,
 } from "./home-battery-contract.js";
@@ -54,6 +55,27 @@ describe("home battery contract (spec 258)", () => {
   it("records both by default", () => {
     expect(resolveHistorize(null, "battery_power", "battery_power")).toBe(true);
     expect(resolveHistorize(null, "battery_level", "battery_level")).toBe(true);
+  });
+
+  it("finds the lowest and highest cell by category, and leaves out a glitch (spec 275)", () => {
+    const at = "2026-12-30T20:00:00Z";
+    const cell = (value: unknown, more = {}) => ({
+      category: "battery_cell_voltage",
+      value,
+      lastUpdated: at,
+      ...more,
+    });
+    const late = "2026-12-30T20:00:10Z";
+    expect(homeBatteryCells([cell(3.23), cell(3.19, { lastUpdated: late }), cell(3.25)])).toEqual({
+      minV: 3.19,
+      maxV: 3.25,
+      at: Date.parse(late),
+    });
+    expect(homeBatteryCells([cell(0), cell(312), cell(null), cell("3.2")])).toBeNull();
+    expect(homeBatteryCells([cell(3.2, { deviceOffline: true })])).toBeNull();
+    expect(homeBatteryCells([cell(3.2, { lastUpdated: null })])).toBeNull();
+    expect(homeBatteryCells([cell(48, { category: "voltage" })])).toBeNull();
+    expect(resolveHistorize(null, "cell_voltage_min", "battery_cell_voltage")).toBe(true);
   });
 
   it("is at rest under 5 W", () => {

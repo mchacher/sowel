@@ -19,7 +19,14 @@ const OFF: BatteryControlView = {
   setpointW: null,
   limits: null,
   batteryId: "bat",
-  settings: { maxDischargeW: null, maxChargeW: null, minLevel: 10, discharge: "always" },
+  settings: {
+    maxDischargeW: null,
+    maxChargeW: null,
+    minLevel: 10,
+    minCellVoltage: 3.1,
+    discharge: "always",
+  },
+  cells: null,
   accepts: { dischargeW: 900, chargeW: 2400 },
   offPeakHours: true,
 };
@@ -147,5 +154,34 @@ describe("BatteryControlSettings", () => {
     expect(field.value).toBe("900");
     fireEvent.blur(field);
     expect(saved()).toEqual([]);
+  });
+
+  it("offers the minimum cell voltage only with a battery that gives its cells (spec 275)", async () => {
+    await show({ ...ON, cells: { minV: 3.21, maxV: 3.24 } });
+    const field = screen.getByRole<HTMLInputElement>("spinbutton", {
+      name: "Minimum cell voltage (V)",
+    });
+    expect(field.value).toBe("3.1");
+    fireEvent.change(field, { target: { value: "3.0549" } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(saved()).toEqual([{ [KEY + "minCellVoltage"]: "3.05" }]));
+    fireEvent.change(field, { target: { value: "2" } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    expect(saved()[1]).toEqual({ [KEY + "minCellVoltage"]: "2.9" });
+  });
+
+  it("does not offer it without", async () => {
+    await show(ON);
+    expect(screen.queryByRole("spinbutton", { name: /cell/ })).toBeNull();
+  });
+
+  it.each([
+    ["nearly-empty", /gives less and less/],
+    ["low-voltage", /its cells are empty/],
+    ["self-charge", /Sowel did not ask for it/],
+  ] as const)("says %s", async (reason, words) => {
+    await show({ ...ON, reason });
+    screen.getByText(words);
   });
 });

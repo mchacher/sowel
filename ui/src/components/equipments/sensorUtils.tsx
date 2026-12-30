@@ -111,6 +111,7 @@ const CATEGORY_KEYS: Partial<Record<DataCategory, string>> = {
   battery: "category.battery",
   battery_power: "category.battery_power",
   battery_level: "category.battery_level",
+  battery_cell_voltage: "category.battery_cell_voltage",
 };
 
 const ICON_SIZE = 18;

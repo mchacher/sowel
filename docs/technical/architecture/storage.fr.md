@@ -31,7 +31,7 @@ InfluxDB vient avec le `docker-compose.yml` officiel. Sans lui, Sowel continue d
 ```mermaid
 flowchart LR
   accTitle: Buckets InfluxDB
-  accDescr: L'enregistreur d'historique et celui d'autoconsommation écrivent dans le bucket brut sowel, gardé 7 jours. L'énergie est additionnée par heure dans sowel-energy-hourly, gardé 2 ans, puis par jour dans sowel-energy-daily, gardé 10 ans. Toutes les mesures sont moyennées par heure dans sowel-hourly, gardé 90 jours, puis par jour dans sowel-daily, gardé 5 ans. La pluie horaire est copiée dans sowel-rain-hourly, gardé 1 an.
+  accDescr: L'enregistreur d'historique et celui d'autoconsommation écrivent dans le bucket brut sowel, gardé 7 jours. L'énergie est additionnée par heure dans sowel-energy-hourly, gardé 2 ans, puis par jour dans sowel-energy-daily, gardé 10 ans. Toutes les mesures sont moyennées par heure dans sowel-hourly, gardé 90 jours, puis par jour dans sowel-daily, gardé 5 ans. La pluie horaire est copiée dans sowel-rain-hourly, gardé 1 an. Les relevés d'une batterie domestique vont droit dans sowel-battery, gardé 1 an.
   writers["Écriture<br/>historique, énergie"]:::outside
   raw["sowel<br/>brut, 7 jours"]:::key
   eh["sowel-energy-hourly<br/>sommes, 2 ans"]
@@ -39,10 +39,12 @@ flowchart LR
   h["sowel-hourly<br/>moyenne, min, max,<br/>90 jours"]
   d["sowel-daily<br/>moyenne, min, max,<br/>5 ans"]
   r["sowel-rain-hourly<br/>pluie, 1 an"]
+  b["sowel-battery<br/>batterie, 1 an"]
   writers --> raw
   raw -- "énergie" --> eh --> ed
   raw -- "mesures" --> h --> d
   h -- "pluie" ---> r
+  writers -- "batterie" --> b
 ```
 
 | Tâche                     | De, vers                                        | Passe                     | Relit                   |
@@ -56,6 +58,10 @@ flowchart LR
 !!! warning "Dans une requête Flux sur l'énergie"
 
     `aggregateWindow` demande `timeSrc: "_start"`. Par défaut, une somme est datée de la fin de sa fenêtre, une heure ou un jour trop tard.
+
+### Batterie domestique { #battery }
+
+`sowel-battery` garde un an les relevés d'une batterie domestique (spec 275). Il est créé au premier relevé : une maison sans batterie ne l'a donc pas. Chaque point de `battery_report`, marqué `equipmentId`, contient toutes les mesures de l'appareil sous leur clé, et `asked_w`, la puissance que Sowel demande : la tension d'une cellule n'a de sens qu'à côté de la puissance du même instant. Un point par relevé tant qu'une puissance circule ou qu'une mesure bouge, un toutes les 5 minutes au repos. Les textes libres sont laissés de côté, car l'un d'eux pourrait être un numéro de série. Il n'est pas dans la sauvegarde.
 
 ### Pluie { #rain }
 

@@ -16,13 +16,16 @@ import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { BatterySetpointSender, EquipmentManager } from "../equipments/equipment-manager.js";
 import {
+  HOME_BATTERY_CELL_CATEGORY,
   HOME_BATTERY_LEVEL_CATEGORY,
   HOME_BATTERY_POWER_CATEGORY,
   HOME_BATTERY_SETPOINT_CATEGORY,
+  homeBatteryCells,
   readHomeBattery,
 } from "../shared/home-battery-contract.js";
 import { livePowerBindingOf, parseReadingTime } from "../shared/reading-freshness.js";
 import type { EngineEvent, SettingInfo } from "../shared/types.js";
+import { CellGuard } from "./battery-cells.js";
 import {
   DEAD_BAND_W,
   MARGIN_W,
@@ -36,6 +39,12 @@ import type { TariffClassifier } from "./tariff-classifier.js";
 
 export const BATTERY_CONTROL_SETTINGS = "energy.batteryControl.";
 export const DEFAULT_MIN_LEVEL = 10;
+/** Spec 275: the lowest cell (V) of an iron phosphate battery that is nearly empty. */
+export const DEFAULT_MIN_CELL_VOLTAGE = 3.1;
+const MIN_CELL_VOLTAGE = { min: 2.9, max: 3.3 };
+/** What enters a battery asked to rest, and for how long, before it is said. */
+const SELF_CHARGE_W = 50;
+export const SELF_CHARGE_MS = 60_000;
 
 /** Also the least time between two setpoints: a battery drops one that comes sooner. */
 export const TICK_MS = 2_000;
@@ -75,7 +84,8 @@ export type BatteryControlFault =
   | "contradicted"
   | "other-controller"
   | "refused";
-export type BatteryControlReason = SetpointReason | BatteryControlFault;
+/** `self-charge`: asked to rest, it takes from the grid by itself. It protects its cells: no fault. */
+export type BatteryControlReason = SetpointReason | "self-charge" | BatteryControlFault;
 /** What the house lacks. `reversed`: the plugin's sign was turned by hand, its setpoint may be too. */
 export type BatteryControlMissing = "battery" | "order" | "level" | "meter" | "reversed";
 
@@ -97,8 +107,12 @@ export interface BatteryControlView extends BatteryControlState {
     maxDischargeW: number | null;
     maxChargeW: number | null;
     minLevel: number;
+    /** V. Applied only when the battery gives its cells. */
+    minCellVoltage: number;
     discharge: "always" | "peak";
   };
+  /** The lowest and highest cell (V), null when the battery does not give them. */
+  cells: { minV: number; maxV: number } | null;
   /** What the battery accepts (W, both positive), null without one. */
   accepts: { dischargeW: number; chargeW: number } | null;
   /** The tariff has peak and off-peak hours. */
@@ -126,6 +140,8 @@ interface House {
   limits: { min?: number; max?: number };
   /** False for a battery declared before its plugin took orders. */
   bound: boolean;
+  /** Its equipment has a cell's voltage. */
+  cells: boolean;
 }
 
 interface Reading {
@@ -177,6 +193,9 @@ export class BatteryControl {
   private lastRunAt = 0;
   private pace = { grid: new Pace(), battery: new Pace() };
   /** Given since the level last came. */
+  private readonly guard = new CellGuard();
+  /** Since when it charges although it was asked to rest. */
+  private selfSince: number | null = null;
   private sinceLevel = { at: null as number | null, wh: 0 };
   private lastBattery: Reading | null = null;
   private lastGridAt = 0;
@@ -236,11 +255,13 @@ export class BatteryControl {
       missing,
       batteryId: this.ids?.batteryId ?? null,
       settings: {
-        maxDischargeW: this.watts("maxDischargeW"),
-        maxChargeW: this.watts("maxChargeW"),
-        minLevel: this.watts("minLevel") ?? DEFAULT_MIN_LEVEL,
+        maxDischargeW: this.number("maxDischargeW"),
+        maxChargeW: this.number("maxChargeW"),
+        minLevel: this.number("minLevel") ?? DEFAULT_MIN_LEVEL,
+        minCellVoltage: this.minCellVoltage(),
         discharge: this.setting("discharge") === "peak" ? "peak" : "always",
       },
+      cells: found ? this.cells(house) : null,
       accepts: found ? accepted(house) : null,
       offPeakHours: this.hasOffPeakHours(),
     };
@@ -264,6 +285,8 @@ export class BatteryControl {
         return power(accepts?.chargeW);
       case "minLevel":
         return { min: 0, max: MAX_MIN_LEVEL };
+      case "minCellVoltage":
+        return MIN_CELL_VOLTAGE;
       case "discharge":
         return { pattern: "always|peak" };
       default:
@@ -278,9 +301,10 @@ export class BatteryControl {
    */
   private settle(house: House): void {
     if (!house.bound) this.equipments.bindBatterySetpoint(house.batteryId);
+    if (!house.cells) this.equipments.bindBatteryCells(house.batteryId);
     const { dischargeW, chargeW } = accepted(house);
     const first = Object.entries({ maxDischargeW: dischargeW, maxChargeW: chargeW }).filter(
-      ([key, most]) => this.watts(key) === null && most > 0,
+      ([key, most]) => this.number(key) === null && most > 0,
     );
     for (const [key, most] of first) {
       this.settings.set(BATTERY_CONTROL_SETTINGS + key, String(most));
@@ -336,7 +360,7 @@ export class BatteryControl {
     }
     this.settle(house);
     const limits = powerLimits(
-      { maxDischargeW: this.watts("maxDischargeW"), maxChargeW: this.watts("maxChargeW") },
+      { maxDischargeW: this.number("maxDischargeW"), maxChargeW: this.number("maxChargeW") },
       house.limits,
     );
     const reason = this.regulate(house, limits, now, elapsedMs);
@@ -349,6 +373,8 @@ export class BatteryControl {
     this.logger.warn({}, "The clock was set back: battery control starts afresh");
     this.planner.forget();
     this.pace = { grid: new Pace(), battery: new Pace() };
+    this.guard.restart();
+    this.selfSince = null;
     this.lastBattery = null;
     this.lastGridAt = 0;
     this.notBefore = 0;
@@ -393,18 +419,35 @@ export class BatteryControl {
 
     this.follow({ watts: powerW!, at: reportedAt! }, now);
     this.observe(grid!, powerW!);
+    const cells = homeBatteryCells(equipment.dataBindings);
+    const cellsW =
+      cells &&
+      this.guard.next({ ...cells, powerW: powerW!, level, thresholdV: this.minCellVoltage() });
     const { setpointW, reason } = this.planner.next({
       now,
       currentW: this.asked?.watts ?? 0,
       limits,
       level: level!,
-      minLevel: this.watts("minLevel") ?? DEFAULT_MIN_LEVEL,
+      minLevel: this.number("minLevel") ?? DEFAULT_MIN_LEVEL,
+      cellsW,
       offPeak: levelLost || (this.setting("discharge") === "peak" && this.isOffPeak(now)),
     });
     this.ask(house.batteryId, setpointW, now);
     if (this.isRefused(now)) return "refused";
+    if (this.isChargingItself(powerW!, now)) return "self-charge";
     // It may still charge: that is what brings back the level of some batteries.
     return levelLost && reason === "peak-only" ? "level-silent" : reason;
+  }
+
+  /**
+   * Nearly empty, a battery takes from the grid up to its maker's own minimum,
+   * whatever it is asked. It must be said: the owner sees an import nobody wanted.
+   */
+  private isChargingItself(powerW: number, now: number): boolean {
+    const resting = this.asked?.accepted === true && this.asked.watts === 0;
+    if (!resting || powerW <= SELF_CHARGE_W) this.selfSince = null;
+    else this.selfSince ??= now;
+    return this.selfSince !== null && now - this.selfSince >= SELF_CHARGE_MS;
   }
 
   /**
@@ -529,6 +572,8 @@ export class BatteryControl {
     this.known = [];
     this.overrides = [];
     this.yieldedUntil = null;
+    this.guard.forget();
+    this.selfSince = null;
     this.failures = 0;
     if (asked.watts === 0 && asked.accepted) return;
     if (!this.equipments.getById(asked.batteryId)) return;
@@ -608,7 +653,13 @@ export class BatteryControl {
     const power = bindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
     if (battery.invertDirection && power?.deviceId === order.deviceId) return "reversed";
     const { min, max, bound } = order;
-    return { batteryId: battery.id, meterId, limits: { min, max }, bound };
+    const cells = bindings.some((b) => b.category === HOME_BATTERY_CELL_CATEGORY);
+    return { batteryId: battery.id, meterId, limits: { min, max }, bound, cells };
+  }
+
+  private cells({ batteryId }: House): BatteryControlView["cells"] {
+    const found = homeBatteryCells(this.equipments.getDataBindingsWithValues(batteryId));
+    return found && { minV: found.minV, maxV: found.maxV };
   }
 
   private gridReading(meterId: string): Reading | null {
@@ -634,7 +685,11 @@ export class BatteryControl {
     return this.settings.get(BATTERY_CONTROL_SETTINGS + key);
   }
 
-  private watts(key: string): number | null {
+  private minCellVoltage(): number {
+    return this.number("minCellVoltage") ?? DEFAULT_MIN_CELL_VOLTAGE;
+  }
+
+  private number(key: string): number | null {
     const raw = this.setting(key)?.trim();
     const value = raw === undefined || raw === "" ? NaN : Number(raw);
     return Number.isFinite(value) ? value : null;

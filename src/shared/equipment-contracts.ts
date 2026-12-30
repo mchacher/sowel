@@ -344,6 +344,9 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       always("battery_level", ["battery_level"]),
       // Spec 273: sent by Sowel's regulation alone.
       always("battery_setpoint", ["battery_setpoint"], ["set_battery_power"]),
+      // Spec 275: the lowest one stops the discharge.
+      reading("cell_voltage_min", "battery_cell_voltage"),
+      reading("cell_voltage_max", "battery_cell_voltage"),
       reading("temperature", "temperature_device"),
     ],
     extras: "readings",
