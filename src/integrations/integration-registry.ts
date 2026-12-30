@@ -439,8 +439,15 @@ export class IntegrationRegistry {
     }
   }
 
-  async stopAll(): Promise<void> {
-    for (const plugin of this.plugins.values()) {
+  /**
+   * One after the other, within a time the caller limits: `first` is the
+   * integration that must not be cut short (spec 273, the home battery's).
+   */
+  async stopAll(first?: string | null): Promise<void> {
+    const plugins = [...this.plugins.values()].sort(
+      (a, b) => Number(b.id === first) - Number(a.id === first),
+    );
+    for (const plugin of plugins) {
       try {
         await plugin.stop();
         this.logger.info({ integrationId: plugin.id }, "Integration stopped");

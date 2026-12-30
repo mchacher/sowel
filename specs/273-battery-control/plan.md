@@ -2,8 +2,8 @@
 
 ## Slices
 
-- [ ] A. The order and its reading: categories, contract, quiet path, refusals, shutdown order. The plugin drops its switch.
-- [ ] B. The regulation: the pure function, then the service, on the simulated house. Nothing sends yet outside the tests.
+- [x] A. The order and its reading: categories, contract, quiet path, refusals, shutdown order. The plugin drops its switch.
+- [ ] B. The regulation: the pure function, then the service, on the simulated house. Nothing sends yet outside the tests. To settle first: "Reverse the direction" turns `battery_power` and not the setpoint, so the regulation must refuse a reversed battery or turn both.
 - [ ] C. Settings card and line on the battery's page, after the mockup is approved. The option becomes usable.
 - [ ] D. Trial on the real battery, with the maintainer (AC12, AC13), then the figures of FR2 are adjusted if needed.
 

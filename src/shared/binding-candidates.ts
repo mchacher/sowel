@@ -29,7 +29,9 @@ import { pilotWireBindingKeys } from "./heater-contract.js";
 import {
   HOME_BATTERY_ALIASES,
   HOME_BATTERY_LEVEL_CATEGORY,
+  HOME_BATTERY_SETPOINT_CATEGORY,
   HOME_BATTERY_POWER_CATEGORY,
+  isReservedOrder,
   isHomeBatteryDevice,
   isHomeBatteryPower,
 } from "./home-battery-contract.js";
@@ -123,6 +125,7 @@ export const CANDIDATE_BASED_TYPES: ReadonlySet<EquipmentType> = new Set<Equipme
 const HOME_BATTERY_DATA: ReadonlySet<string> = new Set([
   HOME_BATTERY_POWER_CATEGORY,
   HOME_BATTERY_LEVEL_CATEGORY,
+  HOME_BATTERY_SETPOINT_CATEGORY,
   "temperature_device",
   "generic",
 ]);
@@ -533,7 +536,16 @@ export function computeBindingCandidates(
         if (level.length === 0) return [];
       }
       const own = deviceData.filter((d) => HOME_BATTERY_DATA.has(d.category));
-      return [{ id: "all", label: "All", dataKeys: own.map((d) => d.key), orderKeys: [] }];
+      // Spec 273: the power Sowel may ask of it, and nothing else of its commands.
+      const setpoint = deviceOrders.filter(isReservedOrder);
+      return [
+        {
+          id: "all",
+          label: "All",
+          dataKeys: own.map((d) => d.key),
+          orderKeys: setpoint.map((o) => o.key),
+        },
+      ];
     }
 
     case "sensor":

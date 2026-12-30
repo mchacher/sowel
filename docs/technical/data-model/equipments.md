@@ -43,7 +43,7 @@ type EquipmentType =
   | "ups" // Spec 156 — uninterruptible power supply, read-only
   | "ev_charger" // Spec 182 — EV charger (contract: src/shared/ev-charger-contract.ts)
   | "electric_vehicle" // Spec 183 — electric or plug-in hybrid car (contract: src/shared/electric-vehicle-contract.ts)
-  | "home_battery"; // Spec 258 — home battery, read-only (contract: src/shared/home-battery-contract.ts)
+  | "home_battery"; // Spec 258 — home battery (contract: src/shared/home-battery-contract.ts)
 
 // Spec 208 — what an equipment acts on or measures. Every type has a fixed family
 // in the UI (or none); only a switch stores one.
@@ -423,14 +423,16 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 
 ### Home battery contract (spec 258) { #2j-home-battery-contract-spec-258 }
 
-`src/shared/home-battery-contract.ts` says what a `home_battery` reports. Both points are bound by category, whatever their key:
+`src/shared/home-battery-contract.ts` says what a `home_battery` reports. Its points are bound by category, whatever their key:
 
-| Alias           | Category        | Unit | Meaning                             |
-| --------------- | --------------- | ---- | ----------------------------------- |
-| `battery_power` | `battery_power` | W    | Signed, **positive while charging** |
-| `battery_level` | `battery_level` | %    | State of charge, optional           |
+| Alias              | Category                                 | Unit | Meaning                                                                  |
+| ------------------ | ---------------------------------------- | ---- | ------------------------------------------------------------------------ |
+| `battery_power`    | `battery_power`                          | W    | Signed, **positive while charging**                                      |
+| `battery_level`    | `battery_level`                          | %    | State of charge, optional                                                |
+| `battery_setpoint` | `battery_setpoint` / `set_battery_power` | W    | Data and order: the power asked for, signed as `battery_power`, optional |
 
-- It is **read-only**: no order is bound, and it never carries an energy profile. The battery regulates itself.
+- One order is bound, `battery_setpoint` (spec 273), and **nobody may send it**: `executeOrder` refuses its category with a 403 whoever asks, on any equipment it is bound to, no list of orders offers it, and no timed command. Sowel sends it through the sender of `takeBatterySetpointSender`, handed out once at startup, which leaves no event, tries once and raises no alarm. Nothing calls it yet: the regulation comes with the next steps of the spec.
+- It never carries an energy profile.
 - A separate meter may give the power: its `power` is bound as `battery_power`, with that category in `category_override`. `invert_direction` turns the sign where the equipment manager gives the value out (`homeBatteryValue`), for a meter mounted the other way round.
 - `battery_power` is not `power`, which would make the battery a consumption submeter; the type is in `NON_SUBMETER_TYPES` as well. `battery_level` is not `battery`, the level of a cell someone replaces, watched by the low battery alarm.
 - One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.

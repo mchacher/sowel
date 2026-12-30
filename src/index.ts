@@ -313,6 +313,9 @@ async function main() {
     deviceManager,
     logger,
   );
+  // Spec 273 — taken before any recipe or plugin runs, so that none of them can.
+  // The regulation (slice B) is what will use it.
+  equipmentManager.takeBatterySetpointSender();
   equipmentManager.repairFormerNames();
   equipmentManager.repairMeasureCategories();
 
@@ -1300,6 +1303,12 @@ async function main() {
     } catch (err) {
       logger.error({ err }, "Error closing HTTP server");
     }
+    let batteryIntegrationId: string | null = null;
+    try {
+      batteryIntegrationId = equipmentManager.batteryIntegrationId();
+    } catch (err) {
+      logger.error({ err }, "Could not tell which integration commands the battery");
+    }
     try {
       // Bounded on purpose. `stopAll()` awaits each plugin in sequence with no
       // per-plugin limit, and it runs BEFORE `db.close()`. A plugin stalling on
@@ -1310,7 +1319,8 @@ async function main() {
       // cheaper failure. Not reordered ahead of `db.close()`: plugins can write
       // settings while stopping.
       await Promise.race([
-        integrationRegistry.stopAll(),
+        // Spec 273 — the battery first: it would keep its last power for ever.
+        integrationRegistry.stopAll(batteryIntegrationId),
         new Promise<void>((resolve) => {
           const t = setTimeout(() => {
             logger.warn({ timeoutMs: INTEGRATION_STOP_TIMEOUT_MS }, "Integration stop timed out");

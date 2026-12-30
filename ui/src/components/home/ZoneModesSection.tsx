@@ -24,6 +24,7 @@ import type {
 } from "../../types";
 import { impactInstanceLabel, orderDetail } from "../../lib/mode-impacts";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
+import { pickableOrders } from "../../lib/binding-utils";
 import { formatPercent, formatWithUnit } from "../../lib/format";
 import { SliceAddButton, SliceHeader } from "./Panel";
 
@@ -641,7 +642,7 @@ function SmartOrderPicker({
 }) {
   const { t } = useTranslation();
 
-  const orders = equipment.orderBindings;
+  const orders = pickableOrders(equipment);
   // Spec 190 — a door takes the same Open / Close / position orders as a shutter.
   // Spec 257 — a window too.
   const isShutter =
@@ -946,7 +947,7 @@ function AddActionForm({
             >
               <option value="">{t("modes.form.selectEquipment")}</option>
               {equipments
-                .filter((eq) => eq.orderBindings.length > 0)
+                .filter((eq) => pickableOrders(eq).length > 0)
                 .map((eq) => (
                   <option key={eq.id} value={eq.id}>
                     {eq.name}
