@@ -447,8 +447,10 @@ export class BatteryControl {
    * whatever it is asked. It must be said: the owner sees an import nobody wanted.
    */
   private isChargingItself(powerW: number, now: number): boolean {
-    const asked = this.asked?.watts ?? 0;
-    if (asked > 0 || powerW <= SELF_CHARGE_W) this.selfSince = null;
+    // Asked to give, only low cells tell it from another controller that charges it.
+    const { accepted, watts } = this.asked ?? { accepted: false, watts: 0 };
+    const own = accepted === true && (watts === 0 || (watts < 0 && this.guard.limits));
+    if (!own || powerW <= SELF_CHARGE_W) this.selfSince = null;
     else this.selfSince ??= now;
     return this.selfSince !== null && now - this.selfSince >= SELF_CHARGE_MS;
   }

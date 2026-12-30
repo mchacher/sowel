@@ -49,7 +49,12 @@ export class CellGuard {
     this.restart();
   }
 
-  /** It charges itself although it was asked to give: it is empty, whatever it reads. */
+  /** Its cells were seen low, and it has not charged since. */
+  get limits(): boolean {
+    return this.mostW !== null;
+  }
+
+  /** Low once, then charging itself although it was asked to give: it is empty. */
   stop(level: number | null): void {
     this.mostW = 0;
     this.lowestLevel = level;

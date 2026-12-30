@@ -902,14 +902,19 @@ describe("its cells (spec 275)", () => {
   });
 
   it("asked to give, it charges by itself: it is empty, and is asked nothing more", async () => {
-    // Its level says 35 % and it does not give its cells: nothing else could tell.
-    const house = evening({ soc: 0.02, cells: false, gauge: (soc) => soc + 0.33 });
+    // Its level says 40 %, and it saves itself after the first step.
+    const house = evening({
+      soc: 0.1,
+      gauge: (soc) => soc + 0.33,
+      rescue: { ...REAL.rescue, belowSoc: 0.08, toSoc: 0.1 },
+    });
     let charging: number | null = null;
     let said: number | null = null;
     await run(house, 0.6, (h) => {
       if (house.batteryW > 700) charging ??= h;
       if (house.control.getState().reason === "self-charge") said ??= h;
     });
+    expect(house.setpoints.filter((s) => s.h < charging!).at(-1)!.watts).toBeLessThan(0);
     expect(said! - charging!).toBeLessThan(90 * S);
     expect(house.setpoints.filter((s) => s.h > said! + 5 * S && s.watts !== 0)).toEqual([]);
     expect(house.control.getState().reason).toBe("low-voltage");
@@ -991,10 +996,11 @@ describe("its cells (spec 275)", () => {
   });
 
   it("AC4: with full cells, or none, the setpoints are those of spec 273", async () => {
+    const day = dayOf(3);
     const asked = async (cells: boolean) => {
       vi.setSystemTime(DAY);
       const house = sim({
-        baseW: (h) => dayOf(3)[Math.floor(h * 3600) % 86_400],
+        baseW: (h) => day[Math.floor(h * 3600) % 86_400],
         battery: { ...BATTERY, cells },
       });
       await run(house, 0.5);

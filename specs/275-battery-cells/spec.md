@@ -108,7 +108,7 @@ New reasons on the battery's page and on the card:
 | `full-charge`  | Full charge from the grid, to set its level right                  |
 | `self-charge`  | The battery charges itself from the grid: Sowel did not ask for it |
 
-- `self-charge`: Sowel asks 0 W and more than 50 W enter the battery for 60 s. It is information, not a fault: it protects the battery. When Sowel was asking it to give, it proves that it is empty: Sowel asks for rest until it has gained 10 points, with or without a cell reading.
+- `self-charge`: Sowel asks 0 W and more than 50 W enter the battery for 60 s. It is information, not a fault: it protects the battery. The same when Sowel was asking it to give and its cells had already been seen low: it is empty, and Sowel asks for rest until it has gained 10 points. Without low cells, nothing tells it from the maker's app charging it: that stays `other-controller`, as in spec 273.
 - The page also gives the date of the last full charge.
 
 ## Non-goals
@@ -120,15 +120,15 @@ New reasons on the battery's page and on the card:
 
 ## Acceptance criteria
 
-- [ ] AC1. A replay of the evening above, with cell voltages sinking as measured: the discharge stops before 3.0 V, and does not resume at 0 W when the voltage rises again.
-- [ ] AC2. An oven that beats, or a start that takes the cells far under the threshold for 10 s, changes nothing, whatever the maximum power. Cells that stay low bring 900 W down to 450, 225, then 0, never from 900 to 0.
-- [ ] AC3. After a stop, no discharge until the battery has gained 10 points, whether the level fell to 0 % or stayed at 40 %.
-- [ ] AC4. A battery without the reading, or that loses it, behaves exactly as with spec 273.
+- [x] AC1. A replay of the evening above, with cell voltages sinking as measured: the discharge stops before 3.0 V, and does not resume at 0 W when the voltage rises again.
+- [x] AC2. An oven that beats, or a start that takes the cells far under the threshold for 10 s, changes nothing, whatever the maximum power. Cells that stay low bring 900 W down to 450, 225, then 0, never from 900 to 0.
+- [x] AC3. After a stop, no discharge until the battery has gained 10 points, whether the level fell to 0 % or stayed at 40 %.
+- [x] AC4. A battery without the reading, or that loses it, behaves exactly as with spec 273.
 - [ ] AC5. The full charge starts when due, off-peak, never takes the house above 80 % of its subscribed power, survives a restart of Sowel, and stops at 100 %. A sunny day that reaches 100 % cancels it.
 - [ ] AC6. No load is started by the arbiter on a full charge, above or below the battery.
-- [ ] AC7. `self-charge` shows within 90 s of the battery's own charge, and never during a charge Sowel asked for.
-- [ ] AC8. One point per report, 5 s apart at least, with all the readings of FR1 in the bucket kept a year. None in a house without a battery.
-- [ ] AC9. The minimum level, saved or not, is the same after the update.
+- [x] AC7. `self-charge` shows within 90 s of the battery's own charge, and never during a charge Sowel asked for.
+- [x] AC8. One point per report, 5 s apart at least, with all the readings of FR1 in the bucket kept a year. None in a house without a battery.
+- [x] AC9. The minimum level, saved or not, is the same after the update.
 
 On the real battery, with the maintainer:
 

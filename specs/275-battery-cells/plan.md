@@ -2,8 +2,8 @@
 
 ## Slices
 
-- [ ] A. **Recording**: category, roles, bucket, recorder; plugin 0.3.0. Released first: each evening without it is a curve lost.
-- [ ] B. **The stop**: `battery-cells`, the setting, the reasons `nearly-empty`, `low-voltage` and `self-charge`. Same release as A if ready.
+- [x] A. **Recording**: category, roles, bucket, recorder; plugin 0.3.0. Released first: each evening without it is a curve lost.
+- [x] B. **The stop**: `battery-cells`, the setting, the reasons `nearly-empty`, `low-voltage` and `self-charge`. Same release as A if ready.
 - [ ] C. **The full charge**: `battery-full-charge`, its setting, the reason, the date on the page.
 - [ ] D. Two or three evenings recorded, threshold confirmed (AC10), then the first full charge and the evening after it (AC11).
 
