@@ -12,11 +12,13 @@ import {
 import { resolveHistorize } from "./history-defaults.js";
 
 describe("home battery contract (spec 258)", () => {
-  it("maps its two categories, and a meter's power, to their aliases", () => {
+  it("maps its categories, and a meter's power, to their aliases", () => {
     expect(HOME_BATTERY_CATEGORY_ALIASES).toEqual({
       battery_power: "battery_power",
       power: "battery_power",
       battery_level: "battery_level",
+      battery_setpoint: "battery_setpoint",
+      set_battery_power: "battery_setpoint",
     });
   });
 

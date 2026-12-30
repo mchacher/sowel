@@ -1,6 +1,9 @@
 /** Spec 273: the power asked of the home battery, on the real manager and registry. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type Database from "better-sqlite3";
+import Fastify from "fastify";
+import { installValidationErrorHandler, validationAjvOptions } from "../api/error-handler.js";
+import { registerEquipmentRoutes } from "../api/routes/equipments.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import { DeviceManager } from "../devices/device-manager.js";
@@ -11,6 +14,7 @@ import type { EngineEvent } from "../shared/types.js";
 import { createMigratedTestDb } from "../test-helpers/migrations.js";
 import { ZoneManager } from "../zones/zone-manager.js";
 import { EquipmentManager, RESERVED_ORDER } from "./equipment-manager.js";
+import type { BatterySetpointSender } from "./equipment-manager.js";
 
 const logger = createLogger("silent").logger;
 const ORDER = {
@@ -24,6 +28,7 @@ const ORDER = {
 
 let db: Database.Database;
 let equipments: EquipmentManager;
+let send: BatterySetpointSender;
 let devices: DeviceManager;
 let registry: IntegrationRegistry;
 let events: EngineEvent[];
@@ -79,6 +84,7 @@ beforeEach(() => {
   registry.register(plugin("maker"));
   devices = new DeviceManager(db, bus, logger);
   equipments = new EquipmentManager(db, bus, registry, devices, logger);
+  send = equipments.takeBatterySetpointSender();
   zoneId = new ZoneManager(db, bus, logger).create({ name: "Garage" }).id;
   bus.on((e) => events.push(e));
 });
@@ -99,7 +105,7 @@ describe("the binding", () => {
   });
 });
 
-describe("sendBatterySetpoint", () => {
+describe("the setpoint sender", () => {
   it.each([
     [-300, -300],
     [299.6, 300],
@@ -109,7 +115,7 @@ describe("sendBatterySetpoint", () => {
     [5000, 2400],
   ])("%s W asked: %s W sent", async (watts, value) => {
     discover();
-    await equipments.sendBatterySetpoint(battery(), watts);
+    await send(battery(), watts);
     expect(sent).toEqual([{ key: "battery_setpoint", value }]);
     expect(Object.is(sent[0].value, -0)).toBe(false);
   });
@@ -118,9 +124,9 @@ describe("sendBatterySetpoint", () => {
     discover();
     const id = battery();
     discover({ min: -450, max: 800 });
-    await equipments.sendBatterySetpoint(id, -900);
+    await send(id, -900);
     discover({ min: 100, max: 800 });
-    await equipments.sendBatterySetpoint(id, -900);
+    await send(id, -900);
     expect(sent.map((s) => s.value)).toEqual([-450, 0]);
   });
 
@@ -128,11 +134,11 @@ describe("sendBatterySetpoint", () => {
     discover();
     const id = battery();
     events.length = 0;
-    await equipments.sendBatterySetpoint(id, -300);
+    await send(id, -300);
     answer = async () => {
       throw new Error("something else commands the battery");
     };
-    await expect(equipments.sendBatterySetpoint(id, -300)).rejects.toThrow(/something else/);
+    await expect(send(id, -300)).rejects.toThrow(/something else/);
     expect(sent).toHaveLength(2); // Once each: no second attempt.
     expect(events).toEqual([]);
   });
@@ -140,20 +146,20 @@ describe("sendBatterySetpoint", () => {
   it("is refused without a number, a connection, the order or an equipment in service", async () => {
     discover();
     const id = battery();
-    await expect(equipments.sendBatterySetpoint(id, NaN)).rejects.toMatchObject({ status: 400 });
-    await expect(equipments.sendBatterySetpoint("none", 0)).rejects.toMatchObject({ status: 404 });
+    await expect(send(id, NaN)).rejects.toMatchObject({ status: 400 });
+    await expect(send("none", 0)).rejects.toMatchObject({ status: 404 });
     status = "disconnected";
-    await expect(equipments.sendBatterySetpoint(id, 0)).rejects.toMatchObject({ status: 503 });
+    await expect(send(id, 0)).rejects.toMatchObject({ status: 503 });
     status = "connected";
     equipments.update(id, { enabled: false });
-    await expect(equipments.sendBatterySetpoint(id, 0)).rejects.toMatchObject({ status: 400 });
+    await expect(send(id, 0)).rejects.toMatchObject({ status: 400 });
     expect(sent).toEqual([]);
   });
 
   it("a battery that takes no setpoint", async () => {
     discover(null);
     const id = battery();
-    await expect(equipments.sendBatterySetpoint(id, 0)).rejects.toMatchObject({ status: 400 });
+    await expect(send(id, 0)).rejects.toMatchObject({ status: 400 });
     expect(equipments.batteryIntegrationId()).toBeNull();
   });
 });
@@ -180,6 +186,56 @@ describe("anyone else", () => {
     await expect(equipments.executeOrder(id, "power", 0)).rejects.toMatchObject({ status: 403 });
     expect(() => equipments.validateOrderValue(id, "power", 0)).toThrow(RESERVED_ORDER);
     expect(isTimedCommandEligible(equipments.getByIdWithDetails(id)!, "power")).toBe(false);
+  });
+});
+
+describe("the ways around", () => {
+  it("the sender is handed out once: a recipe that holds the manager gets none", () => {
+    expect(() => equipments.takeBatterySetpointSender()).toThrow(/already taken/);
+    expect("sendBatterySetpoint" in equipments).toBe(false);
+  });
+
+  // A number order of a pool cover is read as its position, whatever the device says.
+  it("bound to a pool cover, the order stays reserved", async () => {
+    discover();
+    const orderId = devices.getAll().flatMap((d) => devices.getDeviceOrders(d.id));
+    const setpoint = orderId.find((o) => o.key === "battery_setpoint")!;
+    const cover = equipments.create({ name: "Cover", type: "pool_cover", zoneId } as never).id;
+    equipments.addOrderBinding(cover, setpoint.id, "position");
+    expect(equipments.getByIdWithDetails(cover)!.orderBindings).toMatchObject([
+      { alias: "position", category: "set_battery_power" },
+    ]);
+    await expect(equipments.executeOrder(cover, "position", 80)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(() => equipments.validateOrderValue(cover, "position", 80)).toThrow(RESERVED_ORDER);
+    expect(sent).toEqual([]);
+  });
+
+  it("a battery turned into a pool cover keeps it reserved", async () => {
+    discover();
+    const id = battery();
+    equipments.update(id, { type: "pool_cover" });
+    for (const { alias } of equipments.getByIdWithDetails(id)!.orderBindings) {
+      await expect(equipments.executeOrder(id, alias, -300)).rejects.toMatchObject({ status: 403 });
+    }
+    expect(sent).toEqual([]);
+  });
+
+  it("the API answers 403 with the reason", async () => {
+    discover();
+    const id = battery();
+    const app = Fastify({ logger: false, ajv: validationAjvOptions });
+    installValidationErrorHandler(app);
+    registerEquipmentRoutes(app, { equipmentManager: equipments, logger } as never);
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/v1/equipments/${id}/orders/battery_setpoint`,
+      payload: { value: -300 },
+    });
+    expect([res.statusCode, res.json()]).toEqual([403, { error: RESERVED_ORDER }]);
+    expect(sent).toEqual([]);
+    await app.close();
   });
 });
 

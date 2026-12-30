@@ -1029,7 +1029,7 @@ When it discovers a device, Sowel checks the declaration against the reference a
 
 **A home battery Sowel can command** (spec 273). Declare one `number` order of category `set_battery_power`, key `battery_setpoint`, in watts, with the sign of `battery_power`: positive to charge, negative to discharge, 0 to rest. Its `min` (0 or below) and `max` (0 or above) are what the battery accepts now: declare the order again when they change. Your plugin decides no power, and holds to three rules:
 
-- **A setpoint is worth 60 s.** Sowel sends it again at least every 20 s, unchanged or not; the value already held renews it without a write. When nothing comes for 60 s, put the battery at rest and leave it alone. Do the same in `stop()`, and at the start after a crash when the battery still holds a setpoint of yours.
+- **A setpoint is worth 60 s.** Sowel sends it again at least every 20 s, unchanged or not; the value already held renews it without a write. When nothing comes for 60 s, put the battery at rest and leave it alone. Do the same in `stop()` (when Sowel itself stops, the battery's plugin comes first, and all plugins share 4 s), and at the start after a crash when the battery still holds a setpoint of yours.
 - **Answer for the write only**: resolve once the battery accepts the setpoint or a newer one has replaced it, reject when it refuses or does not answer. Sowel sends one every 2 s at most, never twice, and never late.
 - **Publish what the battery says it was asked for**, as a `number` of category `battery_setpoint`, and its power every few seconds while a setpoint is held. That is how Sowel sees that the maker's app has taken over.
 

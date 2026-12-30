@@ -73,6 +73,7 @@ import { mayRetry, RETRY_CHANNEL } from "./order-repeat.js";
 import { heaterModeOrder, isPilotWireMode, resolveHeaterState } from "../shared/heater-contract.js";
 import {
   HOME_BATTERY_POWER_CATEGORY,
+  HOME_BATTERY_SETPOINT_ORDER_CATEGORY,
   homeBatteryPowerDevice,
   homeBatteryValue,
   isReservedOrder,
@@ -256,6 +257,14 @@ const acceptsStop = (values: readonly string[] | undefined): boolean =>
 /** Said to a person, a recipe or a mode that orders the power of the battery (spec 273). */
 export const RESERVED_ORDER =
   "Only Sowel sets the power of the home battery: this order cannot be sent";
+
+/**
+ * The category of an order binding: its equipment's, else its device's. The
+ * reserved order keeps its own on any equipment (spec 273): bound to a pool
+ * cover it would become a position, and anyone could send it.
+ */
+const ORDER_CATEGORY = `CASE WHEN do2.category = '${HOME_BATTERY_SETPOINT_ORDER_CATEGORY}'
+                     THEN do2.category ELSE COALESCE(ob.category_override, do2.category) END`;
 
 export class EquipmentManager {
   private db: Database.Database;
@@ -595,7 +604,7 @@ export class EquipmentManager {
       getOrderBindingsWithDetails: this.db.prepare(
         `SELECT ob.id, ob.equipment_id, ob.device_order_id, ob.alias,
                 do2.device_id, d.name as device_name, do2.key, do2.type,
-                COALESCE(ob.category_override, do2.category) as category,
+                ${ORDER_CATEGORY} as category,
                 do2.min_value, do2.max_value, do2.step_value,
                 do2.enum_values, do2.unit, d.missing_since, do2.announcement
          FROM order_bindings ob
@@ -607,7 +616,7 @@ export class EquipmentManager {
       getOrderBindingsByAlias: this.db.prepare(
         `SELECT ob.id, ob.equipment_id, ob.device_order_id, ob.alias,
                 do2.device_id, d.name as device_name, do2.key, do2.type,
-                COALESCE(ob.category_override, do2.category) as category,
+                ${ORDER_CATEGORY} as category,
                 do2.min_value, do2.max_value, do2.step_value,
                 do2.enum_values, do2.unit, do2.value_on, do2.value_off,
                 d.missing_since, do2.announcement
@@ -2140,7 +2149,7 @@ export class EquipmentManager {
     if (shapeError) {
       throw new EquipmentError(shapeError, 400);
     }
-    // Spec 273 — whoever asks: `sendBatterySetpoint` is the only way in.
+    // Spec 273 — whoever asks: `takeBatterySetpointSender` is the only way in.
     if (bindings.some(isReservedOrder)) throw new EquipmentError(RESERVED_ORDER, 403);
 
     // Spec 154 — per-equipment command inversion for a shutter-family motor
@@ -2226,6 +2235,20 @@ export class EquipmentManager {
     return { success: true };
   }
 
+  /** Set once the battery's sender was handed out (spec 273). */
+  #batterySenderTaken = false;
+
+  /**
+   * Spec 273 — the only way to send the reserved order. Handed out once, to
+   * `src/index.ts` for the regulation; a second call throws, so no other
+   * caller (a recipe holding this manager) gets one.
+   */
+  takeBatterySetpointSender(): BatterySetpointSender {
+    if (this.#batterySenderTaken) throw new Error("Battery setpoint sender already taken");
+    this.#batterySenderTaken = true;
+    return (equipmentId, watts) => this.#sendBatterySetpoint(equipmentId, watts);
+  }
+
   /**
    * Spec 273 — the power asked of the home battery (W, positive to charge),
    * brought within what the battery accepts. For Sowel's regulation alone.
@@ -2235,7 +2258,7 @@ export class EquipmentManager {
    * listen to, no second attempt and no alarm. A failure is thrown, and the
    * regulation decides what it means.
    */
-  async sendBatterySetpoint(equipmentId: string, watts: number): Promise<void> {
+  async #sendBatterySetpoint(equipmentId: string, watts: number): Promise<void> {
     if (!Number.isFinite(watts)) throw new EquipmentError("A setpoint is a number of watts", 400);
     const equipment = this.getById(equipmentId);
     if (!equipment) throw new EquipmentError("Equipment not found", 404);
@@ -3636,6 +3659,9 @@ function rowToOrderBindingWithDetails(row: OrderBindingJoinRow): OrderBindingWit
     ...missingSource(row),
   };
 }
+
+/** Spec 273 — asks the home battery for a power (W, positive to charge); throws when it cannot. */
+export type BatterySetpointSender = (equipmentId: string, watts: number) => Promise<void>;
 
 /** Spec 230 — what the annex mirror writes through (EquipmentManager.takeMirrorWriter). */
 export interface EquipmentMirrorWriter {

@@ -313,6 +313,9 @@ async function main() {
     deviceManager,
     logger,
   );
+  // Spec 273 — taken before any recipe or plugin runs, so that none of them can.
+  // The regulation (slice B) is what will use it.
+  equipmentManager.takeBatterySetpointSender();
   equipmentManager.repairFormerNames();
   equipmentManager.repairMeasureCategories();
 

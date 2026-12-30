@@ -122,6 +122,17 @@ describe("engine shutdown completeness", () => {
     expect(late, `stopped after db.close(): ${late.join(", ")}`).toEqual([]);
   });
 
+  it("puts the home battery at rest first, and gives its setpoint to no recipe (spec 273)", () => {
+    expect(body).toContain("batteryIntegrationId = equipmentManager.batteryIntegrationId();");
+    expect(body).toContain("integrationRegistry.stopAll(batteryIntegrationId)");
+    const index = read("src/index.ts");
+    const taken = index.indexOf("equipmentManager.takeBatterySetpointSender()");
+    expect(taken).toBeGreaterThan(0);
+    for (const loaded of ["pluginLoader.loadAll()", "recipeLoader.loadAll()"]) {
+      expect(taken, loaded).toBeLessThan(index.indexOf(loaded));
+    }
+  });
+
   it("waits for the running service operation before what it writes to is closed (#1652)", () => {
     const at = (statement: string) => {
       const index = body.indexOf(statement);
