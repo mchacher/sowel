@@ -4,7 +4,7 @@ One pull request for the spec and slices A to C, one commit each.
 
 - [x] A. The scope: allowlist table, token creation, WebSocket refusal, API reference and security page.
 - [x] B. `energy/installation` and several types in `?type=`, API reference. The route joins the `display` list.
-- [ ] C. Settings screen, after the mockup is approved.
+- [x] C. Settings screen. Shown to the maintainer as captures of the real page, approval before the merge.
 - [ ] D. On production, with the maintainer: display firmware first (iteration 044 accepts `swa_`, the current one refuses it), new token, administrator token revoked (AC7).
 
 A and B are needed by the display's iteration 045. Until C, a token can be made through the API.

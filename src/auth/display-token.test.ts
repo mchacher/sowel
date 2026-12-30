@@ -121,6 +121,10 @@ describe("display-scoped API token (spec 274)", () => {
     }
   });
 
+  it("does not open HEAD on its routes, which it has no use for", async () => {
+    expect((await call("HEAD", "/api/v1/equipments", displayToken())).statusCode).toBe(403);
+  });
+
   it("opens four of the routes the server registers, all of them reads", () => {
     const routes = registeredRoutes();
     // The scan itself: far more routes than the list, or it proves nothing.

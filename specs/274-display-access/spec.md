@@ -21,7 +21,7 @@ A wall display only reads. Today it does so badly, for three reasons found on a 
 - **The battery's limits.** Spec 273 gives them (`GET /api/v1/energy/battery-control`). When that route exists, the `display` token gets it: one line, in whichever of the two specs lands last.
 - Pushing settings to a display. It reads them, at its own pace.
 - Live updates over the WebSocket for this token. The display polls.
-- Prices, supplier and contract type: a display does not need them, they stay with administrators.
+- The supplier, the contract type and the price list: a display does not need them, their routes stay closed to it. The history it reads does carry the cost of each period, as it does for any `standard` user.
 
 ## Functional Requirements
 
@@ -53,7 +53,7 @@ Settings, API tokens: next to the name, a choice of access.
 
 - The list says "Read only" or "Voice assistant" beside a restricted token. Today nothing tells them apart.
 - `assistant` is not offered: its tokens are made by the managed service.
-- A to-scale mockup is approved before any interface code.
+- Captures of the real screen are approved by the maintainer before the merge (full autonomy given on 2026-12-30, instead of a mockup first).
 
 ### FR3: `GET /api/v1/energy/installation`
 
@@ -80,7 +80,7 @@ Settings, API tokens: next to the name, a choice of access.
 
 ## Acceptance Criteria
 
-- [x] AC1. A `display` token gets 200 on the four routes and 403 `token_scope` on every other route the server registers, checked over the real route table.
+- [x] AC1. A `display` token gets 200 on the four routes and 403 `token_scope` on every other route the server registers, checked over the routes read from the server's own files.
 - [x] AC2. `/ws` refuses it.
 - [x] AC3. A full token and an `assistant` token behave as before, their existing tests unchanged.
 - [x] AC4. `installation` gives 9, 4000 and 3800 on a house set like the maintainer's, and `null` in each case of FR3. A `standard` user can read it.

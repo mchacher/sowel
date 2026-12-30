@@ -113,6 +113,7 @@ describe("GET /api/v1/equipments — ?type / ?role filter", () => {
     expect(await ids("solar_panel,main_energy_meter")).toEqual(["4", "11"]);
     expect(await ids("solar_panel,,nope,%20main_energy_meter")).toEqual(["4", "11"]);
     expect(await ids("nope,nothing")).toEqual([]);
+    expect(await ids("solar_panel&type=main_energy_meter")).toEqual(["4", "11"]);
     // In a list, `energy_meter` is the type itself and not the submeter feed.
     expect(await ids("energy_meter,solar_panel")).toEqual(["2", "3", "11"]);
   });
