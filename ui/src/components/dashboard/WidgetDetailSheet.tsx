@@ -26,6 +26,7 @@ import type {
 import { executeZoneOrder } from "../../api";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { isMeteringPlug } from "../../lib/metering";
+import { homeBatteryIconState, readHomeBattery } from "../../lib/home-battery";
 import { importWithReload } from "../../lib/lazy-page";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
@@ -117,15 +118,10 @@ const ApplianceDetails = lazy(() =>
   })),
 );
 
-// Spec 255: fetched when a metering plug opens.
-const ElectricalMeteringPanel = lazy(() =>
-  importWithReload(() => import("../equipments/ElectricalMeteringPanel")).then((m) => ({
-    default: m.ElectricalMeteringPanel,
-  })),
-);
-const EnergyDataPanel = lazy(() =>
-  importWithReload(() => import("../equipments/EnergyDataPanel")).then((m) => ({
-    default: m.EnergyDataPanel,
+// Specs 255, 272: fetched when a metering plug, a meter or a home battery opens.
+const EnergyDetailContent = lazy(() =>
+  importWithReload(() => import("./EnergyDetailContent")).then((m) => ({
+    default: m.EnergyDetailContent,
   })),
 );
 
@@ -221,6 +217,7 @@ export function EquipmentDetailSheet({
     isThermostat,
     isHeater,
     isSensor,
+    isEnergyMeter,
     isGate,
     isPoolHeatPump,
     isAppliance,
@@ -277,6 +274,8 @@ export function EquipmentDetailSheet({
                     : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
+          ...(equipment.type === "home_battery" &&
+            homeBatteryIconState(readHomeBattery(equipment))),
         }),
       )}
     </div>
@@ -545,6 +544,25 @@ export function EquipmentDetailSheet({
           equipment={equipment}
           onExecuteOrder={execOrder}
         />
+      </BottomSheet>
+    );
+  }
+
+  if (equipment.type === "home_battery" || isEnergyMeter) {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={aside}
+      >
+        <Suspense
+          fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+        >
+          <EnergyDetailContent equipment={equipment} />
+        </Suspense>
       </BottomSheet>
     );
   }
@@ -2009,10 +2027,7 @@ function MeteringPlugDetailContent({
       <Suspense
         fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
       >
-        <ElectricalMeteringPanel section equipment={equipment} />
-        {equipment.computedData && (
-          <EnergyDataPanel section computedData={equipment.computedData} />
-        )}
+        <EnergyDetailContent equipment={equipment} />
       </Suspense>
     </div>
   );

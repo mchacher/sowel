@@ -19,6 +19,7 @@ import { useEquipments } from "../store/useEquipments";
 import { act, cleanup, fireEvent, render } from "../test-utils";
 // Sheets fetch these when they open. Loaded here, the first sheet of a run is
 // read with its controls, like the others.
+import "../components/dashboard/EnergyDetailContent";
 import "../components/equipments/ElectricVehicleControl";
 import "../components/equipments/MediaPlayerSheet";
 import type {

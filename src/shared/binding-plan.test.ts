@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { derivesEnergyFromPower } from "../equipments/metering.js";
 import type { NetDeviceName } from "../test-helpers/safety-net/devices.js";
 import { deviceView, equipmentView } from "../test-helpers/safety-net/view.js";
 import {
@@ -268,6 +269,101 @@ describe("a relay that measures", () => {
         computeMissingBindings([relay("state")], type, view(["state"]), []).map((p) => p.key),
       ).toEqual([...FOUR, "state"]);
     }
+  });
+
+  describe("the maker's readings on a meter (spec 272)", () => {
+    const reads = (id: string, points: Record<string, string>): PlannableDevice => ({
+      id,
+      name: id,
+      data: Object.entries(points).map(([key, category]) => ({
+        id: `${id}/${key}`,
+        key,
+        category,
+        type: "number",
+      })) as unknown as DeviceData[],
+      orders: [],
+    });
+    const grid = reads("grid", {
+      ...Object.fromEntries(FOUR.map((c) => [c, c])),
+      hertz: "generic",
+    });
+    const METERS = ["main_energy_meter", "energy_production_meter", "energy_meter"] as const;
+
+    it.each(METERS)("%s binds them, out of the history", (type) => {
+      const plan = computeBindingPlan([grid], type);
+      expect(plan.map((p) => p.alias)).toEqual([...FOUR, "hertz"]);
+      expect(plan.find((p) => p.key === "hertz")?.historized).toBe(false);
+    });
+
+    it("offers them to a meter that has its four roles, and nothing else", () => {
+      const bound = FOUR.map((key) => ({
+        id: key,
+        deviceId: "grid",
+        deviceDataId: `grid/${key}`,
+        key,
+        alias: key,
+      })) as unknown as Parameters<typeof computeMissingBindings>[2];
+      expect(
+        computeMissingBindings([grid], "main_energy_meter", bound, []).map((p) => p.key),
+      ).toEqual(["hertz"]);
+    });
+
+    it("leaves a plug as it was", () => {
+      const aliases = computeBindingPlan([relay("state")], "switch").map((p) => p.alias);
+      expect(aliases).not.toContain("hertz");
+      const plug = { ...relay("state"), data: [...relay("state").data, ...grid.data.slice(-1)] };
+      expect(computeBindingPlan([plug], "switch").map((p) => p.alias)).toEqual(aliases);
+    });
+
+    it("never gives an extra the name the energy totals are read by", () => {
+      const other = reads("other", { energy: "generic" });
+      const names = computeBindingPlan([other, grid], "main_energy_meter").map(
+        (p) => `${p.alias} <- ${p.sourceId}`,
+      );
+      expect(names).toContain("energy <- grid/energy");
+      expect(names).toContain("energy_2 <- other/energy");
+    });
+
+    it.each(METERS)("never gives an extra of a %s the name of a figure Sowel works out", (type) => {
+      const computed = ["energy_hour", "energy_day", "energy_month", "energy_year", "production"];
+      const plug = reads("plug", {
+        energy: "energy",
+        ...Object.fromEntries(computed.map((key) => [key, "generic"])),
+      });
+      expect(computeBindingPlan([plug], type).map((p) => p.alias)).toEqual([
+        "energy",
+        ...computed.map((key) => `${key}_2`),
+      ]);
+    });
+
+    const powerOnly = reads("clamp", { power: "power", energy: "generic", energy_day: "generic" });
+
+    it("keeps counting the energy of a meter that only reports power", () => {
+      const odd = reads("odd", { power: "generic" });
+      const plan = computeBindingPlan([odd, powerOnly], "energy_meter");
+      expect(plan.map((p) => `${p.alias} <- ${p.sourceId}`).sort()).toEqual([
+        "energy_2 <- clamp/energy",
+        "energy_day_2 <- clamp/energy_day",
+        "power <- clamp/power",
+        "power_2 <- odd/power",
+      ]);
+      const categories = new Map([odd, powerOnly].flatMap((d) => d.data).map((d) => [d.id, d]));
+      const bound = plan.map((p) => ({
+        alias: p.alias,
+        category: categories.get(p.sourceId)!.category,
+      }));
+      expect(derivesEnergyFromPower("energy_meter", bound)).toBe(true);
+    });
+
+    it.each(METERS)("offers them to an existing %s without a reserved name", (type) => {
+      const bound = [
+        { id: "b", deviceId: "clamp", deviceDataId: "clamp/power", key: "power", alias: "power" },
+      ] as unknown as Parameters<typeof computeMissingBindings>[2];
+      expect(computeMissingBindings([powerOnly], type, bound, []).map((p) => p.alias)).toEqual([
+        "energy_2",
+        "energy_day_2",
+      ]);
+    });
   });
 
   it("always gives them to a plug and a meter, whose job they are", () => {

@@ -39,7 +39,8 @@ Each widget has a distinct **SVG illustration** + a specific footer layout. The 
 | Light                             | bulb SVG (amber fill when on)                | chip + power-btn                                           |
 | Appliance (washing machine, etc.) | machine drawing                              | state chip + power-btn                                     |
 | Pool pump                         | pump drawing                                 | chip ("ON"/"OFF") + runtime + power-btn                    |
-| Energy meter                      | meter drawing                                | current kWh value                                          |
+| Energy meter                      | meter drawing                                | current kWh value; the tile opens a panel                  |
+| Home battery                      | battery drawing at its level                 | state + power + level bar; the tile opens a panel          |
 | Camera                            | its picture, blurred when monitoring is off  | monitoring state + switch (none on a phone)                |
 | Plug that measures its power      | plug drawing                                 | chip + power-btn (none on a phone); the tile opens a panel |
 | Media player                      | TV drawing                                   | chip + power-btn (phone too); the tile opens a remote      |

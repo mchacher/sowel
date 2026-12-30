@@ -492,6 +492,35 @@ describe("EquipmentWidget", () => {
     });
   });
 
+  it.each([
+    "home_battery",
+    "main_energy_meter",
+    "energy_production_meter",
+    "energy_meter",
+  ] as const)(
+    "%s: a click on the tile opens its sheet, except in edit mode (spec 272)",
+    async (type) => {
+      const onExecuteOrder = vi.fn();
+      const onOpenDetail = vi.fn();
+      const tile = (open?: () => void) => (
+        <EquipmentWidget
+          widget={makeWidget()}
+          equipment={makeEquipment({ type, dataBindings: [], orderBindings: [] })}
+          onExecuteOrder={onExecuteOrder}
+          onOpenDetail={open}
+          editMode={!open}
+        />
+      );
+      const { rerender } = render(tile(onOpenDetail));
+      await userEvent.click(screen.getByText("Plug"));
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      rerender(tile());
+      await userEvent.click(screen.getByText("Plug"));
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+    },
+  );
+
   // A brightness drag released off the slider track lands its click on the card
   // (their common ancestor). Without the pointerdown bookkeeping in WidgetCard,
   // adjusting a dimmable light would switch it off.

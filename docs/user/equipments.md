@@ -403,7 +403,7 @@ In the list, an equipment whose devices are all unreachable is marked « Disconn
 Click on any equipment to see its detail page. It puts what you use first and what you set up last:
 
 - **Use**: the header names the type and the room (« Thermostat, Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, power for a home battery, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
-- **Energy**: on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures.
+- **Energy**: on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures. On a meter it ends with what its maker reports beyond them, such as the frequency or the other phases.
 - **Configuration** (administrators): one card at the bottom. Each setting is a folded row with where it stands (« Timed command, Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
 
 The **back** link returns to where you came from: the room, the dashboard, a mode, the equipment list. Opened from a direct link, it goes to the equipment's room (« Back to Living room »). The sidebar and the breadcrumb follow the same rule: the page sits under **Maison › room**, and under Administration only when you opened it from the equipment or device list.
@@ -457,6 +457,8 @@ Open **Configuration > Bindings** on the detail page. When something is missing,
 Nothing is added until you confirm, so a value you removed on purpose only comes back if you ask for it. On a multi-channel device, only the channel this equipment already uses is offered.
 
 **What an equipment draws.** A light, a pump, a ventilation or a valve created on a relay that measures also takes its power, energy, voltage and current, when the relay switches one thing and no other equipment already counts them. You no longer need an energy meter on the same relay: if you create one, declare it with [Already counted by](energy.md#when-one-meter-is-fed-from-another), or the consumption counts twice. An equipment created before Sowel 1.110.0 is not changed: add them here if you want its consumption on its page and in the energy breakdown. The same goes for the battery of a shutter and for the humidity of a thermostat, which then counts in the average of its room.
+
+**What a meter reports beyond its measures.** A new energy meter also takes the other readings of its device, such as the frequency, and shows them under **Other readings**. They count in no total and are not recorded in the history by default. For a meter you already have, add them here. Remove the ones you do not need under **Bindings**.
 
 If you never want the commands of a device, a metering plug for example, turn on [Measures only](devices.md#measures-only) on its page: they are no longer suggested.
 

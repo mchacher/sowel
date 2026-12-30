@@ -51,6 +51,12 @@ export interface EquipmentContract {
    */
   extras?: "readings" | "all";
   /**
+   * Names Sowel gives to what it works out itself on this type. With it, an
+   * extra never takes one of them nor the name of a role, even free: the energy
+   * totals are read and shown by name (spec 272).
+   */
+  reserved?: readonly string[];
+  /**
    * The contract's points take their names first, so that a maker's key equal
    * to a role cannot take it from them.
    */
@@ -99,6 +105,9 @@ const LEAF: EquipmentContract = {
 };
 const METER: EquipmentContract = {
   roles: METERING,
+  extras: "readings",
+  // The totals of `EnergyAggregator`, and the local solar of `PowerSubmeterIntegrator`.
+  reserved: ["energy_hour", "energy_day", "energy_month", "energy_year", "production"],
   offeredFor: ["energy", "power"],
 };
 const always = (
@@ -487,6 +496,12 @@ export function contractData(type: string): readonly DataCategory[] {
   if (!contract) return [];
   const own = contract.roles.filter(isAutomatic).flatMap((r) => r.data ?? []);
   return contract.extras && !own.includes("generic") ? [...own, "generic"] : own;
+}
+
+/** The names an extra reading may not take on this type (`reserved`). */
+export function reservedNames(type: string): readonly string[] {
+  const contract = contractOf(type);
+  return contract?.reserved ? [...contract.roles.map((r) => r.role), ...contract.reserved] : [];
 }
 
 /** What the equipment draws, on a type whose job is not to measure (`ownUse`). */

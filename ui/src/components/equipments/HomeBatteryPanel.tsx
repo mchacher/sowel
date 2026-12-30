@@ -10,7 +10,6 @@ import { apiErrorText } from "../../lib/api-error";
 import { batteryControlWords } from "../../lib/battery-control";
 import { useBatteryControl } from "../../store/useBatteryControl";
 import { EMPTY, formatPower } from "../../lib/format";
-import { extraLabel, extraTextValue } from "../../lib/extra-labels";
 import {
   HOME_BATTERY_COLOR,
   homeBatteryExtras,
@@ -21,7 +20,7 @@ import { HOME_BATTERY_POWER_CATEGORY } from "../../lib/home-battery-contract";
 import { btnSecondarySm } from "../ui/buttons";
 import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
 import { HomeBatteryBar } from "./HomeBatteryBar";
-import { formatValue } from "./useEquipmentState";
+import { ExtraReadings } from "./ExtraReadings";
 
 /**
  * Home battery detail panel (spec 258). Read-only: the battery regulates
@@ -29,7 +28,14 @@ import { formatValue } from "./useEquipmentState";
  * wrong sign is spotted, by comparing it with the maker's application: the
  * Configuration card turns it (`HomeBatteryDirection`).
  */
-export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetails }) {
+export function HomeBatteryPanel({
+  equipment,
+  bare = false,
+}: {
+  equipment: EquipmentWithDetails;
+  /** Without the card, in the sheet of its tile (spec 272). */
+  bare?: boolean;
+}) {
   const { t } = useTranslation();
   const battery = readHomeBattery(equipment, useStalenessClock());
   const words = homeBatteryWords(battery, t);
@@ -45,7 +51,7 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
     equipment.dataBindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY)?.deviceName;
 
   return (
-    <div className="card p-4 mb-6 flex flex-col gap-4">
+    <div className={`flex flex-col gap-4 ${bare ? "" : "card p-4 mb-6"}`}>
       <div className="flex items-center gap-3">
         <HomeBatteryIcon
           battery={battery}
@@ -96,17 +102,8 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
       )}
 
       {extras.length > 0 && (
-        <div className="flex flex-col gap-1 pt-3 border-t border-border-light">
-          {extras.map((b) => (
-            <div key={b.id} className="flex items-center justify-between gap-3 text-small">
-              <span className="text-text-secondary">{extraLabel("homeBattery", b.alias, t)}</span>
-              <span className="tabular-nums text-text">
-                {typeof b.value === "string"
-                  ? extraTextValue("homeBattery", b.alias, b.value, t)
-                  : formatValue(b.value, b.unit)}
-              </span>
-            </div>
-          ))}
+        <div className="pt-3 border-t border-border-light">
+          <ExtraReadings equipment={equipment} readings={extras} namespace="homeBattery" />
         </div>
       )}
 

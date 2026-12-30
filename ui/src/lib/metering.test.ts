@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { EquipmentWithDetails } from "../types";
-import { isMeteringPlug, isMeteringSwitch, isSubmeterEquipment } from "./metering";
+import { isMeteringPlug, isMeteringSwitch, isSubmeterEquipment, meterExtras } from "./metering";
 
 function eq(
   type: EquipmentWithDetails["type"],
@@ -83,5 +83,31 @@ describe("metering (UI) — spec 129 / #523", () => {
     expect(isSubmeterEquipment(eq("main_energy_meter", power))).toBe(false);
     expect(isSubmeterEquipment(eq("energy_production_meter", power))).toBe(false);
     expect(isSubmeterEquipment(eq("solar_panel", power))).toBe(false);
+  });
+});
+
+describe("meterExtras (spec 272)", () => {
+  const extras = (...points: Parameters<typeof eq>[1]) =>
+    meterExtras(eq("main_energy_meter", points).dataBindings).map((b) => b.alias);
+
+  it("leaves out what the live measures and the totals show", () => {
+    expect(
+      extras(
+        ...power,
+        ...energy,
+        { alias: "voltage", category: "voltage" },
+        { alias: "current", category: "current" },
+        { alias: "demand_30min", category: "power" },
+        { alias: "power_factor" },
+        { alias: "pf" },
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps the rest, by name", () => {
+    expect(extras({ alias: "voltage_phase_2" }, ...power, { alias: "frequency" })).toEqual([
+      "frequency",
+      "voltage_phase_2",
+    ]);
   });
 });

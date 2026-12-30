@@ -1,5 +1,5 @@
 // ============================================================
-// The equipment safety net: what the complete contracts add (spec 271)
+// The equipment safety net: what the complete contracts add (specs 271, 272)
 //
 // `cases.ts` keeps each equipment as existing installations have it. An
 // equipment created today from the same devices also has these readings, and an
@@ -79,6 +79,8 @@ export const ADDED: Readonly<Record<string, readonly string[]>> = {
   ],
   "submeter on a clamp": [
     "current <- z2mClamp.current (current)",
+    "energy_flow <- z2mClamp.energy_flow (generic)",
+    "power_factor <- z2mClamp.power_factor (generic)",
     "voltage <- z2mClamp.voltage (voltage)",
   ],
   "production meter": [
@@ -108,6 +110,9 @@ export const ADDED_TO_OFFER: Readonly<Record<string, readonly string[]>> = {
     "power_2 <- z2mPlugAlwaysOn.power (power)",
   ],
   "submeter on a clamp and a plug": [
+    "child_lock <- z2mPlug.child_lock (generic)",
+    "energy_total <- z2mPlug.energy_total (generic)",
+    "power_on_behavior <- z2mPlug.power_on_behavior (generic)",
     "current <- z2mPlug.current (current)",
     "voltage <- z2mPlug.voltage (voltage)",
   ],
@@ -243,17 +248,29 @@ export const ADDED_SHOWN: Readonly<Record<string, Partial<Record<Surface, Shown>
       "Energy Meter (sub-meter) | Energy | Electrical metering | Power | 640 | W | Voltage | 232 | V | Current | 2.8 | A",
       "Energy Meter (sub-meter) | Energy | Electrical metering | Power | 0 | W | Voltage | 232 | V | Current | 0 | A",
     ],
+    sheet: [
+      "Electrical metering | Power | 640 | W | Voltage | 232 | V | Current | 2.8 | A | Open the page | ›",
+      "Electrical metering | Power | 0 | W | Voltage | 232 | V | Current | 0 | A | Open the page | ›",
+    ],
   },
   "submeter on a clamp": {
     page: [
-      "Energy Meter (sub-meter) | Energy | Electrical metering | Power | 850 | W | Voltage | 231 | V | Current | 3.7 | A",
-      "Energy Meter (sub-meter) | Energy | Electrical metering | Power | 0 | W | Voltage | 231 | V | Current | 0 | A",
+      "Energy Meter (sub-meter) | Energy | Electrical metering | Power | 850 | W | Voltage | 231 | V | Current | 3.7 | A | Power factor | 98.00 | Other readings | Energy flow | consuming",
+      "Energy Meter (sub-meter) | Energy | Electrical metering | Power | 0 | W | Voltage | 231 | V | Current | 0 | A | Power factor | 0.00 | Other readings | Energy flow | consuming",
+    ],
+    sheet: [
+      "Electrical metering | Power | 850 | W | Voltage | 231 | V | Current | 3.7 | A | Power factor | 98.00 | Other readings | Energy flow | consuming | Open the page | ›",
+      "Electrical metering | Power | 0 | W | Voltage | 231 | V | Current | 0 | A | Power factor | 0.00 | Other readings | Energy flow | consuming | Open the page | ›",
     ],
   },
   "production meter": {
     page: [
       "Energy Meter (production) | Energy | Electrical metering | Power | 640 | W | Voltage | 232 | V | Current | 2.8 | A",
       "Energy Meter (production) | Energy | Electrical metering | Power | 0 | W | Voltage | 232 | V | Current | 0 | A",
+    ],
+    sheet: [
+      "Electrical metering | Power | 640 | W | Voltage | 232 | V | Current | 2.8 | A | Open the page | ›",
+      "Electrical metering | Power | 0 | W | Voltage | 232 | V | Current | 0 | A | Open the page | ›",
     ],
   },
   "television beside its metering plug": {

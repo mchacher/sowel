@@ -672,6 +672,10 @@ const WORDS = {
     "The maker's other readings, published as `generic`, are kept under the name the device gives them.",
     "Les autres données du fabricant, publiées en `generic`, sont gardées sous le nom que leur donne l'appareil.",
   ],
+  reserved: [
+    "One named like a reading of the table, or like a figure Sowel works out, gets a number: `energy_day_2`.",
+    "Celle qui porte le nom d'une donnée du tableau, ou d'un chiffre que Sowel calcule, reçoit un numéro : `energy_day_2`.",
+  ],
   all: [
     "All the other orders of the device are kept too, and its `generic` readings, under the name the device gives them.",
     "Toutes les autres commandes de l'appareil sont gardées aussi, avec ses données en `generic`, sous le nom que leur donne l'appareil.",
@@ -759,6 +763,7 @@ function block(type: EquipmentType, l: Lang): string {
     table.map((r) => `| ${r.join(" | ")} |`).join("\n"),
     [
       ...(contract.extras ? [WORDS[contract.extras][l]] : []),
+      ...(contract.reserved ? [WORDS.reserved[l]] : []),
       ...(named.length > 0
         ? [`${WORDS.deviceNames[l]} ${code(named.map((r) => r.role)).join(", ")}.`]
         : []),

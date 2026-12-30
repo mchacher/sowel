@@ -38,7 +38,7 @@ import { OrderOutcomeLine } from "../components/equipments/OrderOutcomeLine";
 import { DeviceSelector } from "../components/equipments/DeviceSelector";
 import { TYPE_LABELS } from "../components/equipments/equipment-type-meta";
 import { useEquipmentState } from "../components/equipments/useEquipmentState";
-import { isSubmeterEquipment } from "../lib/metering";
+import { isSubmeterEquipment, meterExtras } from "../lib/metering";
 import {
   computeMissingBindings,
   fetchDevices,
@@ -55,6 +55,7 @@ import { AnnexMark } from "../components/annexes/AnnexMark";
 import { useAnnexOrders } from "../components/annexes/useAnnexOrders";
 import { EnergyDataPanel } from "../components/equipments/EnergyDataPanel";
 import { ElectricalMeteringPanel } from "../components/equipments/ElectricalMeteringPanel";
+import { MeterExtraReadings } from "../components/equipments/ExtraReadings";
 import { MeteringParentPanel } from "../components/equipments/MeteringParentPanel";
 import { EvHomeChargingSection } from "../components/equipments/ev-sessions/EvHomeChargingSection";
 import { EvChargerSessionsSection } from "../components/equipments/ev-sessions/EvChargerSessionsSection";
@@ -631,6 +632,12 @@ export function EquipmentDetailPage() {
             )}
             {equipment.type !== "ev_charger" && (
               <ElectricalMeteringPanel section equipment={equipment} />
+            )}
+            {equipmentState.isEnergyMeter && (
+              <MeterExtraReadings
+                equipment={equipment}
+                readings={meterExtras(equipment.dataBindings)}
+              />
             )}
           </div>
         </div>
