@@ -431,6 +431,7 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 | `battery_level`    | `battery_level`                          | %    | State of charge, optional                                                |
 | `battery_setpoint` | `battery_setpoint` / `set_battery_power` | W    | Data and order: the power asked for, signed as `battery_power`, optional |
 
+- Its cells, category `battery_cell_voltage` (V, spec 275), are bound under the device's keys, usually `cell_voltage_min` and `cell_voltage_max`. `homeBatteryCells` takes the lowest and the highest by category, so a plugin may also publish every cell.
 - One order is bound, `battery_setpoint` (spec 273), and **nobody may send it**: `executeOrder` refuses its category with a 403 whoever asks, on any equipment it is bound to, no list of orders offers it, and no timed command. Sowel sends it through the sender of `takeBatterySetpointSender`, handed out once at startup, which leaves no event, tries once and raises no alarm. Nothing calls it yet: the regulation comes with the next steps of the spec.
 - It never carries an energy profile.
 - A separate meter may give the power: its `power` is bound as `battery_power`, with that category in `category_override`. `invert_direction` turns the sign where the equipment manager gives the value out (`homeBatteryValue`), for a meter mounted the other way round.

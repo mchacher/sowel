@@ -793,6 +793,9 @@ export const DEVICES = {
       temperature: 24,
       pack_power: 790,
       battery_setpoint: 800,
+      cell_voltage_min: 3.31,
+      cell_voltage_max: 3.33,
+      pack_voltage: 49.8,
     },
     off: {
       battery_power: -450,
@@ -800,6 +803,9 @@ export const DEVICES = {
       temperature: 24,
       pack_power: -460,
       battery_setpoint: -450,
+      cell_voltage_min: 3.2,
+      cell_voltage_max: 3.24,
+      pack_voltage: 48.3,
     },
   },
   upsEaton: {

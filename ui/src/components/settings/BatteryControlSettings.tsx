@@ -83,9 +83,8 @@ export function BatteryControlSettings() {
               e.target.value = String(value);
               return;
             }
-            const kept = Number(
-              (Math.round(Math.min(max, Math.max(min, typed)) / step) * step).toFixed(2),
-            );
+            const perUnit = Math.round(1 / step);
+            const kept = Math.round(Math.min(max, Math.max(min, typed)) * perUnit) / perUnit;
             e.target.value = String(kept);
             if (kept !== value) void save(key, String(kept));
           }}

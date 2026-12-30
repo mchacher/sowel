@@ -1035,6 +1035,8 @@ When it discovers a device, Sowel checks the declaration against the reference a
 
 Only Sowel sends this order: a user, a recipe or a mode is refused.
 
+**The cells of a home battery** (spec 275). If your maker gives them, publish the voltage of the lowest and of the highest cell, keys `cell_voltage_min` and `cell_voltage_max`, category `battery_cell_voltage`, in volts to the hundredth, in every report. Never `voltage`. Sowel eases then stops the discharge on the lowest one, which tells the truth when the level does not. Publish the rest (pack voltage and current, temperature of the cells, states of the electronics) as `generic`, all in the same report: Sowel keeps each report whole for a year.
+
 **Hybrid inverters**. Publish **three devices**, the grid meter, the panels and the battery, each with its own `power` (`battery_power` for the battery) and its own `energy` where there is one. The user makes one equipment of each, and an equipment takes every power its device has: with everything on one device, the grid meter would also read the panels. The battery is the exception: a device that has a `battery_power` never gives it anything else.
 
 The panels and the battery sit on the DC side, before the conversion, while the grid meter is AC. With the raw DC values, the conversion losses would count as consumption of the house. Publish values that add up to the inverter's AC output instead (`ac_output`, negative when it charges the battery from the grid; `dc_battery`, positive while charging):
