@@ -49,6 +49,13 @@ export class CellGuard {
     this.restart();
   }
 
+  /** It charges itself although it was asked to give: it is empty, whatever it reads. */
+  stop(level: number | null): void {
+    this.mostW = 0;
+    this.lowestLevel = level;
+    this.low = null;
+  }
+
   /** A clock set back: the readings start afresh, not the limit. */
   restart(): void {
     this.lastAt = 0;

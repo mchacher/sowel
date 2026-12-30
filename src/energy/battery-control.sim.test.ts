@@ -901,6 +901,21 @@ describe("its cells (spec 275)", () => {
     house.stop();
   });
 
+  it("asked to give, it charges by itself: it is empty, and is asked nothing more", async () => {
+    // Its level says 35 % and it does not give its cells: nothing else could tell.
+    const house = evening({ soc: 0.02, cells: false, gauge: (soc) => soc + 0.33 });
+    let charging: number | null = null;
+    let said: number | null = null;
+    await run(house, 0.6, (h) => {
+      if (house.batteryW > 700) charging ??= h;
+      if (house.control.getState().reason === "self-charge") said ??= h;
+    });
+    expect(said! - charging!).toBeLessThan(90 * S);
+    expect(house.setpoints.filter((s) => s.h > said! + 5 * S && s.watts !== 0)).toEqual([]);
+    expect(house.control.getState().reason).toBe("low-voltage");
+    house.stop();
+  });
+
   it("a charge Sowel asks for is not one it takes by itself", async () => {
     const house = evening({ soc: 0.3 }, { solarW: constant(3000), baseW: constant(300) });
     const reasons = new Set<unknown>();

@@ -194,7 +194,7 @@ export class BatteryControl {
   private pace = { grid: new Pace(), battery: new Pace() };
   /** Given since the level last came. */
   private readonly guard = new CellGuard();
-  /** Since when it charges although it was asked to rest. */
+  /** Since when it charges although it was asked to rest or to give. */
   private selfSince: number | null = null;
   private sinceLevel = { at: null as number | null, wh: 0 };
   private lastBattery: Reading | null = null;
@@ -419,6 +419,8 @@ export class BatteryControl {
 
     this.follow({ watts: powerW!, at: reportedAt! }, now);
     this.observe(grid!, powerW!);
+    const chargesItself = this.isChargingItself(powerW!, now);
+    if (chargesItself && this.asked && this.asked.watts < 0) this.guard.stop(level);
     const cells = homeBatteryCells(equipment.dataBindings);
     const cellsW = this.guard.next(
       cells && { ...cells, powerW: powerW!, thresholdV: this.minCellVoltage() },
@@ -435,7 +437,7 @@ export class BatteryControl {
     });
     this.ask(house.batteryId, setpointW, now);
     if (this.isRefused(now)) return "refused";
-    if (this.isChargingItself(powerW!, now)) return "self-charge";
+    if (chargesItself) return "self-charge";
     // It may still charge: that is what brings back the level of some batteries.
     return levelLost && reason === "peak-only" ? "level-silent" : reason;
   }
@@ -445,8 +447,8 @@ export class BatteryControl {
    * whatever it is asked. It must be said: the owner sees an import nobody wanted.
    */
   private isChargingItself(powerW: number, now: number): boolean {
-    const resting = this.asked?.accepted === true && this.asked.watts === 0;
-    if (!resting || powerW <= SELF_CHARGE_W) this.selfSince = null;
+    const asked = this.asked?.watts ?? 0;
+    if (asked > 0 || powerW <= SELF_CHARGE_W) this.selfSince = null;
     else this.selfSince ??= now;
     return this.selfSince !== null && now - this.selfSince >= SELF_CHARGE_MS;
   }

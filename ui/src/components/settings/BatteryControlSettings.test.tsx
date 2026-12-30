@@ -178,7 +178,7 @@ describe("BatteryControlSettings", () => {
 
   it.each([
     ["nearly-empty", /gives less and less/],
-    ["low-voltage", /its cells are empty/],
+    ["low-voltage", /it is empty, whatever/],
     ["self-charge", /Sowel did not ask for it/],
   ] as const)("says %s", async (reason, words) => {
     await show({ ...ON, reason });

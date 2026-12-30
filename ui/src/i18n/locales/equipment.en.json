@@ -177,6 +177,8 @@
   "homeBattery.extras.fault_level": "Fault level",
   "homeBattery.extras.calibrating": "Calibrating",
   "homeBattery.extras.min_level": "Minimum level, maker's app",
+  "homeBattery.extras.max_charge_power": "Charge ceiling, maker's app",
+  "homeBattery.extras.max_discharge_power": "Discharge ceiling, maker's app",
   "homeBattery.extras.max_level": "Maximum level, maker's app",
   "homeBattery.extras.backup_power": "Backup socket",
   "homeBattery.values.level_limit.none": "no",

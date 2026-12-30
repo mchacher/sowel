@@ -177,6 +177,8 @@
   "homeBattery.extras.fault_level": "Niveau de défaut",
   "homeBattery.extras.calibrating": "Calibrage en cours",
   "homeBattery.extras.min_level": "Niveau minimum, application de la marque",
+  "homeBattery.extras.max_charge_power": "Charge max, application de la marque",
+  "homeBattery.extras.max_discharge_power": "Décharge max, application de la marque",
   "homeBattery.extras.max_level": "Niveau maximum, application de la marque",
   "homeBattery.extras.backup_power": "Prise de secours",
   "homeBattery.values.level_limit.none": "non",

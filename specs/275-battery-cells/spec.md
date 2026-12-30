@@ -108,7 +108,7 @@ New reasons on the battery's page and on the card:
 | `full-charge`  | Full charge from the grid, to set its level right                  |
 | `self-charge`  | The battery charges itself from the grid: Sowel did not ask for it |
 
-- `self-charge`: Sowel asks 0 W and more than 50 W enter the battery for 60 s. It is information, not a fault: it protects the battery.
+- `self-charge`: Sowel asks 0 W and more than 50 W enter the battery for 60 s. It is information, not a fault: it protects the battery. When Sowel was asking it to give, it proves that it is empty: Sowel asks for rest until it has gained 10 points, with or without a cell reading.
 - The page also gives the date of the last full charge.
 
 ## Non-goals

@@ -95,7 +95,7 @@
   "batteryControl.reason.peak-only": "Gérée par Sowel, gardée pour les heures pleines",
   "batteryControl.reason.min-level": "Gérée par Sowel, à son niveau minimum",
   "batteryControl.reason.nearly-empty": "Gérée par Sowel, presque vide : elle donne de moins en moins",
-  "batteryControl.reason.low-voltage": "Gérée par Sowel, au repos : ses cellules sont vides, quoi que dise son niveau. Elle redonnera après une recharge.",
+  "batteryControl.reason.low-voltage": "Gérée par Sowel, au repos : elle est vide, quoi que dise son niveau. Elle redonnera après une recharge.",
   "batteryControl.reason.self-charge": "La batterie se recharge seule sur le réseau pour protéger ses cellules : Sowel ne l'a pas demandé",
   "batteryControl.reason.meter-silent": "Au repos : le compteur général ne donne pas de mesure, ou trop rarement",
   "batteryControl.reason.battery-silent": "Au repos : la batterie ne donne pas de mesure, ou trop rarement",

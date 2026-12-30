@@ -95,7 +95,7 @@
   "batteryControl.reason.peak-only": "Run by Sowel, kept for peak hours",
   "batteryControl.reason.min-level": "Run by Sowel, at its minimum level",
   "batteryControl.reason.nearly-empty": "Run by Sowel, nearly empty: it gives less and less",
-  "batteryControl.reason.low-voltage": "Run by Sowel, at rest: its cells are empty, whatever its level says. It gives again after a charge.",
+  "batteryControl.reason.low-voltage": "Run by Sowel, at rest: it is empty, whatever its level says. It gives again after a charge.",
   "batteryControl.reason.self-charge": "The battery charges itself from the grid to protect its cells: Sowel did not ask for it",
   "batteryControl.reason.meter-silent": "At rest: the main energy meter gives no reading, or too rarely",
   "batteryControl.reason.battery-silent": "At rest: the battery gives no reading, or too rarely",
