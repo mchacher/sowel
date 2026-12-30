@@ -27,6 +27,8 @@ export const HOME_BATTERY_POWER_CATEGORY = "battery_power";
 /** Not `battery`: that is a cell someone replaces, watched by spec 143. */
 export const HOME_BATTERY_LEVEL_CATEGORY = "battery_level";
 export const HOME_BATTERY_SETPOINT_CATEGORY = "battery_setpoint";
+/** Spec 275: a cell, or the lowest or highest of them (V). Not `voltage`, the mains or a device's. */
+export const HOME_BATTERY_CELL_CATEGORY = "battery_cell_voltage";
 export const HOME_BATTERY_SETPOINT_ORDER_CATEGORY = "set_battery_power";
 
 /**
@@ -234,6 +236,37 @@ export function readHomeBattery(
     contradicted,
     fresh: recent && !contradicted,
   };
+}
+
+/** No battery cell is outside (V), whatever its chemistry: a glitch, not a reading. */
+const CELL_V = { min: 1, max: 5 };
+
+/**
+ * The lowest and highest cell a battery gives, null when it gives none. By their
+ * category alone: a plugin may publish two extremes or every cell.
+ */
+export function homeBatteryCells(
+  bindings: readonly {
+    category: string;
+    value: unknown;
+    lastUpdated: string | null;
+    deviceOffline?: boolean;
+  }[],
+): { minV: number; maxV: number; at: number } | null {
+  let cells: { minV: number; maxV: number; at: number } | null = null;
+  for (const b of bindings) {
+    const at = parseReadingTime(b.lastUpdated);
+    if (b.category !== HOME_BATTERY_CELL_CATEGORY || typeof b.value !== "number") continue;
+    if (at === null || b.deviceOffline || !(b.value >= CELL_V.min && b.value <= CELL_V.max)) {
+      continue;
+    }
+    if (!cells) cells = { minV: b.value, maxV: b.value, at };
+    else {
+      cells.maxV = Math.max(cells.maxV, b.value);
+      if (b.value < cells.minV) Object.assign(cells, { minV: b.value, at });
+    }
+  }
+  return cells;
 }
 
 /** Stored on the battery, per minute: energy in and out (Wh, both positive). */

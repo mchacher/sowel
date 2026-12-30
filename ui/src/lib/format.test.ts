@@ -168,6 +168,7 @@ describe("formatCurrency", () => {
 describe("formatWithUnit — the rule follows the unit", () => {
   table([
     ["V mains, whole", () => formatWithUnit(225.4, "V", fr), "225␣V"],
+    ["V below 10, a battery cell", () => formatWithUnit(3.124, "V", fr), "3,12␣V"],
     ["V below 100, one decimal", () => formatWithUnit(12.64, "V", fr), "12,6␣V"],
     ["V below 100 drops the zero", () => formatWithUnit(24.0, "V", fr), "24␣V"],
     ["V 99.96 rounds to 100", () => formatWithUnit(99.96, "V", fr), "100␣V"],

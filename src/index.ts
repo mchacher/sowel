@@ -48,6 +48,7 @@ const SERVICE_OPERATION_DEADLINE_MS = 3000;
  */
 const RECIPE_START_READINESS_TIMEOUT_MS = 30_000;
 import { BatteryControl } from "./energy/battery-control.js";
+import { BatteryRecorder } from "./energy/battery-recorder.js";
 import { CapacityArbiter } from "./energy/capacity-arbiter.js";
 import { ArbiterJournalStore } from "./energy/arbiter-journal-store.js";
 import { ArbiterSurplusStore } from "./energy/arbiter-surplus-store.js";
@@ -984,6 +985,17 @@ async function main() {
   );
   homeBatteryIntegrator.start();
   await runUnlessShadow("batteryControl.start()", () => batteryControl.start());
+  // Spec 275: each of its reports, kept a year. After the regulation, whose
+  // setpoint of the same moment it writes.
+  const batteryRecorder = new BatteryRecorder(
+    eventBus,
+    equipmentManager,
+    deviceManager,
+    influxClient,
+    () => batteryControl.getState().setpointW,
+    logger,
+  );
+  await runUnlessShadow("batteryRecorder.start()", () => batteryRecorder.start());
 
   // 18-bis. Self-consumption writer: derives autoconso/injection from
   // Grid + Solar energy ticks AND owns the grid-side energy/hp/hc series,
@@ -1267,6 +1279,11 @@ async function main() {
       historyWriter.destroy();
     } catch (err) {
       logger.error({ err }, "Error stopping history writer");
+    }
+    try {
+      batteryRecorder.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping battery recorder");
     }
     try {
       homeBatteryWatch.stop();

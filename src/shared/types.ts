@@ -27,6 +27,7 @@ export type DataCategory =
   | "battery_level"
   // Spec 273: the power a home battery was asked for (W, signed as `battery_power`).
   | "battery_setpoint"
+  | "battery_cell_voltage"
   | "power"
   | "energy"
   // Spec 271: kWh since a cycle or a charge began. It starts again at each one:

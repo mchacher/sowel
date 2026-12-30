@@ -343,14 +343,20 @@ A battery that does not know what the house uses gives a fixed power: with 200 W
 
 From then on the battery gives what the house takes from the grid, up to its maximum, and charges with the sun the house leaves. Power goes down at once and up within about 20 seconds, so that little is given away to the grid.
 
-| Setting                 | What it does                                                                                                                            |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Maximum discharge power | The most the battery gives. Lower, it lasts longer in the evening. It starts at what the battery accepted when you turned the option on |
-| Maximum charge power    | The most it takes from the sun. It never goes above what the battery accepts                                                            |
-| Minimum level           | The battery stops giving there, 10% at first, and gives again 3 points above                                                            |
-| Discharge               | At all hours, or in peak hours only: off-peak, the battery then keeps its energy, and the sun still charges it. Only with such a tariff |
+| Setting                 | What it does                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Maximum discharge power | The most the battery gives. Lower, it lasts longer in the evening. It starts at what the battery accepted when you turned the option on                 |
+| Maximum charge power    | The most it takes from the sun. It never goes above what the battery accepts                                                                            |
+| Minimum level           | The battery stops giving there, 10% at first, and gives again 3 points above                                                                            |
+| Minimum cell voltage    | Protects the battery when its level is wrong, see below. 3.10 V at first, right for an iron phosphate battery. Only with a battery that gives its cells |
+| Discharge               | At all hours, or in peak hours only: off-peak, the battery then keeps its energy, and the sun still charges it. Only with such a tariff                 |
 
-The battery's page says what Sowel is doing: _follows the house_, _kept for peak hours_, _at its minimum level_, or why the battery is at rest. Sowel puts it at rest when the main energy meter or the battery gives no reading for a minute, when the other meters contradict its power, or when something else commands it. It starts again by itself, and an alarm tells you after ten minutes.
+The battery's page says what Sowel is doing: _follows the house_, _kept for peak hours_, _at its minimum level_, _nearly empty_, or why the battery is at rest. Sowel puts it at rest when the main energy meter or the battery gives no reading for a minute, when the other meters contradict its power, or when something else commands it. It starts again by itself, and an alarm tells you after ten minutes.
+
+**The level can be wrong.** A battery estimates its level, and the estimate drifts when it has not been full for weeks: one that says 10% may be empty. It then protects itself by buying from the grid, whatever Sowel asks, and its page says _The battery charges itself from the grid_. Two things keep it away from there:
+
+- **The voltage of its lowest cell** falls when it is nearly empty, whatever its level says. When it stays under the minimum for a minute, Sowel lets the battery give half as much, then half again, then nothing. An oven that starts makes it dip for a few seconds, which changes nothing. The battery gives again once it has gained 10 points.
+- **The minimum level in the maker's app** must be lower than Sowel's: the battery buys from the grid up to that one. Raise Sowel's in winter, when the sun rarely fills the battery.
 
 - **Turning the option off** puts the battery at rest. It then waits for its maker's app: turn its energy management back on there.
 - **Stopping or updating Sowel** puts the battery at rest first.

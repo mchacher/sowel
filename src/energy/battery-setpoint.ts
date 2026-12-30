@@ -17,7 +17,8 @@ export const START_W = 50;
 /** Points above the minimum level at which it discharges again. */
 export const LEVEL_RESUME_PTS = 3;
 
-export type SetpointReason = "following" | "peak-only" | "min-level";
+export type SetpointReason =
+  "following" | "peak-only" | "min-level" | "nearly-empty" | "low-voltage";
 
 export interface PowerLimits {
   /** 0 or negative. */
@@ -35,6 +36,8 @@ export interface SetpointInput {
   minLevel: number;
   /** Off-peak, with the discharge kept for peak hours. */
   offPeak: boolean;
+  /** The most it may give for its cells (spec 275), null when they limit nothing. */
+  cellsW?: number | null;
 }
 
 /** The lower of what the owner allows and what the battery accepts. */
@@ -77,6 +80,11 @@ export class SetpointPlanner {
     if (wanted < 0 && (this.atMinLevel || input.offPeak)) {
       wanted = 0;
       reason = this.atMinLevel ? "min-level" : "peak-only";
+    }
+    const cellsW = input.cellsW ?? null;
+    if (cellsW !== null && wanted < -cellsW) {
+      wanted = -cellsW;
+      reason = cellsW === 0 ? "low-voltage" : "nearly-empty";
     }
     wanted = Math.round(Math.min(limits.maxW, Math.max(limits.minW, wanted)));
 

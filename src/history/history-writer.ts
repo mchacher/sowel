@@ -42,6 +42,8 @@ const DEADBAND: Record<string, number> = {
   battery: 1,
   battery_power: 5,
   battery_level: 1,
+  // Read in hundredths of a volt: every one of them counts.
+  battery_cell_voltage: 0.005,
 };
 
 /** Minimum write interval in ms (default 30s). */

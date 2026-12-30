@@ -345,14 +345,20 @@ Une batterie qui ne sait pas ce que la maison consomme donne une puissance fixe 
 
 La batterie donne alors ce que la maison prend au réseau, jusqu'à son maximum, et se recharge avec le soleil que la maison laisse. La puissance baisse tout de suite et monte en une vingtaine de secondes, pour donner le moins possible au réseau.
 
-| Réglage                   | Ce qu'il fait                                                                                                                                                          |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Puissance max de décharge | Ce que la batterie donne au plus. Plus bas, elle dure plus longtemps le soir. Au départ, ce qu'elle acceptait quand vous avez activé l'option                          |
-| Puissance max de recharge | Ce qu'elle prend au plus sur le soleil. Jamais au-dessus de ce que la batterie accepte                                                                                 |
-| Niveau minimum            | La batterie s'arrête de donner à ce niveau, 10 % au départ, et redonne 3 points au-dessus                                                                              |
-| Décharge                  | À toute heure, ou en heures pleines seulement : en heures creuses, la batterie garde alors son énergie, et le soleil la recharge toujours. Seulement avec un tel tarif |
+| Réglage                       | Ce qu'il fait                                                                                                                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Puissance max de décharge     | Ce que la batterie donne au plus. Plus bas, elle dure plus longtemps le soir. Au départ, ce qu'elle acceptait quand vous avez activé l'option                                            |
+| Puissance max de recharge     | Ce qu'elle prend au plus sur le soleil. Jamais au-dessus de ce que la batterie accepte                                                                                                   |
+| Niveau minimum                | La batterie s'arrête de donner à ce niveau, 10 % au départ, et redonne 3 points au-dessus                                                                                                |
+| Tension minimum d'une cellule | Protège la batterie quand son niveau est faux, voir plus bas. 3,10 V au départ, ce qui convient à une batterie lithium fer phosphate. Seulement avec une batterie qui donne ses cellules |
+| Décharge                      | À toute heure, ou en heures pleines seulement : en heures creuses, la batterie garde alors son énergie, et le soleil la recharge toujours. Seulement avec un tel tarif                   |
 
-La page de la batterie dit ce que fait Sowel : _suit la maison_, _gardée pour les heures pleines_, _à son niveau minimum_, ou pourquoi la batterie est au repos. Sowel la met au repos quand le compteur général ou la batterie ne donne plus de mesure depuis une minute, quand les autres compteurs contredisent sa puissance, ou quand autre chose la commande. Elle repart d'elle-même, et une alarme vous prévient au bout de dix minutes.
+La page de la batterie dit ce que fait Sowel : _suit la maison_, _gardée pour les heures pleines_, _à son niveau minimum_, _presque vide_, ou pourquoi la batterie est au repos. Sowel la met au repos quand le compteur général ou la batterie ne donne plus de mesure depuis une minute, quand les autres compteurs contredisent sa puissance, ou quand autre chose la commande. Elle repart d'elle-même, et une alarme vous prévient au bout de dix minutes.
+
+**Le niveau peut être faux.** Une batterie estime son niveau, et l'estimation dérive quand elle n'a pas été pleine depuis des semaines : celle qui dit 10 % peut être vide. Elle se protège alors en achetant au réseau, quoi que Sowel lui demande, et sa page dit _La batterie se recharge seule sur le réseau_. Deux choses l'en éloignent :
+
+- **La tension de sa cellule la plus basse** chute quand elle est presque vide, quoi que dise son niveau. Quand elle reste une minute sous le minimum, Sowel laisse la batterie donner deux fois moins, puis encore deux fois moins, puis plus rien. Un four qui démarre la fait baisser quelques secondes, ce qui ne change rien. La batterie redonne après avoir gagné 10 points.
+- **Le niveau minimum de l'application de la marque** doit être plus bas que celui de Sowel : la batterie achète au réseau jusqu'à celui-là. Montez celui de Sowel en hiver, quand le soleil remplit rarement la batterie.
 
 - **Couper l'option** met la batterie au repos. Elle attend alors l'application de sa marque : réactivez-y sa gestion d'énergie.
 - **Arrêter ou mettre à jour Sowel** met d'abord la batterie au repos.
