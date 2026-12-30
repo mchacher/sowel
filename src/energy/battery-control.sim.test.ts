@@ -812,12 +812,12 @@ describe("the settings and what is shown", () => {
     const error = vi.fn();
     const { logger } = house.control as unknown as { logger: object };
     Object.assign(house.control, { logger: { ...logger, error } });
-    const read = house.equipmentManager.getDataBindingsWithValues;
-    house.equipmentManager.getDataBindingsWithValues = () => {
+    const read = house.equipmentManager.batterySetpointOrder;
+    house.equipmentManager.batterySetpointOrder = () => {
       throw new Error("boom");
     };
     await run(house, 4 * MIN);
-    house.equipmentManager.getDataBindingsWithValues = read;
+    house.equipmentManager.batterySetpointOrder = read;
     expect(house.control.getState().reason).toBe("refused");
     expect(house.batteryW).toBe(0);
     expect(error).toHaveBeenCalledTimes(1);
