@@ -1193,9 +1193,22 @@ describe("its full charge (spec 275, FR4)", () => {
   });
 });
 
+const ALL_WEEK = [0, 1, 2, 3, 4, 5, 6];
+/** Its night ends at 01:05, soon after the last event. */
 const FULL_CHARGE: Partial<HomeEnergySimOptions> = {
   settings: { ...ON, "energy.batteryControl.fullChargeDays": "14" },
-  tariff,
+  tariff: {
+    ...tariff,
+    schedules: [
+      {
+        days: ALL_WEEK,
+        slots: [
+          { start: "01:05", end: "22:00", tariff: "hp" },
+          { start: "22:00", end: "01:05", tariff: "hc" },
+        ],
+      },
+    ],
+  },
   subscribedKva: 6,
 };
 
@@ -1248,7 +1261,7 @@ it.each([
       house.set("energy.batteryControl.enabled", "true");
       house.equipmentManager.setHomeBatteryVerdict(BATTERY_ID, {});
       // The night is over: whatever its charge became, the battery is the house's.
-      if (more.tariff) await run(house, (to = 6));
+      if (more.tariff) await run(house, (to = Math.max(to, 1.1)));
       // Long enough to end the five minutes left to another controller.
       await run(house, to + 8 * MIN);
       expect(house.batteryW, `seed ${seed}`).toBeCloseTo(-685, -1);

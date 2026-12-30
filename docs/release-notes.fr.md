@@ -11,6 +11,33 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.112.x : Une batterie domestique qui s'arrête à temps
+
+### v1.112.0 — 2026-12-30 { #v1-112-0 }
+
+Pour sa première vraie soirée, une batterie disait 10 % et était vide : son niveau est une estimation, qui dérive quand elle n'a pas été pleine depuis des semaines. Sowel lit maintenant aussi ses cellules, et la recharge complètement de temps en temps. C'est l'option ajoutée en 1.111.0, toujours en bêta et éteinte par défaut.
+
+**Avant de mettre à jour**
+
+- Rien ne change si vous n'avez pas de batterie domestique, ou si Sowel ne la gère pas.
+- **Si Sowel gère votre batterie, il la rechargera à 100 % sur le réseau aux premières heures creuses après la mise à jour**, ou à partir de 2 h si votre tarif n'en a pas. Il le refait ensuite quand elle n'a pas été pleine depuis 14 jours. Pour une batterie de 2,4 kWh, c'est environ 0,36 € au plus. Pour le changer : **Administration > Installation solaire > Batterie domestique > Recharge complète**, tous les 7, 14 ou 30 jours, ou jamais.
+- En triphasé, baissez la puissance max de recharge si la batterie peut faire disjoncter sa phase : Sowel ne sait pas sur laquelle elle est.
+- Les cellules demandent **Zendure 0.3.0**, qui apparaît dans **Connexions** une fois Sowel à jour.
+
+**Nouveautés**
+
+- Feat (énergie) : **la batterie ralentit, puis s'arrête, avant d'être vide** (spec 275, #1741). Quand sa cellule la plus basse reste basse une minute, elle donne deux fois moins, puis encore deux fois moins, puis plus rien. Un four qui démarre ne change rien. Elle redonne après une vraie recharge, 10 points. Le niveau minimum reste à côté, et le seuil est un réglage, 3,10 V au départ, à confirmer sur de vraies soirées.
+- Feat (énergie) : **une recharge complète de temps en temps, en heures creuses** (spec 275, #1744). Elle recale le niveau de la batterie quand le soleil ne la remplit pas. La maison reste sous 80 % de sa puissance souscrite : la batterie laisse la place à la voiture ou au chauffe-eau.
+- Feat (énergie) : la page de la batterie dit quand elle se recharge seule sur le réseau pour protéger ses cellules, et quand elle a été pleine pour la dernière fois (#1741, #1744).
+- Feat (énergie) : **les relevés de la batterie sont gardés un an** dans InfluxDB, dans un espace à eux, `sowel-battery`, avec la puissance demandée par Sowel (#1741). Il sert à comprendre la batterie, et n'est créé que dans une maison qui en a une.
+- Feat (énergie) : sur la page **En direct**, une batterie domestique au repos s'estompe comme les panneaux la nuit (#1742). Son niveau reste bien lisible.
+
+**Corrections**
+
+- Fix (énergie) : la nuit, des panneaux qui ne produisent rien ne déclenchent plus « Production : aucune mesure reçue » sur la page **En direct**, et leur compteur ne passe plus en état dégradé (#1736, #1740). Un compteur vraiment coupé est toujours signalé.
+
+Le fonctionnement : [Laisser Sowel gérer la batterie domestique](user/energy.md#battery-control).
+
 ## 1.111.x : Sowel peut gérer la batterie domestique
 
 ### v1.111.0 — 2026-12-30 { #v1-111-0 }
