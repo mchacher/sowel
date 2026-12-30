@@ -257,6 +257,41 @@ describe("deriveEquipmentStatus", () => {
     expect(result.status).toBe("online");
   });
 
+  describe("a thermostat nobody has touched for hours (#1724)", () => {
+    const thermostatStatus = (temperatureUpdated: string) => {
+      const setpoint = makeBinding({
+        id: "b-setpoint",
+        category: "setpoint",
+        value: 22,
+        lastUpdated: "2026-05-26 02:00:00Z",
+        alias: "setpoint",
+      });
+      const temperature = makeBinding({
+        id: "b-temp",
+        category: "temperature",
+        value: 21,
+        lastUpdated: temperatureUpdated,
+        alias: "temperature",
+      });
+      const device = makeDevice({ status: "online" });
+      const map = new Map([
+        [setpoint.id, device],
+        [temperature.id, device],
+      ]);
+      return deriveEquipmentStatus([setpoint, temperature], map, NOW, "thermostat");
+    };
+
+    it("stays 'online' with an old setpoint and an online device", () => {
+      expect(thermostatStatus("2026-05-26 09:59:00Z")).toEqual({ status: "online", reason: null });
+    });
+
+    it("is still 'degraded' when its room temperature is old", () => {
+      const result = thermostatStatus("2026-05-26 08:00:00Z");
+      expect(result.status).toBe("degraded");
+      expect(result.reason?.staleBindings).toEqual(["temperature"]);
+    });
+  });
+
   it("a PIR whose only stale binding is its battery stays 'online' (#1242)", () => {
     const motion = makeBinding({
       id: "b-motion",
