@@ -38,8 +38,12 @@ Spec 273, in progress: the code below exists and is tested on a simulated house,
 
 - **Each watt is counted once.** The battery follows an order after 2 to 9 s, and the meters report at different times. A balance therefore counts only when the grid was read after the battery holds what it was asked. Meanwhile only an excess is corrected, when even the full order would be too much.
 - **Silence is safe.** An order is worth 60 s for the plugin, and is sent again every 20 s. In doubt (a meter silent for 60 s, a contradicted power, another controller) Sowel asks for rest once and says nothing more.
+- **A slow meter is a silent one.** After a silence, a meter is believed again at its second reading, less than 60 s after the first. One that speaks every 65 s would otherwise stop and start the battery for ever.
+- **A lost level** stops the discharge once the battery gave 100 Wh since the last one: its minimum could no longer be kept. The sun may still charge it.
+- **What was asked, not what is read.** When the battery's reading is within 10 % of the order, or stronger (a load on its backup socket), the order counts in the balance: the reading would leave the same error on the grid for ever. A weaker reading is a battery that is full, empty or limited, and it counts.
 - **Another controller** is seen on the setpoint the battery reads back. Sowel takes the battery back once, then leaves it for 5 minutes at a time.
-- After 10 minutes of the same trouble the alarm `battery-control` is raised. It ends after one minute without trouble.
+- **A clock set back** by more than a second makes it start afresh: every time it kept would be in the future.
+- After 10 minutes of trouble the alarm `battery-control` is raised. It ends after one minute without trouble, or ten after another controller was last seen.
 
 ### Sharing a minute { #sharing-a-minute }
 

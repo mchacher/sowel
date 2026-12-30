@@ -227,6 +227,69 @@ describe("the power asked", () => {
     house.stop();
   });
 
+  it.each([
+    ["steady", () => 200],
+    ["restless", (h: number) => 80 + ((Math.round(h * 3600) * 37) % 81)],
+  ])("a %s load on its backup socket gives nothing away", async (_name, backupW) => {
+    const house = sim({ battery: { ...BATTERY, backupW } as never, baseW: constant(500) });
+    await run(house, 10 * MIN);
+    expect(house.batteryW).toBeCloseTo(-485, 0);
+    house.stop();
+  });
+
+  it.each([0.95, 1.05])("its own meter reads %s of the truth", async (gain) => {
+    const meters = { battery: { cadenceS: 3, gain } };
+    const house = sim({ baseW: constant(700), meters });
+    await run(house, 10 * MIN);
+    expect(house.batteryW).toBeCloseTo(-685, 0);
+    house.stop();
+  });
+
+  it("each watt is counted once, whenever the grid meter speaks", async () => {
+    for (const [cadenceS, offsetS] of [
+      [1, 0],
+      [2, 0],
+      [2, 1],
+      [3, 1],
+      [5, 2],
+      [10, 0],
+      [10, 5],
+    ]) {
+      vi.setSystemTime(DAY);
+      const house = sim({
+        baseW: (h) => (h < 5 * MIN ? 800 : 400),
+        meters: { grid: { cadenceS, offsetS } },
+      });
+      await run(house, 7 * MIN);
+      house.stop();
+      const after = house.setpoints.filter((s) => s.h > 5 * MIN).map((s) => s.watts);
+      expect(Math.max(...after), `${cadenceS} s, offset ${offsetS}`).toBe(-385);
+    }
+  });
+
+  it("a full battery is not asked more and more", async () => {
+    const house = sim({
+      battery: { ...BATTERY, soc: 1 },
+      baseW: constant(300),
+      solarW: constant(1500),
+    });
+    await run(house, 10 * MIN);
+    house.stop();
+    expect(Math.max(...house.setpoints.map((s) => s.watts))).toBe(1215);
+  });
+
+  it("two orders are at least 2 s apart", async () => {
+    let state = 7;
+    const house = sim({
+      baseW: () => (state = (state * 48_271) % 2_147_483_647) % 900,
+      meters: { grid: { cadenceS: 1 }, battery: { cadenceS: 1, gain: 1 } },
+    });
+    await run(house, 10 * MIN);
+    house.stop();
+    const gaps = house.setpoints.slice(1).map((s, i) => (s.h - house.setpoints[i].h) * 3600);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(2 - 1e-6);
+  });
+
   it("the sun charges it with what is left", async () => {
     const house = sim({ baseW: constant(300), solarW: constant(1500) });
     await run(house, 5 * MIN);
@@ -416,6 +479,163 @@ describe("AC7: when something is wrong", () => {
     house.stop();
   });
 
+  it("no answer at all: shown once, and an old answer counts for nothing", async () => {
+    const house = sim({ baseW: between(0, FROM, 600, 100) });
+    await run(house, FROM);
+    const late: (() => void)[] = [];
+    const reasons: unknown[] = [];
+    let refusedAt = 0;
+    house.answer = () => new Promise<void>((done) => late.push(done));
+    await run(house, TO, () => {
+      const { reason } = house.control.getState();
+      if (reason === "refused") refusedAt ||= house.hour;
+      if (reason !== reasons.at(-1)) reasons.push(reason);
+    });
+    expect(reasons).toEqual(["following", "refused"]);
+    expect(refusedAt - FROM).toBeLessThan(30 * S);
+    expect(late.length).toBeGreaterThan(10);
+    expect(late.length).toBeLessThan(18);
+    late[0]();
+    await run(house, TO + 3 * S);
+    expect(house.control.getState().reason).toBe("refused");
+    house.answer = () => {};
+    late.at(-1)!();
+    await run(house, TO + 2 * MIN);
+    expect(house.control.getState().reason).toBe("following");
+    expect(house.batteryW).toBeCloseTo(-85, 0);
+    house.stop();
+  });
+
+  it("two refusals in ten minutes are not another controller", async () => {
+    let houseW = 600;
+    const house = sim({ baseW: () => houseW });
+    const reasons = new Set<unknown>();
+    const each = () => reasons.add(house.control.getState().reason);
+    await run(house, FROM);
+    for (const [from, watts, forS] of [
+      [5, 200, 90],
+      [9, 700, 30],
+    ]) {
+      house.answer = () => {
+        throw new Error("no answer");
+      };
+      houseW = watts;
+      await run(house, from * MIN + forS * S, each);
+      house.answer = () => {};
+      await run(house, (from + 4) * MIN, each);
+    }
+    expect([...reasons]).toEqual(["following", "refused"]);
+    expect(house.batteryW).toBeCloseTo(-685, 0);
+    house.stop();
+  });
+
+  it("another controller that writes every three minutes: one alarm", async () => {
+    const house = sim({ baseW: constant(600) });
+    const seen = alarms(house);
+    await run(house, FROM);
+    let next = house.hour;
+    await run(house, 65 * MIN, () => {
+      if (house.hour < next) return;
+      next = house.hour + 3 * MIN;
+      house.otherW = 400;
+      house.otherLeaves();
+    });
+    expect(seen).toHaveLength(1);
+    house.stop();
+  });
+
+  it("two takeovers more than ten minutes apart are two accidents", async () => {
+    const house = sim({ baseW: constant(600) });
+    const reasons = new Set<unknown>();
+    await run(house, MIN);
+    for (const at of [5, 17]) {
+      await run(house, at * MIN, () => reasons.add(house.control.getState().reason));
+      house.otherW = 400;
+      house.otherLeaves();
+    }
+    await run(house, 20 * MIN, () => reasons.add(house.control.getState().reason));
+    expect([...reasons]).toEqual(["following"]);
+    expect(house.batteryW).toBeCloseTo(-585, 0);
+    house.stop();
+  });
+
+  it("the level alone goes silent: the minimum level is still kept", async () => {
+    const house = sim({
+      battery: {
+        ...BATTERY,
+        capacityWh: 2400,
+        soc: 0.14,
+        reserve: 0,
+        silent: [{ fromH: 2 * MIN, toH: 1 }],
+        silentPart: "level",
+      } as never,
+      baseW: constant(900),
+      solarW: (h) => (h > 0.5 && h < 0.6 ? 2000 : 0),
+    });
+    await run(house, 0.5);
+    expect(house.control.getState().reason).toBe("level-silent");
+    expect(house.batteryW).toBe(0);
+    expect(house.levelPct).toBeGreaterThan(7);
+    // The sun may still charge it.
+    await run(house, 0.58);
+    expect(house.batteryW).toBeCloseTo(1115, 0);
+    house.stop();
+  });
+
+  it.each([
+    [59, "following", 0],
+    [65, "meter-silent", 1],
+    [120, "meter-silent", 1],
+  ])(
+    "a grid meter every %s s: %s, without stopping again and again",
+    async (cadenceS, reason, raised) => {
+      const house = sim({ baseW: constant(600), meters: { grid: { cadenceS } } });
+      const seen = alarms(house);
+      let stops = 0;
+      let before = 0;
+      await run(house, 1, () => {
+        if (before < 0 && house.batteryW === 0) stops += 1;
+        before = house.batteryW;
+      });
+      expect(house.control.getState().reason).toBe(reason);
+      expect(stops).toBeLessThanOrEqual(raised);
+      expect(seen).toHaveLength(raised);
+      house.stop();
+    },
+  );
+
+  it.each([
+    [3600, 600, 300],
+    [45, 800, 100],
+    [3600, 300, 700],
+  ])("the clock is set back by %s s", async (backS, before, after) => {
+    let houseW = before;
+    const house = sim({ baseW: () => houseW });
+    await run(house, FROM);
+    vi.setSystemTime(Date.now() - backS * 1000);
+    houseW = after;
+    await run(house, FROM + 20 * S);
+    expect(house.batteryW).toBeGreaterThan(-after);
+    await run(house, FROM + 2 * MIN);
+    expect(house.control.getState().reason).toBe("following");
+    expect(house.batteryW).toBeCloseTo(-after + 15, 0);
+    house.stop();
+  });
+
+  it("the battery is replaced by another", async () => {
+    const house = sim({ baseW: constant(600) });
+    await run(house, FROM);
+    house.removeBattery();
+    house.addBattery({ ...BATTERY, id: "battery2" });
+    const from = house.setpoints.length;
+    await run(house, FROM + 2 * MIN);
+    expect(house.control.getState().reason).toBe("following");
+    expect(house.batteryW).toBeCloseTo(-585, 0);
+    // From nothing: the first one's power is not the second one's.
+    expect(house.setpoints[from].watts).toBe(0);
+    house.stop();
+  });
+
   it("one lost order is not a state to show", async () => {
     const house = sim({ baseW: between(0, FROM, 600, 300) });
     const reasons = new Set<unknown>();
@@ -445,6 +665,7 @@ describe("AC7: when something is wrong", () => {
     await run(house, 47 * MIN);
     expect(house.control.getState().reason).toBe("following");
     expect(house.batteryW).toBeCloseTo(-585, 0);
+    await run(house, 52 * MIN);
     expect(seen).toHaveLength(2);
     house.stop();
   });

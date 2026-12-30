@@ -95,13 +95,15 @@ Its rules do not change, and the option works with the arbiter off.
 | Case                                                              | What Sowel does                                                  |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
 | Grid meter or battery without a reading for 60 s                  | At rest, resumes by itself with fresh readings                   |
+| One of them speaks, but less than once in 60 s                    | At rest, and stays there: it would stop and start for ever       |
+| The battery's level alone is lost                                 | No discharge once 100 Wh were given since the last one           |
 | Battery's reading contradicted by the other meters (spec 258)     | At rest until it is trusted again                                |
 | The battery holds a power Sowel did not ask, twice in ten minutes | At rest, tries again every 5 minutes: something else commands it |
 | The battery refuses or does not answer                            | Nothing more is asked until it answers                           |
 | Sowel stops or restarts                                           | At rest first, before the other integrations are stopped         |
 | The regulation alone stops                                        | The plugin puts the battery at rest after 60 s                   |
 
-- The reason is always shown (FR7). After ten minutes in one of the first four cases, an alarm is raised, as for an integration that fails. It clears by itself.
+- The reason is always shown (FR7). After ten minutes in one of these cases but the last two, an alarm is raised, as for an integration that fails. It clears by itself.
 - **Known limit.** If Sowel freezes as a whole, or its machine dies, nothing tells the battery: it keeps its last power, charge or discharge, until Sowel is back or it reaches its own limits. The ceiling set in the maker's app bounds that power. The user documentation says so.
 
 ### FR6: The order, for any maker

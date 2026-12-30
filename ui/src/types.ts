@@ -2905,6 +2905,7 @@ export interface BatteryControlView {
     | "min-level"
     | "meter-silent"
     | "battery-silent"
+    | "level-silent"
     | "contradicted"
     | "other-controller"
     | "refused"

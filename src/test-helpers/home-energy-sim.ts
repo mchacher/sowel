@@ -67,8 +67,12 @@ export interface SimBatteryOptions {
    * one on 2026-12-30. Use `stepS: 1`: it follows within seconds.
    */
   commanded?: boolean;
+  /** W at a local hour its backup socket takes: read on its power, unseen by the grid. */
+  backupW?: (hour: number) => number;
 }
 
+/** What it says it was asked is late, as on the real one (s). */
+const READBACK_S = 3;
 /** From rest it starts after 6 s; in motion it follows after 1 s; 900 W take 2 s. */
 const START_S = 6;
 const FOLLOW_S = 1;
@@ -253,7 +257,7 @@ export class HomeEnergySim {
   /** Every setpoint sent to the battery, with its hour. */
   readonly setpoints: { h: number; watts: number }[] = [];
   /** What the battery answers to an order. Throws to refuse. */
-  answer: () => void = () => {};
+  answer: () => void | Promise<void> = () => {};
   /** Something else gives it a power, null to leave it to Sowel. */
   otherW: number | null = null;
   readonly arbiter: CapacityArbiter;
@@ -277,13 +281,14 @@ export class HomeEnergySim {
   private readonly startS: number;
   private readonly acc = new Map<string, { wh: number; lastW: number | null }>();
   private battery:
-    | (Required<Omit<SimBatteryOptions, "gridCharge" | "silentPart" | "commanded">> &
+    | (Required<Omit<SimBatteryOptions, "gridCharge" | "silentPart" | "commanded" | "backupW">> &
         SimBatteryOptions)
     | null = null;
   private storedWh = 0;
   private wanted: { atS: number; w: number }[] = [];
   private nowS = 0;
   private lastBatteryW = 0;
+  private said: { atS: number; watts: number }[] = [];
   private held = { watts: 0, sinceS: 0, untilS: 0 };
 
   constructor(private readonly opts: HomeEnergySimOptions) {
@@ -410,7 +415,7 @@ export class HomeEnergySim {
       this.equipmentManager,
       this.history.getTariffClassifier(),
       async (_id, watts) => {
-        this.answer();
+        await this.answer();
         this.setpoints.push({ h: this.hour, watts });
         const { held } = this;
         if (held.watts !== watts) this.held = { ...held, watts, sinceS: this.nowS };
@@ -511,6 +516,7 @@ export class HomeEnergySim {
       silentPart: opts.silentPart,
       gridCharge: opts.gridCharge,
       commanded: opts.commanded,
+      backupW: opts.backupW,
     };
     this.storedWh = this.battery.soc * this.battery.capacityWh;
     this.addEquipment(id, "home_battery", [
@@ -667,6 +673,8 @@ export class HomeEnergySim {
   private followSetpoint(): number {
     if (this.nowS >= this.held.untilS) this.held.watts = 0;
     const wanted = this.otherW ?? this.held.watts;
+    this.said.push({ atS: this.nowS, watts: wanted });
+    while (this.said.length > 1 && this.said[1].atS <= this.nowS - READBACK_S) this.said.shift();
     const w = this.lastBatteryW;
     const lateS = w === 0 ? START_S : FOLLOW_S;
     if (this.otherW === null && this.nowS < this.held.sinceS + lateS) return w;
@@ -767,10 +775,12 @@ export class HomeEnergySim {
       return;
     }
     const last = this.bindings.get(b.id)![0].value;
-    const w = this.isFrozen(meter) ? last : Math.round(batteryW * meter.gain);
+    const w = this.isFrozen(meter)
+      ? last
+      : Math.round(batteryW * meter.gain - (b.backupW?.(this.hour) ?? 0));
     if (meter.onChange && last === w) return;
     this.publish(b.id, "battery_power", w);
-    if (b.commanded) this.publish(b.id, "battery_setpoint", this.otherW ?? this.held.watts);
+    if (b.commanded) this.publish(b.id, "battery_setpoint", this.said[0].watts);
     if (!levelSilent) this.publish(b.id, "battery_level", Math.round(this.levelPct));
   }
 

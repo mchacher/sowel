@@ -92,10 +92,11 @@
   "batteryControl.reason.following": "Run by Sowel, follows the house",
   "batteryControl.reason.peak-only": "Run by Sowel, kept for peak hours",
   "batteryControl.reason.min-level": "Run by Sowel, at its minimum level",
-  "batteryControl.reason.meter-silent": "At rest: the main energy meter gives no reading",
-  "batteryControl.reason.battery-silent": "At rest: the battery gives no reading",
+  "batteryControl.reason.meter-silent": "At rest: the main energy meter gives no reading, or too rarely",
+  "batteryControl.reason.battery-silent": "At rest: the battery gives no reading, or too rarely",
   "batteryControl.reason.contradicted": "At rest: the other meters contradict its power",
   "batteryControl.reason.other-controller": "At rest: something else commands the battery. Turn off its energy management in its maker's app.",
   "batteryControl.reason.refused": "The battery does not take Sowel's orders",
-  "arbiter.batteryCommanded": "Run by Sowel. Loads placed below it wait for what it leaves."
+  "arbiter.batteryCommanded": "Run by Sowel. Loads placed below it wait for what it leaves.",
+  "batteryControl.reason.level-silent": "At rest: the battery no longer gives its level"
 }

@@ -92,10 +92,11 @@
   "batteryControl.reason.following": "Gérée par Sowel, suit la maison",
   "batteryControl.reason.peak-only": "Gérée par Sowel, gardée pour les heures pleines",
   "batteryControl.reason.min-level": "Gérée par Sowel, à son niveau minimum",
-  "batteryControl.reason.meter-silent": "Au repos : le compteur général ne donne pas de mesure",
-  "batteryControl.reason.battery-silent": "Au repos : la batterie ne donne pas de mesure",
+  "batteryControl.reason.meter-silent": "Au repos : le compteur général ne donne pas de mesure, ou trop rarement",
+  "batteryControl.reason.battery-silent": "Au repos : la batterie ne donne pas de mesure, ou trop rarement",
   "batteryControl.reason.contradicted": "Au repos : les autres compteurs contredisent sa puissance",
   "batteryControl.reason.other-controller": "Au repos : autre chose commande la batterie. Coupez sa gestion d'énergie dans l'application de sa marque.",
   "batteryControl.reason.refused": "La batterie ne prend pas les ordres de Sowel",
-  "arbiter.batteryCommanded": "Gérée par Sowel. Les charges placées dessous attendent ce qu'elle laisse."
+  "arbiter.batteryCommanded": "Gérée par Sowel. Les charges placées dessous attendent ce qu'elle laisse.",
+  "batteryControl.reason.level-silent": "Au repos : la batterie ne donne plus son niveau"
 }
