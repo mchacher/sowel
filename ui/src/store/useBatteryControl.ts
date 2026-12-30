@@ -14,7 +14,7 @@ export const useBatteryControl = create<BatteryControlStore>((set) => ({
     try {
       set({ control: await getBatteryControl() });
     } catch {
-      set({ control: null });
+      // The last state stays: a dropped connection must not take the switch away.
     }
   },
 }));

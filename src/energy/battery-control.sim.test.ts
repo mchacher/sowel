@@ -805,6 +805,27 @@ describe("the settings and what is shown", () => {
     house.stop();
   });
 
+  it("an unexpected failure is shown, and ends by itself", async () => {
+    const house = sim({ baseW: constant(600) });
+    await run(house, 2 * MIN);
+    // The simulated house throws on an error log: this one is expected, once.
+    const error = vi.fn();
+    const { logger } = house.control as unknown as { logger: object };
+    Object.assign(house.control, { logger: { ...logger, error } });
+    const read = house.equipmentManager.getDataBindingsWithValues;
+    house.equipmentManager.getDataBindingsWithValues = () => {
+      throw new Error("boom");
+    };
+    await run(house, 4 * MIN);
+    house.equipmentManager.getDataBindingsWithValues = read;
+    expect(house.control.getState().reason).toBe("refused");
+    expect(house.batteryW).toBe(0);
+    expect(error).toHaveBeenCalledTimes(1);
+    await run(house, 6 * MIN);
+    expect(house.control.getState().reason).toBe("following");
+    house.stop();
+  });
+
   it("limits each setting to what the battery accepts", async () => {
     const house = sim({ settings: {} });
     await run(house, MIN);

@@ -122,4 +122,30 @@ describe("BatteryControlSettings", () => {
     await userEvent.click(screen.getByRole("switch"));
     await waitFor(() => expect(container.querySelector(".text-error")).not.toBeNull());
   });
+
+  it("puts back the value kept by the server after a refusal", async () => {
+    await show(ON);
+    vi.mocked(api.updateSettings).mockRejectedValue(new Error("Refused"));
+    const field = () => screen.getByRole<HTMLInputElement>("spinbutton", { name: /discharge/ });
+    fireEvent.change(field(), { target: { value: "500" } });
+    fireEvent.blur(field());
+    await waitFor(() => expect(field().value).toBe("900"));
+  });
+
+  it("stays, with its error, when the connection drops", async () => {
+    const container = await show(ON);
+    vi.mocked(api.updateSettings).mockRejectedValue(new Error("down"));
+    vi.mocked(api.getBatteryControl).mockRejectedValue(new Error("down"));
+    await userEvent.click(screen.getByRole("switch"));
+    await waitFor(() => expect(container.querySelector(".text-error")).not.toBeNull());
+    screen.getByRole("switch");
+  });
+
+  it("a ceiling lowered by the battery does not change the owner's maximum by itself", async () => {
+    await show({ ...ON, accepts: { dischargeW: 300, chargeW: 2400 } });
+    const field = screen.getByRole<HTMLInputElement>("spinbutton", { name: /discharge/ });
+    expect(field.value).toBe("900");
+    fireEvent.blur(field);
+    expect(saved()).toEqual([]);
+  });
 });

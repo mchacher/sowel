@@ -187,6 +187,7 @@ export class BatteryControl {
   private overrides: number[] = [];
   private yieldedUntil: number | null = null;
 
+  private failed = false;
   private state: BatteryControlState = off(false, null);
   private faultSince: number | null = null;
   private healthySince: number | null = null;
@@ -307,8 +308,12 @@ export class BatteryControl {
   private run(): void {
     try {
       this.evaluate(Date.now());
+      this.failed = false;
     } catch (err) {
-      this.logger.error({ err }, "Battery control failed");
+      if (!this.failed) this.logger.error({ err }, "Battery control failed");
+      this.failed = true;
+      // Nothing is sent any more: the plugin puts the battery at rest within 60 s.
+      this.show({ ...off(true, null), reason: "refused" }, Date.now());
     }
   }
 
@@ -630,7 +635,7 @@ export class BatteryControl {
   }
 
   private watts(key: string): number | null {
-    const raw = this.setting(key);
+    const raw = this.setting(key)?.trim();
     const value = raw === undefined || raw === "" ? NaN : Number(raw);
     return Number.isFinite(value) ? value : null;
   }

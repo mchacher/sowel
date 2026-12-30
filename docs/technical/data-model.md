@@ -280,14 +280,15 @@ other settings, so **a backup can rebuild every live link**: keep backups like a
 
 They route to the `energy` WebSocket topic.
 
-| Event                      | Payload                                     |
-| -------------------------- | ------------------------------------------- |
-| `energy.capacity.granted`  | `equipmentId, instanceId, watts, note?`     |
-| `energy.capacity.revoked`  | `equipmentId, instanceId, watts, reason`    |
-| `energy.capacity.denied`   | `equipmentId, instanceId, reason`           |
-| `energy.capacity.released` | `equipmentId, instanceId`                   |
-| `energy.capacity.budget`   | `equipmentId, instanceId, watts` (spec 185) |
-| `energy.arbiter.status`    | `state, availableSurplusW`                  |
+| Event                            | Payload                                     |
+| -------------------------------- | ------------------------------------------- |
+| `energy.capacity.granted`        | `equipmentId, instanceId, watts, note?`     |
+| `energy.capacity.revoked`        | `equipmentId, instanceId, watts, reason`    |
+| `energy.capacity.denied`         | `equipmentId, instanceId, reason`           |
+| `energy.capacity.released`       | `equipmentId, instanceId`                   |
+| `energy.capacity.budget`         | `equipmentId, instanceId, watts` (spec 185) |
+| `energy.arbiter.status`          | `state, availableSurplusW`                  |
+| `energy.battery_control.changed` | `reason` (spec 273)                         |
 
 ### Activity feed (spec 101)
 

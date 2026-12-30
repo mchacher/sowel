@@ -70,7 +70,7 @@
   "batteryControl.title": "Home battery",
   "batteryControl.enable": "Sowel runs the battery",
   "batteryControl.hint": "Sowel gives it the power the house needs, and charges it with the solar surplus.",
-  "batteryControl.before": "First turn off the battery's energy management in its maker's app: two controllers would work against each other.",
+  "batteryControl.before": "First turn off the battery's energy management in its maker's app: two controllers would work against each other. Then check the maximum discharge power below: it may have changed.",
   "batteryControl.starting": "Sowel is starting to run the battery.",
   "batteryControl.released": "The battery is at rest. It now waits for its maker's app.",
   "batteryControl.maxDischargeW": "Maximum discharge power (W)",
@@ -98,5 +98,5 @@
   "batteryControl.reason.other-controller": "At rest: something else commands the battery. Turn off its energy management in its maker's app.",
   "batteryControl.reason.refused": "The battery does not take Sowel's orders",
   "arbiter.batteryCommanded": "Run by Sowel. Loads placed below it wait for what it leaves.",
-  "batteryControl.reason.level-silent": "At rest: the battery no longer gives its level"
+  "batteryControl.reason.level-silent": "No longer discharges: the battery no longer gives its level"
 }

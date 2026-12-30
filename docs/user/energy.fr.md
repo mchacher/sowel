@@ -340,8 +340,8 @@ Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste
 
 Une batterie qui ne sait pas ce que la maison consomme donne une puissance fixe : avec 200 W donnés et 700 W consommés, vous achetez 500 W qu'elle aurait pu fournir. Sowel lit votre compteur général, il peut donc lui demander la bonne puissance à chaque instant. Cela marche avec une batterie dont le plugin prend des ordres, pour l'instant celui de Zendure, et c'est une bêta : rien ne se passe tant que vous ne l'activez pas.
 
-1. **Coupez la gestion d'énergie de la batterie dans l'application de sa marque.** Deux commandes se gêneraient.
-2. Dans **Administration > Installation solaire**, sur la carte **Batterie domestique**, activez l'interrupteur. La carte n'apparaît qu'avec une batterie que Sowel peut gérer, et dit ce qui manque si elle ne peut pas démarrer.
+1. **Coupez la gestion d'énergie de la batterie dans l'application de sa marque.** Deux commandes se gêneraient. Cela peut changer les limites de la batterie elle-même : sur une Zendure, la puissance de décharge est passée de 900 à 2 400 W.
+2. Dans **Administration > Installation solaire**, sur la carte **Batterie domestique**, vérifiez la puissance max de décharge, puis activez l'interrupteur. La carte n'apparaît qu'avec une batterie que Sowel peut gérer, et dit ce qui manque si elle ne peut pas démarrer.
 
 La batterie donne alors ce que la maison prend au réseau, jusqu'à son maximum, et se recharge avec le soleil que la maison laisse. La puissance baisse tout de suite et monte en une vingtaine de secondes, pour donner le moins possible au réseau.
 

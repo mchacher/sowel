@@ -24,6 +24,8 @@ export function BatteryControlSettings() {
   const { control, fetch } = useBatteryControl();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Counted to put back in the fields the values the server kept. */
+  const [refusals, setRefusals] = useState(0);
   /** Turned off just now: the battery waits for its maker's app. */
   const [released, setReleased] = useState(false);
 
@@ -42,6 +44,7 @@ export function BatteryControlSettings() {
       if (key === "enabled") setReleased(value === "false");
     } catch (err) {
       setError(apiErrorText(err, t));
+      setRefusals((n) => n + 1);
     }
     await fetch();
     setSaving(false);
@@ -58,8 +61,7 @@ export function BatteryControlSettings() {
           <InfoTooltip text={t(`batteryControl.${key}Help`)} label={t(`batteryControl.${key}`)} />
         </div>
         <input
-          // The value kept by the server, also after a refusal.
-          key={value}
+          key={`${value} ${refusals}`}
           id={`bat-${key}`}
           type="number"
           inputMode="numeric"
@@ -68,6 +70,8 @@ export function BatteryControlSettings() {
           disabled={saving}
           defaultValue={value}
           onBlur={(e) => {
+            // Left untouched, even above a ceiling the battery has lowered since.
+            if (e.target.value === String(value)) return;
             const typed = Number(e.target.value);
             if (e.target.value.trim() === "" || !Number.isFinite(typed)) {
               e.target.value = String(value);

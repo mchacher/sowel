@@ -2320,6 +2320,8 @@ export class EquipmentManager {
   private offeredBatterySetpoint(equipmentId: string) {
     const devices = new Set(this.getDataBindingsWithValues(equipmentId).map((b) => b.deviceId));
     for (const deviceId of devices) {
+      // In measures only, a device takes no command: binding one would be refused.
+      if (this.deviceManager.getById(deviceId)?.measuresOnly) continue;
       const order = this.deviceManager.getDeviceOrders(deviceId).find(isReservedOrder);
       if (!order) continue;
       const data = this.deviceManager

@@ -338,8 +338,8 @@ With a **home battery**, the battery is a line of this list too, marked _Runs on
 
 A battery that does not know what the house uses gives a fixed power: with 200 W given and 700 W used, you buy 500 W it could have supplied. Sowel reads your main energy meter, so it can give the battery the right power at each moment. This works with a battery whose plugin takes orders, for now the Zendure one, and it is a beta: it is off until you turn it on.
 
-1. **Turn off the energy management of the battery in its maker's app.** Two controllers would work against each other.
-2. In **Administration > Solar installation**, on the **Home battery** card, turn the switch on. The card is there only with a battery Sowel can run, and says what is missing if it cannot start.
+1. **Turn off the energy management of the battery in its maker's app.** Two controllers would work against each other. This can change the battery's own limits: on one Zendure, the discharge power went from 900 to 2,400 W.
+2. In **Administration > Solar installation**, on the **Home battery** card, check the maximum discharge power, then turn the switch on. The card is there only with a battery Sowel can run, and says what is missing if it cannot start.
 
 From then on the battery gives what the house takes from the grid, up to its maximum, and charges with the sun the house leaves. Power goes down at once and up within about 20 seconds, so that little is given away to the grid.
 
