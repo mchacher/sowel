@@ -43,6 +43,8 @@ A restored backup brings the option with it. Two Sowels on one battery are seen 
 
 `{ enabled, available, missing, state, reason, setpointW, limits }`
 
+`missing`: `battery`, `order`, `level`, `meter`, `reversed`.
+
 `reason`: `following`, `peak-only`, `min-level`, `meter-silent`, `battery-silent`, `contradicted`, `other-controller`, `refused`. Words are the interface's, in English and French.
 
 ## The plugin

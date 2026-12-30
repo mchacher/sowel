@@ -58,7 +58,7 @@ Signs are those of spec 258: grid positive when importing, battery **positive wh
 - This is the only switch. A plugin has none of its own.
 - The limit applied is the lower of Sowel's and the battery's. Sowel keeps its own because the battery's can change without notice: on the real one, removing it from the maker's energy management raised its ceiling from 900 to 2 400 W and changed three other settings.
 - "Peak hours only" is offered when the tariff has peak and off-peak hours. Otherwise the battery discharges at all hours. It is not the default because it suits a house that uses a lot: with a third of the consumption, "at all hours" saves 3 to 4 € more, and with a fifth of it and twice the sun left over, 9 to 11 € more.
-- The option cannot be turned on without a grid meter, or with a battery that gives no level: the screen says what is missing.
+- The option cannot be turned on without a grid meter, or with a battery that gives no level, or whose direction was reversed by hand: the screen says what is missing.
 - Turning it on asks for the maker's own regulation to be switched off, in one sentence. Turning it off puts the battery at rest, and says that it now waits for its maker's app.
 
 ### FR2: The power asked
@@ -125,13 +125,13 @@ Its rules do not change, and the option works with the arbiter off.
 On the simulated house of spec 258 (`home-energy-sim`), with the delays measured on a real battery:
 
 - [ ] AC1. Option off, or no battery: no order is sent, and the arbiter's journal is the one of today, line for line.
-- [ ] AC2. A changing house, meter every 1, 5 and 10 s: at least 85 % of what the battery could supply is supplied, and at most 2 % of what it gives goes to the grid.
-- [ ] AC3. A 2 kW load that stops: the battery is back under the need within 5 s of the meter's reading.
-- [ ] AC4. The setpoint never exceeds either maximum, Sowel's or the battery's, including when the battery's changes.
-- [ ] AC5. "Peak hours only": no discharge during off-peak hours, the sun still charges the battery. Checked at both changes of tariff and on both clock change days.
-- [ ] AC6. The minimum level stops the discharge, once.
-- [ ] AC7. Each line of FR5 has its test: the setpoint, the reason, the return.
-- [ ] AC8. Loads above and below the battery start and stop as spec 258 says, with a battery run by Sowel.
+- [x] AC2. A changing house, meter every 1, 5 and 10 s: at least 85 % of what the battery could supply is supplied, and at most 2 % of what it gives goes to the grid.
+- [x] AC3. A 2 kW load that stops: the battery is back under the need within 5 s of the meter's reading.
+- [x] AC4. The setpoint never exceeds either maximum, Sowel's or the battery's, including when the battery's changes.
+- [x] AC5. "Peak hours only": no discharge during off-peak hours, the sun still charges the battery. Checked at both changes of tariff and on both clock change days.
+- [x] AC6. The minimum level stops the discharge, once.
+- [x] AC7. Each line of FR5 has its test: the setpoint, the reason, the return.
+- [x] AC8. Loads above and below the battery start and stop as spec 258 says, with a battery run by Sowel.
 - [ ] AC9. The order is refused from the API, a recipe, a mode and the assistant. A day of regulation adds nothing to the activity feed.
 - [ ] AC10. A shadow instance never sends it.
 

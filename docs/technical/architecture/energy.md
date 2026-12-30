@@ -8,6 +8,7 @@ How the same subjects look on screen is in the [user guide](../../user/energy.md
 | Part            | Code                                                     | Role                                                      |
 | --------------- | -------------------------------------------------------- | --------------------------------------------------------- |
 | Home battery    | `home-battery-integrator.ts`, `src/shared/home-flows.ts` | Turns the battery's power into energy and shares it       |
+| Battery control | `battery-control.ts`, `battery-setpoint.ts`              | Gives the battery its power, if its owner asks for it     |
 | Surplus arbiter | `capacity-arbiter.ts`                                    | Gives the solar surplus to flexible loads                 |
 | Daily metrics   | `arbiter-metrics-rollup.ts`                              | Keeps 400 days of figures on the arbiter                  |
 | Gain meter      | `arbiter-gain-meter.ts`                                  | Measures what the arbiter earns                           |
@@ -28,6 +29,17 @@ Spec 258. `HomeBatteryIntegrator` turns the battery's power, positive while it c
 - When the production meter is silent or stuck, nothing can be proved. A frozen battery power is then only `suspect`, and only the arbiter ignores it.
 - A reading of 0 W follows the same rules. A power above 100 kW is no reading (`isHomeBatteryReadingFresh`): it is ignored with one warning, and the last good reading stands.
 - When the clock jumps by more than 30 minutes, the integration starts again from the next reading.
+
+### When Sowel runs the battery { #battery-control }
+
+Spec 273, in progress: the code below exists and is tested on a simulated house, but no version starts it yet.
+
+`SetpointPlanner` (`battery-setpoint.ts`) decides, `BatteryControl` (`battery-control.ts`) reads and sends. The power asked is what the sun leaves beyond the house's use, plus 15 W of import. It goes down at once, and up only to the smallest power the last 20 s called for.
+
+- **Each watt is counted once.** The battery follows an order after 2 to 9 s, and the meters report at different times. A balance therefore counts only when the grid was read after the battery holds what it was asked. Meanwhile only an excess is corrected, when even the full order would be too much.
+- **Silence is safe.** An order is worth 60 s for the plugin, and is sent again every 20 s. In doubt (a meter silent for 60 s, a contradicted power, another controller) Sowel asks for rest once and says nothing more.
+- **Another controller** is seen on the setpoint the battery reads back. Sowel takes the battery back once, then leaves it for 5 minutes at a time.
+- After 10 minutes of the same trouble the alarm `battery-control` is raised. It ends after one minute without trouble.
 
 ### Sharing a minute { #sharing-a-minute }
 
