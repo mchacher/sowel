@@ -11,6 +11,7 @@ import {
   FROZEN_READING_MS,
   isReadingCurrent,
   parseReadingTime,
+  powerReportedAt,
   SUBMETER_FRESHNESS_MS,
   SUBMETER_FRESHNESS_SLOW_MS,
 } from "./reading-freshness.js";
@@ -283,5 +284,49 @@ describe("livePowerBindingOf (#1621)", () => {
 
   it("answers nothing without a power", () => {
     expect(livePowerBindingOf([b("energy", "energy")])).toBeUndefined();
+  });
+});
+
+describe("powerReportedAt (#1736)", () => {
+  const reading = (category: string, value: unknown, ageMs: number, deviceId = "solar") => ({
+    category,
+    value,
+    deviceId,
+    lastUpdated: ago(ageMs),
+  });
+  const quiet = reading("power", 0, 4 * 60_000);
+  const counting = reading("energy", 0, 20_000);
+
+  it("dates the 0 W of panels at rest from the energy counter still arriving", () => {
+    expect(powerReportedAt("energy_production_meter", quiet, [quiet, counting])).toBe(ago(20_000));
+  });
+
+  it("keeps the reading's own date when the counter is the older one", () => {
+    const old = reading("energy", 0, 9 * 60_000);
+    expect(powerReportedAt("energy_production_meter", quiet, [quiet, old])).toBe(ago(4 * 60_000));
+  });
+
+  it("vouches for no other value, and on no other equipment", () => {
+    const producing = reading("power", 1200, 4 * 60_000);
+    expect(powerReportedAt("energy_production_meter", producing, [producing, counting])).toBe(
+      ago(4 * 60_000),
+    );
+    // The water heater of #744: an old 0 W says nothing of its draw.
+    for (const type of ["water_heater", "energy_meter", "main_energy_meter"]) {
+      expect(powerReportedAt(type, quiet, [quiet, counting]), type).toBe(ago(4 * 60_000));
+    }
+  });
+
+  it("hears only the energy of the same device", () => {
+    const elsewhere = reading("energy", 0, 1_000, "grid");
+    const signal = reading("signal_strength", -60, 1_000);
+    expect(powerReportedAt("energy_production_meter", quiet, [quiet, elsewhere, signal])).toBe(
+      ago(4 * 60_000),
+    );
+  });
+
+  it("dates nothing that never reported", () => {
+    const never = { ...quiet, lastUpdated: null };
+    expect(powerReportedAt("energy_production_meter", never, [never, counting])).toBeNull();
   });
 });

@@ -172,3 +172,17 @@ describe("resolvePowerReading", () => {
     expect(r.watts).toBeNull();
   });
 });
+
+describe("panels at rest (#1736)", () => {
+  it("keeps 0 W on the tile while the meter still counts its energy", () => {
+    const power = binding({ value: 0, lastUpdated: ago(1200) });
+    const energy = binding({ id: "b2", alias: "energy", category: "energy", lastUpdated: ago(20) });
+    const meter = equipment("energy_production_meter", { dataBindings: [power, energy] });
+
+    expect(resolvePowerReading(meter, power, NOW)).toEqual({
+      watts: 0,
+      verdict: "current",
+      since: null,
+    });
+  });
+});

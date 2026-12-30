@@ -134,6 +134,8 @@ source et chacune avec son propre âge. Il dit l'une de ces trois choses :
   longtemps que son intervalle habituel ne le permet (la même règle que pour les charges ci-dessus).
   Un compteur interrogé toutes les cinq minutes est en retard après 12 à 13 minutes : il ne
   déclenche donc pas ce bandeau tant qu'il fonctionne.
+  La nuit, un compteur de production peut cesser de répéter `0 W` pendant quelques minutes : rien ne
+  s'affiche tant que son compteur d'énergie continue d'arriver.
 - **« mesure figée sur la même valeur depuis 3 h »** : les mesures continuent d'arriver, mais la
   valeur qu'elles portent a cessé de bouger. C'est une source qui parle encore sans mesurer, et
   aucun horodatage ne peut le révéler. Sowel compare la valeur telle qu'elle est stockée, en pleine

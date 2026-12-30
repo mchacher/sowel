@@ -68,7 +68,7 @@ import {
   VmcHighSpeedUnavailableError,
 } from "./vmc-controller.js";
 import { deriveEquipmentStatus, isStaleBinding } from "./equipment-status.js";
-import { resolveFreshnessBudget } from "../shared/reading-freshness.js";
+import { powerReportedAt, resolveFreshnessBudget } from "../shared/reading-freshness.js";
 import { mayRetry, RETRY_CHANNEL } from "./order-repeat.js";
 import { heaterModeOrder, isPilotWireMode, resolveHeaterState } from "../shared/heater-contract.js";
 import {
@@ -1465,7 +1465,7 @@ export class EquipmentManager {
     for (const binding of bindings) {
       binding.stale = isStaleBinding(
         binding.category,
-        binding.lastUpdated,
+        powerReportedAt(equipment?.type ?? "", binding, bindings),
         now,
         binding.type,
         equipment?.type,

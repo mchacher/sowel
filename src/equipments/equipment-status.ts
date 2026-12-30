@@ -21,7 +21,7 @@ import type {
   EquipmentStatus,
   EquipmentStatusReason,
 } from "../shared/types.js";
-import { parseReadingTime } from "../shared/reading-freshness.js";
+import { parseReadingTime, powerReportedAt } from "../shared/reading-freshness.js";
 
 /**
  * Parse a SQLite-style ISO timestamp ("YYYY-MM-DD HH:MM:SSZ" or strict ISO 8601)
@@ -154,7 +154,13 @@ export function deriveEquipmentStatus(
   const staleBindings = bindings.filter(
     (binding) =>
       !silenceExempt &&
-      isStaleBinding(binding.category, binding.lastUpdated, now, binding.type, equipmentType),
+      isStaleBinding(
+        binding.category,
+        powerReportedAt(equipmentType ?? "", binding, bindings),
+        now,
+        binding.type,
+        equipmentType,
+      ),
   );
 
   const allOffline = uniqueDevices.size > 0 && offlineDevices.length === uniqueDevices.size;
