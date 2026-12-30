@@ -289,6 +289,7 @@ describe("livePowerBindingOf (#1621)", () => {
 
 describe("powerReportedAt (#1736)", () => {
   const reading = (category: string, value: unknown, ageMs: number, deviceId = "solar") => ({
+    alias: category,
     category,
     value,
     deviceId,
@@ -323,6 +324,23 @@ describe("powerReportedAt (#1736)", () => {
     expect(powerReportedAt("energy_production_meter", quiet, [quiet, elsewhere, signal])).toBe(
       ago(4 * 60_000),
     );
+  });
+
+  it("takes the noise of a counter at rest for nothing, but not the energy of the day", () => {
+    for (const wh of [-0.01, 0, 0.02]) {
+      const noise = reading("energy", wh, 20_000);
+      expect(powerReportedAt("energy_production_meter", quiet, [quiet, noise]), `${wh}`).toBe(
+        ago(20_000),
+      );
+    }
+    // The power channel died: its 0 W is contradicted, never confirmed.
+    const day = reading("energy", 35, 20_000);
+    expect(powerReportedAt("energy_production_meter", quiet, [quiet, day])).toBe(ago(4 * 60_000));
+  });
+
+  it("asks nothing of a lifetime total", () => {
+    const total = { ...reading("energy", 0, 20_000), alias: "energy_forward" };
+    expect(powerReportedAt("energy_production_meter", quiet, [quiet, total])).toBe(ago(4 * 60_000));
   });
 
   it("dates nothing that never reported", () => {

@@ -461,6 +461,33 @@ describe("EquipmentManager", () => {
       expect(power?.freshnessBudgetMs).toBe(BUDGET_LEARNING_MS);
     });
 
+    it("does not flag the silent 0 W of a production meter that still counts (#1736)", () => {
+      const { dataIds } = seedDevice(db, {
+        name: "Solar",
+        dataKeys: [
+          { key: "power", type: "number", category: "power", value: "0" },
+          { key: "energy", type: "number", category: "energy", value: "0" },
+        ],
+      });
+      const zone = zoneManager.create({ name: "Roof" });
+      const eq = manager.create({ name: "PV", type: "energy_production_meter", zoneId: zone.id });
+      manager.addDataBinding(eq.id, dataIds[0]!, "power");
+      manager.addDataBinding(eq.id, dataIds[1]!, "energy");
+      const report = (id: string, value: string, ageMs: number) =>
+        db
+          .prepare("UPDATE device_data SET value = ?, last_updated = ? WHERE id = ?")
+          .run(value, new Date(Date.now() - ageMs).toISOString(), id);
+      const stale = () =>
+        manager.getDataBindingsWithValues(eq.id).find((b) => b.alias === "power")?.stale;
+
+      report(dataIds[0]!, "0", 4 * 60_000);
+      report(dataIds[1]!, "0", 20_000);
+      expect(stale()).toBe(false);
+      // The counter adds energy up: that 0 W is a dead channel, not the night.
+      report(dataIds[1]!, "35", 20_000);
+      expect(stale()).toBe(true);
+    });
+
     it("forgets a deleted device's cadence", () => {
       const { dataId } = seedMeter();
       const base = Date.now() - 10_000;

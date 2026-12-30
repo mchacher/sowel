@@ -134,7 +134,7 @@ each with its own age. It says one of three things:
   than its usual interval allows (the same rule as for the loads above). A meter polled every five
   minutes is late after 12 to 13 minutes, so it does not raise this while it is working.
   At night a production meter may stop repeating `0 W` for a few minutes. That raises nothing as
-  long as its energy counter keeps arriving.
+  long as its energy counter keeps arriving and adds nothing.
 - **"reading stuck on the same value for 3 h"**: readings keep arriving, but the value inside
   them stopped moving. That is a source still talking without measuring, and no arrival time can
   reveal it. Sowel compares the value as stored, at full precision, never the rounded figure drawn
