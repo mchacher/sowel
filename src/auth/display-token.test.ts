@@ -16,6 +16,7 @@ const logger = createLogger("silent").logger;
 
 const DISPLAY_ROUTES = [
   "/api/v1/equipments",
+  "/api/v1/energy/battery-control",
   "/api/v1/energy/history",
   "/api/v1/energy/installation",
   "/api/v1/system/sunlight",
@@ -91,7 +92,7 @@ describe("display-scoped API token (spec 274)", () => {
   const displayToken = (owner = userId) =>
     auth.createApiToken(owner, "wall", null, "display").token;
 
-  it("reads its four routes, whatever the query", async () => {
+  it("reads its routes, whatever the query", async () => {
     const token = displayToken();
     expect(token.startsWith("swa_")).toBe(true);
     for (const url of DISPLAY_ROUTES) {
@@ -125,7 +126,7 @@ describe("display-scoped API token (spec 274)", () => {
     expect((await call("HEAD", "/api/v1/equipments", displayToken())).statusCode).toBe(403);
   });
 
-  it("opens four of the routes the server registers, all of them reads", () => {
+  it("opens a few of the routes the server registers, all of them reads", () => {
     const routes = registeredRoutes();
     // The scan itself: far more routes than the list, or it proves nothing.
     expect(routes.length).toBeGreaterThan(150);

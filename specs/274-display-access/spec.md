@@ -18,7 +18,7 @@ A wall display only reads. Today it does so badly, for three reasons found on a 
 
 ## Non-Goals
 
-- **The battery's limits.** Spec 273 gives them (`GET /api/v1/energy/battery-control`). When that route exists, the `display` token gets it: one line, in whichever of the two specs lands last.
+- **The battery's limits.** Spec 273 gives them (`GET /api/v1/energy/battery-control`). The `display` token reads it since both specs are merged.
 - Pushing settings to a display. It reads them, at its own pace.
 - Live updates over the WebSocket for this token. The display polls.
 - The supplier, the contract type and the price list: a display does not need them, their routes stay closed to it. The history it reads does carry the cost of each period, as it does for any `standard` user.
@@ -30,12 +30,13 @@ A wall display only reads. Today it does so badly, for three reasons found on a 
 - `POST /api/v1/me/tokens` accepts `scope: "display"`, as it does `"assistant"`. The token starts with `swa_`.
 - It may call only:
 
-| Route                             | For                               |
-| --------------------------------- | --------------------------------- |
-| `GET /api/v1/equipments`          | live power, breakdown, climate    |
-| `GET /api/v1/energy/history`      | day, week, month and year screens |
-| `GET /api/v1/energy/installation` | scales (FR3)                      |
-| `GET /api/v1/system/sunlight`     | local time, day and night         |
+| Route                                | For                                       |
+| ------------------------------------ | ----------------------------------------- |
+| `GET /api/v1/equipments`             | live power, breakdown, climate            |
+| `GET /api/v1/energy/history`         | day, week, month and year screens         |
+| `GET /api/v1/energy/installation`    | scales (FR3)                              |
+| `GET /api/v1/energy/battery-control` | the battery's limits and state (spec 273) |
+| `GET /api/v1/system/sunlight`        | local time, day and night                 |
 
 - Any other route answers 403 `{ code: "token_scope" }`, the token routes included. Rules of spec 241 kept: match on the route pattern, refusal by default, a scope this version does not know refuses everything, a disabled owner disables the token.
 - `/ws` refuses it, code 4003. A connection open to a scope that has no topic would only be a way in.
