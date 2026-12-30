@@ -5,13 +5,14 @@ Who may do what, how a session starts and ends, and what protects the server.
 
 ## Accounts and sessions { #accounts-and-sessions }
 
-| Subject        | How it works                                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **Roles**      | `admin`, then `standard`. The [API reference](../api-reference.md#roles-authorization) says which routes each one may use. |
-| **Passwords**  | bcrypt, cost 12                                                                                                            |
-| **Sessions**   | JWT signed with HS256. An access token lasts 15 minutes, a refresh token 30 days.                                          |
-| **API tokens** | Prefix `swl_`, 32 random bytes, only the SHA-256 hash is stored. The older prefixes `wch_` and `cbl_` still work.          |
-| **First run**  | `POST /api/v1/auth/setup` creates the first administrator                                                                  |
+| Subject               | How it works                                                                                                                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Roles**             | `admin`, then `standard`. The [API reference](../api-reference.md#roles-authorization) says which routes each one may use.                                                                                                                                                                              |
+| **Passwords**         | bcrypt, cost 12                                                                                                                                                                                                                                                                                         |
+| **Sessions**          | JWT signed with HS256. An access token lasts 15 minutes, a refresh token 30 days.                                                                                                                                                                                                                       |
+| **API tokens**        | Prefix `swl_`, 32 random bytes, only the SHA-256 hash is stored. The older prefixes `wch_` and `cbl_` still work.                                                                                                                                                                                       |
+| **Restricted tokens** | Prefix `swa_`. A scope cuts the token down to a list of routes, `SCOPE_ALLOWLISTS`, before the role is looked at: `assistant` reads equipments and sends intents (spec 241), `display` reads what a wall display shows and has no WebSocket (spec 274). A scope the server does not know opens nothing. |
+| **First run**         | `POST /api/v1/auth/setup` creates the first administrator                                                                                                                                                                                                                                               |
 
 **Every `/api/v1/*` route requires authentication**, by a global Fastify `onRequest` hook (spec 105). The public routes are the `PUBLIC_ROUTES` of `src/auth/auth-middleware.ts` (`/health`, `/auth/status`, `/auth/setup`, `/auth/login`, `/auth/refresh`, `/auth/mfa/verify`), the OAuth callbacks of plugins, and the visitor's routes of [shared access](#shared-access-spec-181). A new route is protected unless it joins them.
 
@@ -53,11 +54,11 @@ The full design is in [spec 151](https://github.com/mchacher/sowel/tree/main/spe
 
 `/ws` requires authentication (spec 105). A browser cannot add a header to a WebSocket, so it passes the token as a subprotocol, `Sec-WebSocket-Protocol: bearer.<token>`. Other programs may use `Authorization: Bearer <token>`.
 
-| Close code | Meaning                                           |
-| ---------- | ------------------------------------------------- |
-| `4001`     | No token, or a refused one                        |
-| `4003`     | The `Origin` header is not in the allowed origins |
-| `1008`     | The user's sessions have just been ended          |
+| Close code | Meaning                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------- |
+| `4001`     | No token, or a refused one                                                                        |
+| `4003`     | The `Origin` header is not in the allowed origins, or a restricted token's scope has no live feed |
+| `1008`     | The user's sessions have just been ended                                                          |
 
 ## Headers { #security-headers-spec-105 }
 

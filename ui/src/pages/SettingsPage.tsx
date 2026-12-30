@@ -898,6 +898,7 @@ function ApiTokensSection() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [tokenName, setTokenName] = useState("");
+  const [access, setAccess] = useState<"full" | "display">("full");
   const [newTokenValue, setNewTokenValue] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -920,7 +921,10 @@ function ApiTokensSection() {
     if (!tokenName.trim()) return;
     setCreating(true);
     try {
-      const result = await createMyToken(tokenName.trim());
+      const result = await createMyToken(
+        tokenName.trim(),
+        access === "display" ? access : undefined,
+      );
       setNewTokenValue(result.token);
       setTokenName("");
       await load();
@@ -963,7 +967,7 @@ function ApiTokensSection() {
         </div>
       )}
 
-      <div className="flex gap-2 mb-4">
+      <div className="flex gap-2 mb-2">
         <input
           type="text"
           value={tokenName}
@@ -981,6 +985,24 @@ function ApiTokensSection() {
           {t("settings.createToken")}
         </button>
       </div>
+      <div className="mb-4">
+        <SegmentedControl
+          label={t("settings.tokenAccess")}
+          value={access}
+          onChange={setAccess}
+          options={[
+            { value: "full", label: t("settings.tokenAccessFull") },
+            { value: "display", label: t("settings.tokenAccessDisplay") },
+          ]}
+        />
+        <p className="text-caption text-text-tertiary mt-1.5">
+          {t(
+            access === "display"
+              ? "settings.tokenAccessDisplayHint"
+              : "settings.tokenAccessFullHint",
+          )}
+        </p>
+      </div>
 
       {loading ? (
         <Loader2 size={16} className="animate-spin text-text-tertiary" />
@@ -995,6 +1017,11 @@ function ApiTokensSection() {
             >
               <div>
                 <span className="text-small font-medium text-text">{token.name}</span>
+                {token.scope && (
+                  <span className="text-micro text-text-secondary ml-2">
+                    {t(`settings.tokenScope.${token.scope}`)}
+                  </span>
+                )}
                 <span className="text-micro text-text-tertiary ml-2">
                   {t("settings.lastUsed")}
                   {t("common.colon")}

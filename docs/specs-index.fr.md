@@ -398,6 +398,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 271 | Un contrat par type d'équipement, moins de catégories             | ✅     | Une table donne les rôles et catégories des 34 types (`equipment-contracts.ts`) ; 115 catégories au lieu de 123, anciens noms traduits pour plugins, recettes, boîtiers et sauvegardes ; aucun rôle renommé (#1506). Livrée en v1.110.0.                               |
 | 272 | Un panneau pour la batterie domestique et les compteurs           | 🚧     | Sur l'accueil, la tuile d'une batterie ou d'un compteur ouvre un panneau en lecture seule ; un compteur lie et affiche les mesures `generic` du fabricant (`meterExtras`, `ExtraReadings`), comme la batterie. Amende 258 (#1684). Unreleased.                         |
 | 273 | Sowel commande la batterie domestique                             | 🚧     | Option éteinte par défaut : la batterie suit la maison, avec une puissance maximale, un niveau minimum et, au choix, les heures pleines seulement. Un ordre en watts pour toute marque (`battery_setpoint`), valable 60 s.                                             |
+| 274 | Accès en lecture pour un écran mural                              | 🚧     | Un jeton API limité à la lecture (`display`), `GET /energy/installation` (puissance souscrite et crête solaire, sans prix) et plusieurs types dans `GET /equipments?type=`, pour sowel-energy-display. Étend 241. Unreleased.                                          |
 
 ---
 

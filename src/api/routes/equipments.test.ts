@@ -103,6 +103,21 @@ describe("GET /api/v1/equipments — ?type / ?role filter", () => {
     expect(body.map((e) => e.id)).toEqual(["2", "3", "5", "6", "8"]);
   });
 
+  it("takes several types, comma separated, in the usual order (spec 274)", async () => {
+    const ids = async (type: string) =>
+      (
+        (
+          await app.inject({ method: "GET", url: `/api/v1/equipments?type=${type}` })
+        ).json() as FixtureEq[]
+      ).map((e) => e.id);
+    expect(await ids("solar_panel,main_energy_meter")).toEqual(["4", "11"]);
+    expect(await ids("solar_panel,,nope,%20main_energy_meter")).toEqual(["4", "11"]);
+    expect(await ids("nope,nothing")).toEqual([]);
+    expect(await ids("solar_panel&type=main_energy_meter")).toEqual(["4", "11"]);
+    // In a list, `energy_meter` is the type itself and not the submeter feed.
+    expect(await ids("energy_meter,solar_panel")).toEqual(["2", "3", "11"]);
+  });
+
   it("returns an empty list for an unknown type (pass-through, no 400)", async () => {
     const res = await app.inject({
       method: "GET",
@@ -1539,7 +1554,7 @@ describe("GET /api/v1/equipments: a home battery's reading (spec 258)", () => {
       true,
     ],
   ])("%s", async (_case, eq, expected) => {
-    for (const query of ["", "?type=home_battery"]) {
+    for (const query of ["", "?type=home_battery", "?type=main_energy_meter,home_battery"]) {
       const [read] = (await get([eq], query)).json();
       expect(read).toHaveProperty("powerReadingCurrent", expected);
     }

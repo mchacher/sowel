@@ -1810,11 +1810,17 @@ export interface UserPreferences {
   mfaTrustedDeviceDays?: number;
 }
 
+/**
+ * What a restricted API token may do: `assistant` reads equipments and sends
+ * intents (spec 241), `display` reads what a wall display shows (spec 274).
+ */
+export type ApiTokenScope = "assistant" | "display";
+
 export interface ApiToken {
   id: string;
   name: string;
   /** Spec 241 — `null` = the owner's full role. */
-  scope: "assistant" | null;
+  scope: ApiTokenScope | null;
   lastUsedAt: string | null;
   expiresAt: string | null;
   createdAt: string;
@@ -3501,6 +3507,19 @@ export interface PriceRowChanges {
   added: PriceFileRow[];
   changed: Array<{ before: PriceFileRow; after: PriceFileRow }>;
   removed: PriceFileRow[];
+}
+
+/**
+ * Spec 274 — what an energy display scales itself on. Any signed-in caller may
+ * read it, so it never holds a price.
+ */
+export interface EnergyInstallation {
+  /** The contract's power (spec 202), `null` when none is set. */
+  subscribedKva: number | null;
+  /** Declared peak power of the whole house (spec 160), `null` when not fully known. */
+  solarPeakWc: number | null;
+  /** The most those panels really give, on the best clear day of the year. */
+  solarMaxW: number | null;
 }
 
 /** Spec 202 — the current contract (setting `energy.contract`). */

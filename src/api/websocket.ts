@@ -427,6 +427,14 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
       socket.close(4001, "Invalid token");
       return;
     }
+    // Spec 274 — only the assistant scope has something to follow here. Any other
+    // restricted token is turned away rather than given a socket with no topic.
+    const scope = verified.payload.scope;
+    if (scope !== undefined && scope !== "assistant") {
+      logger.warn({ scope }, "WebSocket rejected: this token scope has no live feed");
+      socket.close(4003, "Token scope not allowed");
+      return;
+    }
     const role: UserRole = verified.payload.role;
 
     // Default subscription: system events only
@@ -434,7 +442,7 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
       socket,
       userId: verified.payload.userId,
       role,
-      scope: verified.payload.scope,
+      scope,
       tokenId: verified.payload.tokenId,
       topics: new Set(["system"]),
       pending: [],

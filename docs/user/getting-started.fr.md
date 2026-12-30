@@ -86,6 +86,8 @@ Cela crée le premier compte administrateur. Vous pourrez ajouter d'autres utili
 
 Changer votre mot de passe depuis **Mon compte → Sécurité** déconnecte tous les autres navigateurs connectés à votre compte par mot de passe. L'appareil depuis lequel vous faites le changement reste connecté. Si vous pensez que quelqu'un d'autre connaît votre mot de passe, changez-le, puis vérifiez les tokens d'API listés dans **Mon compte → Sécurité** : un token reste valide après un changement de mot de passe, supprimez donc ceux que vous ne reconnaissez pas.
 
+Pour relier un écran mural, créez-y son token avec l'accès **Affichage, lecture seule** : il lit les équipements et l'énergie, et ne commande rien. Un token en **Accès complet** peut faire tout ce que votre compte peut faire : gardez-le pour les programmes en qui vous avez confiance.
+
 Une fois connecté, vous pouvez activer l'**authentification à deux facteurs** (code d'une application d'authentification, plus des codes de secours à usage unique) depuis **Mon compte → Sécurité → Authentification à deux facteurs**. Elle est optionnelle et désactivée par défaut. Comme pour le mot de passe ci-dessus, il n'y a pas de récupération par email : si vous perdez à la fois votre application d'authentification et vos codes de secours, un autre admin peut réinitialiser votre authentification à deux facteurs depuis Administration → Utilisateurs. Si vous êtes le seul admin, faites-le depuis l'hôte via `docker exec sowel node scripts/auth/reset-mfa.mjs <username>`.
 
 Une fois le premier compte créé, l'**écran de connexion** classique vous accueille à chaque visite suivante :
