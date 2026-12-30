@@ -1,9 +1,9 @@
 # Plan: Spec 274
 
-One pull request per slice.
+One pull request for the spec and slices A to C, one commit each.
 
-- [ ] A. The scope: allowlist table, token creation, WebSocket refusal, API reference and security page.
-- [ ] B. `energy/installation` and several types in `?type=`, API reference. The route joins the `display` list.
+- [x] A. The scope: allowlist table, token creation, WebSocket refusal, API reference and security page.
+- [x] B. `energy/installation` and several types in `?type=`, API reference. The route joins the `display` list.
 - [ ] C. Settings screen, after the mockup is approved.
 - [ ] D. On production, with the maintainer: display firmware first (iteration 044 accepts `swa_`, the current one refuses it), new token, administrator token revoked (AC7).
 
@@ -32,6 +32,8 @@ A and B are needed by the display's iteration 045. Until C, a token can be made 
 | `installation`    | Two planes on one meter, two meters                        | The sum                                      |
 | `installation`    | No contract power                                          | `subscribedKva: null`                        |
 | `installation`    | No meter, meter without a profile, one of two without      | `solarPeakWc: null`                          |
+| `installation`    | South plane, 3 and 4 kWc                                   | Within the measured range                    |
+| `installation`    | East and west planes, no location, equator, near the pole  | Below the sum, 0.95, never above the rated   |
 | `installation`    | Disabled meter                                             | Ignored                                      |
 | `energy` route    | `standard` user, no token                                  | 200, 401                                     |
 | `equipments`      | Three types                                                | Those only, battery with its verdict         |

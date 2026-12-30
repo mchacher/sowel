@@ -351,7 +351,10 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             return { ...eq, powerReadingCurrent };
           });
       }
-      const listed = type ? all.filter((eq) => eq.type === type) : all;
+      // Spec 274: one or several types, comma separated. Alone, `energy_meter`
+      // is the submeter feed above; in a list it is the type itself.
+      const types = type ? new Set(type.split(",").map((t) => t.trim())) : null;
+      const listed = types ? all.filter((eq) => types.has(eq.type)) : all;
       // Spec 258: the same flag on a home battery, for the same reason. A battery
       // can go silent while its device still reads online.
       const now = Date.now();

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import type { AuthService, JwtPayload } from "./auth-service.js";
 import type { UserManager } from "./user-manager.js";
 import type { Logger } from "../core/logger.js";
+import type { ApiTokenScope } from "../shared/types.js";
 
 // ============================================================
 // Augment Fastify request with auth info
@@ -173,22 +174,38 @@ const STANDARD_WRITE_ALLOWLIST: ReadonlyArray<{ method: string; re: RegExp }> = 
 ];
 
 /**
- * Spec 241 — the ONLY (method, route pattern) pairs an `assistant`-scoped API
- * token may call. Matched on the pattern the router chose (`routeOptions.url`),
+ * The ONLY (method, route pattern) pairs a scoped API token may call: what a
+ * voice-assistant bridge needs (spec 241), what a wall display shows (spec 274).
+ * One entry per scope, so a new scope does not compile without its list. Matched on the pattern the router chose (`routeOptions.url`),
  * never on the raw path, so no spelling of a URL can reach another route.
  * Fail-closed: no pattern (404) or an unlisted one is refused, whatever the
  * owner's role. The owner's role still applies on top (role gate below).
  */
-const ASSISTANT_ALLOWLIST: ReadonlySet<string> = new Set([
-  "GET /api/v1/equipments",
-  "GET /api/v1/equipments/:id",
-  // Equipments reference a zone by id; the bridge needs the name (room).
-  "GET /api/v1/zones",
-  "POST /api/v1/equipments/:id/intent",
-]);
+export const SCOPE_ALLOWLISTS: Readonly<Record<ApiTokenScope, ReadonlySet<string>>> = {
+  assistant: new Set([
+    "GET /api/v1/equipments",
+    "GET /api/v1/equipments/:id",
+    // Equipments reference a zone by id; the bridge needs the name (room).
+    "GET /api/v1/zones",
+    "POST /api/v1/equipments/:id/intent",
+  ]),
+  // Reads only: the token sits in a device on a wall.
+  display: new Set([
+    "GET /api/v1/equipments",
+    "GET /api/v1/energy/history",
+    "GET /api/v1/energy/installation",
+    "GET /api/v1/system/sunlight",
+  ]),
+};
 
-export function isAssistantAllowed(method: string, routePattern: string | undefined): boolean {
-  return routePattern !== undefined && ASSISTANT_ALLOWLIST.has(`${method} ${routePattern}`);
+/** False for a scope this version does not know, and for a path no route matched. */
+export function isScopeAllowed(
+  scope: string,
+  method: string,
+  routePattern: string | undefined,
+): boolean {
+  if (routePattern === undefined || !Object.hasOwn(SCOPE_ALLOWLISTS, scope)) return false;
+  return SCOPE_ALLOWLISTS[scope as ApiTokenScope].has(`${method} ${routePattern}`);
 }
 
 /** True if a non-admin (`standard`) may perform this mutating request. */
@@ -262,13 +279,10 @@ export function registerAuthMiddleware(
     // Spec 241 — a scoped token is cut down to its allowlist before anything else.
     // Any scope this version does not know is refused outright (fail-closed).
     const scope: string | undefined = result.payload.scope;
-    if (
-      scope !== undefined &&
-      (scope !== "assistant" || !isAssistantAllowed(request.method, request.routeOptions?.url))
-    ) {
+    if (scope !== undefined && !isScopeAllowed(scope, request.method, request.routeOptions?.url)) {
       return reply
         .code(403)
-        .send({ error: "This token is limited to equipment intents", code: "token_scope" });
+        .send({ error: "This token does not give access to this", code: "token_scope" });
     }
 
     // Role gate (spec 131): a non-admin may only run the allowlisted usage

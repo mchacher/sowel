@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { ApiTokenScope } from "../../shared/types.js";
 import type { AuthService } from "../../auth/auth-service.js";
 import type { UserManager } from "../../auth/user-manager.js";
 import type { Logger } from "../../core/logger.js";
@@ -48,7 +49,7 @@ const createTokenBodySchema = {
   properties: {
     name: { type: "string", minLength: 1 },
     expiresAt: { type: "string" },
-    scope: { type: "string", enum: ["assistant"] },
+    scope: { type: "string", enum: ["assistant", "display"] },
   },
 } as const;
 
@@ -155,7 +156,7 @@ export function registerMeRoutes(app: FastifyInstance, deps: MeDeps): void {
 
   // POST /api/v1/me/tokens — Create API token
   app.post<{
-    Body: { name: string; expiresAt?: string; scope?: "assistant" };
+    Body: { name: string; expiresAt?: string; scope?: ApiTokenScope };
   }>("/api/v1/me/tokens", { schema: { body: createTokenBodySchema } }, async (request, reply) => {
     if (!request.auth) return reply.code(401).send({ error: "Not authenticated" });
 

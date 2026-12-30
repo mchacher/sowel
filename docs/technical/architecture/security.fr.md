@@ -5,13 +5,14 @@ Qui a droit à quoi, comment une session commence et finit, et ce qui protège l
 
 ## Comptes et sessions { #accounts-and-sessions }
 
-| Sujet                 | Fonctionnement                                                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Rôles**             | `admin`, puis `standard`. La [référence API](../api-reference.md#roles-et-autorisation) dit quelles routes sont ouvertes à chacun. |
-| **Mots de passe**     | bcrypt, coût 12                                                                                                                    |
-| **Sessions**          | JWT signé en HS256. Un jeton d'accès dure 15 minutes, un jeton de renouvellement 30 jours.                                         |
-| **Jetons d'API**      | Préfixe `swl_`, 32 octets aléatoires, seul le hash SHA-256 est stocké. Les anciens préfixes `wch_` et `cbl_` marchent encore.      |
-| **Premier démarrage** | `POST /api/v1/auth/setup` crée le premier administrateur                                                                           |
+| Sujet                 | Fonctionnement                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rôles**             | `admin`, puis `standard`. La [référence API](../api-reference.md#roles-et-autorisation) dit quelles routes sont ouvertes à chacun.                                                                                                                                                                                                |
+| **Mots de passe**     | bcrypt, coût 12                                                                                                                                                                                                                                                                                                                   |
+| **Sessions**          | JWT signé en HS256. Un jeton d'accès dure 15 minutes, un jeton de renouvellement 30 jours.                                                                                                                                                                                                                                        |
+| **Jetons d'API**      | Préfixe `swl_`, 32 octets aléatoires, seul le hash SHA-256 est stocké. Les anciens préfixes `wch_` et `cbl_` marchent encore.                                                                                                                                                                                                     |
+| **Jetons restreints** | Préfixe `swa_`. Une portée réduit le jeton à une liste de routes, `SCOPE_ALLOWLISTS`, avant même de regarder le rôle : `assistant` lit les équipements et envoie des intentions (spec 241), `display` lit ce qu'un écran mural affiche et n'a pas de WebSocket (spec 274). Une portée que le serveur ne connaît pas n'ouvre rien. |
+| **Premier démarrage** | `POST /api/v1/auth/setup` crée le premier administrateur                                                                                                                                                                                                                                                                          |
 
 **Toute route `/api/v1/*` demande une authentification**, par un hook `onRequest` global de Fastify (spec 105). Les routes publiques sont les `PUBLIC_ROUTES` de `src/auth/auth-middleware.ts` (`/health`, `/auth/status`, `/auth/setup`, `/auth/login`, `/auth/refresh`, `/auth/mfa/verify`), les retours OAuth des plugins et les routes du visiteur des [accès partagés](#shared-access-spec-181). Une nouvelle route est protégée tant qu'elle ne les rejoint pas.
 
@@ -53,11 +54,11 @@ La conception complète est dans la [spec 151](https://github.com/mchacher/sowel
 
 `/ws` demande une authentification (spec 105). Un navigateur ne peut pas ajouter d'en-tête à un WebSocket : il passe donc le jeton comme sous-protocole, `Sec-WebSocket-Protocol: bearer.<jeton>`. Les autres programmes peuvent utiliser `Authorization: Bearer <jeton>`.
 
-| Code de fermeture | Sens                                                     |
-| ----------------- | -------------------------------------------------------- |
-| `4001`            | Pas de jeton, ou un jeton refusé                         |
-| `4003`            | L'en-tête `Origin` n'est pas dans les origines acceptées |
-| `1008`            | Les sessions de l'utilisateur viennent d'être fermées    |
+| Code de fermeture | Sens                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `4001`            | Pas de jeton, ou un jeton refusé                                                                                      |
+| `4003`            | L'en-tête `Origin` n'est pas dans les origines acceptées, ou la portée d'un jeton restreint n'a pas de flux en direct |
+| `1008`            | Les sessions de l'utilisateur viennent d'être fermées                                                                 |
 
 ## En-têtes { #security-headers-spec-105 }
 

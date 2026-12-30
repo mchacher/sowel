@@ -47,6 +47,7 @@ import type {
   EnergyStatus,
   DaySchedule,
   PriceFileStatus,
+  EnergyInstallation,
   TariffContract,
   TariffPrices,
   TariffSeason,
@@ -98,6 +99,7 @@ import { ALERT_DAYS, MIN_NORMAL_DAYS } from "../../energy/pv/pv-health.js";
 /** Trailing days of the health series shipped to the card. */
 const HEALTH_DISPLAY_DAYS = 120;
 import { totalPeakWc } from "../../energy/pv/solar-geometry.js";
+import { describeInstallation } from "../../energy/installation.js";
 
 export { SUBMETER_PALETTE } from "../../energy/energy-history.js";
 
@@ -971,6 +973,18 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
       tariffVersions.all(),
       (err) => logger.warn({ err }, "Invalid contract in settings, using the default"),
     );
+
+  // GET /api/v1/energy/installation — spec 274. The figures an energy display
+  // scales itself on, for any signed-in caller: no price, supplier or contract.
+  app.get("/api/v1/energy/installation", async (): Promise<EnergyInstallation> => {
+    const latitude = parseFloat(settingsManager.get("home.latitude") ?? "");
+    const longitude = parseFloat(settingsManager.get("home.longitude") ?? "");
+    return describeInstallation(
+      readContract(),
+      equipmentManager.getAll(),
+      Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null,
+    );
+  });
 
   app.get("/api/v1/settings/energy/contract", async (request, reply) => {
     if (!request.auth || request.auth.role !== "admin") {

@@ -23,6 +23,7 @@ export type ApiTokenScope = "assistant" | "display";
 export interface EnergyInstallation {
   subscribedKva: number | null;
   solarPeakWc: number | null;
+  solarMaxW: number | null;
 }
 ```
 
@@ -35,6 +36,7 @@ export interface EnergyInstallation {
 | `src/api/routes/me.ts`                                     | the body schema takes both scopes                                                                                                                                      |
 | `src/api/websocket.ts`                                     | the handshake accepts a full token or `assistant`, and refuses any other scope                                                                                         |
 | `src/energy/installation.ts` (new)                         | pure: contract and equipments in, `EnergyInstallation` out                                                                                                             |
+| `src/energy/pv/clear-sky-peak.ts` (new)                    | pure: the highest clear-sky power of a set of planes in a year, on the geometry of spec 160                                                                            |
 | `src/api/routes/energy.ts`                                 | the route; `readContract` is already there                                                                                                                             |
 | `src/api/routes/equipments.ts`                             | `type` split on commas, the `energy_meter` feed kept when it is alone                                                                                                  |
 | `src/shared/types.ts`                                      | `EnergyInstallation`                                                                                                                                                   |
@@ -47,6 +49,7 @@ export interface EnergyInstallation {
 - **The WebSocket is closed to it, by name.** `resolveSubscribedTopics` and `canReceiveEvent` were written for one scope. With `display` they would subscribe to every topic and then deliver equipments only, which nobody decided.
 - **A route rather than opening the contract.** `GET /settings/energy/contract` says who the supplier is and is an administrator's setting. A display needs one number of it.
 - **A route rather than the profile read from the meters.** `solarProfile` is already in `GET /equipments`, but summing planes, enabled meters and missing profiles would then be written once per client.
+- **A computed maximum, not a measured one.** The best power seen so far depends on when the history starts and on the season: panels added in December would have a scale of 1.5 kW until spring.
 - **Not a "read only" token over every `GET`.** Reading includes logs, users, cameras and settings.
 
 ## Work in progress elsewhere

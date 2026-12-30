@@ -38,7 +38,7 @@ A wall display only reads. Today it does so badly, for three reasons found on a 
 | `GET /api/v1/system/sunlight`     | local time, day and night         |
 
 - Any other route answers 403 `{ code: "token_scope" }`, the token routes included. Rules of spec 241 kept: match on the route pattern, refusal by default, a scope this version does not know refuses everything, a disabled owner disables the token.
-- `/ws` refuses it. A connection open to a scope that has no topic would only be a way in.
+- `/ws` refuses it, code 4003. A connection open to a scope that has no topic would only be a way in.
 - The 403 message no longer says "equipment intents" for every scope. The `code` is unchanged.
 - It cannot write anything: the list holds only `GET` routes, and a test says so.
 
@@ -58,12 +58,15 @@ Settings, API tokens: next to the name, a choice of access.
 ### FR3: `GET /api/v1/energy/installation`
 
 ```json
-{ "subscribedKva": 9, "solarPeakWc": 4000 }
+{ "subscribedKva": 9, "solarPeakWc": 4000, "solarMaxW": 3800 }
 ```
 
 - Any signed-in caller may read it. It holds no price.
 - `subscribedKva`: the contract's power (spec 202), `null` when none is set.
 - `solarPeakWc`: the sum of the declared planes (spec 160) of every enabled `energy_production_meter`. `null` when there is no such meter, or when one of them has no active profile: a partial sum would be a scale that is too small, which is the fault this replaces.
+- `solarMaxW`: the most those panels really give in a year. The rated power is a laboratory figure and is not reached (maintainer, 2026-12-30). It is the best clear-sky irradiance the planes receive together over the year, from their tilt, their orientation and the house's location, times 0.95 for heat, wiring and inverter, rounded to 100 W. Without a location, 0.95 of the rated power. `null` with `solarPeakWc`.
+  - Checked on the maintainer's house: 3.78 kW computed for 4 kWc, 3.73 to 3.81 kW measured on clear days since August; 2.84 for the 3 kWc of before, 2.80 to 2.87 measured.
+  - An east and west roof at 35 degrees gets 73 % of its rated power: its two sides never face the sun together.
 - Computed at each call from the settings and the equipments. Nothing new is stored.
 - A client treats an unknown field as absent, so the route can grow.
 
@@ -77,11 +80,11 @@ Settings, API tokens: next to the name, a choice of access.
 
 ## Acceptance Criteria
 
-- [ ] AC1. A `display` token gets 200 on the four routes and 403 `token_scope` on every other route the server registers, checked over the real route table.
-- [ ] AC2. `/ws` refuses it.
-- [ ] AC3. A full token and an `assistant` token behave as before, their existing tests unchanged.
-- [ ] AC4. `installation` gives 9 and 4000 on a house set like the maintainer's, and `null` in each case of FR3. A `standard` user can read it.
-- [ ] AC5. The list of three types returns those equipments only, and `type=energy_meter` returns the same feed as before.
+- [x] AC1. A `display` token gets 200 on the four routes and 403 `token_scope` on every other route the server registers, checked over the real route table.
+- [x] AC2. `/ws` refuses it.
+- [x] AC3. A full token and an `assistant` token behave as before, their existing tests unchanged.
+- [x] AC4. `installation` gives 9, 4000 and 3800 on a house set like the maintainer's, and `null` in each case of FR3. A `standard` user can read it.
+- [x] AC5. The list of three types returns those equipments only, and `type=energy_meter` returns the same feed as before.
 - [ ] AC6. The settings screen creates a `display` token and shows it as read only in the list, in English and French, after the mockup is approved.
 - [ ] AC7. On production, a display with this token shows its four screens, and the administrator token is revoked.
 
