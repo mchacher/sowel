@@ -153,6 +153,7 @@ export interface HomeEnergySimOptions {
   priority?: string[];
   settings?: Record<string, string>;
   tariff?: TariffConfig;
+  subscribedKva?: number;
   meters?: { grid?: SimMeterOptions; solar?: SimMeterOptions; battery?: SimMeterOptions };
   /** Model step (s). Must divide the cadences. */
   stepS?: number;
@@ -453,6 +454,7 @@ export class HomeEnergySim {
         if (held.watts !== watts) this.held = { ...held, watts, sinceS: this.nowS };
         this.held.untilS = this.nowS + LEASE_S;
       },
+      () => opts.subscribedKva ?? null,
       silentLogger,
     );
     this.watch.start();

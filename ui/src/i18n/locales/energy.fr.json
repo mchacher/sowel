@@ -103,5 +103,14 @@
   "batteryControl.reason.other-controller": "Au repos : autre chose commande la batterie. Coupez sa gestion d'énergie dans l'application de sa marque.",
   "batteryControl.reason.refused": "La batterie ne prend pas les ordres de Sowel",
   "arbiter.batteryCommanded": "Gérée par Sowel. Les charges placées dessous attendent ce qu'elle laisse.",
-  "batteryControl.reason.level-silent": "Ne se décharge plus : la batterie ne donne plus son niveau"
+  "batteryControl.reason.level-silent": "Ne se décharge plus : la batterie ne donne plus son niveau",
+  "batteryControl.fullChargeDays": "Recharge complète",
+  "batteryControl.everyDays": "Tous les {{days}} jours",
+  "batteryControl.never": "Jamais",
+  "batteryControl.fullChargeDaysHelp": "Une batterie ne recale son niveau que lorsqu'elle est pleine. Quand le soleil ne l'a pas remplie depuis ce nombre de jours, Sowel la recharge à 100 % sur le réseau en heures creuses, ou à partir de 2 h sans heures creuses. La maison reste sous 80 % de sa puissance souscrite : la batterie laisse la place à la voiture ou au chauffe-eau.",
+  "batteryControl.lastFull": "Pleine la dernière fois le {{day}}.",
+  "batteryControl.nextFull": "Prochaine recharge complète à partir du {{day}}, sauf si le soleil la fait avant.",
+  "batteryControl.nextFullSoon": "Recharge complète aux prochaines heures creuses, ou la nuit sans heures creuses.",
+  "batteryControl.missedFull": "La dernière recharge complète n'a pas atteint 100 % : vérifiez le niveau maximum dans l'application de sa marque.",
+  "batteryControl.reason.full-charge": "Gérée par Sowel, recharge complète sur le réseau pour recaler son niveau"
 }

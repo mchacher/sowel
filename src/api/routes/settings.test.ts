@@ -222,6 +222,14 @@ describe("internal settings (spec 181)", () => {
     expect((await put("1200")).statusCode).toBe(200);
   });
 
+  it("refuses the dates of the battery's full charge: Sowel writes them (spec 275)", async () => {
+    app = await buildApp({ authed: true });
+    const payload = { "energy.batteryControl.fullCharge": "{}" };
+    const res = await app.inject({ method: "PUT", url: "/api/v1/settings", payload });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: "internal_setting" });
+  });
+
   it("refuses a value outside the limits of the integration, and saves nothing (spec 243)", async () => {
     app = await buildApp({ authed: true });
     const res = await app.inject({

@@ -2911,6 +2911,7 @@ export interface BatteryControlView {
     | "nearly-empty"
     | "low-voltage"
     | "self-charge"
+    | "full-charge"
     | "meter-silent"
     | "battery-silent"
     | "level-silent"
@@ -2927,7 +2928,11 @@ export interface BatteryControlView {
     minLevel: number;
     minCellVoltage: number;
     discharge: "always" | "peak";
+    /** Days between two full charges, null for never. */
+    fullChargeDays: number | null;
   };
+  /** ISO dates. `dueAt` is null when it is due at once, or never. */
+  fullCharge: { lastAt: string | null; dueAt: string | null; missed: boolean };
   /** The lowest and highest cell (V), null when the battery does not give them. */
   cells: { minV: number; maxV: number } | null;
   accepts: { dischargeW: number; chargeW: number } | null;

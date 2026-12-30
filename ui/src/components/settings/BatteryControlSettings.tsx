@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { BatteryMedium } from "lucide-react";
 import { updateSettings } from "../../api";
 import { apiErrorText } from "../../lib/api-error";
-import { batteryControlWords } from "../../lib/battery-control";
+import { batteryControlWords, fullChargeWords } from "../../lib/battery-control";
 import { formatPower } from "../../lib/format";
 import { useBatteryControl } from "../../store/useBatteryControl";
 import { InfoTooltip } from "../InfoTooltip";
@@ -155,7 +155,39 @@ export function BatteryControlSettings() {
                 </select>
               </div>
             )}
+            {accepts && accepts.chargeW > 0 && (
+              <div>
+                <div className="flex items-center gap-1 mb-1">
+                  <label className="text-micro text-text-tertiary" htmlFor="bat-full">
+                    {t("batteryControl.fullChargeDays")}
+                  </label>
+                  <InfoTooltip
+                    text={t("batteryControl.fullChargeDaysHelp")}
+                    label={t("batteryControl.fullChargeDays")}
+                  />
+                </div>
+                <select
+                  id="bat-full"
+                  value={settings.fullChargeDays ?? "never"}
+                  disabled={saving}
+                  onChange={(e) => void save("fullChargeDays", e.target.value)}
+                  className={INPUT}
+                >
+                  {[7, 14, 30].map((days) => (
+                    <option key={days} value={days}>
+                      {t("batteryControl.everyDays", { days })}
+                    </option>
+                  ))}
+                  <option value="never">{t("batteryControl.never")}</option>
+                </select>
+              </div>
+            )}
           </div>
+          {accepts && accepts.chargeW > 0 && (
+            <p className="text-caption text-text-tertiary mt-3">
+              {fullChargeWords(control, t).join(" ")}
+            </p>
+          )}
         </>
       )}
       {error && <p className="text-caption text-error mt-3">{error}</p>}

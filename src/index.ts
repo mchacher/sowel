@@ -530,17 +530,6 @@ async function main() {
   );
   capacityArbiter.start();
 
-  // 11d-bis. Sowel gives the home battery its power (spec 273). Off by default.
-  // Started once the battery's plugin is loaded, never in a shadow instance.
-  const batteryControl = new BatteryControl(
-    eventBus,
-    settingsManager,
-    equipmentManager,
-    historyWriter.getTariffClassifier(),
-    sendBatterySetpoint,
-    logger,
-  );
-
   // Spec 158 — daily rollup of the arbiter's own behaviour (short cycles,
   // granted time, missed surplus). Pure instrumentation: it reads the two
   // stores above and never touches the arbiter, so the raw 7-day journal stops
@@ -563,6 +552,24 @@ async function main() {
   // the restore of a backup taken before spec 202.
   const tariffVersionStore = new TariffVersionStore(db, logger);
   tariffVersionStore.seedFromSetting(historyWriter.getTariffClassifier().getConfig());
+  const contract = () =>
+    resolveContract(
+      settingsManager.get(CONTRACT_SETTING_KEY),
+      historyWriter.getTariffClassifier().getConfig(),
+      tariffVersionStore.all(),
+    );
+
+  // 11d-bis. Sowel gives the home battery its power (spec 273). Off by default.
+  // Started once the battery's plugin is loaded, never in a shadow instance.
+  const batteryControl = new BatteryControl(
+    eventBus,
+    settingsManager,
+    equipmentManager,
+    historyWriter.getTariffClassifier(),
+    sendBatterySetpoint,
+    () => contract().kva,
+    logger,
+  );
 
   // Spec 203 — the daily read of the electricity price file: the prices the
   // contract's supplier publishes become tariff versions, the past ones after
@@ -570,12 +577,7 @@ async function main() {
   const priceFileSync = new PriceFileSync({
     settings: settingsManager,
     versions: tariffVersionStore,
-    contract: () =>
-      resolveContract(
-        settingsManager.get(CONTRACT_SETTING_KEY),
-        historyWriter.getTariffClassifier().getConfig(),
-        tariffVersionStore.all(),
-      ),
+    contract,
     eventBus,
     logger,
   });

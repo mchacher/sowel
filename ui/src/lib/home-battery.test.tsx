@@ -298,6 +298,8 @@ describe("run by Sowel (spec 273)", () => {
         missing: null,
         reason: "following",
         batteryId: "bat",
+        settings: { fullChargeDays: 14 },
+        fullCharge: { lastAt: "2026-06-01T12:00:00Z", dueAt: null, missed: false },
         ...over,
       } as never,
       fetch: async () => {},

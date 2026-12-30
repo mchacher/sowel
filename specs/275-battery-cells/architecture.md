@@ -43,10 +43,10 @@ The bucket is not in the ordinary backup, like the raw measures: it is of use to
 
 - `energy.batteryControl.minCellVoltage`, default 3.10, 2.90 to 3.30.
 - `energy.batteryControl.fullChargeDays`, `7`, `14`, `30` or `never`, default 14.
-- `energy.batteryControl.lastFullAt` (ISO), written by Sowel, refused from the settings route.
+- `energy.batteryControl.fullCharge`, JSON `{ lastAt, missedAt, tries, until, stuck }` (ISO dates), written by Sowel, neither read nor written through the settings route.
 - No migration.
 
-`GET /api/v1/energy/battery-control` gains `settings.minCellVoltage`, `settings.fullChargeDays`, `cells` (`{ minV, maxV }` or null) and `fullCharge` (`{ lastAt, dueAt, possible }`).
+`GET /api/v1/energy/battery-control` gains `settings.minCellVoltage`, `settings.fullChargeDays`, `cells` (`{ minV, maxV }` or null) and `fullCharge` (`{ lastAt, dueAt, missed }`).
 
 ## The full charge and the rest of Sowel
 

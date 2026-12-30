@@ -25,7 +25,9 @@ const OFF: BatteryControlView = {
     minLevel: 10,
     minCellVoltage: 3.1,
     discharge: "always",
+    fullChargeDays: 14,
   },
+  fullCharge: { lastAt: null, dueAt: null, missed: false },
   cells: null,
   accepts: { dischargeW: 900, chargeW: 2400 },
   offPeakHours: true,
@@ -114,13 +116,13 @@ describe("BatteryControlSettings", () => {
 
   it("offers peak hours only with such a tariff", async () => {
     await show(ON);
-    await userEvent.selectOptions(screen.getByRole("combobox"), "peak");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Discharge" }), "peak");
     expect(saved()).toEqual([{ [KEY + "discharge"]: "peak" }]);
   });
 
   it("offers no peak hours without such a tariff", async () => {
     await show({ ...ON, offPeakHours: false });
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Discharge" })).toBeNull();
   });
 
   it("says that a change was refused", async () => {
@@ -176,7 +178,34 @@ describe("BatteryControlSettings", () => {
     expect(screen.queryByRole("spinbutton", { name: /cell/ })).toBeNull();
   });
 
+  it("sets how often it is charged to 100 %, and says when (spec 275)", async () => {
+    const lastAt = "2026-06-01T12:00:00.000Z";
+    const dueAt = "2999-06-15T12:00:00.000Z";
+    await show({ ...ON, fullCharge: { lastAt, dueAt, missed: false } });
+    screen.getByText(/Last full on Jun 1, 2026\. Next full charge from Jun 15, 2999/);
+    const often = screen.getByRole<HTMLSelectElement>("combobox", { name: "Full charge" });
+    expect(often.value).toBe("14");
+    await userEvent.selectOptions(often, "never");
+    expect(saved()).toEqual([{ [KEY + "fullChargeDays"]: "never" }]);
+  });
+
+  it("due at once, given up, or never", async () => {
+    await show(ON);
+    screen.getByText("Full charge in the next off-peak hours, at night without them.");
+    useBatteryControl.setState({
+      control: { ...ON, fullCharge: { lastAt: null, dueAt: "2999-06-15T12:00:00Z", missed: true } },
+    });
+    await screen.findByText(/did not reach 100%/);
+    useBatteryControl.setState({ control: { ...ON, reason: "full-charge" } });
+    await waitFor(() => expect(screen.queryByText(/Full charge in/)).toBeNull());
+    useBatteryControl.setState({
+      control: { ...ON, settings: { ...ON.settings, fullChargeDays: null } },
+    });
+    await waitFor(() => expect(screen.queryByText(/ull charge (in|from)/)).toBeNull());
+  });
+
   it.each([
+    ["full-charge", /to set its level right/],
     ["nearly-empty", /gives less and less/],
     ["low-voltage", /it is empty, whatever/],
     ["self-charge", /Sowel did not ask for it/],
