@@ -668,7 +668,7 @@ export class BatteryControl {
         level: "warning",
         source: ALARM_ID,
         message: `Sowel no longer runs the home battery: ${WORDS[reason]}`,
-        messageKey: `alarms.batteryControl.${reason}`,
+        messageKey: "alarms.batteryControl",
         zoneId: this.alarmZone,
       });
       return;
