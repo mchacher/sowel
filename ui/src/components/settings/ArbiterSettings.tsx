@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { getSettings, updateSettings } from "../../api";
 import { useEquipments } from "../../store/useEquipments";
+import { useBatteryControl } from "../../store/useBatteryControl";
 import { InfoTooltip } from "../InfoTooltip";
 import { formatPower } from "../../lib/format";
 import {
@@ -49,6 +50,7 @@ export function ArbiterSettings() {
   const { t } = useTranslation();
   const equipments = useEquipments((s) => s.equipments);
   const fetchEquipments = useEquipments((s) => s.fetchEquipments);
+  const commanded = useBatteryControl((s) => s.control?.enabled === true);
   const [settings, setSettings] = useState<Record<string, string> | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -216,7 +218,9 @@ export function ArbiterSettings() {
                       </span>
                       {isBattery ? (
                         <span className="text-micro text-text-tertiary">
-                          {t("arbiter.batteryNotCommanded")}
+                          {t(
+                            commanded ? "arbiter.batteryCommanded" : "arbiter.batteryNotCommanded",
+                          )}
                         </span>
                       ) : (
                         <span className="text-micro text-text-tertiary">

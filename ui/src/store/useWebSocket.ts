@@ -18,6 +18,7 @@ import { useRecipes } from "./useRecipes";
 import { useModes } from "./useModes";
 import { useActivity } from "./useActivity";
 import { useArbiter } from "./useArbiter";
+import { useBatteryControl } from "./useBatteryControl";
 import { useEvSessions } from "./useEvSessions";
 import { useSharedAccess } from "./useSharedAccess";
 import { useAnnexes } from "./useAnnexes";
@@ -308,16 +309,23 @@ function scheduleReconnect(): void {
   }, getReconnectDelay());
 }
 
+/** Read by the settings card and the battery's page only: nothing to refresh elsewhere. */
+function refreshBatteryControl(): void {
+  if (useBatteryControl.getState().control) void useBatteryControl.getState().fetch();
+}
+
 /**
- * Re-sync the two surfaces that are fed only by live events after their mount
- * fetch (the capacity arbiter, issue #589, and the activity feed). Every other
+ * Re-sync the surfaces that are fed only by live events after their mount
+ * fetch (the capacity arbiter, issue #589, the home battery Sowel runs, and the
+ * activity feed). Every other
  * WS-driven store recovers through its own `fetch*` in the `onopen` block; these
- * two have no such recovery, so they must be refetched explicitly whenever the
+ * have no such recovery, so they must be refetched explicitly whenever the
  * connection is (re)established or the tab returns to foreground.
  */
 function recoverLiveOnlyStores(): void {
   useArbiter.getState().fetch();
   useArbiter.getState().refreshSoon(); // bump timelineRev so the timeline refetches
+  refreshBatteryControl();
   useActivity.getState().retry(); // replay the last loadForZone (no-op if none)
 }
 
@@ -683,6 +691,9 @@ function handleEvent(event: EngineEvent): void {
     case "energy.arbiter.status":
       useArbiter.getState().patchStatus(event.state, event.availableSurplusW);
       useArbiter.getState().refreshSoon();
+      break;
+    case "energy.battery_control.changed":
+      refreshBatteryControl();
       break;
     case "energy.capacity.granted":
     case "energy.capacity.revoked":

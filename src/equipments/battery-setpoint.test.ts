@@ -4,6 +4,7 @@ import type Database from "better-sqlite3";
 import Fastify from "fastify";
 import { installValidationErrorHandler, validationAjvOptions } from "../api/error-handler.js";
 import { registerEquipmentRoutes } from "../api/routes/equipments.js";
+import { BatteryControl } from "../energy/battery-control.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import { DeviceManager } from "../devices/device-manager.js";
@@ -102,6 +103,98 @@ describe("the binding", () => {
       "battery_power",
       "battery_setpoint",
     ]);
+  });
+});
+
+describe("a battery declared before its plugin took orders", () => {
+  it("is offered the order, and gets it with its reading when Sowel runs it", async () => {
+    discover(null);
+    const id = battery();
+    const reading = equipments
+      .getByIdWithDetails(id)!
+      .dataBindings.find((b) => b.alias === ORDER.key)!;
+    equipments.removeDataBinding(id, reading.id);
+    expect(equipments.batterySetpointOrder(id)).toBeNull();
+    equipments.bindBatterySetpoint(id); // Nothing to bind yet.
+
+    discover();
+    expect(equipments.batterySetpointOrder(id)).toMatchObject({
+      bound: false,
+      min: -900,
+      max: 2400,
+    });
+    await expect(send(id, -100)).rejects.toThrow("takes no power setpoint");
+
+    equipments.bindBatterySetpoint(id);
+    equipments.bindBatterySetpoint(id);
+    const eq = equipments.getByIdWithDetails(id)!;
+    expect(eq.orderBindings.map((b) => b.alias)).toEqual(["battery_setpoint"]);
+    expect(eq.dataBindings.filter((b) => b.category === "battery_setpoint")).toHaveLength(1);
+    expect(equipments.batterySetpointOrder(id)).toMatchObject({
+      bound: true,
+      min: -900,
+      max: 2400,
+    });
+    await send(id, -100);
+    expect(sent).toEqual([{ key: "battery_setpoint", value: -100 }]);
+  });
+});
+
+describe("the regulation on the real manager", () => {
+  const run = (id: string) => {
+    const store: Record<string, string> = { "energy.batteryControl.enabled": "true" };
+    const settings = {
+      get: (key: string) => store[key],
+      set: (key: string, value: string) => void (store[key] = value),
+    } as never;
+    const bus = new EventBus(logger);
+    const meter = devices.getAll().find((d) => d.name === "Grid")!;
+    equipments.createWithAutoBindings({
+      name: "Grid",
+      type: "main_energy_meter",
+      zoneId,
+      deviceIds: [meter.id],
+    } as never);
+    const tariffs = { getConfig: () => null, classify: () => ({ hp: 1, hc: 0 }) } as never;
+    const control = new BatteryControl(bus, settings, equipments, tariffs, send, logger);
+    control.start();
+    control.stop();
+    return { control, store, bound: equipments.batterySetpointOrder(id)?.bound };
+  };
+  const old = () => {
+    discover(null);
+    devices.upsertFromDiscovery("maker", "maker", {
+      friendlyName: "Grid",
+      ieeeAddress: "grid",
+      data: [{ key: "power", type: "number", category: "power", unit: "W" }],
+      orders: [],
+    } as never);
+    const id = equipments.createWithAutoBindings({
+      name: "Battery",
+      type: "home_battery",
+      zoneId,
+      deviceIds: [devices.getAll().find((d) => d.name === "Battery")!.id],
+    } as never).id;
+    discover();
+    return id;
+  };
+
+  it("binds the order the first time, and keeps the ceilings of the day", () => {
+    const { store, bound } = run(old());
+    expect(bound).toBe(true);
+    expect(store).toMatchObject({
+      "energy.batteryControl.maxDischargeW": "900",
+      "energy.batteryControl.maxChargeW": "2400",
+    });
+  });
+
+  it("a battery in measures only cannot be run, and nothing is stored", () => {
+    const id = old();
+    equipments.setDeviceMeasuresOnly(devices.getAll().find((d) => d.name === "Battery")!.id, true);
+    const { control, store } = run(id);
+    expect(control.view()).toMatchObject({ available: false, missing: "order" });
+    expect(Object.keys(store)).toEqual(["energy.batteryControl.enabled"]);
+    expect(sent).toEqual([]);
   });
 });
 

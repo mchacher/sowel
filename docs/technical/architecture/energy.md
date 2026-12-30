@@ -32,10 +32,11 @@ Spec 258. `HomeBatteryIntegrator` turns the battery's power, positive while it c
 
 ### When Sowel runs the battery { #battery-control }
 
-Spec 273, in progress: the code below exists and is tested on a simulated house, but no version starts it yet.
+Spec 273, off by default. The owner turns it on in **Administration > Solar installation**; its settings are under `energy.batteryControl.`, and `GET /api/v1/energy/battery-control` gives them with the state. A shadow instance never starts it.
 
 `SetpointPlanner` (`battery-setpoint.ts`) decides, `BatteryControl` (`battery-control.ts`) reads and sends. The power asked is what the sun leaves beyond the house's use, plus 15 W of import. It goes down at once, and up only to the smallest power the last 20 s called for.
 
+- **The first time it runs**, a battery declared before its plugin took orders gets the order and its reading, and the ceilings the battery gives that day become the owner's maximums: raised later in the maker's app, they change nothing here.
 - **Each watt is counted once.** The battery follows an order after 2 to 9 s, and the meters report at different times. A balance therefore counts only when the grid was read after the battery holds what it was asked. Meanwhile only an excess is corrected, when even the full order would be too much.
 - **Silence is safe.** An order is worth 60 s for the plugin, and is sent again every 20 s. In doubt (a meter silent for 60 s, a contradicted power, another controller) Sowel asks for rest once and says nothing more.
 - **A slow meter is a silent one.** After a silence, a meter is believed again at its second reading, less than 60 s after the first. One that speaks every 65 s would otherwise stop and start the battery for ever.

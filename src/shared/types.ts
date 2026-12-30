@@ -2457,7 +2457,9 @@ export type EngineEvent =
       type: "energy.arbiter.status";
       state: ArbiterRunState;
       availableSurplusW: number | null;
-    };
+    }
+  /** Spec 273 — Sowel starts, stops or pauses running the home battery. Not each setpoint. */
+  | { type: "energy.battery_control.changed"; reason: string | null };
 
 // ============================================================
 // zigbee2mqtt types (parser internal)

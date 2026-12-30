@@ -334,7 +334,29 @@ Allez dans **Administration > Installation solaire**, activez l'**Arbitre de sur
 
 ![Les réglages de l'arbitre : ordre de priorité et seuils avancés](../screenshots/arbiter-settings-fr.png)
 
-Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste, marquée _Se règle seule. Les charges placées dessous attendent ce qu'elle laisse._ Sowel ne la pilote pas. Sa place décide qui prend le soleil en premier : les charges au-dessus d'elle démarrent avant que la batterie soit pleine, celles au-dessous attendent ce que la batterie laisse. Elle se déplace comme les autres lignes. Par défaut, elle se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Où qu'elle soit, aucune charge ne démarre sur l'énergie stockée dans la batterie. Les règles sont détaillées dans [Arbitre de surplus](../technical/architecture/surplus-arbiter.md#avec-une-batterie-domestique), dans le guide technique.
+Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste, marquée _Se règle seule. Les charges placées dessous attendent ce qu'elle laisse._ Quand [Sowel gère la batterie](#battery-control), la ligne le dit et la règle est la même. Sa place décide qui prend le soleil en premier : les charges au-dessus d'elle démarrent avant que la batterie soit pleine, celles au-dessous attendent ce que la batterie laisse. Elle se déplace comme les autres lignes. Par défaut, elle se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Où qu'elle soit, aucune charge ne démarre sur l'énergie stockée dans la batterie. Les règles sont détaillées dans [Arbitre de surplus](../technical/architecture/surplus-arbiter.md#avec-une-batterie-domestique), dans le guide technique.
+
+### Laisser Sowel gérer la batterie domestique { #battery-control }
+
+Une batterie qui ne sait pas ce que la maison consomme donne une puissance fixe : avec 200 W donnés et 700 W consommés, vous achetez 500 W qu'elle aurait pu fournir. Sowel lit votre compteur général, il peut donc lui demander la bonne puissance à chaque instant. Cela marche avec une batterie dont le plugin prend des ordres, pour l'instant celui de Zendure, et c'est une bêta : rien ne se passe tant que vous ne l'activez pas.
+
+1. **Coupez la gestion d'énergie de la batterie dans l'application de sa marque.** Deux commandes se gêneraient. Cela peut changer les limites de la batterie elle-même : sur une Zendure, la puissance de décharge est passée de 900 à 2 400 W.
+2. Dans **Administration > Installation solaire**, sur la carte **Batterie domestique**, vérifiez la puissance max de décharge, puis activez l'interrupteur. La carte n'apparaît qu'avec une batterie que Sowel peut gérer, et dit ce qui manque si elle ne peut pas démarrer.
+
+La batterie donne alors ce que la maison prend au réseau, jusqu'à son maximum, et se recharge avec le soleil que la maison laisse. La puissance baisse tout de suite et monte en une vingtaine de secondes, pour donner le moins possible au réseau.
+
+| Réglage                   | Ce qu'il fait                                                                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Puissance max de décharge | Ce que la batterie donne au plus. Plus bas, elle dure plus longtemps le soir. Au départ, ce qu'elle acceptait quand vous avez activé l'option                          |
+| Puissance max de recharge | Ce qu'elle prend au plus sur le soleil. Jamais au-dessus de ce que la batterie accepte                                                                                 |
+| Niveau minimum            | La batterie s'arrête de donner à ce niveau, 10 % au départ, et redonne 3 points au-dessus                                                                              |
+| Décharge                  | À toute heure, ou en heures pleines seulement : en heures creuses, la batterie garde alors son énergie, et le soleil la recharge toujours. Seulement avec un tel tarif |
+
+La page de la batterie dit ce que fait Sowel : _suit la maison_, _gardée pour les heures pleines_, _à son niveau minimum_, ou pourquoi la batterie est au repos. Sowel la met au repos quand le compteur général ou la batterie ne donne plus de mesure depuis une minute, quand les autres compteurs contredisent sa puissance, ou quand autre chose la commande. Elle repart d'elle-même, et une alarme vous prévient au bout de dix minutes.
+
+- **Couper l'option** met la batterie au repos. Elle attend alors l'application de sa marque : réactivez-y sa gestion d'énergie.
+- **Arrêter ou mettre à jour Sowel** met d'abord la batterie au repos.
+- **Si la machine de Sowel meurt ou se fige**, rien ne le dit à la batterie : elle garde sa dernière puissance jusqu'au retour de Sowel, ou jusqu'à être pleine ou à son propre minimum. Réglez aussi une puissance maximum et un niveau minimum dans l'application de la marque : ils tiennent quoi qu'il arrive.
 
 ### La lire sur la page En direct
 

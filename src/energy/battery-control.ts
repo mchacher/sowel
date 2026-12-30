@@ -19,11 +19,10 @@ import {
   HOME_BATTERY_LEVEL_CATEGORY,
   HOME_BATTERY_POWER_CATEGORY,
   HOME_BATTERY_SETPOINT_CATEGORY,
-  isReservedOrder,
   readHomeBattery,
 } from "../shared/home-battery-contract.js";
 import { livePowerBindingOf, parseReadingTime } from "../shared/reading-freshness.js";
-import type { EngineEvent } from "../shared/types.js";
+import type { EngineEvent, SettingInfo } from "../shared/types.js";
 import {
   DEAD_BAND_W,
   MARGIN_W,
@@ -91,6 +90,25 @@ export interface BatteryControlState {
   limits: PowerLimits | null;
 }
 
+/** What `GET /energy/battery-control` gives: the state, and what the settings card needs. */
+export interface BatteryControlView extends BatteryControlState {
+  batteryId: string | null;
+  settings: {
+    maxDischargeW: number | null;
+    maxChargeW: number | null;
+    minLevel: number;
+    discharge: "always" | "peak";
+  };
+  /** What the battery accepts (W, both positive), null without one. */
+  accepts: { dischargeW: number; chargeW: number } | null;
+  /** The tariff has peak and off-peak hours. */
+  offPeakHours: boolean;
+}
+
+/** Below this a maximum would forbid every start. */
+const MIN_POWER_W = 50;
+const MAX_MIN_LEVEL = 90;
+
 const WORDS: Record<BatteryControlFault, string> = {
   "meter-silent": "the grid meter gives no reading, or too rarely",
   "battery-silent": "the battery gives no reading, or too rarely",
@@ -106,6 +124,8 @@ interface House {
   batteryId: string;
   meterId: string;
   limits: { min?: number; max?: number };
+  /** False for a battery declared before its plugin took orders. */
+  bound: boolean;
 }
 
 interface Reading {
@@ -167,6 +187,7 @@ export class BatteryControl {
   private overrides: number[] = [];
   private yieldedUntil: number | null = null;
 
+  private failed = false;
   private state: BatteryControlState = off(false, null);
   private faultSince: number | null = null;
   private healthySince: number | null = null;
@@ -202,13 +223,81 @@ export class BatteryControl {
     return this.state;
   }
 
+  view(): BatteryControlView {
+    const house = this.house();
+    const found = typeof house !== "string";
+    const enabled = this.setting("enabled") === "true";
+    const missing = found ? null : house;
+    // Off, nothing runs that would keep the state up to date.
+    const state = enabled ? { ...this.state, enabled } : off(false, missing);
+    return {
+      ...state,
+      available: found,
+      missing,
+      batteryId: this.ids?.batteryId ?? null,
+      settings: {
+        maxDischargeW: this.watts("maxDischargeW"),
+        maxChargeW: this.watts("maxChargeW"),
+        minLevel: this.watts("minLevel") ?? DEFAULT_MIN_LEVEL,
+        discharge: this.setting("discharge") === "peak" ? "peak" : "always",
+      },
+      accepts: found ? accepted(house) : null,
+      offPeakHours: this.hasOffPeakHours(),
+    };
+  }
+
+  /** The limits of one of its settings, by its full key: `PUT /settings` applies them. */
+  settingInfo(key: string): SettingInfo | undefined {
+    if (!key.startsWith(BATTERY_CONTROL_SETTINGS)) return undefined;
+    const house = this.house();
+    const accepts = typeof house === "string" ? null : accepted(house);
+    const power = (most: number | undefined): SettingInfo => ({
+      min: Math.min(MIN_POWER_W, most ?? MIN_POWER_W),
+      max: most,
+    });
+    switch (key.slice(BATTERY_CONTROL_SETTINGS.length)) {
+      case "enabled":
+        return { pattern: accepts ? "true|false" : "false" };
+      case "maxDischargeW":
+        return power(accepts?.dischargeW);
+      case "maxChargeW":
+        return power(accepts?.chargeW);
+      case "minLevel":
+        return { min: 0, max: MAX_MIN_LEVEL };
+      case "discharge":
+        return { pattern: "always|peak" };
+      default:
+        return undefined;
+    }
+  }
+
+  /**
+   * The first time it runs: the battery gets its order if it was declared before
+   * its plugin took any, and its ceilings of today become the owner's. They can
+   * be raised without notice in the maker's app; Sowel's then hold.
+   */
+  private settle(house: House): void {
+    if (!house.bound) this.equipments.bindBatterySetpoint(house.batteryId);
+    const { dischargeW, chargeW } = accepted(house);
+    const first = Object.entries({ maxDischargeW: dischargeW, maxChargeW: chargeW }).filter(
+      ([key, most]) => this.watts(key) === null && most > 0,
+    );
+    for (const [key, most] of first) {
+      this.settings.set(BATTERY_CONTROL_SETTINGS + key, String(most));
+    }
+  }
+
   private onEvent(event: EngineEvent): void {
     switch (event.type) {
       case "equipment.created":
       case "equipment.updated":
       case "equipment.removed":
+        this.ids = null;
+        return;
       case "settings.changed":
         this.ids = null;
+        // The switch and the limits act at once, not at the next tick.
+        if (event.keys.some((key) => key.startsWith(BATTERY_CONTROL_SETTINGS))) this.run();
         return;
       case "equipment.data.changed":
         // A load that stops must not wait for the next tick.
@@ -219,8 +308,12 @@ export class BatteryControl {
   private run(): void {
     try {
       this.evaluate(Date.now());
+      this.failed = false;
     } catch (err) {
-      this.logger.error({ err }, "Battery control failed");
+      if (!this.failed) this.logger.error({ err }, "Battery control failed");
+      this.failed = true;
+      // Nothing is sent any more: the plugin puts the battery at rest within 60 s.
+      this.show({ ...off(true, null), reason: "refused" }, Date.now());
     }
   }
 
@@ -241,6 +334,7 @@ export class BatteryControl {
       this.show(off(enabled, missing), now);
       return;
     }
+    this.settle(house);
     const limits = powerLimits(
       { maxDischargeW: this.watts("maxDischargeW"), maxChargeW: this.watts("maxChargeW") },
       house.limits,
@@ -505,7 +599,7 @@ export class BatteryControl {
     const { batteryId, meterId } = this.ids;
     const battery = batteryId === null ? null : this.equipments.getById(batteryId);
     if (!battery) return "battery";
-    const order = this.equipments.getOrderBindingsWithDetails(battery.id).find(isReservedOrder);
+    const order = this.equipments.batterySetpointOrder(battery.id);
     if (!order) return "order";
     const bindings = this.equipments.getDataBindingsWithValues(battery.id);
     if (!bindings.some((b) => b.category === "battery_level")) return "level";
@@ -513,7 +607,8 @@ export class BatteryControl {
     // A meter mounted the other way round says nothing of the battery's own signs.
     const power = bindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
     if (battery.invertDirection && power?.deviceId === order.deviceId) return "reversed";
-    return { batteryId: battery.id, meterId, limits: { min: order.min, max: order.max } };
+    const { min, max, bound } = order;
+    return { batteryId: battery.id, meterId, limits: { min, max }, bound };
   }
 
   private gridReading(meterId: string): Reading | null {
@@ -529,12 +624,18 @@ export class BatteryControl {
     return this.tariff.classify(1, Math.floor(now / 1000), 60).hc > 0;
   }
 
+  private hasOffPeakHours(): boolean {
+    const config = this.tariff.getConfig();
+    const schedules = [...(config?.schedules ?? []), ...(config?.summer?.schedules ?? [])];
+    return schedules.some((day) => day.slots.some((slot) => slot.tariff === "hc"));
+  }
+
   private setting(key: string): string | undefined {
     return this.settings.get(BATTERY_CONTROL_SETTINGS + key);
   }
 
   private watts(key: string): number | null {
-    const raw = this.setting(key);
+    const raw = this.setting(key)?.trim();
     const value = raw === undefined || raw === "" ? NaN : Number(raw);
     return Number.isFinite(value) ? value : null;
   }
@@ -549,6 +650,7 @@ export class BatteryControl {
         { enabled: state.enabled, missing: state.missing, reason: state.reason },
         "Battery control changed",
       );
+      this.eventBus.emit({ type: "energy.battery_control.changed", reason: state.reason });
     }
     this.watchFault(state.reason, now);
   }
@@ -566,6 +668,7 @@ export class BatteryControl {
         level: "warning",
         source: ALARM_ID,
         message: `Sowel no longer runs the home battery: ${WORDS[reason]}`,
+        messageKey: "alarms.batteryControl",
         zoneId: this.alarmZone,
       });
       return;
@@ -590,6 +693,11 @@ export class BatteryControl {
     });
     this.alarmZone = undefined;
   }
+}
+
+function accepted({ limits }: House): { dischargeW: number; chargeW: number } {
+  const { minW, maxW } = powerLimits({ maxDischargeW: null, maxChargeW: null }, limits);
+  return { dischargeW: 0 - minW, chargeW: maxW };
 }
 
 /**

@@ -1,11 +1,14 @@
 import "../../i18n/equipment";
-import { useState } from "react";
+import "../../i18n/energy";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { updateEquipment } from "../../api";
 import type { EquipmentWithDetails } from "../../types";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { apiErrorText } from "../../lib/api-error";
+import { batteryControlWords } from "../../lib/battery-control";
+import { useBatteryControl } from "../../store/useBatteryControl";
 import { EMPTY, formatPower } from "../../lib/format";
 import { extraLabel, extraTextValue } from "../../lib/extra-labels";
 import {
@@ -22,7 +25,7 @@ import { formatValue } from "./useEquipmentState";
 
 /**
  * Home battery detail panel (spec 258). Read-only: the battery regulates
- * itself. It says the direction in a word because this is the page where a
+ * itself, or Sowel does and says how (spec 273). It says the direction in a word because this is the page where a
  * wrong sign is spotted, by comparing it with the maker's application: the
  * Configuration card turns it (`HomeBatteryDirection`).
  */
@@ -31,6 +34,11 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
   const battery = readHomeBattery(equipment, useStalenessClock());
   const words = homeBatteryWords(battery, t);
   const extras = homeBatteryExtras(equipment.dataBindings);
+  const { control, fetch } = useBatteryControl();
+  useEffect(() => {
+    void fetch();
+  }, [fetch]);
+  const run = control?.batteryId === equipment.id ? batteryControlWords(control, t) : null;
   // With a meter beside the battery's own device, say which one is read.
   const meter =
     new Set(equipment.dataBindings.map((b) => b.deviceId)).size > 1 &&
@@ -57,6 +65,11 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
           )}
           {battery.contradicted && (
             <div className="text-caption text-text-tertiary">{t("homeBattery.contradicted")}</div>
+          )}
+          {run && (
+            <div className="text-caption text-text-secondary" aria-live="polite">
+              {run}
+            </div>
           )}
           {meter && (
             <div className="text-caption text-text-tertiary">

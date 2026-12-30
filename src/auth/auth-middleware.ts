@@ -192,6 +192,7 @@ export const SCOPE_ALLOWLISTS: Readonly<Record<ApiTokenScope, ReadonlySet<string
   // Reads only: the token sits in a device on a wall.
   display: new Set([
     "GET /api/v1/equipments",
+    "GET /api/v1/energy/battery-control",
     "GET /api/v1/energy/history",
     "GET /api/v1/energy/installation",
     "GET /api/v1/system/sunlight",

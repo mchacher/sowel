@@ -52,6 +52,8 @@ async function buildApp(opts: BuildOpts = {}) {
         : key === "root"
           ? { pattern: "[a-z]+" }
           : undefined,
+    coreSettingInfo: (key) =>
+      key === "energy.batteryControl.maxChargeW" ? { min: 50, max: 2400 } : undefined,
     logger,
   });
 
@@ -200,6 +202,24 @@ describe("internal settings (spec 181)", () => {
     expect(put.json()).toMatchObject({ error: "internal_setting" });
     const res = await app.inject({ method: "GET", url: "/api/v1/settings" });
     expect(res.json()).toEqual({ "home.name": "Maison" });
+  });
+
+  it("refuses a value outside the limits of a setting of Sowel itself (spec 273)", async () => {
+    app = await buildApp({ authed: true });
+    const put = (value: string) =>
+      app!.inject({
+        method: "PUT",
+        url: "/api/v1/settings",
+        payload: { "energy.batteryControl.maxChargeW": value, "home.name": "x" },
+      });
+    const refused = await put("9000");
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().settings).toMatchObject([
+      { key: "energy.batteryControl.maxChargeW", reason: "max", limit: 2400 },
+    ]);
+    const stored = await app.inject({ method: "GET", url: "/api/v1/settings" });
+    expect(stored.json()).not.toHaveProperty("home.name");
+    expect((await put("1200")).statusCode).toBe(200);
   });
 
   it("refuses a value outside the limits of the integration, and saves nothing (spec 243)", async () => {

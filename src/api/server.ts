@@ -127,6 +127,7 @@ interface ServerDeps {
   pluginLoader: PluginLoader;
   recipeLoader: import("../recipes/recipe-loader.js").RecipeLoader;
   capacityArbiter: import("../energy/capacity-arbiter.js").CapacityArbiter; // spec 140
+  batteryControl: import("../energy/battery-control.js").BatteryControl; // spec 273
   // Spec 158 — arbiter daily metrics, read-only surface. Null in tests that
   // do not exercise it.
   arbiterMetricsStore: import("../energy/arbiter-metrics-store.js").ArbiterMetricsStore | null;
@@ -214,6 +215,7 @@ export async function createServer(deps: ServerDeps) {
     pluginLoader,
     recipeLoader,
     capacityArbiter,
+    batteryControl,
     arbiterMetricsStore,
     arbiterGain,
     tariffVersions,
@@ -434,6 +436,7 @@ export async function createServer(deps: ServerDeps) {
     auditLogger,
     userManager,
     settingInfo: (id, key) => packageManager.settingInfo(id, key),
+    coreSettingInfo: (key) => batteryControl.settingInfo(key),
     logger,
   });
   registerIntegrationRoutes(app, {
@@ -500,6 +503,7 @@ export async function createServer(deps: ServerDeps) {
     tariffVersions,
     priceFileSync: priceFileSync ?? null,
     capacityArbiter,
+    batteryControl,
     arbiterMetricsStore,
     arbiterGain: arbiterGain ?? null,
     logger,

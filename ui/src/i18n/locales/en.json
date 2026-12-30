@@ -139,6 +139,7 @@
   "alarms.source.history": "History",
   "alarms.history.unreachable": "The history database (InfluxDB) does not answer. Measures and energy wait in memory and are saved when it is back. Restarting Sowel would lose them.",
   "alarms.history.refused": "The history database (InfluxDB) refuses what Sowel writes to its bucket {{bucket}} (error {{status}}). What goes there is no longer recorded. Check the token, the organization and the bucket.",
+  "alarms.batteryControl": "Sowel no longer runs the home battery. Its page says why.",
   "alarms.acknowledge": "Acknowledge",
   "alarms.unacknowledge": "Restore",
   "alarms.acknowledgedSection": "Acknowledged",

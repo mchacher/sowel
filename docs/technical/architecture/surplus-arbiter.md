@@ -33,7 +33,7 @@ balance = battery power - grid power      (battery: + charging; grid: + importin
 
 It is what the sun gives beyond the house's use, wherever it goes: into the battery or out to the grid. The pill, the curve and the state API publish this number; below zero, the pill says _No surplus_ instead of a figure. Without a battery it is the measured grid exchange described above, and nothing in the arbiter changes.
 
-**The battery is a line of your priority list, but Sowel does not command it.** It asks for nothing and is never granted. Its place says which loads take the sun before it:
+**The battery is a line of your priority list, but the arbiter does not command it.** It regulates itself, or [Sowel does](energy.md#battery-control) (spec 273) with the same effect. It asks for nothing and is never granted. Its place says which loads take the sun before it:
 
 | Load's place      | What it can use         | In practice                                                                                |
 | ----------------- | ----------------------- | ------------------------------------------------------------------------------------------ |

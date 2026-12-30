@@ -1385,6 +1385,7 @@ export type EngineEvent =
   | { type: "energy.capacity.released"; equipmentId: string; instanceId: string }
   | { type: "energy.capacity.budget"; equipmentId: string; instanceId: string; watts: number }
   | { type: "energy.arbiter.status"; state: ArbiterRunState; availableSurplusW: number | null }
+  | { type: "energy.battery_control.changed"; reason: string | null }
   | { type: "energy.ev_session.updated"; session: EvChargeSession }
   | { type: "energy.ev_session.deleted"; sessionId: string; chargerId: string }
   | { type: "shared_access.changed" }
@@ -2894,4 +2895,34 @@ export interface ServiceProgress {
   status: "running" | "done" | "failed";
   percent?: number;
   message?: string;
+}
+
+/** Spec 273 — `GET /energy/battery-control`, as src/energy/battery-control.ts gives it. */
+export interface BatteryControlView {
+  enabled: boolean;
+  available: boolean;
+  /** What the house lacks for Sowel to run the battery. */
+  missing: "battery" | "order" | "level" | "meter" | "reversed" | null;
+  reason:
+    | "following"
+    | "peak-only"
+    | "min-level"
+    | "meter-silent"
+    | "battery-silent"
+    | "level-silent"
+    | "contradicted"
+    | "other-controller"
+    | "refused"
+    | null;
+  setpointW: number | null;
+  limits: { minW: number; maxW: number } | null;
+  batteryId: string | null;
+  settings: {
+    maxDischargeW: number | null;
+    maxChargeW: number | null;
+    minLevel: number;
+    discharge: "always" | "peak";
+  };
+  accepts: { dischargeW: number; chargeW: number } | null;
+  offPeakHours: boolean;
 }

@@ -122,6 +122,12 @@ describe("engine shutdown completeness", () => {
     expect(late, `stopped after db.close(): ${late.join(", ")}`).toEqual([]);
   });
 
+  it("commands the home battery in no shadow instance (spec 273, AC10)", () => {
+    const starts = read("src/index.ts").match(/.*batteryControl\.start\(\).*/g);
+    expect(starts).toHaveLength(1);
+    expect(starts![0]).toContain('runUnlessShadow("batteryControl.start()", ');
+  });
+
   it("puts the home battery at rest first, and gives its setpoint to no recipe (spec 273)", () => {
     expect(body).toContain("batteryIntegrationId = equipmentManager.batteryIntegrationId();");
     expect(body).toContain("integrationRegistry.stopAll(batteryIntegrationId)");

@@ -280,7 +280,7 @@ Une **batterie domestique** stocke l'électricité de toute la maison : elle se 
 - Le compteur mesure la batterie et rien d'autre sur ce câble.
 - Un compteur déjà utilisé par un autre équipement est refusé, sinon la charge de la batterie compterait comme une consommation. Si vous l'aviez déclaré comme compteur d'énergie, supprimez d'abord ce compteur.
 
-Sowel affiche la batterie et ne la commande pas. Une maison a une seule batterie au plus, et aucune n'est créée sans puissance.
+Sowel affiche la batterie, et [la gère si vous le demandez](energy.md#battery-control) quand son plugin prend des ordres. Une maison a une seule batterie au plus, et aucune n'est créée sans puissance.
 
 La batterie domestique est en **bêta** : elle a été testée sur une maison simulée, et les premières vraies installations l'essaient. Comparez les chiffres avec l'application de votre batterie les premiers jours, et [signalez](https://github.com/mchacher/sowel/issues/1593) ce qui ne correspond pas.
 

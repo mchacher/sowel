@@ -33,7 +33,7 @@ solde = puissance batterie - puissance réseau      (batterie : + en charge ; r�
 
 C'est ce que le soleil donne au-delà de l'usage de la maison, où que cela aille : dans la batterie ou sur le réseau. La pastille, la courbe et l'API d'état publient ce nombre ; sous zéro, la pastille dit _Pas de surplus_ au lieu d'un chiffre. Sans batterie, c'est l'échange réseau mesuré décrit plus haut, et rien ne change dans l'arbitre.
 
-**La batterie est une ligne de votre liste de priorité, mais Sowel ne la pilote pas.** Elle ne demande rien et ne reçoit jamais d'octroi. Sa place dit quelles charges prennent le soleil avant elle :
+**La batterie est une ligne de votre liste de priorité, mais l'arbitre ne la pilote pas.** Elle se règle seule, ou [Sowel la règle](energy.md#battery-control) (spec 273) avec le même effet. Elle ne demande rien et ne reçoit jamais d'octroi. Sa place dit quelles charges prennent le soleil avant elle :
 
 | Place de la charge       | Ce qu'elle peut utiliser  | En pratique                                                                                   |
 | ------------------------ | ------------------------- | --------------------------------------------------------------------------------------------- |

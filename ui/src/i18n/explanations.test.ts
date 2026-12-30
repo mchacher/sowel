@@ -25,6 +25,7 @@ const IN_A_TOOLTIP: RegExp[] = [
   /^equipments\.pv\.backfillHint$/,
   /^energyProfile\.(hint|releaseDelayHint)$/,
   /^arbiter\.settings\.[a-zA-Z]+Help$/,
+  /^batteryControl\.[a-zA-Z]+Help$/,
   /^arbiter\.rosterHint\.[a-zA-Z]+$/,
   /^orderOutcome\.setting\.hint$/,
   /^plugins\.sources\.removeHint$/,

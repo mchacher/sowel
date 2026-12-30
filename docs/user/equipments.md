@@ -193,7 +193,7 @@ A **home battery** stores electricity for the whole house: it charges on the sun
 - The meter measures the battery and nothing else on that cable.
 - A meter that another equipment already uses is refused, or the battery's charge would count as consumption. If you had declared it as an energy meter, delete that meter first.
 
-Sowel shows the battery and does not control it. A house has one battery at most, and none is created without a power.
+Sowel shows the battery, and [runs it if you ask](energy.md#battery-control) when its plugin takes orders. A house has one battery at most, and none is created without a power.
 
 The home battery is in **beta**: it was tested on a simulated house, and the first real installations are trying it. Compare the figures with your battery's app during the first days, and [report](https://github.com/mchacher/sowel/issues/1593) what does not match.
 
