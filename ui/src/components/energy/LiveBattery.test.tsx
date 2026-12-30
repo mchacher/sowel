@@ -95,6 +95,24 @@ describe("Live with a home battery", () => {
     expect(spoken()).toContain("37% from the grid, 33% from the battery, 30% from solar");
   });
 
+  it("fades at rest like the panels, except its level; never while it works or is silent", () => {
+    const faded = () => within(node("bottom")).getByTestId("flow-node-icon").className;
+    const { unmount } = live(grid(760), sun(0), battery(0, 25));
+    expect(faded()).toContain("opacity-40");
+    expect(node("bottom").textContent).toMatch(/at rest, 25\s?%/);
+    expect(
+      within(node("bottom"))
+        .getByText(/^25\s?%$/)
+        .closest(".opacity-40"),
+    ).toBeNull();
+    unmount();
+    const working = live(grid(760), sun(0), battery(-900, 25));
+    expect(faded()).not.toContain("opacity-40");
+    working.unmount();
+    live(grid(760), sun(0), battery(0, 25, 25 * 60_000));
+    expect(faded()).not.toContain("opacity-40");
+  });
+
   it("night on the battery: self-powered, and the sentence says by what", () => {
     live(grid(12), sun(0), battery(-640));
     expect(lit()).toEqual(["bottomToFocal"]);
