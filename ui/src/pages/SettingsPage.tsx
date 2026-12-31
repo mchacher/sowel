@@ -19,7 +19,8 @@ import {
 import { setTheme } from "../theme";
 import type { ThemeSetting } from "../theme";
 import { copyToClipboard } from "../lib/clipboard";
-import type { ApiToken, User, MfaStatus, MfaTrustedDevice } from "../types";
+import { apiErrorText } from "../lib/api-error";
+import type { ApiToken, User, UserPreferences, MfaStatus, MfaTrustedDevice } from "../types";
 import { PushNotificationsSection } from "../components/settings/PushNotificationsSection";
 import { initialAccountTab, legacySettingsTarget, revealScrollLeft } from "../lib/settings-tab";
 import type { AccountTab } from "../lib/settings-tab";
@@ -28,6 +29,23 @@ import { FIELD_LABEL } from "../components/ui/text-roles";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
 import { btnDangerFill, btnPrimary, btnSecondary } from "../components/ui/buttons";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
+import { Switch } from "../components/ui/Switch";
+
+/**
+ * A save replaces every preference, so one starts from the answer of the one
+ * before it: two quick changes used to undo each other on a slow link.
+ */
+let lastSave: Promise<unknown> = Promise.resolve();
+function savePreference(patch: Partial<UserPreferences>): Promise<void> {
+  const save = lastSave
+    .catch(() => {})
+    .then(async () => {
+      const { user, updatePreferences } = useAuth.getState();
+      if (user) await updatePreferences({ ...user.preferences, ...patch });
+    });
+  lastSave = save;
+  return save;
+}
 
 /**
  * My account (spec 220): what concerns the person logged in, for every role.
@@ -38,7 +56,6 @@ export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
   const user = useAuth((s) => s.user);
-  const updatePreferences = useAuth((s) => s.updatePreferences);
   const fetchMe = useAuth((s) => s.fetchMe);
   const isAdmin = user?.role === "admin";
   const legacyTarget = legacySettingsTarget(searchParams.get("tab"), isAdmin);
@@ -131,9 +148,7 @@ export function SettingsPage() {
               onLanguageChange={async (lang) => {
                 i18n.changeLanguage(lang);
                 localStorage.setItem("sowel_language", lang);
-                if (user) {
-                  await updatePreferences({ ...user.preferences, language: lang });
-                }
+                await savePreference({ language: lang });
               }}
               theme={
                 user?.preferences?.theme ??
@@ -142,10 +157,10 @@ export function SettingsPage() {
               }
               onThemeChange={async (theme) => {
                 setTheme(theme);
-                if (user) {
-                  await updatePreferences({ ...user.preferences, theme });
-                }
+                await savePreference({ theme });
               }}
+              startupAnimation={user?.preferences?.startupAnimation !== false}
+              onStartupAnimationChange={(startupAnimation) => savePreference({ startupAnimation })}
             />
           </div>
         )}
@@ -242,13 +257,18 @@ function PreferencesSection({
   onLanguageChange,
   theme,
   onThemeChange,
+  startupAnimation,
+  onStartupAnimationChange,
 }: {
   language: string;
   onLanguageChange: (lang: "fr" | "en") => Promise<void>;
   theme: ThemeSetting;
   onThemeChange: (theme: ThemeSetting) => Promise<void>;
+  startupAnimation: boolean;
+  onStartupAnimationChange: (on: boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const [animationError, setAnimationError] = useState("");
 
   return (
     <section className="card p-5">
@@ -276,6 +296,21 @@ function PreferencesSection({
               value,
               label: t(`settings.theme${value.charAt(0).toUpperCase() + value.slice(1)}`),
             }))}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-small text-text">{t("settings.startupAnimation")}</p>
+            <p className="text-caption text-text-secondary">{t("settings.startupAnimationHint")}</p>
+            {animationError && <p className="text-caption text-error mt-1">{animationError}</p>}
+          </div>
+          <Switch
+            checked={startupAnimation}
+            onChange={(on) => {
+              setAnimationError("");
+              onStartupAnimationChange(on).catch((err) => setAnimationError(apiErrorText(err)));
+            }}
+            label={t("settings.startupAnimation")}
           />
         </div>
       </div>

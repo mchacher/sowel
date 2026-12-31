@@ -958,6 +958,8 @@
   "settings.themeLight": "Light",
   "settings.themeDark": "Dark",
   "settings.themeSystem": "System",
+  "settings.startupAnimation": "Opening animation",
+  "settings.startupAnimationHint": "The winking logo shown when the app opens.",
   "settings.changePassword": "Change password",
   "settings.currentPassword": "Current password",
   "settings.newPassword": "New password",

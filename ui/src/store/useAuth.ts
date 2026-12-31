@@ -15,6 +15,7 @@ import {
 } from "../api";
 import { forgetLastPictures } from "../lib/camera-last-picture";
 import { forgetCameraPictures } from "../lib/camera-pictures";
+import { rememberStartupAnimation } from "../lib/startup-animation";
 
 interface AuthState {
   user: User | null;
@@ -239,4 +240,10 @@ export const useAuth = create<AuthState>((set, get) => {
       }
     },
   };
+});
+
+// Spec 276: whatever brings the account's preferences (session restored, login,
+// the switch itself) updates this device's copy. Signing out keeps it.
+useAuth.subscribe((state, previous) => {
+  if (state.user && state.user !== previous.user) rememberStartupAnimation(state.user.preferences);
 });

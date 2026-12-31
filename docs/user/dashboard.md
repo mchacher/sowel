@@ -164,4 +164,8 @@ Edit mode is an administrator action. On a computer it is toggled with the **Edi
 
 The dashboard follows the theme chosen in **My account → Profile**: Light, Dark, or System (the one your device uses).
 
+## Opening animation
+
+The installed app shows the Sowel logo winking for about a second and a half each time it opens; a browser tab does so on the first visit and after 8 hours away. To go straight to the page, turn off **Opening animation** in **My account → Profile**. The choice follows your account: another device shows the animation the first time, then no more.
+
 ![Dashboard in the dark theme](../screenshots/dashboard-dark-en.png)

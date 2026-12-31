@@ -454,3 +454,32 @@ describe("changePassword (issue #1305)", () => {
     expect(localStorage.getItem(REFRESH_KEY)).toBe("ref-old");
   });
 });
+
+describe("useAuth — opening animation on this device (spec 276)", () => {
+  const ANIMATION_KEY = "sowel_startup_animation";
+  const userWith = (startupAnimation?: boolean): User => ({
+    ...USER,
+    preferences: { language: "fr", startupAnimation },
+  });
+
+  it("follows the account when the session is restored, and keeps it after sign-out", async () => {
+    globalThis.localStorage.setItem(REFRESH_KEY, "ref-0");
+    api.getAuthStatus.mockResolvedValue({ setupRequired: false });
+    api.authRefresh.mockResolvedValue(tokens({ user: userWith(false) }));
+    await useAuth.getState().checkStatus();
+    expect(globalThis.localStorage.getItem(ANIMATION_KEY)).toBe("off");
+
+    api.authLogout.mockResolvedValue(undefined);
+    await useAuth.getState().logout();
+    expect(globalThis.localStorage.getItem(ANIMATION_KEY)).toBe("off");
+  });
+
+  it("follows the switch", async () => {
+    api.updateMyPreferences.mockResolvedValueOnce(userWith(false));
+    await useAuth.getState().updatePreferences({ language: "fr", startupAnimation: false });
+    expect(globalThis.localStorage.getItem(ANIMATION_KEY)).toBe("off");
+    api.updateMyPreferences.mockResolvedValueOnce(userWith(true));
+    await useAuth.getState().updatePreferences({ language: "fr", startupAnimation: true });
+    expect(globalThis.localStorage.getItem(ANIMATION_KEY)).toBeNull();
+  });
+});

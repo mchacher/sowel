@@ -5,9 +5,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import i18n from "../i18n";
-import { render, screen, within } from "../test-utils";
+import { fireEvent, render, screen, waitFor, within } from "../test-utils";
 import { SettingsPage } from "./SettingsPage";
 import { useAuth } from "../store/useAuth";
+import { ApiError } from "../api/client";
 import type { User, UserRole } from "../types";
 
 vi.mock("../components/settings/PushNotificationsSection", () => ({
@@ -78,5 +79,72 @@ describe("My account (spec 220)", () => {
     setRole("standard");
     renderAt("?tab=energy");
     expect(screen.getByRole("tab", { name: "Profile" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("sends the opening animation with the other preferences kept (spec 276)", async () => {
+    const updatePreferences = vi.fn().mockResolvedValue(undefined);
+    useAuth.setState({
+      user: {
+        id: "u1",
+        username: "a",
+        role: "standard",
+        preferences: { language: "en", theme: "dark" },
+      } as unknown as User,
+      updatePreferences,
+    });
+    renderAt("");
+    const toggle = screen.getByRole("switch", { name: "Opening animation" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(updatePreferences).toHaveBeenCalledWith({
+        language: "en",
+        theme: "dark",
+        startupAnimation: false,
+      }),
+    );
+  });
+
+  it("keeps a change made before the previous one was answered (spec 276)", async () => {
+    const user = {
+      id: "u1",
+      username: "a",
+      role: "standard",
+      preferences: { language: "en" },
+    } as unknown as User;
+    let answer = () => {};
+    const updatePreferences = vi.fn(
+      (preferences: User["preferences"]) =>
+        new Promise<void>((resolve) => {
+          answer = () => {
+            useAuth.setState({ user: { ...user, preferences } });
+            resolve();
+          };
+        }),
+    );
+    useAuth.setState({ user, updatePreferences });
+    renderAt("");
+    fireEvent.click(screen.getByRole("switch", { name: "Opening animation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    await waitFor(() => expect(updatePreferences).toHaveBeenCalledTimes(1));
+    answer();
+    await waitFor(() =>
+      expect(updatePreferences).toHaveBeenLastCalledWith({
+        language: "en",
+        startupAnimation: false,
+        theme: "dark",
+      }),
+    );
+    answer();
+  });
+
+  it("says when the choice could not be saved (spec 276)", async () => {
+    useAuth.setState({
+      user: { id: "u1", username: "a", role: "standard", preferences: {} } as unknown as User,
+      updatePreferences: vi.fn().mockRejectedValue(new ApiError(0, "down")),
+    });
+    renderAt("");
+    fireEvent.click(screen.getByRole("switch", { name: "Opening animation" }));
+    expect(await screen.findByText(/connect/i)).toBeTruthy();
   });
 });

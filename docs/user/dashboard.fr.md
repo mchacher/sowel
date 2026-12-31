@@ -164,4 +164,8 @@ Le mode édition est réservé aux administrateurs. Sur ordinateur, il se bascul
 
 L'Accueil suit le thème choisi dans **Mon compte → Profil** : Clair, Sombre ou Système (celui de votre appareil).
 
+## Animation à l'ouverture
+
+L'application installée montre le logo de Sowel qui cligne de l'œil pendant environ une seconde et demie à chaque ouverture ; un onglet de navigateur le fait à la première visite et après 8 heures d'absence. Pour arriver tout de suite sur la page, désactivez **Animation à l'ouverture** dans **Mon compte → Profil**. Le choix suit votre compte : un autre appareil montre l'animation la première fois, puis plus.
+
 ![L'Accueil en thème sombre](../screenshots/dashboard-dark-fr.png)

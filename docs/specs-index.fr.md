@@ -400,6 +400,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 273 | Sowel commande la batterie domestique                             | 🚧     | Option éteinte par défaut : la batterie suit la maison, avec une puissance maximale, un niveau minimum et, au choix, les heures pleines seulement. Un ordre en watts pour toute marque (`battery_setpoint`), valable 60 s. Bêta en v1.111.0.                           |
 | 274 | Accès en lecture pour un écran mural                              | ✅     | Un jeton API limité à la lecture (`display`), `GET /energy/installation` (puissance souscrite et crête solaire, sans prix) et plusieurs types dans `GET /equipments?type=`, pour sowel-energy-display. Étend 241. Livrée en v1.111.0.                                  |
 | 275 | Les cellules de la batterie domestique                            | 🚧     | La décharge s'arrête aussi sur la cellule la plus basse (`battery_cell_voltage`), une charge complète tous les 14 jours recale le niveau, et ses relevés sont gardés un an (`sowel-battery`). Amende 273. Bêta en v1.112.0.                                            |
+| 276 | Ouvrir l'application plus vite                                    | 🚧     | Un interrupteur dans Mon compte coupe l'animation d'ouverture, et l'accueil s'affiche plus tôt : réponses compressées, session reprise en un appel, chaque donnée lue une fois, plus de police venue d'ailleurs. Unreleased.                                           |
 
 ---
 
