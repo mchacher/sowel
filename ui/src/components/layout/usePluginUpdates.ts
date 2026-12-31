@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { getPlugins } from "../../api";
 import { useServices } from "../../store/useServices";
+import { afterFirstLoadEffect } from "../../lib/first-load";
 import { countUpdates, type PluginUpdateCounts } from "../../lib/package-updates";
 
 interface PluginUpdateState {
@@ -24,7 +25,8 @@ export function usePluginUpdates(isAdmin: boolean): PluginUpdateCounts {
   const refresh = usePluginUpdateStore((s) => s.refresh);
 
   useEffect(() => {
-    if (isAdmin) refresh();
+    // A counter: the page's own data first (spec 276).
+    if (isAdmin) afterFirstLoadEffect(refresh);
   }, [isAdmin, refresh]);
 
   return counts;

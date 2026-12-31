@@ -1,6 +1,6 @@
 # API reference
 
-Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All endpoints require authentication unless noted otherwise. Responses use JSON.
+Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All endpoints require authentication unless noted otherwise. Responses use JSON, compressed with gzip from 1 KB when the request accepts it (`Accept-Encoding: gzip`).
 
 **Base URL**: `http://<host>:3000`
 

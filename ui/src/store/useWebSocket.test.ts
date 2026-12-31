@@ -198,6 +198,31 @@ describe("connect", () => {
     expect(S.modes.fetchModes).toHaveBeenCalled();
   });
 
+  it("on open during the first load: alarms at once, the full read after it (spec 276)", async () => {
+    const { beginFirstLoad } = await import("../lib/first-load");
+    let loaded = () => {};
+    beginFirstLoad([new Promise<void>((resolve) => (loaded = resolve))]);
+    connect().simulateOpen();
+    expect(api.getHealth).toHaveBeenCalledTimes(1);
+    expect(S.equipments.fetchEquipments).not.toHaveBeenCalled();
+
+    loaded();
+    await vi.waitFor(() => expect(S.equipments.fetchEquipments).toHaveBeenCalledTimes(1));
+    expect(S.devices.fetchDevices).toHaveBeenCalledTimes(1);
+  });
+
+  it("a socket closed before the first load ends reads nothing (spec 276)", async () => {
+    const { beginFirstLoad } = await import("../lib/first-load");
+    let loaded = () => {};
+    beginFirstLoad([new Promise<void>((resolve) => (loaded = resolve))]);
+    const ws = connect();
+    ws.simulateOpen();
+    ws.simulateClose();
+    loaded();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(S.equipments.fetchEquipments).not.toHaveBeenCalled();
+  });
+
   it("on open: re-syncs the arbiter and the activity feed (issue #589)", () => {
     const ws = connect();
     ws.simulateOpen();

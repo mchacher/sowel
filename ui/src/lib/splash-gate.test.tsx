@@ -231,3 +231,9 @@ describe("splash gate, animation turned off (spec 276)", () => {
     expect(source).toContain(`"${STARTUP_ANIMATION_KEY}"`);
   });
 });
+
+/** Spec 276: a stylesheet or a font from elsewhere held the first paint. */
+it("index.html asks no other server for anything", () => {
+  expect(html.match(/(?:href|src)="(?:https?:)?\/\/[^"]*"/g) ?? []).toEqual([]);
+  expect(html).toMatch(/@font-face\{font-family:Nunito;font-weight:700;src:url\(data:font\/woff2/);
+});

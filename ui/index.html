@@ -14,15 +14,16 @@
          only, so an existing home-screen icon keeps the old style until it is added again. -->
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Sowel" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png?v=4" />
     <title>Sowel</title>
     <!-- Decides before first paint whether this load gets the splash (#976) -->
     <script src="/splash.js"></script>
     <style>
+      /* The « sowel » wordmark: Nunito 700 (SIL Open Font License 1.1) cut down to its letters, s o w e l.
+         Inline, so the first paint waits for no other server (spec 276). Made with:
+         pyftsubset <nunito-latin-700>.woff2 --text=sowel --flavor=woff2 --layout-features=kern */
+      @font-face{font-family:Nunito;font-weight:700;src:url(data:font/woff2;base64,d09GMgABAAAAAARUAA8AAAAACDwAAAP5AAOaHQAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbgTAcMAZgP1NUQVREAFQRCAqEXIN6ATYCJAMYCw4ABCAFhCgHIBvJBqOijJCxyP6ZEI85NULpUFubG0KnpJnUCTfYvDQThvfKI76JiFoje/b2iQLAijyhBgDP5VOvI8NCpXzkCxtFCj3RDrHz/xqE1qRHqqF9GOyBQMVFCSgAMHFN/Uh8wMQXf32zXzVGnr+tgqIAJziwp7UNdN5hUTqdOh0Z2F1CH5kgPUrBMkIZHh6vnyctGAYUET0iGLROCPzO3RkFQHC+p6sDCG7UYl1AgACtCXL9oqsLUBBEVfSLfsV2BBxUgagHaN8B2k9rW7ObArL9MX+BqYpLJbC6Oo+KEqy6qtINvGAYh006hFrmlj16KJOlBHBgNJNTFNGAOLR/Th4JWOCi7t2X/0+oW2IDBPK+HMQSeFnez4wDWJF183ILBuErTh4UUY1nlL7yEgmXLOX5KY6fGb52RBNsBQzPvaW6qAPKrXtrmKu1h21am9ImtnGyxvGnNWOIXjCMXkzhD6ACIorIBmkZj+VvrR117Vq8fn3oqxdfsYLGgJiCgZvO0TpzRa7Sv25cvnTlzBm6HVcKuwYxcDV99E6wvfTR08XTZwIrdFOWTNBuGpivaOShz1+P15qmaVKpYdNmzV69XLjzqiTuhwauMhQdY/YOnTpzxoolhmXHaO0BVuoL799c2C5Z2az5q+mjV0pLaeWzz4i5kpIZO2ihhY7tMORLze8eGePMyohydsUkB+Sp18NlobxB4tgU6T+vtYjBsgxO8iXnZeSky2IY59M/aSPeyvRlAvCJmp9fVXFT9R+G2arLXu06yoWai5OU0vC6CblARc1AIyNdWeGaiti4ck2oAZ1QpXpIld4NJwXmxGeF6F0Y4+z4HPCZaq3mFv48ZcEv/e5KZGl8HsjFL57W827HxAX6BCRW6iNtGTz/5yvLBEvI78fKfB8qhLuP1PNi6HHRQanOPPCXLA1ZNcE5vOGqVLRlTo8McZ8Cz2JRX+iGXgXCntmzHvMl0wOGjnfOTJVKU2cOKgvtXzorFMA9EKCbpVzd/+GXanbEV0o83Wd4PXvpVXi3cWngvz/Nu4ZUMUivAsJbNx8N5C6jAYj+q958tbHADIkWW7Yy5IVVXSEFCL1OILqGkNHbQUMmdVIH8JyLj2UW8UW/Kb6z1Rm+2hAG32NeQrhe65InCMO5Bwa97+4zb+eyFC0P7IBy6MmlVbMWGIQfH74CIAq0aITI4tGlFQaFyOGCatOoHgYRywPTAuXihjBpgcE4uIXx5q1Za6jqUcdLPVQn5+tQqGYdGjVBdcG4eesi1TNzWyXqAeNSK6Psb+KgOjTw5yWIDz/hsmTLkig8W1hcdpRIcSHdX6RxUVtrZTeCWy5WuFijQ6fC1Cqt6uU9zcNqdcED7YUFFAAAAA==) format("woff2");unicode-range:U+65,U+6C,U+6F,U+73,U+77}
       /* Page colours of design-system/tokens.css (--n-50 light and dark, slice 7a)
          and the logo blues: the dark splash draws the house in the dark primary ink. */
       #splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#ECF2F7;z-index:9999;transition:opacity .4s ease-out}

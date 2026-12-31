@@ -122,6 +122,20 @@ export const useAuth = create<AuthState>((set, get) => {
 
     checkStatus: async () => {
       set({ loading: true });
+      // Spec 276: a browser with a session restores it in one call. A refresh
+      // that fails for any reason goes through the longer way below, where a
+      // server that does not answer keeps the tokens.
+      const stored = getStoredRefreshToken();
+      if (stored) {
+        try {
+          const tokens = await authRefresh(stored);
+          saveTokens(tokens.accessToken, tokens.refreshToken);
+          set({ user: tokens.user, isAuthenticated: true, setupRequired: false, loading: false });
+          return;
+        } catch {
+          // read the status first
+        }
+      }
       try {
         const { setupRequired } = await getAuthStatus();
         if (setupRequired) {

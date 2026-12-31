@@ -54,7 +54,10 @@ export function DeviceDetailPage() {
     setLoading(true);
     setError(null);
 
-    Promise.all([getDevice(id), getDeviceRawExpose(id)])
+    // Opened directly, the page comes before the list of devices (spec 276):
+    // without this it would say the device does not exist until the list is in.
+    const { devices, fetchDevices } = useDevices.getState();
+    Promise.all([getDevice(id), getDeviceRawExpose(id), devices[id] ? null : fetchDevices()])
       .then(([deviceDetail, raw]) => {
         if (cancelled) return;
         setDetail(deviceDetail);

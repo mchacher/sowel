@@ -107,3 +107,33 @@ describe("DeviceDetailPage, measures only (spec 263)", () => {
     expect(toggle()).toBeNull();
   });
 });
+
+it("opened directly, waits for the list instead of saying the device does not exist (spec 276)", async () => {
+  await i18n.changeLanguage("en");
+  vi.mocked(api.getDevice).mockResolvedValue(plug);
+  vi.mocked(api.getDeviceRawExpose).mockResolvedValue({ expose: null } as never);
+  useAuth.setState({ user: { role: "admin" } as never });
+  let listed = () => {};
+  const fetchDevices = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        listed = () => {
+          useDevices.setState({ devices: { d1: plug }, deviceData: { d1: plug.data } });
+          resolve();
+        };
+      }),
+  );
+  useDevices.setState({ devices: {}, deviceData: {}, fetchDevices });
+  render(
+    <MemoryRouter initialEntries={["/devices/d1"]}>
+      <Routes>
+        <Route path="/devices/:id" element={<DeviceDetailPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(fetchDevices).toHaveBeenCalledTimes(1));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByText(i18n.t("devices.notFound.title"))).toBeNull();
+  listed();
+  await screen.findByText(i18n.t("devices.data"));
+});
