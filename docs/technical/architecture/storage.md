@@ -47,17 +47,23 @@ flowchart LR
   writers -- "battery" --> b
 ```
 
-| Task                      | From, to                                      | Runs                   | Reads back        |
-| ------------------------- | --------------------------------------------- | ---------------------- | ----------------- |
-| `sowel-energy-sum-hourly` | `sowel` to `sowel-energy-hourly`              | every hour             | the last 7 hours  |
-| `sowel-energy-sum-daily`  | `sowel-energy-hourly` to `sowel-energy-daily` | every day              | the last 2 days   |
-| `sowel-downsample-hourly` | `sowel` to `sowel-hourly`                     | every hour             | the last hour     |
-| `sowel-downsample-daily`  | `sowel-hourly` to `sowel-daily`               | every day              | the last day      |
-| `sowel-rain-copy-hourly`  | `sowel-hourly` to `sowel-rain-hourly`         | every hour, 5 min late | the last 24 hours |
+| Task                      | From, to                                      | Runs                    | Reads back                     |
+| ------------------------- | --------------------------------------------- | ----------------------- | ------------------------------ |
+| `sowel-energy-sum-hourly` | `sowel` to `sowel-energy-hourly`              | every hour              | the last 7 hours               |
+| `sowel-energy-sum-daily`  | `sowel-energy-hourly` to `sowel-energy-daily` | every hour, 10 min late | the last 2 complete local days |
+| `sowel-downsample-hourly` | `sowel` to `sowel-hourly`                     | every hour              | the last hour                  |
+| `sowel-downsample-daily`  | `sowel-hourly` to `sowel-daily`               | every day               | the last day                   |
+| `sowel-rain-copy-hourly`  | `sowel-hourly` to `sowel-rain-hourly`         | every hour, 5 min late  | the last 24 hours              |
 
 !!! warning "In a Flux query on energy"
 
     `aggregateWindow` needs `timeSrc: "_start"`. By default a sum is stamped at the end of its window, one hour or one day late.
+
+    A daily window also needs `location`, and a range that starts and ends at a local midnight. Without `location` the day is cut at 00:00 UTC; a window cut by the range holds a partial day.
+
+A daily energy point is one local day, stamped at its midnight. The zone is written in the text of `sowel-energy-sum-daily`, so Sowel updates that task at startup when the zone changes. The other tasks are only created.
+
+Daily points can still sit on other days: written before v1.114.0, which cut them in UTC, restored from an old backup, or summed before the home moved to another zone. At startup Sowel looks for daily points that are not at a local midnight, and for days the hourly bucket has and the daily one lacks. It computes those months again from `sowel-energy-hourly` (`src/energy/energy-daily-rebuild.ts`, #1750). A day whose hourly points have holes is left as it is, and listed in the log; it can then overlap the next day by an hour or two. When InfluxDB fails on the way, Sowel tries again five minutes later, then less and less often, up to every hour. Days older than the hourly retention are not touched.
 
 ### Home battery { #battery }
 

@@ -262,14 +262,11 @@ describe.each([
       "the bill of the %s is the sum of what was bought",
       async (period) => {
         const { totals, points } = await history(period, midnight(1));
-        // A point of the daily bucket is a UTC day, a known approximation; the
-        // week is summed from hours, by local day.
-        const start = (d: Date) =>
-          period === "week" ? d : new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
         const first = new Date(points[0]!.time as string);
         const end = new Date(first);
         if (period === "week") end.setDate(end.getDate() + 7);
         else end.setMonth(end.getMonth() + 1);
+        if (period === "month" && end > midnight(0)) end.setTime(midnight(0).getTime());
 
         // A daily point without a battery shares the sun between peak and
         // off-peak in proportion to the consumption, though it only shines in
@@ -278,9 +275,11 @@ describe.each([
         let shared = 0;
         for (const p of points) {
           const day = new Date(p.time as string);
+          // The daily bucket holds no hours of today.
+          if (period === "month" && day >= midnight(0)) continue;
           const next = new Date(day);
           next.setDate(next.getDate() + 1);
-          const { bill } = truth(start(day), start(next));
+          const { bill } = truth(day, next);
           const ago = Math.round((midnight(0).getTime() - day.getTime()) / 86_400_000);
           const whole = withBattery && ((ago < 10 && ago > 4) || ago < 3);
           if (whole && bill > 0) {
@@ -289,7 +288,7 @@ describe.each([
           if (whole) measured += bill;
           else shared += bill;
         }
-        near(measured + shared, truth(start(first), start(end)).bill, 0, 1e-6);
+        near(measured + shared, truth(first, end).bill, 0, 1e-6);
         near(totals.cost_total!, measured + shared, 0, 0.005 * measured + 0.06 * shared + 0.02);
       },
     );

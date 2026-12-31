@@ -3,6 +3,7 @@ import type { EventBus } from "./event-bus.js";
 import { InfluxWriter } from "./influx-writer.js";
 import type { InfluxWriterEvents, InfluxWriterTuning, WriteFailure } from "./influx-writer.js";
 import type { Logger } from "../core/logger.js";
+import { houseTimezone } from "./timezone.js";
 
 export interface InfluxConfig {
   url: string;
@@ -438,15 +439,17 @@ export class InfluxClient {
   /**
    * Ensure energy-specific buckets and sum aggregation tasks exist.
    * Energy needs sum (not mean) aggregation and longer retention.
+   *
+   * True once the daily task is known to cut its days in `tz`.
    */
-  async ensureEnergyBuckets(): Promise<void> {
-    if (!this.config) return;
+  async ensureEnergyBuckets(tz: string = houseTimezone()): Promise<boolean> {
+    if (!this.config) return false;
 
     try {
       const orgId = await this.getOrgId();
       if (!orgId) {
         this.logger.warn("Could not resolve InfluxDB org ID — skipping energy bucket setup");
-        return;
+        return false;
       }
 
       const rawBucket = this.config.bucket;
@@ -461,8 +464,17 @@ export class InfluxClient {
       const hourlyFlux = buildEnergySumHourlyFlux(rawBucket, energyHourly, this.config.org);
       await this.ensureTask("sowel-energy-sum-hourly", hourlyFlux, orgId);
 
-      const dailyFlux = buildEnergySumDailyFlux(energyHourly, energyDaily, this.config.org);
-      await this.ensureTask("sowel-energy-sum-daily", dailyFlux, orgId);
+      // Kept up to date, unlike the others: its text carries the time zone (#1750).
+      const known = await this.knowsTimezone(tz);
+      const dailyFlux = buildEnergySumDailyFlux(
+        energyHourly,
+        energyDaily,
+        this.config.org,
+        known ? tz : "UTC",
+      );
+      const dailyReady = await this.ensureTask("sowel-energy-sum-daily", dailyFlux, orgId, {
+        update: known,
+      });
 
       this.logger.info(
         {
@@ -471,12 +483,59 @@ export class InfluxClient {
         },
         "Energy buckets and sum aggregation tasks configured",
       );
+      return known && dailyReady;
     } catch (err) {
       this.logger.warn(
         { err },
         "Failed to ensure energy buckets — continuing without energy aggregation",
       );
+      return false;
     }
+  }
+
+  /**
+   * Whether InfluxDB can cut days in a zone. It takes a task with any zone, then
+   * fails at each run, and its list is not Node's (`europe/paris` is in one only).
+   */
+  private async knowsTimezone(tz: string): Promise<boolean> {
+    try {
+      await this.query(`import "array"
+import "timezone"
+
+array.from(rows: [{_time: 2026-01-01T00:00:00Z, _value: 1.0}])
+  |> range(start: 2026-01-01T00:00:00Z, stop: 2026-01-02T00:00:00Z)
+  |> aggregateWindow(every: 1d, fn: sum, location: timezone.location(name: "${tz}"))`);
+      return true;
+    } catch (err) {
+      this.logger.warn({ err, tz }, "InfluxDB cannot cut the energy days in this time zone");
+      return false;
+    }
+  }
+
+  /** The rows of a Flux query. Rejects when InfluxDB does not answer or refuses. */
+  async query(flux: string): Promise<Record<string, unknown>[]> {
+    if (!this.config || !this.client) throw new Error("InfluxDB is not connected");
+    return this.client.getQueryApi(this.config.org).collectRows(flux);
+  }
+
+  /** Delete the `equipment_data` points of `[start, stop)`. Rejects when refused. */
+  async deletePoints(bucket: string, start: Date, stop: Date): Promise<void> {
+    if (!this.config) throw new Error("InfluxDB is not connected");
+    const params = new URLSearchParams({ org: this.config.org, bucket });
+    const resp = await fetch(`${this.config.url}/api/v2/delete?${params.toString()}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Token ${this.config.token}`,
+        "Content-Type": "application/json",
+      },
+      // The API takes `stop` as included, to the nanosecond.
+      body: JSON.stringify({
+        start: start.toISOString(),
+        stop: new Date(stop.getTime() - 1).toISOString(),
+        predicate: `_measurement="equipment_data"`,
+      }),
+    });
+    if (!resp.ok) throw new Error(`InfluxDB delete failed: ${resp.status} ${await resp.text()}`);
   }
 
   /**
@@ -867,7 +926,7 @@ export class InfluxClient {
   }
 
   private async listTasks(): Promise<
-    Array<{ id: string; name: string; status: string; latestCompleted?: string }>
+    Array<{ id: string; name: string; status: string; flux?: string; latestCompleted?: string }>
   > {
     if (!this.config) return [];
     try {
@@ -880,6 +939,7 @@ export class InfluxClient {
           id: string;
           name: string;
           status: string;
+          flux?: string;
           latestCompleted?: string;
         }>;
       };
@@ -889,14 +949,30 @@ export class InfluxClient {
     }
   }
 
-  private async ensureTask(name: string, flux: string, orgId: string): Promise<void> {
-    if (!this.config) return;
+  /**
+   * Create a task when it is missing. With `update`, also give an existing one
+   * its new text. False when InfluxDB refused.
+   */
+  private async ensureTask(
+    name: string,
+    flux: string,
+    orgId: string,
+    { update = false }: { update?: boolean } = {},
+  ): Promise<boolean> {
+    if (!this.config) return false;
 
     // Check if already exists
     const tasks = await this.listTasks();
-    if (tasks.some((t) => t.name === name)) {
-      this.logger.debug({ task: name }, "Downsampling task already exists");
-      return;
+    const existing = tasks.filter((t) => t.name === name);
+    if (existing.length > 0) {
+      // Every task of that name: a second one with the old text would undo the first.
+      const outdated = update ? existing.filter((t) => t.flux !== flux) : [];
+      let ok = true;
+      for (const task of outdated) ok = (await this.updateTask(task.id, name, flux)) && ok;
+      if (outdated.length === 0) {
+        this.logger.debug({ task: name }, "Downsampling task already exists");
+      }
+      return ok;
     }
 
     const resp = await fetch(`${this.config.url}/api/v2/tasks`, {
@@ -918,10 +994,33 @@ export class InfluxClient {
         { task: name, status: resp.status, body: text },
         "Failed to create downsampling task",
       );
-      return;
+      return false;
     }
 
     this.logger.info({ task: name }, "Downsampling task created");
+    return true;
+  }
+
+  private async updateTask(id: string, name: string, flux: string): Promise<boolean> {
+    if (!this.config) return false;
+    const resp = await fetch(`${this.config.url}/api/v2/tasks/${id}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Token ${this.config.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ flux }),
+    });
+    if (!resp.ok) {
+      const text = await resp.text();
+      this.logger.warn(
+        { task: name, status: resp.status, body: text },
+        "Failed to update downsampling task",
+      );
+      return false;
+    }
+    this.logger.info({ task: name }, "Downsampling task updated");
+    return true;
   }
 
   // ============================================================
@@ -1017,19 +1116,61 @@ from(bucket: "${rawBucket}")
   |> to(bucket: "${energyHourly}", org: "${org}")`;
 }
 
+/**
+ * Sum the hourly energy of `[start, stop)` into one point per local day (#1750).
+ *
+ * `start` and `stop` are Flux times, and must both be a local midnight: a window
+ * cut by the range would write a partial day over a complete one.
+ */
+export function buildEnergyDailySum(params: {
+  energyHourly: string;
+  energyDaily: string;
+  org: string;
+  tz: string;
+  start: string;
+  stop: string;
+  /** Lines between the imports and the query, a task's option for one. */
+  header?: string;
+}): string {
+  const { energyHourly, energyDaily, org, tz, start, stop, header } = params;
+  return `import "date"
+import "timezone"
+
+${header ? `${header}\n\n` : ""}zone = timezone.location(name: "${tz}")
+
+from(bucket: "${energyHourly}")
+  |> range(start: ${start}, stop: ${stop})
+  |> filter(fn: (r) => r._measurement == "equipment_data")
+  |> filter(fn: (r) => r.category == "energy")
+  |> filter(fn: (r) => r._field == "value_number")
+  |> aggregateWindow(every: 1d, fn: sum, createEmpty: false, timeSrc: "_start", location: zone)
+  |> to(bucket: "${energyDaily}", org: "${org}")`;
+}
+
+/**
+ * The task that sums the last two complete local days.
+ *
+ * Every hour, not every day: InfluxDB schedules in UTC, and a day ends at its
+ * local midnight. Ten minutes late, so that the hourly task has summed the last
+ * hour. Two days back, truncated: 48 h before a midnight is not a midnight when
+ * the clocks change in between.
+ */
 export function buildEnergySumDailyFlux(
   energyHourly: string,
   energyDaily: string,
   org: string,
+  tz: string,
 ): string {
-  return `option task = {name: "sowel-energy-sum-daily", every: 1d}
-
-from(bucket: "${energyHourly}")
-  |> range(start: -2d)
-  |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.category == "energy")
-  |> aggregateWindow(every: 1d, fn: sum, createEmpty: false, timeSrc: "_start")
-  |> to(bucket: "${energyDaily}", org: "${org}")`;
+  const midnight = (t: string) => `date.truncate(t: ${t}, unit: 1d, location: zone)`;
+  return buildEnergyDailySum({
+    energyHourly,
+    energyDaily,
+    org,
+    tz,
+    header: `option task = {name: "sowel-energy-sum-daily", every: 1h, offset: 10m}`,
+    start: midnight(`date.sub(d: 48h, from: ${midnight("now()")})`),
+    stop: midnight("now()"),
+  });
 }
 
 // ============================================================

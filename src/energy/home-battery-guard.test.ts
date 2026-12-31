@@ -10,7 +10,6 @@ const REWRITERS = [
   "backfill-production",
   "backfill-range",
   "backfill-shelly-archive",
-  "rebuild-daily",
   "recompute-household-energy",
 ];
 

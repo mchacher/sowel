@@ -10,7 +10,7 @@ npx tsx scripts/energy/<script>.ts [args]
 
 **Avec une batterie domestique** (équipement `home_battery`, spec 258), les scripts qui réécrivent
 la consommation refusent de tourner : `backfill-range`, `backfill-production`, `backfill-from-legrand`,
-`backfill-shelly-archive`, `recompute-household-energy`, `aggregate-today`, `rebuild-daily`. Ils ne
+`backfill-shelly-archive`, `recompute-household-energy`, `aggregate-today`. Ils ne
 connaissent que le compteur réseau et le compteur solaire, et remplaceraient des chiffres justes.
 Une batterie supprimée ne laisse pas de trace en base : ne pas les lancer sur une période où la maison
 en avait une.
@@ -21,7 +21,7 @@ en avait une.
 sowel (raw)              — rétention 7 jours — points 30-min du poller Netatmo
   ↓ task: sowel-energy-sum-hourly (every: 1h, lookback: -7h)
 sowel-energy-hourly      — rétention 2 ans   — somme par heure
-  ↓ task: sowel-energy-sum-daily (every: 1d, lookback: -2d)
+  ↓ task: sowel-energy-sum-daily (every: 1h, 2 derniers jours locaux complets)
 sowel-energy-daily       — rétention 10 ans  — somme par jour
 ```
 
@@ -51,14 +51,8 @@ Utile quand la task InfluxDB n'a pas encore rattrapé ou après une corruption.
 npx tsx scripts/energy/aggregate-today.ts [YYYY-MM-DD]  # défaut: aujourd'hui
 ```
 
-### `rebuild-daily.ts`
-
-Reconstruit le bucket `energy-daily` entièrement à partir du bucket `energy-hourly`.
-Regroupe par date locale (CET/CEST).
-
-```bash
-npx tsx scripts/energy/rebuild-daily.ts
-```
+Le bucket `energy-daily` se reconstruit seul : au démarrage, Sowel recalcule depuis l'horaire les mois
+dont un jour manque ou n'est pas posé à minuit, heure locale (#1750).
 
 ## Diagnostic
 
@@ -124,14 +118,3 @@ npx tsx scripts/energy/classify-hphc.ts
 - Classifie chaque point selon le schedule courant (prorata si transition mid-window)
 - Écrit `energy_hp` et `energy_hc` avec les mêmes tags + timestamp
 - Idempotent : peut être relancé sans risque
-
-## Administration InfluxDB
-
-### `fix-task.ts`
-
-Met à jour les tasks InfluxDB (`sowel-energy-sum-hourly`, `sowel-energy-sum-daily`).
-Applique les corrections de flux (timeSrc, lookback, etc.).
-
-```bash
-npx tsx scripts/energy/fix-task.ts
-```

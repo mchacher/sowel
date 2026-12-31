@@ -4,6 +4,7 @@
  * Lists all missing days.
  */
 
+import { localDateStr } from "../../src/shared/local-date.js";
 import Database from "better-sqlite3";
 import { InfluxDB } from "@influxdata/influxdb-client";
 
@@ -25,7 +26,7 @@ async function run() {
 
   // Check daily bucket for 2025
   const flux = `from(bucket: "${influxBucket}-energy-daily")
-  |> range(start: 2025-01-01T00:00:00Z, stop: 2026-01-01T00:00:00Z)
+  |> range(start: ${new Date(2025, 0, 1).toISOString()}, stop: ${new Date(2026, 0, 1).toISOString()})
   |> filter(fn: (r) => r._measurement == "equipment_data")
   |> filter(fn: (r) => r.equipmentId == "${eqRow.id}")
   |> filter(fn: (r) => r.category == "energy")
@@ -36,10 +37,8 @@ async function run() {
   const rows = queryApi.iterateRows(flux);
   for await (const { values, tableMeta } of rows) {
     const row = tableMeta.toObject(values) as { _time: string; _value: number };
-    // The timestamp is at midnight UTC of the day before (CET day starts at 23:00 UTC previous day)
-    // But our backfill writes at local midnight → which is 23:00 UTC previous day
-    const d = new Date(row._time);
-    const key = d.toISOString().slice(0, 10);
+    // A daily point is stamped at its local midnight (#1750).
+    const key = localDateStr(new Date(row._time));
     days.set(key, row._value);
   }
 

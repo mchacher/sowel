@@ -3,6 +3,7 @@ import {
   InfluxClient,
   Point,
   RAIN_HOURLY_RETENTION,
+  buildEnergySumDailyFlux,
   buildRainCopyHourlyFlux,
 } from "./influx-client.js";
 import { createLogger } from "./logger.js";
@@ -90,6 +91,95 @@ describe("buildRainCopyHourlyFlux", () => {
       expect(flux).not.toContain("aggregateWindow");
       expect(flux).not.toContain("timeShift");
     }
+  });
+});
+
+describe("sowel-energy-sum-daily (#1750)", () => {
+  const flux = (tz = "Europe/Paris") => buildEnergySumDailyFlux("h", "d", "org", tz);
+
+  it("cuts whole local days, whatever the clocks do in between", () => {
+    expect(flux()).toContain('zone = timezone.location(name: "Europe/Paris")');
+    expect(flux()).toContain('fn: sum, createEmpty: false, timeSrc: "_start", location: zone)');
+    const midnight = "date.truncate(t: now(), unit: 1d, location: zone)";
+    expect(flux()).toContain(
+      `range(start: date.truncate(t: date.sub(d: 48h, from: ${midnight}), unit: 1d, location: zone), stop: ${midnight})`,
+    );
+  });
+
+  it("runs every hour, after the hourly sums", () => {
+    expect(flux()).toContain("every: 1h, offset: 10m");
+    expect(flux().indexOf('import "timezone"')).toBeLessThan(flux().indexOf("option task"));
+  });
+
+  function primed(existing: string | null, patchOk = true, query = async () => [] as object[]) {
+    const client = new InfluxClient(createLogger("silent").logger);
+    Object.assign(client as unknown as object, {
+      config: { url: "http://x", org: "org", bucket: "sowel", token: "t" },
+      getOrgId: async () => "org-1",
+      ensureBucket: async () => {},
+      query,
+      listTasks: async () => [
+        { id: "1", name: "sowel-energy-sum-hourly", status: "active", flux: "anything" },
+        ...(existing === null
+          ? []
+          : [{ id: "2", name: "sowel-energy-sum-daily", status: "active", flux: existing }]),
+      ],
+    });
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => ({
+      ok: patchOk,
+      status: patchOk ? 200 : 500,
+      text: async () => "no",
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    return { client, fetchMock };
+  }
+  const current = buildEnergySumDailyFlux(
+    "sowel-energy-hourly",
+    "sowel-energy-daily",
+    "org",
+    "Europe/Paris",
+  );
+
+  it("replaces the text of a task made by an older version, and only that one", async () => {
+    const { client, fetchMock } = primed("old text");
+    expect(await client.ensureEnergyBuckets("Europe/Paris")).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("http://x/api/v2/tasks/2");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ flux: current });
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves a working task alone when InfluxDB does not know the zone", async () => {
+    const { client, fetchMock } = primed("old text", true, async () => {
+      throw new Error('unknown time zone "europe/paris"');
+    });
+    expect(await client.ensureEnergyBuckets("europe/paris")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("replaces the old text in every task of that name", async () => {
+    const { client, fetchMock } = primed("old text");
+    const inner = client as unknown as { listTasks: () => Promise<object[]> };
+    const tasks = await inner.listTasks();
+    inner.listTasks = async () => [...tasks, { ...tasks[1], id: "3" }];
+    expect(await client.ensureEnergyBuckets("Europe/Paris")).toBe(true);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://x/api/v2/tasks/2",
+      "http://x/api/v2/tasks/3",
+    ]);
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves an up-to-date task alone, and says no when InfluxDB refuses", async () => {
+    const same = primed(current);
+    expect(await same.client.ensureEnergyBuckets("Europe/Paris")).toBe(true);
+    expect(same.fetchMock).not.toHaveBeenCalled();
+    const refused = primed("old text", false);
+    expect(await refused.client.ensureEnergyBuckets("Europe/Paris")).toBe(false);
+    vi.unstubAllGlobals();
   });
 });
 

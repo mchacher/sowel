@@ -79,6 +79,14 @@ export function detectTimezone(opts: DetectTimezoneOptions): TimezoneResult {
   return { tz: "UTC", source: "fallback", diag };
 }
 
+/**
+ * The zone the house's days are cut in, as an IANA name for a Flux query. Set at
+ * startup by `detectTimezone`; the fallback is the docker-compose default.
+ */
+export function houseTimezone(): string {
+  return process.env.TZ ?? "Europe/Paris";
+}
+
 export interface TimezoneProbe {
   /** Full Date.toString() output — includes TZ abbreviation (CEST, EDT, ...) */
   probe: string;

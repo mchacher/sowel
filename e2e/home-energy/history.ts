@@ -1,5 +1,6 @@
 /** What the simulated house stored, written into a real InfluxDB as Sowel would have left it. */
-import { buildEnergySumDailyFlux, buildEnergySumHourlyFlux } from "../../src/core/influx-client.js";
+import { buildEnergyDailySum, buildEnergySumHourlyFlux } from "../../src/core/influx-client.js";
+import { houseTimezone } from "../../src/core/timezone.js";
 import type { Stack } from "./stack.js";
 
 export interface SeedPoint {
@@ -60,9 +61,13 @@ export async function writeEnergyHistory(
     ),
   );
   await stack.flux(
-    once(
-      buildEnergySumDailyFlux("sowel-energy-hourly", "sowel-energy-daily", "sowel"),
-      `range(start: -${days + 2}d)`,
-    ),
+    buildEnergyDailySum({
+      energyHourly: "sowel-energy-hourly",
+      energyDaily: "sowel-energy-daily",
+      org: "sowel",
+      tz: houseTimezone(),
+      start: midnight(days + 2).toISOString(),
+      stop: midnight(0).toISOString(),
+    }),
   );
 }

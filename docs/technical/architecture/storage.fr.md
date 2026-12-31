@@ -47,17 +47,23 @@ flowchart LR
   writers -- "batterie" --> b
 ```
 
-| Tâche                     | De, vers                                        | Passe                     | Relit                   |
-| ------------------------- | ----------------------------------------------- | ------------------------- | ----------------------- |
-| `sowel-energy-sum-hourly` | `sowel` vers `sowel-energy-hourly`              | chaque heure              | les 7 dernières heures  |
-| `sowel-energy-sum-daily`  | `sowel-energy-hourly` vers `sowel-energy-daily` | chaque jour               | les 2 derniers jours    |
-| `sowel-downsample-hourly` | `sowel` vers `sowel-hourly`                     | chaque heure              | la dernière heure       |
-| `sowel-downsample-daily`  | `sowel-hourly` vers `sowel-daily`               | chaque jour               | le dernier jour         |
-| `sowel-rain-copy-hourly`  | `sowel-hourly` vers `sowel-rain-hourly`         | chaque heure, 5 min après | les dernières 24 heures |
+| Tâche                     | De, vers                                        | Passe                      | Relit                                |
+| ------------------------- | ----------------------------------------------- | -------------------------- | ------------------------------------ |
+| `sowel-energy-sum-hourly` | `sowel` vers `sowel-energy-hourly`              | chaque heure               | les 7 dernières heures               |
+| `sowel-energy-sum-daily`  | `sowel-energy-hourly` vers `sowel-energy-daily` | chaque heure, 10 min après | les 2 derniers jours locaux complets |
+| `sowel-downsample-hourly` | `sowel` vers `sowel-hourly`                     | chaque heure               | la dernière heure                    |
+| `sowel-downsample-daily`  | `sowel-hourly` vers `sowel-daily`               | chaque jour                | le dernier jour                      |
+| `sowel-rain-copy-hourly`  | `sowel-hourly` vers `sowel-rain-hourly`         | chaque heure, 5 min après  | les dernières 24 heures              |
 
 !!! warning "Dans une requête Flux sur l'énergie"
 
     `aggregateWindow` demande `timeSrc: "_start"`. Par défaut, une somme est datée de la fin de sa fenêtre, une heure ou un jour trop tard.
+
+    Une fenêtre d'un jour demande aussi `location`, et une plage qui commence et finit à un minuit local. Sans `location`, le jour est coupé à 00:00 UTC ; une fenêtre coupée par la plage ne contient qu'une partie du jour.
+
+Un point d'énergie journalier est un jour local, daté de son minuit. Le fuseau est écrit dans le texte de `sowel-energy-sum-daily` : Sowel met donc cette tâche à jour au démarrage quand le fuseau change. Les autres tâches sont seulement créées.
+
+Des points journaliers peuvent encore être posés sur d'autres jours : écrits avant la v1.114.0, qui les coupait en UTC, restaurés d'une vieille sauvegarde, ou additionnés avant que la maison change de fuseau. Au démarrage, Sowel cherche les points journaliers qui ne sont pas à un minuit local, et les jours présents dans le bucket horaire mais absents du journalier. Il recalcule ces mois depuis `sowel-energy-hourly` (`src/energy/energy-daily-rebuild.ts`, #1750). Un jour dont les points horaires ont des trous est laissé tel quel, et cité dans les journaux ; il peut alors empiéter d'une heure ou deux sur le jour suivant. Si InfluxDB échoue en chemin, Sowel réessaie cinq minutes plus tard, puis de moins en moins souvent, jusqu'à une fois par heure. Les jours plus anciens que la rétention horaire ne sont pas touchés.
 
 ### Batterie domestique { #battery }
 

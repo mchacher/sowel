@@ -1,3 +1,4 @@
+import { houseTimezone } from "../core/timezone.js";
 import type { Logger } from "../core/logger.js";
 import type { InfluxClient } from "../core/influx-client.js";
 import type { HistoryPoint, HistoryQueryResult } from "../shared/types.js";
@@ -28,7 +29,7 @@ let rainHourlyFailureWarned = false;
  * views (spec 119). Same source and fallback as the energy routes.
  */
 export function getServerTz(): string {
-  return process.env.TZ ?? "Europe/Paris";
+  return houseTimezone();
 }
 
 /**
