@@ -8,7 +8,7 @@ export class EventBus {
 
   constructor(logger: Logger) {
     this.logger = logger.child({ module: "event-bus" });
-    this.emitter.setMaxListeners(50);
+    this.emitter.setMaxListeners(100);
   }
 
   emit(event: EngineEvent): void {

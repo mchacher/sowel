@@ -222,6 +222,57 @@ export function isReadingCurrent(
  */
 export const FROZEN_READING_MS = 60 * 60 * 1000;
 
+/** Wh in one report under which nothing was produced: a meter at rest adds a few hundredths. */
+const AT_REST_WH = 1;
+
+/**
+ * When a power reading was last vouched for: its own date, or a later one of the
+ * energy counter behind it, for a production meter at rest (#1736).
+ *
+ * At night a Shelly may keep 0 W to itself for minutes, since it publishes its
+ * power on change, while its energy counter still arrives every minute. The meter
+ * is measuring, and 0 W is what it measures. A meter that is really cut stops
+ * sending both, and is late as before.
+ *
+ * Only the increment vouches (Wh since the last report), and only an empty one:
+ * a counter that adds energy up contradicts the 0 W. The lifetime totals of the
+ * same category (`energy_forward`) cannot tell the two apart.
+ *
+ * Production only: on a load, a silent 0 W is the water heater of #744, drawing
+ * 560 W under an old zero.
+ */
+export function powerReportedAt<
+  T extends {
+    alias: string;
+    category: string;
+    value: unknown;
+    lastUpdated: string | null;
+    deviceId: string;
+  },
+>(equipmentType: string, power: T, bindings: readonly T[]): string | null {
+  const own = parseReadingTime(power.lastUpdated);
+  if (
+    equipmentType !== "energy_production_meter" ||
+    power.category !== "power" ||
+    power.value !== 0 ||
+    own === null
+  ) {
+    return power.lastUpdated;
+  }
+  let latest = own;
+  let reportedAt = power.lastUpdated;
+  for (const b of bindings) {
+    if (b.alias !== "energy" || b.category !== "energy" || b.deviceId !== power.deviceId) continue;
+    if (typeof b.value !== "number" || b.value >= AT_REST_WH) continue;
+    const at = parseReadingTime(b.lastUpdated);
+    if (at !== null && at > latest) {
+      latest = at;
+      reportedAt = b.lastUpdated;
+    }
+  }
+  return reportedAt;
+}
+
 /**
  * Why a power reading may or may not be drawn as a live measurement.
  *

@@ -234,6 +234,12 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     ...PERCENT,
     meaning: "The charge of a battery that stores: a home's, a car's. Never `battery`.",
   },
+  battery_cell_voltage: {
+    types: ["number"],
+    unit: "V",
+    meaning:
+      "The voltage of a cell inside a home battery, or of its lowest or highest one. Never `voltage`.",
+  },
   battery_setpoint: {
     types: ["number"],
     unit: "W",

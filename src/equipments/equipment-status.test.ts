@@ -257,6 +257,41 @@ describe("deriveEquipmentStatus", () => {
     expect(result.status).toBe("online");
   });
 
+  describe("a thermostat nobody has touched for hours (#1724)", () => {
+    const thermostatStatus = (temperatureUpdated: string) => {
+      const setpoint = makeBinding({
+        id: "b-setpoint",
+        category: "setpoint",
+        value: 22,
+        lastUpdated: "2026-05-26 02:00:00Z",
+        alias: "setpoint",
+      });
+      const temperature = makeBinding({
+        id: "b-temp",
+        category: "temperature",
+        value: 21,
+        lastUpdated: temperatureUpdated,
+        alias: "temperature",
+      });
+      const device = makeDevice({ status: "online" });
+      const map = new Map([
+        [setpoint.id, device],
+        [temperature.id, device],
+      ]);
+      return deriveEquipmentStatus([setpoint, temperature], map, NOW, "thermostat");
+    };
+
+    it("stays 'online' with an old setpoint and an online device", () => {
+      expect(thermostatStatus("2026-05-26 09:59:00Z")).toEqual({ status: "online", reason: null });
+    });
+
+    it("is still 'degraded' when its room temperature is old", () => {
+      const result = thermostatStatus("2026-05-26 08:00:00Z");
+      expect(result.status).toBe("degraded");
+      expect(result.reason?.staleBindings).toEqual(["temperature"]);
+    });
+  });
+
   it("a PIR whose only stale binding is its battery stays 'online' (#1242)", () => {
     const motion = makeBinding({
       id: "b-motion",
@@ -483,5 +518,38 @@ describe("electrical bindings on a non-metering equipment", () => {
     const result = deriveEquipmentStatus([temperature], map, NOW, "sensor");
     expect(result.status).toBe("degraded");
     expect(result.reason?.staleBindings).toEqual(["temperature"]);
+  });
+});
+
+describe("a production meter at rest (#1736)", () => {
+  const status = (powerValue: number, energyAt: string) => {
+    const power = makeBinding({
+      id: "p",
+      alias: "power",
+      value: powerValue,
+      lastUpdated: "2026-05-26 09:56:00Z",
+    });
+    const energy = makeBinding({
+      id: "e",
+      alias: "energy",
+      category: "energy",
+      value: 0,
+      lastUpdated: energyAt,
+    });
+    const device = makeDevice({ status: "online" });
+    const map = new Map([
+      ["p", device],
+      ["e", device],
+    ]);
+    return deriveEquipmentStatus([power, energy], map, NOW, "energy_production_meter");
+  };
+
+  it("stays online while its energy counter arrives", () => {
+    expect(status(0, "2026-05-26 09:59:30Z").status).toBe("online");
+  });
+
+  it("is degraded when the counter stops too, or when it was producing", () => {
+    expect(status(0, "2026-05-26 09:56:00Z").reason?.staleBindings).toEqual(["power"]);
+    expect(status(900, "2026-05-26 09:59:30Z").reason?.staleBindings).toEqual(["power"]);
   });
 });

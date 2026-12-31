@@ -557,6 +557,14 @@ const ROLES: Record<string, Text> = {
     "The power asked of the battery, signed as `battery_power`: 0 is at rest. Only Sowel sends it.",
     "La puissance demandée à la batterie, de même signe que `battery_power` : 0, elle est au repos. Seul Sowel l'envoie.",
   ],
+  cell_voltage_min: [
+    "The voltage of its lowest cell. It falls when the battery is nearly empty, whatever its level says.",
+    "La tension de sa cellule la plus basse. Elle chute quand la batterie est presque vide, quoi que dise son niveau.",
+  ],
+  cell_voltage_max: [
+    "The voltage of its highest cell. A gap with the lowest one betrays a weak cell.",
+    "La tension de sa cellule la plus haute. Un écart avec la plus basse trahit une cellule faible.",
+  ],
   "home_battery.temperature": ["Its temperature.", "Sa température."],
   status: [
     "On mains, on battery, battery low and so on.",

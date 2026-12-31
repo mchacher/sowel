@@ -116,7 +116,7 @@ Tiles are hidden when their underlying equipment is not configured: with no prod
 
 #### With a home battery { #live-battery }
 
-A house with a [home battery](equipments.md#home-battery) gets a fourth box, **Battery**, between the grid and the production, and routes of its own in violet. The panels, then the grid, charge it; it supplies the house, and the grid when it exports. Under its power stand a word (**charging** or **discharging**) and its level, with a small bar. When nothing flows, the word is **at rest**, or **full** from 99.5%.
+A house with a [home battery](equipments.md#home-battery) gets a fourth box, **Battery**, between the grid and the production, and routes of its own in violet. The panels, then the grid, charge it; it supplies the house, and the grid when it exports. Under its power stand a word (**charging** or **discharging**) and its level, with a small bar. When nothing flows, the word is **at rest**, or **full** from 99.5%, and the box fades, as the panels do at night. Its level and its bar stay readable.
 
 - **The house's consumption leaves the charge out.** 4.2 kW of sun, 1.9 kW of them into the battery and 780 W exported make a house that consumes 1.5 kW. The breakdown uses the same total.
 - **The top line says what the battery does**: "The house consumes 1.5 kW and the battery charges at 1.9 kW", or "The sun covers 30% of the 2.4 kW consumed, the battery 33%". A night on the battery reads **Self-powered**.
@@ -133,6 +133,8 @@ each with its own age. It says one of three things:
 - **"no reading received for 12 min"**: nothing has arrived from that meter for longer
   than its usual interval allows (the same rule as for the loads above). A meter polled every five
   minutes is late after 12 to 13 minutes, so it does not raise this while it is working.
+  At night a production meter may stop repeating `0 W` for a few minutes. That raises nothing as
+  long as its energy counter keeps arriving and adds nothing.
 - **"reading stuck on the same value for 3 h"**: readings keep arriving, but the value inside
   them stopped moving. That is a source still talking without measuring, and no arrival time can
   reveal it. Sowel compares the value as stored, at full precision, never the rounded figure drawn
@@ -341,16 +343,24 @@ A battery that does not know what the house uses gives a fixed power: with 200 W
 1. **Turn off the energy management of the battery in its maker's app.** Two controllers would work against each other. This can change the battery's own limits: on one Zendure, the discharge power went from 900 to 2,400 W.
 2. In **Administration > Solar installation**, on the **Home battery** card, check the maximum discharge power, then turn the switch on. The card is there only with a battery Sowel can run, and says what is missing if it cannot start.
 
-From then on the battery gives what the house takes from the grid, up to its maximum, and charges with the sun the house leaves. Power goes down at once and up within about 20 seconds, so that little is given away to the grid.
+From then on the battery gives what the house takes from the grid, up to its maximum, and charges with the sun the house leaves. Power goes down at once and up within about 20 seconds, so that little is given away to the grid. Once it charges, it follows the sun at each reading of the meter, up as well as down.
 
-| Setting                 | What it does                                                                                                                            |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Maximum discharge power | The most the battery gives. Lower, it lasts longer in the evening. It starts at what the battery accepted when you turned the option on |
-| Maximum charge power    | The most it takes from the sun. It never goes above what the battery accepts                                                            |
-| Minimum level           | The battery stops giving there, 10% at first, and gives again 3 points above                                                            |
-| Discharge               | At all hours, or in peak hours only: off-peak, the battery then keeps its energy, and the sun still charges it. Only with such a tariff |
+| Setting                 | What it does                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Maximum discharge power | The most the battery gives. Lower, it lasts longer in the evening. It starts at what the battery accepted when you turned the option on                 |
+| Maximum charge power    | The most it takes from the sun. It never goes above what the battery accepts                                                                            |
+| Minimum level           | The battery stops giving there, 10% at first, and gives again 3 points above                                                                            |
+| Minimum cell voltage    | Protects the battery when its level is wrong, see below. 3.10 V at first, right for an iron phosphate battery. Only with a battery that gives its cells |
+| Discharge               | At all hours, or in peak hours only: off-peak, the battery then keeps its energy, and the sun still charges it. Only with such a tariff                 |
+| Full charge             | Every 7, 14 or 30 days, or never. 14 days to begin with. See below                                                                                      |
 
-The battery's page says what Sowel is doing: _follows the house_, _kept for peak hours_, _at its minimum level_, or why the battery is at rest. Sowel puts it at rest when the main energy meter or the battery gives no reading for a minute, when the other meters contradict its power, or when something else commands it. It starts again by itself, and an alarm tells you after ten minutes.
+The battery's page says what Sowel is doing: _follows the house_, _kept for peak hours_, _at its minimum level_, _nearly empty_, or why the battery is at rest. Sowel puts it at rest when the main energy meter or the battery gives no reading for a minute, when the other meters contradict its power, or when something else commands it. It starts again by itself, and an alarm tells you after ten minutes.
+
+**The level can be wrong.** A battery estimates its level, and the estimate drifts when it has not been full for weeks: one that says 10% may be empty. It then protects itself by buying from the grid, whatever Sowel asks, and its page says _The battery charges itself from the grid_. Three things keep it away from there:
+
+- **The voltage of its lowest cell** falls when it is nearly empty, whatever its level says. When it stays under the minimum for a minute, Sowel lets the battery give half as much, then half again, then nothing. An oven that starts makes it dip for a few seconds, which changes nothing. The battery gives again once it has gained 10 points.
+- **A full charge** sets the level right. The sun does it for free most of the year. When the battery has not been full for 14 days, Sowel charges it to 100% from the grid in off-peak hours, or from 2 am if your tariff has none, even the first night. The house stays under 80% of its subscribed power, so the battery gives way to the car or the water heater. With a three-phase supply, Sowel does not know which phase the battery is on: lower its maximum charge power if it could trip that one. For a 2.4 kWh battery, it buys at most 2.8 kWh, about 0.36 €, most of which comes back to the house the next day.
+- **The minimum level in the maker's app** must be lower than Sowel's: the battery buys from the grid up to that one. Raise Sowel's in winter, when the sun rarely fills the battery.
 
 - **Turning the option off** puts the battery at rest. It then waits for its maker's app: turn its energy management back on there.
 - **Stopping or updating Sowel** puts the battery at rest first.

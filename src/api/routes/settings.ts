@@ -7,6 +7,7 @@ import { AuditLogger } from "../../core/audit-logger.js";
 import type { UserManager } from "../../auth/user-manager.js";
 import { pathIs, requireAdmin } from "../../auth/auth-middleware.js";
 import { buildActor } from "../audit-context.js";
+import { FULL_CHARGE_STATE_SETTING } from "../../energy/battery-control.js";
 import { describeProblem, settingProblem } from "../../packages/connection-info.js";
 import type { SettingInfo } from "../../shared/types.js";
 import { SETTING_LINK_SECRET } from "../../shared-access/shared-access-manager.js";
@@ -14,9 +15,10 @@ import { SETTING_LINK_SECRET } from "../../shared-access/shared-access-manager.j
 /**
  * Settings the core keeps for itself: never returned, never written through
  * this API. The shared-access link secret (spec 181 R3.8) rebuilds every live
- * invitation link, and changing it would silently break every link sent.
+ * invitation link, and changing it would silently break every link sent. The
+ * dates of the battery's full charge (spec 275) are what Sowel saw.
  */
-const INTERNAL_SETTINGS = new Set<string>([SETTING_LINK_SECRET]);
+const INTERNAL_SETTINGS = new Set<string>([SETTING_LINK_SECRET, FULL_CHARGE_STATE_SETTING]);
 
 interface SettingsDeps {
   settingsManager: SettingsManager;

@@ -68,13 +68,15 @@ import {
   VmcHighSpeedUnavailableError,
 } from "./vmc-controller.js";
 import { deriveEquipmentStatus, isStaleBinding } from "./equipment-status.js";
-import { resolveFreshnessBudget } from "../shared/reading-freshness.js";
+import { powerReportedAt, resolveFreshnessBudget } from "../shared/reading-freshness.js";
 import { mayRetry, RETRY_CHANNEL } from "./order-repeat.js";
 import { heaterModeOrder, isPilotWireMode, resolveHeaterState } from "../shared/heater-contract.js";
 import {
   HOME_BATTERY_ALIASES,
   HOME_BATTERY_POWER_CATEGORY,
+  HOME_BATTERY_CELL_CATEGORY,
   HOME_BATTERY_SETPOINT_CATEGORY,
+  isHomeBatteryDevice,
   HOME_BATTERY_SETPOINT_ORDER_CATEGORY,
   homeBatteryPowerDevice,
   homeBatteryValue,
@@ -1465,7 +1467,7 @@ export class EquipmentManager {
     for (const binding of bindings) {
       binding.stale = isStaleBinding(
         binding.category,
-        binding.lastUpdated,
+        powerReportedAt(equipment?.type ?? "", binding, bindings),
         now,
         binding.type,
         equipment?.type,
@@ -2315,6 +2317,25 @@ export class EquipmentManager {
     const read = this.getDataBindingsWithValues(equipmentId).some((b) => b.alias === alias);
     if (offered.dataId && !read) this.addDataBinding(equipmentId, offered.dataId, alias);
     this.addOrderBinding(equipmentId, offered.orderId, alias);
+  }
+
+  /**
+   * Spec 275 — a battery declared before its plugin gave its cells gets them when
+   * Sowel runs it. Does nothing once it has one: an owner may keep a single one.
+   */
+  bindBatteryCells(equipmentId: string): void {
+    const bindings = this.getDataBindingsWithValues(equipmentId);
+    if (bindings.some((b) => b.category === HOME_BATTERY_CELL_CATEGORY)) return;
+    const names = new Set(bindings.map((b) => b.alias));
+    for (const deviceId of new Set(bindings.map((b) => b.deviceId))) {
+      const data = this.deviceManager.getDeviceData(deviceId);
+      if (!isHomeBatteryDevice(data)) continue;
+      for (const { id, key, category } of data) {
+        if (category !== HOME_BATTERY_CELL_CATEGORY || names.has(key)) continue;
+        names.add(key);
+        this.addDataBinding(equipmentId, id, key);
+      }
+    }
   }
 
   private offeredBatterySetpoint(equipmentId: string) {

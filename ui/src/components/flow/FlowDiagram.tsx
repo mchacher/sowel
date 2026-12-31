@@ -182,6 +182,8 @@ function FlowNode({
   const anchor = layout.anchor[node.slot];
   if (!anchor) return null;
   const dim = node.dimmed ? "opacity-40" : "";
+  // A level stays in full ink: the block under the icon then dims part by part.
+  const [blockDim, partDim] = node.level ? ["", dim && ` ${dim}`] : [dim, ""];
   const headAt = (side: FlowSide) =>
     incoming
       .filter((l) => layout.target[l.edge]?.side === side)
@@ -207,18 +209,23 @@ function FlowNode({
         {headAt("right")}
       </div>
       <div className="absolute top-full left-1/2 -translate-x-1/2 w-max bg-surface pt-1 px-1 flex flex-col items-center gap-1">
-        <div className={`flex flex-col items-center gap-1 ${dim}`}>
+        <div className={`flex flex-col items-center gap-1 ${blockDim}`}>
           <div
-            className={`tabular-nums font-semibold leading-none flex items-baseline whitespace-nowrap text-text ${SLOT_VALUE[node.slot]}`}
+            className={`tabular-nums font-semibold leading-none flex items-baseline whitespace-nowrap text-text ${SLOT_VALUE[node.slot]}${partDim}`}
           >
             <span>{node.value}</span>
             {node.unit && (
               <span className="text-micro text-text-tertiary font-semibold">{node.unit}</span>
             )}
           </div>
-          {node.sub && (
+          {(node.sub || node.level) && (
             <div className="text-micro text-text-tertiary leading-none whitespace-nowrap">
-              {node.sub}
+              {node.level && node.sub ? (
+                <span className={partDim.trim()}>{`${node.sub}, `}</span>
+              ) : (
+                node.sub
+              )}
+              {node.level}
             </div>
           )}
           {node.bar && <ShareBar bar={node.bar} slot={node.slot} />}

@@ -345,12 +345,13 @@ const UNIT_DECIMALS: Record<string, number> = {
 };
 
 /**
- * Decimals for a value in `unit`. Voltage and current depend on the magnitude: a 12 V
+ * Decimals for a value in `unit`. Voltage and current depend on the magnitude: a cell reads
+ * « 3,12 V » (2 hundredths tell a full one from an empty one, spec 275), a 12 V
  * supply reads « 12,6 V », the mains « 231 V »; a standby draw « 0,07 A », a heater « 6,5 A ».
  */
 export function unitDecimals(unit: string, v: number): number {
   const a = Math.abs(v);
-  if (unit === "V") return a < 100 ? 1 : 0;
+  if (unit === "V") return a < 10 ? 2 : a < 100 ? 1 : 0;
   if (unit === "A") return a < 1 ? 2 : 1;
   return UNIT_DECIMALS[unit] ?? 1;
 }

@@ -142,6 +142,8 @@ export interface FlowNodeSpec {
    * routes that start under them.
    */
   dimmed?: boolean;
+  /** After `sub`, in full ink on a dimmed node with its bar: a battery's level holds at 0 W. */
+  level?: string;
 }
 
 export interface FlowLinkSpec {

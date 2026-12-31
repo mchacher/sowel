@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { BatteryMedium } from "lucide-react";
 import { updateSettings } from "../../api";
 import { apiErrorText } from "../../lib/api-error";
-import { batteryControlWords } from "../../lib/battery-control";
+import { batteryControlWords, fullChargeWords } from "../../lib/battery-control";
 import { formatPower } from "../../lib/format";
 import { useBatteryControl } from "../../store/useBatteryControl";
 import { InfoTooltip } from "../InfoTooltip";
@@ -34,7 +34,7 @@ export function BatteryControlSettings() {
   }, [fetch]);
 
   if (!control || control.missing === "battery" || control.missing === "order") return null;
-  const { enabled, missing, accepts, settings, offPeakHours } = control;
+  const { enabled, missing, accepts, settings, cells, offPeakHours } = control;
 
   const save = async (key: string, value: string) => {
     setSaving(true);
@@ -50,7 +50,12 @@ export function BatteryControlSettings() {
     setSaving(false);
   };
 
-  const number = (key: "maxDischargeW" | "maxChargeW" | "minLevel", min: number, max: number) => {
+  const number = (
+    key: "maxDischargeW" | "maxChargeW" | "minLevel" | "minCellVoltage",
+    min: number,
+    max: number,
+    step = 1,
+  ) => {
     const value = settings[key] ?? max;
     return (
       <div>
@@ -64,7 +69,8 @@ export function BatteryControlSettings() {
           key={`${value} ${refusals}`}
           id={`bat-${key}`}
           type="number"
-          inputMode="numeric"
+          inputMode={step < 1 ? "decimal" : "numeric"}
+          step={step}
           min={min}
           max={max}
           disabled={saving}
@@ -77,13 +83,14 @@ export function BatteryControlSettings() {
               e.target.value = String(value);
               return;
             }
-            const kept = Math.round(Math.min(max, Math.max(min, typed)));
+            const perUnit = Math.round(1 / step);
+            const kept = Math.round(Math.min(max, Math.max(min, typed)) * perUnit) / perUnit;
             e.target.value = String(kept);
             if (kept !== value) void save(key, String(kept));
           }}
           className={INPUT}
         />
-        {key !== "minLevel" && (
+        {(key === "maxDischargeW" || key === "maxChargeW") && (
           <p className="text-micro text-text-tertiary mt-1">
             {t("batteryControl.accepts", { power: formatPower(max) })}
           </p>
@@ -124,6 +131,7 @@ export function BatteryControlSettings() {
             {accepts && accepts.dischargeW > 0 && number("maxDischargeW", 50, accepts.dischargeW)}
             {accepts && accepts.chargeW > 0 && number("maxChargeW", 50, accepts.chargeW)}
             {number("minLevel", 0, 90)}
+            {cells && number("minCellVoltage", 2.9, 3.3, 0.01)}
             {offPeakHours && (
               <div>
                 <div className="flex items-center gap-1 mb-1">
@@ -147,7 +155,39 @@ export function BatteryControlSettings() {
                 </select>
               </div>
             )}
+            {accepts && accepts.chargeW > 0 && (
+              <div>
+                <div className="flex items-center gap-1 mb-1">
+                  <label className="text-micro text-text-tertiary" htmlFor="bat-full">
+                    {t("batteryControl.fullChargeDays")}
+                  </label>
+                  <InfoTooltip
+                    text={t("batteryControl.fullChargeDaysHelp")}
+                    label={t("batteryControl.fullChargeDays")}
+                  />
+                </div>
+                <select
+                  id="bat-full"
+                  value={settings.fullChargeDays ?? "never"}
+                  disabled={saving}
+                  onChange={(e) => void save("fullChargeDays", e.target.value)}
+                  className={INPUT}
+                >
+                  {[7, 14, 30].map((days) => (
+                    <option key={days} value={days}>
+                      {t("batteryControl.everyDays", { days })}
+                    </option>
+                  ))}
+                  <option value="never">{t("batteryControl.never")}</option>
+                </select>
+              </div>
+            )}
           </div>
+          {accepts && accepts.chargeW > 0 && (
+            <p className="text-caption text-text-tertiary mt-3">
+              {fullChargeWords(control, t).join(" ")}
+            </p>
+          )}
         </>
       )}
       {error && <p className="text-caption text-error mt-3">{error}</p>}

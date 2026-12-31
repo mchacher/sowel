@@ -32,6 +32,8 @@ export const ENERGY_RETENTION = {
  * midnight when queried, so nothing stored depends on the time zone.
  */
 export const RAIN_HOURLY_RETENTION = 365 * 86_400;
+/** Spec 275: a home battery's reports, long enough to compare a winter and a summer. */
+export const BATTERY_RETENTION = 365 * 86_400;
 
 /**
  * How far back the startup backfill copies, one day inside the retention: a
@@ -521,6 +523,31 @@ export class InfluxClient {
         "Failed to ensure rain hourly bucket — rain history stays at 90 days",
       );
     }
+  }
+
+  /**
+   * The bucket of a home battery's reports (spec 275). Created by its first
+   * report, so a home without a battery never has it. False when it could not
+   * be: the caller tries again later. Never throws.
+   */
+  async ensureBatteryBucket(): Promise<boolean> {
+    if (!this.config) return false;
+    const name = `${this.config.bucket}-battery`;
+    try {
+      const orgId = await this.getOrgId();
+      if (!orgId) return false;
+      await this.ensureBucket(name, BATTERY_RETENTION, orgId);
+      return (await this.listBuckets()).some((b) => b.name === name);
+    } catch (err) {
+      this.logger.warn({ err, bucket: name }, "Failed to ensure the home battery's bucket");
+      return false;
+    }
+  }
+
+  /** Buffer a report of the home battery (spec 275). */
+  writeBatteryPoint(point: Point): void {
+    if (!this.config) return;
+    this.buffer(`${this.config.bucket}-battery`, point);
   }
 
   /**

@@ -313,3 +313,22 @@ describe("detectLiveStaleness", () => {
     expect(detect([older, newer], [])[0].since).toBe(ago(30 * 60_000));
   });
 });
+
+describe("panels at rest (#1736)", () => {
+  const solar = (value: number, energyAgeMs: number) =>
+    makeMeter("solar", "energy_production_meter", {
+      value,
+      readingAgeMs: LATE_MS,
+      extra: [{ alias: "energy", category: "energy", value: 0, lastUpdated: ago(energyAgeMs) }],
+    });
+
+  it("says nothing of a silent 0 W while the meter still counts", () => {
+    expect(detectLiveStaleness([], [solar(0, 20_000)], NOW)).toEqual([]);
+  });
+
+  it("still names a meter that is cut, or that was producing", () => {
+    const late = [{ source: "solar", mode: "stale", since: ago(LATE_MS) }];
+    expect(detectLiveStaleness([], [solar(0, LATE_MS)], NOW)).toEqual(late);
+    expect(detectLiveStaleness([], [solar(900, 20_000)], NOW)).toEqual(late);
+  });
+});

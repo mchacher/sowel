@@ -484,9 +484,11 @@ La batterie d'une maison. Elle n'est ni une consommation, ni une production. Une
 | `battery_power`    | Positive en charge, négative en décharge.                                                                           | `battery_power` ou `power` |                     | **Requis** |
 | `battery_level`    | Sa charge, en %.                                                                                                    | `battery_level`            |                     | Si publié  |
 | `battery_setpoint` | La puissance demandée à la batterie, de même signe que `battery_power` : 0, elle est au repos. Seul Sowel l'envoie. | `battery_setpoint`         | `set_battery_power` | Si publié  |
+| `cell_voltage_min` | La tension de sa cellule la plus basse. Elle chute quand la batterie est presque vide, quoi que dise son niveau.    | `battery_cell_voltage`     |                     | Si publié  |
+| `cell_voltage_max` | La tension de sa cellule la plus haute. Un écart avec la plus basse trahit une cellule faible.                      | `battery_cell_voltage`     |                     | Si publié  |
 | `temperature`      | Sa température.                                                                                                     | `temperature_device`       |                     | Si publié  |
 
-Les autres données du fabricant, publiées en `generic`, sont gardées sous le nom que leur donne l'appareil. [Nommés par l'appareil](#names) : `temperature`.
+Les autres données du fabricant, publiées en `generic`, sont gardées sous le nom que leur donne l'appareil. [Nommés par l'appareil](#names) : `cell_voltage_min`, `cell_voltage_max`, `temperature`.
 
 ### Onduleur { #ups }
 

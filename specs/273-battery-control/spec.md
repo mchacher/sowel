@@ -72,6 +72,8 @@ setpoint = balance + 15 W       a small import, so that nothing is given away
 
 - The setpoint stays between the two maximum powers.
 - **Down at once, up slowly.** A smaller power, in either direction, is asked at once. A larger one is asked only up to the smallest one the last 20 s called for. Energy given to the grid is lost; energy left in the battery is not.
+- **Once it charges with the sun, it follows the last reading both ways** (amended 2026-12-31). A charge is the opposite case: a surplus missed is lost, while what it takes in excess comes back but for the losses. On a real afternoon of clouds, with a load that beats, the 20 s stored about 70 % of the surplus. A start still waits 20 s, or a hob that beats would start the battery each time. So does a full charge (spec 275): it buys, and the house must stay within its supply. A hob that beats every 20 s while the battery already charges makes it buy at each beat: in a simulated hour with 1,720 Wh of surplus, read every 5 s, it stores 1,035 Wh instead of 707 and buys 306 instead of 6. With the losses that is still a gain.
+- **A grid reading counts 15 s after the battery has followed** (amended 2026-12-31), in both directions. A reading is dated when it arrives, and some meters send theirs seconds late: the same watts would be asked twice, and the power would swing for ever under a steady sun or a steady use. Tried with meters every 1 to 10 s, up to 15 s late, and a battery read every 1 to 10 s: no swing, where the first version could swing from 8 s late. An excess is still corrected at once.
 - A change of less than 25 W is not sent. From rest, the battery starts at 50 W or more: starting takes it 8 to 9 s, while a change in motion takes 2 to 3 s.
 - Two setpoints are at least 2 s apart. A new one waits for a grid reading taken after the battery has followed the last one, so that the same watts are never asked twice.
 
@@ -136,6 +138,8 @@ On the simulated house of spec 258 (`home-energy-sim`), with the delays measured
 - [x] AC8. Loads above and below the battery start and stop as spec 258 says, with a battery run by Sowel.
 - [ ] AC9. The order is refused from the API, a recipe, a mode and the assistant. A day of regulation adds nothing to the activity feed.
 - [x] AC10. A shadow instance never sends it.
+- [x] AC14 (2026-12-31). Under clouds and a load that beats, the battery stores more than 83 % of the surplus it could take, with a meter every 1, 5 or 10 s (78 % before), and a hob that beats never starts a charge.
+- [x] AC15 (2026-12-31). Under a steady sun or a steady use, the power asked does not move, with a meter up to 15 s late.
 
 On the real battery, with the maintainer:
 

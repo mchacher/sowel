@@ -16,15 +16,20 @@ import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { BatterySetpointSender, EquipmentManager } from "../equipments/equipment-manager.js";
 import {
+  HOME_BATTERY_CELL_CATEGORY,
   HOME_BATTERY_LEVEL_CATEGORY,
   HOME_BATTERY_POWER_CATEGORY,
   HOME_BATTERY_SETPOINT_CATEGORY,
+  homeBatteryCells,
   readHomeBattery,
 } from "../shared/home-battery-contract.js";
 import { livePowerBindingOf, parseReadingTime } from "../shared/reading-freshness.js";
 import type { EngineEvent, SettingInfo } from "../shared/types.js";
+import { CellGuard } from "./battery-cells.js";
+import { FullCharge, fullChargeDueAt, LEAST_CHARGE_W } from "./battery-full-charge.js";
 import {
   DEAD_BAND_W,
+  fullChargeLimits,
   MARGIN_W,
   powerLimits,
   SetpointPlanner,
@@ -36,6 +41,19 @@ import type { TariffClassifier } from "./tariff-classifier.js";
 
 export const BATTERY_CONTROL_SETTINGS = "energy.batteryControl.";
 export const DEFAULT_MIN_LEVEL = 10;
+/** Spec 275: the lowest cell (V) of an iron phosphate battery that is nearly empty. */
+export const DEFAULT_MIN_CELL_VOLTAGE = 3.1;
+/** Under the month after which a battery starts one by itself. */
+export const DEFAULT_FULL_CHARGE_DAYS = 14;
+const FULL_CHARGE_CHOICES = "7|14|30|never";
+/** Without off-peak hours, a full charge starts at 02:00 and has four hours. */
+const NIGHT_HOURS = { from: 2, to: 6 };
+/** Its dates, written by Sowel alone: the settings route refuses it. */
+export const FULL_CHARGE_STATE_SETTING = `${BATTERY_CONTROL_SETTINGS}fullCharge`;
+const MIN_CELL_VOLTAGE = { min: 2.9, max: 3.3 };
+/** What enters a battery asked to rest, and for how long, before it is said. */
+const SELF_CHARGE_W = 50;
+export const SELF_CHARGE_MS = 60_000;
 
 /** Also the least time between two setpoints: a battery drops one that comes sooner. */
 export const TICK_MS = 2_000;
@@ -45,6 +63,12 @@ export const RENEW_MS = 20_000;
 export const SILENT_MS = 60_000;
 /** A battery that never reaches its setpoint (full, empty, restless) is taken as it is after this. */
 const FOLLOW_MAX_MS = 12_000;
+/**
+ * A grid reading is dated when it arrives: some meters send it seconds late. Read
+ * too soon after the battery moved, it would have the same watts asked twice, and
+ * the power swing for ever. An excess is still corrected at once.
+ */
+const SETTLE_MS = 15_000;
 /** How long a setpoint takes to show, a lost one written again included. */
 const READBACK_MS = 15_000;
 /** Between what was asked and what is read back: a maker's rounding, an empty battery's trickle. */
@@ -75,7 +99,8 @@ export type BatteryControlFault =
   | "contradicted"
   | "other-controller"
   | "refused";
-export type BatteryControlReason = SetpointReason | BatteryControlFault;
+/** `self-charge`: asked to rest, it takes from the grid by itself. It protects its cells: no fault. */
+export type BatteryControlReason = SetpointReason | "self-charge" | BatteryControlFault;
 /** What the house lacks. `reversed`: the plugin's sign was turned by hand, its setpoint may be too. */
 export type BatteryControlMissing = "battery" | "order" | "level" | "meter" | "reversed";
 
@@ -97,8 +122,21 @@ export interface BatteryControlView extends BatteryControlState {
     maxDischargeW: number | null;
     maxChargeW: number | null;
     minLevel: number;
+    /** V. Applied only when the battery gives its cells. */
+    minCellVoltage: number;
     discharge: "always" | "peak";
+    /** Days between two full charges, null for never. */
+    fullChargeDays: number | null;
   };
+  /** ISO dates. `dueAt` is null when it is due at once, or never. */
+  fullCharge: {
+    lastAt: string | null;
+    dueAt: string | null;
+    /** The last one was given up before 100 %. */
+    missed: boolean;
+  };
+  /** The lowest and highest cell (V), null when the battery does not give them. */
+  cells: { minV: number; maxV: number } | null;
   /** What the battery accepts (W, both positive), null without one. */
   accepts: { dischargeW: number; chargeW: number } | null;
   /** The tariff has peak and off-peak hours. */
@@ -126,6 +164,8 @@ interface House {
   limits: { min?: number; max?: number };
   /** False for a battery declared before its plugin took orders. */
   bound: boolean;
+  /** Its equipment has a cell's voltage. */
+  cells: boolean;
 }
 
 interface Reading {
@@ -177,6 +217,12 @@ export class BatteryControl {
   private lastRunAt = 0;
   private pace = { grid: new Pace(), battery: new Pace() };
   /** Given since the level last came. */
+  private readonly guard = new CellGuard();
+  private readonly fullCharge: FullCharge;
+  /** What the grid may give before the setpoint is lowered. */
+  private importW = MARGIN_W;
+  /** Since when it charges although it was asked to rest or to give. */
+  private selfSince: number | null = null;
   private sinceLevel = { at: null as number | null, wh: 0 };
   private lastBattery: Reading | null = null;
   private lastGridAt = 0;
@@ -199,9 +245,13 @@ export class BatteryControl {
     private readonly equipments: EquipmentManager,
     private readonly tariff: TariffClassifier,
     private readonly send: BatterySetpointSender,
+    private readonly subscribedKva: () => number | null,
     logger: Logger,
   ) {
     this.logger = logger.child({ module: "battery-control" });
+    this.fullCharge = new FullCharge(settings.get(FULL_CHARGE_STATE_SETTING), (raw) =>
+      settings.set(FULL_CHARGE_STATE_SETTING, raw),
+    );
   }
 
   start(): void {
@@ -228,6 +278,8 @@ export class BatteryControl {
     const found = typeof house !== "string";
     const enabled = this.setting("enabled") === "true";
     const missing = found ? null : house;
+    const { lastAt, missedAt } = this.fullCharge.state;
+    const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString());
     // Off, nothing runs that would keep the state up to date.
     const state = enabled ? { ...this.state, enabled } : off(false, missing);
     return {
@@ -236,11 +288,19 @@ export class BatteryControl {
       missing,
       batteryId: this.ids?.batteryId ?? null,
       settings: {
-        maxDischargeW: this.watts("maxDischargeW"),
-        maxChargeW: this.watts("maxChargeW"),
-        minLevel: this.watts("minLevel") ?? DEFAULT_MIN_LEVEL,
+        maxDischargeW: this.number("maxDischargeW"),
+        maxChargeW: this.number("maxChargeW"),
+        minLevel: this.number("minLevel") ?? DEFAULT_MIN_LEVEL,
+        minCellVoltage: this.minCellVoltage(),
         discharge: this.setting("discharge") === "peak" ? "peak" : "always",
+        fullChargeDays: this.fullChargeDays(),
       },
+      fullCharge: {
+        lastAt: iso(lastAt),
+        dueAt: iso(fullChargeDueAt(this.fullCharge.state, this.fullChargeDays())),
+        missed: missedAt !== null,
+      },
+      cells: found ? this.cells(house) : null,
       accepts: found ? accepted(house) : null,
       offPeakHours: this.hasOffPeakHours(),
     };
@@ -264,8 +324,12 @@ export class BatteryControl {
         return power(accepts?.chargeW);
       case "minLevel":
         return { min: 0, max: MAX_MIN_LEVEL };
+      case "minCellVoltage":
+        return MIN_CELL_VOLTAGE;
       case "discharge":
         return { pattern: "always|peak" };
+      case "fullChargeDays":
+        return { pattern: FULL_CHARGE_CHOICES };
       default:
         return undefined;
     }
@@ -278,9 +342,10 @@ export class BatteryControl {
    */
   private settle(house: House): void {
     if (!house.bound) this.equipments.bindBatterySetpoint(house.batteryId);
+    if (!house.cells) this.equipments.bindBatteryCells(house.batteryId);
     const { dischargeW, chargeW } = accepted(house);
     const first = Object.entries({ maxDischargeW: dischargeW, maxChargeW: chargeW }).filter(
-      ([key, most]) => this.watts(key) === null && most > 0,
+      ([key, most]) => this.number(key) === null && most > 0,
     );
     for (const [key, most] of first) {
       this.settings.set(BATTERY_CONTROL_SETTINGS + key, String(most));
@@ -336,7 +401,7 @@ export class BatteryControl {
     }
     this.settle(house);
     const limits = powerLimits(
-      { maxDischargeW: this.watts("maxDischargeW"), maxChargeW: this.watts("maxChargeW") },
+      { maxDischargeW: this.number("maxDischargeW"), maxChargeW: this.number("maxChargeW") },
       house.limits,
     );
     const reason = this.regulate(house, limits, now, elapsedMs);
@@ -349,6 +414,9 @@ export class BatteryControl {
     this.logger.warn({}, "The clock was set back: battery control starts afresh");
     this.planner.forget();
     this.pace = { grid: new Pace(), battery: new Pace() };
+    this.guard.restart();
+    this.fullCharge.restart();
+    this.selfSince = null;
     this.lastBattery = null;
     this.lastGridAt = 0;
     this.notBefore = 0;
@@ -387,24 +455,75 @@ export class BatteryControl {
     else if (this.isOverridden(equipment.dataBindings, now)) fault = "other-controller";
     if (fault) {
       this.planner.forget();
+      this.fullCharge.restart();
       this.rest(house.batteryId, now);
       return fault;
     }
 
     this.follow({ watts: powerW!, at: reportedAt! }, now);
+    const buying = this.isFullyCharging(powerW!, levelLost ? null : level, limits, now)
+      ? fullChargeLimits(this.subscribedKva(), limits)
+      : null;
+    this.importW = buying?.gridW ?? MARGIN_W;
     this.observe(grid!, powerW!);
+    const chargesItself = this.isChargingItself(powerW!, now);
+    if (chargesItself && this.asked && this.asked.watts < 0) this.guard.stop(level);
+    const cells = homeBatteryCells(equipment.dataBindings);
+    const cellsW = this.guard.next(
+      cells && { ...cells, powerW: powerW!, thresholdV: this.minCellVoltage() },
+      level,
+    );
     const { setpointW, reason } = this.planner.next({
       now,
       currentW: this.asked?.watts ?? 0,
-      limits,
+      limits: buying?.limits ?? limits,
       level: level!,
-      minLevel: this.watts("minLevel") ?? DEFAULT_MIN_LEVEL,
+      minLevel: this.number("minLevel") ?? DEFAULT_MIN_LEVEL,
+      cellsW,
+      gridW: buying?.gridW,
       offPeak: levelLost || (this.setting("discharge") === "peak" && this.isOffPeak(now)),
     });
     this.ask(house.batteryId, setpointW, now);
     if (this.isRefused(now)) return "refused";
+    if (chargesItself) return "self-charge";
     // It may still charge: that is what brings back the level of some batteries.
     return levelLost && reason === "peak-only" ? "level-silent" : reason;
+  }
+
+  private isFullyCharging(
+    powerW: number,
+    level: number | null,
+    { maxW }: PowerLimits,
+    now: number,
+  ): boolean {
+    const { asked } = this;
+    const buys = this.state.reason === "full-charge";
+    // A new setpoint on its way says nothing: each one would start the wait afresh.
+    if (!buys || asked?.accepted) this.fullCharge.watch(now, buys ? asked!.watts : 0, powerW);
+    return this.fullCharge.isCharging({
+      now,
+      level,
+      days: maxW >= LEAST_CHARGE_W ? this.fullChargeDays() : null,
+      isCheap: this.hasOffPeakHours()
+        ? (at) => this.isOffPeak(at)
+        : (at) => {
+            const hour = new Date(at).getHours();
+            return hour >= NIGHT_HOURS.from && hour < NIGHT_HOURS.to;
+          },
+    });
+  }
+
+  /**
+   * Nearly empty, a battery takes from the grid up to its maker's own minimum,
+   * whatever it is asked. It must be said: the owner sees an import nobody wanted.
+   */
+  private isChargingItself(powerW: number, now: number): boolean {
+    // Asked to give, only low cells tell it from another controller that charges it.
+    const { accepted, watts } = this.asked ?? { accepted: false, watts: 0 };
+    const own = accepted === true && (watts === 0 || (watts < 0 && this.guard.limits));
+    if (!own || powerW <= SELF_CHARGE_W) this.selfSince = null;
+    else this.selfSince ??= now;
+    return this.selfSince !== null && now - this.selfSince >= SELF_CHARGE_MS;
   }
 
   /**
@@ -441,7 +560,8 @@ export class BatteryControl {
   private observe(grid: Reading, batteryW: number): void {
     if (grid.at <= this.lastGridAt) return;
     const { asked } = this;
-    if (!asked || (asked.followedAt !== null && grid.at >= asked.followedAt)) {
+    const settleMs = asked?.watts ? SETTLE_MS : 0;
+    if (!asked || (asked.followedAt !== null && grid.at >= asked.followedAt + settleMs)) {
       this.lastGridAt = grid.at;
       this.planner.observe(grid.at, heldPower(asked, batteryW) - grid.watts);
       return;
@@ -452,7 +572,7 @@ export class BatteryControl {
     const most =
       asked.watts < 0 ? Math.min(batteryW, asked.watts) : Math.max(batteryW, asked.watts);
     const balance = most - grid.watts;
-    const excess = (asked.watts - (balance + MARGIN_W)) * Math.sign(asked.watts);
+    const excess = (asked.watts - (balance + this.importW)) * Math.sign(asked.watts);
     if (excess >= DEAD_BAND_W) {
       this.lastGridAt = grid.at;
       this.planner.observe(grid.at, balance);
@@ -529,6 +649,9 @@ export class BatteryControl {
     this.known = [];
     this.overrides = [];
     this.yieldedUntil = null;
+    this.guard.forget();
+    this.fullCharge.restart();
+    this.selfSince = null;
     this.failures = 0;
     if (asked.watts === 0 && asked.accepted) return;
     if (!this.equipments.getById(asked.batteryId)) return;
@@ -608,7 +731,13 @@ export class BatteryControl {
     const power = bindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
     if (battery.invertDirection && power?.deviceId === order.deviceId) return "reversed";
     const { min, max, bound } = order;
-    return { batteryId: battery.id, meterId, limits: { min, max }, bound };
+    const cells = bindings.some((b) => b.category === HOME_BATTERY_CELL_CATEGORY);
+    return { batteryId: battery.id, meterId, limits: { min, max }, bound, cells };
+  }
+
+  private cells({ batteryId }: House): BatteryControlView["cells"] {
+    const found = homeBatteryCells(this.equipments.getDataBindingsWithValues(batteryId));
+    return found && { minV: found.minV, maxV: found.maxV };
   }
 
   private gridReading(meterId: string): Reading | null {
@@ -634,7 +763,17 @@ export class BatteryControl {
     return this.settings.get(BATTERY_CONTROL_SETTINGS + key);
   }
 
-  private watts(key: string): number | null {
+  private minCellVoltage(): number {
+    return this.number("minCellVoltage") ?? DEFAULT_MIN_CELL_VOLTAGE;
+  }
+
+  private fullChargeDays(): number | null {
+    if (this.setting("fullChargeDays") === "never") return null;
+    const days = this.number("fullChargeDays");
+    return days !== null && days >= 1 ? days : DEFAULT_FULL_CHARGE_DAYS;
+  }
+
+  private number(key: string): number | null {
     const raw = this.setting(key)?.trim();
     const value = raw === undefined || raw === "" ? NaN : Number(raw);
     return Number.isFinite(value) ? value : null;

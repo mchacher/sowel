@@ -69,6 +69,35 @@ export interface SimBatteryOptions {
   commanded?: boolean;
   /** W at a local hour its backup socket takes: read on its power, unseen by the grid. */
   backupW?: (hour: number) => number;
+  /** Spec 275: it gives its lowest cell, from its true charge and its power. */
+  cells?: boolean;
+  /** What it says of its true charge (both 0..1): its gauge drifts. */
+  gauge?: (soc: number) => number;
+  /** Empty, it charges itself from the grid, whatever it is asked. */
+  rescue?: { belowSoc: number; toSoc: number; watts: number };
+}
+
+/** Lowest cell of an iron phosphate pack at rest, by true charge. */
+const CELL_AT_REST = [
+  [0, 2.8],
+  [0.05, 3.08],
+  [0.1, 3.18],
+  [0.2, 3.24],
+  [0.5, 3.29],
+  [0.95, 3.35],
+  [1, 3.5],
+];
+/** V lost at 900 W, as measured by owners. */
+const CELL_SAG_V = 0.09;
+
+function lowestCell(soc: number, watts: number): number {
+  const i = Math.max(
+    1,
+    CELL_AT_REST.findIndex(([s]) => s >= soc),
+  );
+  const [[s0, v0], [s1, v1]] = [CELL_AT_REST[i - 1], CELL_AT_REST[i]];
+  const rest = v0 + ((v1 - v0) * (Math.min(1, soc) - s0)) / (s1 - s0);
+  return Math.round((rest + (CELL_SAG_V * watts) / 900) * 100) / 100;
 }
 
 /** What it says it was asked is late, as on the real one (s). */
@@ -101,6 +130,8 @@ export interface SimLoadOptions {
 export interface SimMeterOptions {
   cadenceS?: number;
   offsetS?: number;
+  /** Seconds between what it measured and its arrival (the main meters only). */
+  lateS?: number;
   /** What it reads for 1 W. */
   gain?: number;
   /** Reports only when the value moved. */
@@ -124,6 +155,7 @@ export interface HomeEnergySimOptions {
   priority?: string[];
   settings?: Record<string, string>;
   tariff?: TariffConfig;
+  subscribedKva?: number;
   meters?: { grid?: SimMeterOptions; solar?: SimMeterOptions; battery?: SimMeterOptions };
   /** Model step (s). Must divide the cadences. */
   stepS?: number;
@@ -248,6 +280,9 @@ export function clouds(
   return (h) => curve(h) * (h >= fromH && h < toH ? factor : 1);
 }
 
+type OptionalBattery =
+  "gridCharge" | "silentPart" | "commanded" | "backupW" | "cells" | "gauge" | "rescue";
+
 export class HomeEnergySim {
   readonly bus = new EventBus(silentLogger);
   readonly journal: ArbiterDecision[] = [];
@@ -279,15 +314,15 @@ export class HomeEnergySim {
   private readonly loads = new Map<string, LoadState>();
   private readonly stepS: number;
   private readonly startS: number;
+  private readonly seen = new Map<string, { at: number; watts: number }[]>();
   private readonly acc = new Map<string, { wh: number; lastW: number | null }>();
-  private battery:
-    | (Required<Omit<SimBatteryOptions, "gridCharge" | "silentPart" | "commanded" | "backupW">> &
-        SimBatteryOptions)
-    | null = null;
+  private battery: (Required<Omit<SimBatteryOptions, OptionalBattery>> & SimBatteryOptions) | null =
+    null;
   private storedWh = 0;
   private wanted: { atS: number; w: number }[] = [];
   private nowS = 0;
   private lastBatteryW = 0;
+  private rescuing = false;
   private said: { atS: number; watts: number }[] = [];
   private held = { watts: 0, sinceS: 0, untilS: 0 };
 
@@ -319,6 +354,7 @@ export class HomeEnergySim {
               max: this.battery.maxChargeW,
             }
           : null,
+      bindBatteryCells: () => {},
       setHomeBatteryVerdict: (id: string, verdict: HomeBatteryVerdict) => {
         const power = this.bindings.get(id)?.find((b) => b.category === "battery_power");
         if (power) Object.assign(power, { contradicted: false, suspect: false }, verdict);
@@ -421,6 +457,7 @@ export class HomeEnergySim {
         if (held.watts !== watts) this.held = { ...held, watts, sinceS: this.nowS };
         this.held.untilS = this.nowS + LEASE_S;
       },
+      () => opts.subscribedKva ?? null,
       silentLogger,
     );
     this.watch.start();
@@ -517,12 +554,17 @@ export class HomeEnergySim {
       gridCharge: opts.gridCharge,
       commanded: opts.commanded,
       backupW: opts.backupW,
+      cells: opts.cells,
+      gauge: opts.gauge,
+      rescue: opts.rescue,
     };
+    this.rescuing = false;
     this.storedWh = this.battery.soc * this.battery.capacityWh;
     this.addEquipment(id, "home_battery", [
       ["battery_power", "battery_power"],
       ["battery_level", "battery_level"],
       ...(opts.commanded ? [["battery_setpoint", "battery_setpoint"] as [string, string]] : []),
+      ...(opts.cells ? [["cell_voltage_min", "battery_cell_voltage"] as [string, string]] : []),
     ]);
     this.bus.emit({
       type: "equipment.created",
@@ -561,6 +603,12 @@ export class HomeEnergySim {
 
   get levelPct(): number {
     return this.battery ? (100 * this.storedWh) / this.battery.capacityWh : 0;
+  }
+
+  /** What it says of its level: its gauge may drift from the truth. */
+  private saidLevel(): number {
+    const soc = this.levelPct / 100;
+    return Math.round(100 * (this.battery!.gauge?.(soc) ?? soc));
   }
 
   get batteryW(): number {
@@ -697,6 +745,12 @@ export class HomeEnergySim {
     }
     const asked = b.commanded ? this.followSetpoint() : this.wanted[0].w;
     let w = Math.max(-b.maxDischargeW, Math.min(b.maxChargeW, asked));
+    if (b.rescue) {
+      const soc = this.storedWh / b.capacityWh;
+      if (soc <= b.rescue.belowSoc) this.rescuing = true;
+      else if (soc >= b.rescue.toSoc) this.rescuing = false;
+      if (this.rescuing) w = b.rescue.watts;
+    }
     if (w > 0 && this.storedWh >= b.capacityWh) w = 0;
     if (w < 0 && this.storedWh <= b.reserve * b.capacityWh) w = 0;
     const wh = (w * this.stepS) / 3600;
@@ -771,7 +825,7 @@ export class HomeEnergySim {
     const meter = { gain: BATTERY_GAIN, ...m.battery };
     if (!this.due(meter)) return;
     if (powerSilent) {
-      if (!levelSilent) this.publish(b.id, "battery_level", Math.round(this.levelPct));
+      if (!levelSilent) this.publish(b.id, "battery_level", this.saidLevel());
       return;
     }
     const last = this.bindings.get(b.id)![0].value;
@@ -781,7 +835,10 @@ export class HomeEnergySim {
     if (meter.onChange && last === w) return;
     this.publish(b.id, "battery_power", w);
     if (b.commanded) this.publish(b.id, "battery_setpoint", this.said[0].watts);
-    if (!levelSilent) this.publish(b.id, "battery_level", Math.round(this.levelPct));
+    if (!levelSilent) this.publish(b.id, "battery_level", this.saidLevel());
+    if (b.cells) {
+      this.publish(b.id, "cell_voltage_min", lowestCell(this.storedWh / b.capacityWh, batteryW));
+    }
   }
 
   /** The battery's devices, as the engine shows them on its bindings. */
@@ -806,7 +863,18 @@ export class HomeEnergySim {
     return (this.nowS - (m.offsetS ?? 0)) % cadence === 0;
   }
 
-  private reportMeter(id: string, watts: number, dt: number, m: SimMeterOptions): void {
+  /** What it measured `lateS` ago. */
+  private measured(id: string, watts: number, lateS: number): number {
+    if (lateS === 0) return watts;
+    const seen = this.seen.get(id) ?? [];
+    this.seen.set(id, seen);
+    seen.push({ at: this.nowS, watts });
+    while (seen.length > 1 && seen[1].at <= this.nowS - lateS) seen.shift();
+    return seen[0].watts;
+  }
+
+  private reportMeter(id: string, trueW: number, dt: number, m: SimMeterOptions): void {
+    const watts = this.measured(id, trueW, m.lateS ?? 0);
     const acc = this.acc.get(id) ?? { wh: 0, lastW: null };
     acc.wh += (watts * (m.gain ?? 1) * dt) / 3600;
     this.acc.set(id, acc);

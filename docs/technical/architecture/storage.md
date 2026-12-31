@@ -31,7 +31,7 @@ InfluxDB comes with the official `docker-compose.yml`. Without it Sowel keeps ru
 ```mermaid
 flowchart LR
   accTitle: InfluxDB buckets
-  accDescr: The history writer and the self-consumption writer write to the raw bucket sowel, kept 7 days. Energy is summed per hour into sowel-energy-hourly, kept 2 years, then per day into sowel-energy-daily, kept 10 years. All measures are averaged per hour into sowel-hourly, kept 90 days, then per day into sowel-daily, kept 5 years. Hourly rain is copied into sowel-rain-hourly, kept 1 year.
+  accDescr: The history writer and the self-consumption writer write to the raw bucket sowel, kept 7 days. Energy is summed per hour into sowel-energy-hourly, kept 2 years, then per day into sowel-energy-daily, kept 10 years. All measures are averaged per hour into sowel-hourly, kept 90 days, then per day into sowel-daily, kept 5 years. Hourly rain is copied into sowel-rain-hourly, kept 1 year. The reports of a home battery go straight to sowel-battery, kept 1 year.
   writers["Writers<br/>history, energy"]:::outside
   raw["sowel<br/>raw points, 7 days"]:::key
   eh["sowel-energy-hourly<br/>sums, 2 years"]
@@ -39,10 +39,12 @@ flowchart LR
   h["sowel-hourly<br/>mean, min, max,<br/>90 days"]
   d["sowel-daily<br/>mean, min, max,<br/>5 years"]
   r["sowel-rain-hourly<br/>rain, 1 year"]
+  b["sowel-battery<br/>home battery, 1 year"]
   writers --> raw
   raw -- "energy" --> eh --> ed
   raw -- "every measure" --> h --> d
   h -- "rain" ---> r
+  writers -- "battery" --> b
 ```
 
 | Task                      | From, to                                      | Runs                   | Reads back        |
@@ -56,6 +58,10 @@ flowchart LR
 !!! warning "In a Flux query on energy"
 
     `aggregateWindow` needs `timeSrc: "_start"`. By default a sum is stamped at the end of its window, one hour or one day late.
+
+### Home battery { #battery }
+
+`sowel-battery` keeps the reports of a home battery for a year (spec 275). It is made on the first report, so a home without a battery does not have it. Each point of `battery_report`, tagged `equipmentId`, holds every reading of the battery's device under its key, and `asked_w`, the power Sowel asks: a cell's voltage means something only next to the power of the same instant. One point per report while a power flows or a reading moves, 5 s apart at least, and one every 5 minutes at rest. A reading missing from the report is missing from the point. Free texts are left out, since one could be a serial number. It is not in the backup.
 
 ### Rain { #rain }
 

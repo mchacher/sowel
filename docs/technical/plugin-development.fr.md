@@ -972,6 +972,8 @@ Quand il découvre un appareil, Sowel compare la déclaration à la référence 
 
 Seul Sowel envoie cet ordre : un utilisateur, une recette ou un mode est refusé.
 
+**Les cellules d'une batterie domestique** (spec 275). Si votre fabricant les donne, publiez la tension de la cellule la plus basse et de la plus haute, clés `cell_voltage_min` et `cell_voltage_max`, catégorie `battery_cell_voltage`, en volts au centième, à chaque relevé. Jamais `voltage`. Sowel réduit puis arrête la décharge d'après la plus basse, qui dit vrai quand le niveau se trompe. Publiez le reste (tension et courant du pack, température des cellules, états de l'électronique) en `generic`, le tout dans le même relevé : Sowel garde chaque relevé entier pendant un an.
+
 **Onduleurs hybrides**. Publiez **trois appareils**, le compteur réseau, les panneaux et la batterie, chacun avec sa propre `power` (`battery_power` pour la batterie) et sa propre `energy` quand elle existe. L'utilisateur crée un équipement pour chacun, et un équipement prend toutes les puissances de son appareil : avec un seul appareil pour tout, le compteur réseau lirait aussi les panneaux. La batterie fait exception : un appareil qui a une `battery_power` ne lui donne jamais autre chose.
 
 Les panneaux et la batterie sont du côté continu (DC), avant la conversion, alors que le compteur réseau est en alternatif (AC). Avec les valeurs DC brutes, les pertes de conversion compteraient comme de la consommation de la maison. Publiez plutôt des valeurs qui redonnent la sortie AC de l'onduleur (`ac_output`, négative quand il charge la batterie sur le réseau ; `dc_battery`, positive en charge) :

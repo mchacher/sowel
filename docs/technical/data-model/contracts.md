@@ -479,14 +479,16 @@ The battery of a house. It is neither a consumption nor a production. A house ha
 
 `home_battery`, offered for a device that gives the power of a battery, or a meter placed on one.
 
-| Role               | What it is                                                                                    | Reading                    | Order               | Presence     |
-| ------------------ | --------------------------------------------------------------------------------------------- | -------------------------- | ------------------- | ------------ |
-| `battery_power`    | Positive while it charges, negative while it discharges.                                      | `battery_power` or `power` |                     | **Required** |
-| `battery_level`    | Its charge, in %.                                                                             | `battery_level`            |                     | If published |
-| `battery_setpoint` | The power asked of the battery, signed as `battery_power`: 0 is at rest. Only Sowel sends it. | `battery_setpoint`         | `set_battery_power` | If published |
-| `temperature`      | Its temperature.                                                                              | `temperature_device`       |                     | If published |
+| Role               | What it is                                                                                          | Reading                    | Order               | Presence     |
+| ------------------ | --------------------------------------------------------------------------------------------------- | -------------------------- | ------------------- | ------------ |
+| `battery_power`    | Positive while it charges, negative while it discharges.                                            | `battery_power` or `power` |                     | **Required** |
+| `battery_level`    | Its charge, in %.                                                                                   | `battery_level`            |                     | If published |
+| `battery_setpoint` | The power asked of the battery, signed as `battery_power`: 0 is at rest. Only Sowel sends it.       | `battery_setpoint`         | `set_battery_power` | If published |
+| `cell_voltage_min` | The voltage of its lowest cell. It falls when the battery is nearly empty, whatever its level says. | `battery_cell_voltage`     |                     | If published |
+| `cell_voltage_max` | The voltage of its highest cell. A gap with the lowest one betrays a weak cell.                     | `battery_cell_voltage`     |                     | If published |
+| `temperature`      | Its temperature.                                                                                    | `temperature_device`       |                     | If published |
 
-The maker's other readings, published as `generic`, are kept under the name the device gives them. [Named by the device](#names): `temperature`.
+The maker's other readings, published as `generic`, are kept under the name the device gives them. [Named by the device](#names): `cell_voltage_min`, `cell_voltage_max`, `temperature`.
 
 ### UPS { #ups }
 
