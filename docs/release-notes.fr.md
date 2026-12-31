@@ -11,6 +11,31 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.113.x : La batterie domestique profite mieux du soleil
+
+### v1.113.0 — 2026-12-31 { #v1-113-0 }
+
+Pour son premier après-midi nuageux dans une vraie maison, une batterie gérée par Sowel a stocké environ 74 % du soleil que la maison laissait : elle baissait tout de suite à chaque nuage, et attendait 20 secondes pour remonter. Elle suit maintenant le soleil dans les deux sens. L'option reste en bêta et éteinte par défaut.
+
+**Avant de mettre à jour**
+
+- Rien ne change dans vos équipements, vos recettes ou vos réglages.
+- **Si Sowel gère votre batterie**, elle passera plus de temps à forte puissance de charge. Si sa prise ou son circuit est fragile, baissez la puissance max de recharge dans **Administration > Installation solaire > Batterie domestique**.
+
+**Nouveautés**
+
+- Feat (interface) : **un panneau sur la tuile de la batterie domestique et des compteurs** (spec 272, #1738). Sur l'accueil, un clic ou un appui sur la tuile montre toutes ses mesures sans quitter la page. Il n'envoie aucun ordre.
+- Feat (équipements) : **un compteur montre les autres mesures que donne son appareil**, au-delà de la puissance, de l'énergie, de la tension et du courant (spec 272, #1738). Un nouveau compteur les reçoit tout seul. Pour un compteur existant, la page de l'équipement les propose : rien n'est ajouté sans vous.
+
+**Corrections**
+
+- Fix (énergie) : **la batterie domestique suit le soleil dans les deux sens une fois en charge** (spec 273, #1747). Dans une maison simulée, avec des nuages chaque minute et un gros appareil qui démarre et s'arrête, elle stocke 85 à 91 % du surplus au lieu de 78 à 79 %, selon la cadence du compteur. Elle peut acheter un peu plus au réseau quand un nuage passe, et le rend plus tard, aux pertes près. À confirmer par une vraie journée de soleil.
+- Fix (énergie) : **la puissance de la batterie n'oscille plus avec un compteur du réseau en retard** (spec 273, #1747). À partir d'environ 8 secondes de retard, la charge et la décharge pouvaient monter et descendre sans fin. La batterie baisse toujours tout de suite quand un appareil s'arrête pendant une décharge, ou démarre pendant une charge.
+- Fix (équipements) : **un thermostat dont la consigne n'a pas changé depuis une heure n'est plus affiché en état dégradé** (#1724, #1739). Une température de pièce trop ancienne est toujours signalée.
+- Merci à @luca95b (#1738, #1739).
+
+Le fonctionnement : [Laisser Sowel gérer la batterie domestique](user/energy.md#battery-control).
+
 ## 1.112.x : Une batterie domestique qui s'arrête à temps
 
 ### v1.112.0 — 2026-12-30 { #v1-112-0 }
