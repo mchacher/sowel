@@ -9,6 +9,7 @@ import {
   type PvHealthAlert,
 } from "../api";
 import { dayParam, KEYED_ALARM_SOURCES, type AlarmWording } from "../lib/alarm-message";
+import { afterFirstLoad } from "../lib/first-load";
 import { useDevices } from "./useDevices";
 import { useZones } from "./useZones";
 import { useEquipments } from "./useEquipments";
@@ -337,6 +338,11 @@ function recoverLiveOnlyStores(): void {
 type HealthAlarm = Parameters<typeof alarmFromEvent>[0];
 
 function resyncAllStores(): void {
+  resyncStores();
+  resyncLiveState();
+}
+
+function resyncStores(): void {
   // Refetch all stores to recover data missed while disconnected
   useDevices.getState().fetchDevices();
   useEquipments.getState().fetchEquipments();
@@ -351,6 +357,10 @@ function resyncAllStores(): void {
   for (const annexId of Object.keys(annexes.automations)) void annexes.fetchAutomations(annexId);
   // Spec 238 — the managed services, for an administrator who has read them.
   if (useServices.getState().loaded) void useServices.getState().refresh();
+}
+
+/** The small reads nothing else makes: arbiter, activity feed, order statuses, alarms. */
+function resyncLiveState(): void {
   // The arbiter (issue #589) and the activity feed are fed only by live
   // `energy.*` / `activity.added` events after their mount fetch, so a
   // reconnect would otherwise leave them frozen until the panel remounts.
@@ -777,7 +787,12 @@ export const useWebSocket = create<WebSocketState>((set) => ({
       // Re-send current subscriptions after (re)connect
       sendSubscribe(currentTopics);
 
-      resyncAllStores();
+      resyncLiveState();
+      // Opening the app, the page is reading the same lists: read them again
+      // after it, for what changed before the subscription (spec 276).
+      afterFirstLoad(() => {
+        if (ws === socket && socket.readyState === WebSocket.OPEN) resyncStores();
+      });
     };
 
     ws.onmessage = (msg) => {

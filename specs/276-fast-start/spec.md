@@ -55,18 +55,18 @@ A browser that has a refresh token sends it at once. `/auth/status` is read only
 
 ### FR5: No outside server at startup
 
-The logo's font is served by Sowel and kept by the service worker, with the interface's own font. The content security policy no longer allows Google's font servers.
+The logo's font, cut down to the five letters of the wordmark (1.1 KB), is part of the page. The interface's own font is kept by the service worker. The content security policy no longer allows Google's font servers.
 
 ## Acceptance Criteria
 
 - [x] AC1. With the switch off, a launch of the installed app shows no splash.
 - [x] AC2. With the switch on or never touched, the splash behaves as before.
 - [x] AC3. The choice follows the account to another device after its first launch.
-- [ ] AC4. `GET /equipments` is compressed for a client that accepts it, and unchanged for one that does not.
-- [ ] AC5. A launch with the server down keeps the session.
-- [ ] AC6. On the first load, no address is read twice before the dashboard shows its equipments.
-- [ ] AC7. No request leaves for another host at startup.
-- [ ] AC8. Before and after are measured on the same house and the same link, and the numbers are in `plan.md`.
+- [x] AC4. `GET /equipments` is compressed for a client that accepts it, and unchanged for one that does not.
+- [x] AC5. A launch with the server down keeps the session.
+- [x] AC6. On the first load, no address is read twice before the dashboard shows its equipments.
+- [x] AC7. No request leaves for another host at startup.
+- [x] AC8. Before and after are measured on the same house and the same link, and the numbers are in `plan.md`.
 
 ## Edge Cases
 
@@ -77,9 +77,10 @@ The logo's font is served by Sowel and kept by the service worker, with the inte
 
 ## Docs Delta
 
-| Page (EN and FR)                             | Change                                 |
-| -------------------------------------------- | -------------------------------------- |
-| `docs/user/dashboard.md` + `.fr.md`          | The opening animation and its switch   |
-| `docs/technical/api-reference.md` + `.fr.md` | `startupAnimation`, compressed answers |
+| Page (EN and FR)                                     | Change                                 |
+| ---------------------------------------------------- | -------------------------------------- |
+| `docs/user/dashboard.md` + `.fr.md`                  | The opening animation and its switch   |
+| `docs/technical/architecture/frontend.md` + `.fr.md` | What happens when the app opens        |
+| `docs/technical/api-reference.md` + `.fr.md`         | `startupAnimation`, compressed answers |
 
 No screenshot to retake.

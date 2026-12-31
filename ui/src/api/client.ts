@@ -141,7 +141,26 @@ async function fetchOk(
   return response;
 }
 
-export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
+/**
+ * Reads sent in the current run of code, by address. The effects of one React
+ * commit run together, so the layout and the page asking for the same list
+ * share a request (spec 276). Forgotten in a microtask, before the answer to
+ * anything sent earlier can be handled: a read that follows a write is always
+ * a new one.
+ */
+const sharedReads = new Map<string, Promise<unknown>>();
+
+export function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
+  if (options) return requestJSON<T>(url, options);
+  const shared = sharedReads.get(url);
+  if (shared) return shared as Promise<T>;
+  if (sharedReads.size === 0) queueMicrotask(() => sharedReads.clear());
+  const read = requestJSON<T>(url);
+  sharedReads.set(url, read);
+  return read;
+}
+
+async function requestJSON<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetchOk(url, options);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

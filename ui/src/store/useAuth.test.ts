@@ -262,6 +262,36 @@ describe("checkStatus", () => {
     expect(s.isAuthenticated).toBe(true);
     expect(s.user).toEqual(USER);
     expect(localStorage.getItem(ACCESS_KEY)).toBe("acc-2");
+    expect(s.setupRequired).toBe(false);
+    // Spec 276: one call, the status says nothing more to a browser with a session.
+    expect(api.getAuthStatus).not.toHaveBeenCalled();
+    expect(api.authRefresh).toHaveBeenCalledOnce();
+  });
+
+  it("signs out when the stored session is refused (spec 276)", async () => {
+    localStorage.setItem(REFRESH_KEY, "ref-1");
+    api.authRefresh.mockRejectedValue(new Error("Invalid refresh token"));
+    api.getAuthStatus.mockResolvedValue({ setupRequired: false });
+    await useAuth.getState().checkStatus();
+    expect(useAuth.getState()).toMatchObject({ isAuthenticated: false, setupRequired: false });
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+  });
+
+  it("goes to the setup when the server was reset under a stored session (spec 276)", async () => {
+    localStorage.setItem(REFRESH_KEY, "ref-1");
+    api.authRefresh.mockRejectedValue(new Error("Invalid refresh token"));
+    api.getAuthStatus.mockResolvedValue({ setupRequired: true });
+    await useAuth.getState().checkStatus();
+    expect(useAuth.getState().setupRequired).toBe(true);
+  });
+
+  it("keeps the session when the server does not answer (spec 276)", async () => {
+    localStorage.setItem(REFRESH_KEY, "ref-1");
+    api.authRefresh.mockRejectedValue(new Error("Failed to fetch"));
+    api.getAuthStatus.mockRejectedValue(new Error("Failed to fetch"));
+    await useAuth.getState().checkStatus();
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("ref-1");
+    expect(useAuth.getState().setupRequired).toBeNull();
   });
 
   it("ends unauthenticated when there is no stored refresh token", async () => {

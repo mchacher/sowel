@@ -30,6 +30,17 @@ Issue #1187. The first load has the public pages, the layout, Dashboard and Home
 - **Offline**, an installed PWA opens any page: the service worker keeps every chunk, within Workbox's limit of 2 MiB a file.
 - **The CI checks the size of the first load** (`npm run check:bundle` in `ui/`): 1,300,000 bytes at most for the entry chunk, 1,400,000 with the chunks loaded with it.
 
+## Opening the app { #startup }
+
+Spec 276. What happens between the launch and a usable dashboard, in order:
+
+1. `public/splash.js` decides before the first paint whether the opening animation shows. It reads this device's copy of the account's choice (`sowel_startup_animation`), written by `useAuth`.
+2. A browser with a session restores it with one call, `POST /auth/refresh`. `GET /auth/status` is read only without a session, or when that call fails.
+3. The layout and the page read their lists. Identical reads sent together share one request (`fetchJSON`).
+4. What the page does not show waits for them (`ui/src/lib/first-load.ts`): the devices, the update counters, and the full read made when the WebSocket opens.
+
+Nothing is asked of another server: the wordmark's font is inline in `ui/index.html`, and the interface's font is kept by the service worker.
+
 ## Design system { #design-system }
 
 The full rules are in [`design-system/`](https://github.com/mchacher/sowel/tree/main/design-system) in the repository.

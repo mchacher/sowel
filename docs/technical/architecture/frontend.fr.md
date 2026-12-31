@@ -30,6 +30,17 @@ Issue #1187. Le premier chargement contient les pages publiques, la mise en page
 - **Hors ligne**, une PWA installée ouvre toutes les pages : le service worker garde chaque morceau, dans la limite de 2 Mio par fichier de Workbox.
 - **La CI vérifie la taille du premier chargement** (`npm run check:bundle` dans `ui/`) : 1 300 000 octets au plus pour le morceau d'entrée, 1 400 000 avec ceux chargés avec lui.
 
+## Ouverture de l'application { #startup }
+
+Spec 276. Ce qui se passe entre le lancement et un accueil utilisable, dans l'ordre :
+
+1. `public/splash.js` décide avant le premier affichage si l'animation d'ouverture se montre. Il lit la copie, sur cet appareil, du choix du compte (`sowel_startup_animation`), écrite par `useAuth`.
+2. Un navigateur qui a une session la reprend en un appel, `POST /auth/refresh`. `GET /auth/status` n'est lu que sans session, ou quand cet appel échoue.
+3. La mise en page et la page lisent leurs listes. Des lectures identiques envoyées ensemble partagent une seule requête (`fetchJSON`).
+4. Ce que la page ne montre pas les attend (`ui/src/lib/first-load.ts`) : les appareils, les compteurs de mises à jour, et la lecture complète faite à l'ouverture du WebSocket.
+
+Rien n'est demandé à un autre serveur : la police du logo est dans `ui/index.html`, et celle de l'interface est gardée par le service worker.
+
 ## Design system { #design-system }
 
 Les règles complètes sont dans [`design-system/`](https://github.com/mchacher/sowel/tree/main/design-system) du dépôt.

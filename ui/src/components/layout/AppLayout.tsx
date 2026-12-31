@@ -78,6 +78,7 @@ import {
 import { phoneTabs, type PhoneTab } from "../../lib/phone-tabs";
 import { isUsedCamera } from "../../lib/cameras";
 import { importWithReload } from "../../lib/lazy-page";
+import { afterFirstLoad, beginFirstLoad } from "../../lib/first-load";
 
 // #1187: fetched when it is first opened, with the services texts it shows.
 const UpdatesSheet = lazy(() =>
@@ -152,13 +153,15 @@ export function AppLayout() {
   const alarmTone = issues.some((i) => i.level === "error") ? "error" : "warning";
 
   useEffect(() => {
-    fetchDevices();
-    fetchZones();
-    fetchEquipments();
-    fetchAggregation();
+    beginFirstLoad([fetchZones(), fetchEquipments(), fetchAggregation()]);
     fetchTimezone();
     fetchShadowMode();
     connect();
+    // The socket's opening reads everything, devices included: read them here
+    // only when it is not open by then.
+    afterFirstLoad(() => {
+      if (useWebSocket.getState().status !== "connected") void fetchDevices();
+    });
     getSettings()
       .then((s) => setHomeName(s["home.name"] ?? ""))
       .catch(() => setHomeName(""));

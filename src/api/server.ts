@@ -8,6 +8,7 @@ import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import { trustProxySetting } from "./trusted-proxy.js";
 import fastifyStatic from "@fastify/static";
+import { registerCompression } from "./compression.js";
 import websocket from "@fastify/websocket";
 import swagger from "@fastify/swagger";
 import type { Logger } from "../core/logger.js";
@@ -274,6 +275,9 @@ export async function createServer(deps: ServerDeps) {
     },
   });
 
+  // Before the routes, which only get the hooks declared above them (spec 276).
+  registerCompression(app);
+
   // CORS
   await app.register(cors, {
     origin: corsOrigins,
@@ -287,9 +291,7 @@ export async function createServer(deps: ServerDeps) {
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
-        // Google Fonts CSS (`fonts.googleapis.com`) is loaded as a stylesheet
-        // from ui/index.html for the Nunito heading font.
-        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
         // blob: added for spec 133 camera snapshots — the media-proxy
         // route requires the Authorization header, so a plain <img
         // src="/api/..."> can't be used; the UI fetches the JPEG as a
@@ -314,9 +316,8 @@ export async function createServer(deps: ServerDeps) {
         // than at anything platform-specific.
         mediaSrc: ["'self'", "blob:"],
         connectSrc: ["'self'", "ws:", "wss:"],
-        // Font files: own bundle (Inter is inlined as `data:` URIs by Vite)
-        // plus `fonts.gstatic.com` for the Nunito heading font loaded by index.html.
-        fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
+        // `data:` for the wordmark's font, inline in ui/index.html (spec 276).
+        fontSrc: ["'self'", "data:"],
         manifestSrc: ["'self'"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],

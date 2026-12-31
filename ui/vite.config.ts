@@ -33,6 +33,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // The interface's font with the code, so opening the app waits for no
+        // download (spec 276). Only the Latin file: the others are never read.
+        globPatterns: ["**/*.{js,css,html}", "assets/inter-latin-opsz-normal-*.woff2"],
         navigateFallback: "/index.html",
         // Spec 238 — a service's web interface is its own page, not Sowel's.
         navigateFallbackDenylist: [/^\/api\//, /^\/services\/[^/]+\/ui(\/|$)/],

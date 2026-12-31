@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 // Replicates the helmet + HSTS configuration in server.ts. If server.ts diverges,
 // this test no longer protects against regressions — keep them in sync.
@@ -12,11 +14,11 @@ async function buildAppWithHelmet(): Promise<FastifyInstance> {
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:", "blob:"],
         mediaSrc: ["'self'", "blob:"],
         connectSrc: ["'self'", "ws:", "wss:"],
-        fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
+        fontSrc: ["'self'", "data:"],
         manifestSrc: ["'self'"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
@@ -67,11 +69,13 @@ describe("Security headers", () => {
     expect(csp).toContain("object-src 'none'");
   });
 
-  it("allows Google Fonts in CSP (Nunito heading font loaded from CDN)", async () => {
+  it("allows the inline wordmark font and no outside font server (spec 276)", async () => {
     const res = await app.inject({ method: "GET", url: "/health" });
     const csp = res.headers["content-security-policy"] as string;
-    expect(csp).toMatch(/style-src[^;]*https:\/\/fonts\.googleapis\.com/);
-    expect(csp).toMatch(/font-src[^;]*https:\/\/fonts\.gstatic\.com/);
+    expect(csp).toMatch(/font-src 'self' data:(;|$)/);
+    const server = readFileSync(resolve(import.meta.dirname, "server.ts"), "utf8");
+    expect(server).not.toContain("googleapis");
+    expect(server).not.toContain("gstatic");
   });
 
   // Spec 133 — camera snapshots are fetched as a Blob (the media-proxy

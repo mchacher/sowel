@@ -56,3 +56,51 @@ describe("fetchJSON errors", () => {
     await expect(fetchJSON("/api/v1/zones")).rejects.toBe(abort);
   });
 });
+
+describe("identical reads (spec 276)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stub() {
+    const fetchMock = vi.fn<typeof fetch>(async () => respond(200, [1]));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("asked for together, share one request", async () => {
+    const fetchMock = stub();
+    const [a, b, c] = await Promise.all([
+      fetchJSON("/api/v1/zones"),
+      fetchJSON("/api/v1/zones"),
+      fetchJSON("/api/v1/modes"),
+    ]);
+    expect([a, b, c]).toEqual([[1], [1], [1]]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("asked for later, even with the first still out, are sent again", async () => {
+    const fetchMock = stub();
+    const first = fetchJSON("/api/v1/zones");
+    await Promise.resolve();
+    await Promise.all([first, fetchJSON("/api/v1/zones")]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("a read after a write is a new one, though an older read is still out", async () => {
+    const fetchMock = stub();
+    let answerOldRead: (response: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answerOldRead = resolve)));
+    const old = fetchJSON("/api/v1/zones");
+    await fetchJSON("/api/v1/zones", { method: "POST", body: "{}" });
+    await fetchJSON("/api/v1/zones");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    answerOldRead(respond(200, [0]));
+    expect(await old).toEqual([0]);
+  });
+
+  it("never shares a write", async () => {
+    const fetchMock = stub();
+    const write = () => fetchJSON("/api/v1/x", { method: "POST", body: "{}" });
+    await Promise.all([write(), write()]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
