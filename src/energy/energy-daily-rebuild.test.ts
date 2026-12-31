@@ -197,10 +197,10 @@ describe("rebuildDailyEnergy (#1750)", () => {
       await vi.advanceTimersByTimeAsync(6 * 60_000);
       expect(db.daily()).toEqual([]);
       db.failWrites(false);
-      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
       expect(db.daily()).toHaveLength(5);
       const asked = db.store.query.mock.calls.length;
-      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      await vi.advanceTimersByTimeAsync(180 * 60_000);
       expect(db.store.query.mock.calls.length).toBe(asked);
     } finally {
       vi.useRealTimers();

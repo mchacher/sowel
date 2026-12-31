@@ -64,17 +64,22 @@ const energyIn = (bucket: string, start: Date, stop: Date) => `from(bucket: "${b
   |> filter(fn: (r) => r.category == "energy")
   |> filter(fn: (r) => r._field == "value_number")`;
 
-/** Between two tries when InfluxDB fails. */
-const RETRY_MS = 5 * 60_000;
+/** Between two tries when InfluxDB fails: twice as long each time, up to an hour. */
+const RETRY_MS = { first: 5 * 60_000, max: HOUR_MS } as const;
 
 /**
- * Rebuild, and again every five minutes while InfluxDB fails. A month whose
+ * Rebuild, and again later while InfluxDB fails. A month whose
  * write failed after its delete is empty until then: not until the next start,
  * which can be weeks away while the hourly points expire.
  */
-export function keepDailyEnergyOnLocalDays(options: DailyRebuildOptions): void {
+export function keepDailyEnergyOnLocalDays(
+  options: DailyRebuildOptions,
+  retryMs: number = RETRY_MS.first,
+): void {
   void rebuildDailyEnergy(options).then(({ done }) => {
-    if (!done) setTimeout(() => keepDailyEnergyOnLocalDays(options), RETRY_MS).unref();
+    if (done) return;
+    const next = Math.min(2 * retryMs, RETRY_MS.max);
+    setTimeout(() => keepDailyEnergyOnLocalDays(options, next), retryMs).unref();
   });
 }
 

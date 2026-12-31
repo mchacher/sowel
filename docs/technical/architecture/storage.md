@@ -63,7 +63,7 @@ flowchart LR
 
 A daily energy point is one local day, stamped at its midnight. The zone is written in the text of `sowel-energy-sum-daily`, so Sowel updates that task at startup when the zone changes. The other tasks are only created.
 
-Daily points can still sit on other days: written before v1.114.0, which cut them in UTC, restored from an old backup, or summed before the home moved to another zone. At startup Sowel looks for daily points that are not at a local midnight, and for days the hourly bucket has and the daily one lacks. It computes those months again from `sowel-energy-hourly` (`src/energy/energy-daily-rebuild.ts`, #1750). A day whose hourly points have holes is left as it is, and listed in the log; it can then overlap the next day by an hour or two. When InfluxDB fails on the way, Sowel tries again every five minutes. Days older than the hourly retention are not touched.
+Daily points can still sit on other days: written before v1.114.0, which cut them in UTC, restored from an old backup, or summed before the home moved to another zone. At startup Sowel looks for daily points that are not at a local midnight, and for days the hourly bucket has and the daily one lacks. It computes those months again from `sowel-energy-hourly` (`src/energy/energy-daily-rebuild.ts`, #1750). A day whose hourly points have holes is left as it is, and listed in the log; it can then overlap the next day by an hour or two. When InfluxDB fails on the way, Sowel tries again five minutes later, then less and less often, up to every hour. Days older than the hourly retention are not touched.
 
 ### Home battery { #battery }
 

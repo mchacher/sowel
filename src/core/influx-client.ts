@@ -3,7 +3,7 @@ import type { EventBus } from "./event-bus.js";
 import { InfluxWriter } from "./influx-writer.js";
 import type { InfluxWriterEvents, InfluxWriterTuning, WriteFailure } from "./influx-writer.js";
 import type { Logger } from "../core/logger.js";
-import { houseTimezone, isKnownTimezone } from "./timezone.js";
+import { houseTimezone } from "./timezone.js";
 
 export interface InfluxConfig {
   url: string;
@@ -465,9 +465,7 @@ export class InfluxClient {
       await this.ensureTask("sowel-energy-sum-hourly", hourlyFlux, orgId);
 
       // Kept up to date, unlike the others: its text carries the time zone (#1750).
-      // InfluxDB takes any zone and fails at each run: never give it a wrong one.
-      const known = isKnownTimezone(tz);
-      if (!known) this.logger.warn({ tz }, "Unknown time zone, energy days are cut in UTC");
+      const known = await this.knowsTimezone(tz);
       const dailyFlux = buildEnergySumDailyFlux(
         energyHourly,
         energyDaily,
@@ -491,6 +489,25 @@ export class InfluxClient {
         { err },
         "Failed to ensure energy buckets — continuing without energy aggregation",
       );
+      return false;
+    }
+  }
+
+  /**
+   * Whether InfluxDB can cut days in a zone. It takes a task with any zone, then
+   * fails at each run, and its list is not Node's (`europe/paris` is in one only).
+   */
+  private async knowsTimezone(tz: string): Promise<boolean> {
+    try {
+      await this.query(`import "array"
+import "timezone"
+
+array.from(rows: [{_time: 2026-01-01T00:00:00Z, _value: 1.0}])
+  |> range(start: 2026-01-01T00:00:00Z, stop: 2026-01-02T00:00:00Z)
+  |> aggregateWindow(every: 1d, fn: sum, location: timezone.location(name: "${tz}"))`);
+      return true;
+    } catch (err) {
+      this.logger.warn({ err, tz }, "InfluxDB cannot cut the energy days in this time zone");
       return false;
     }
   }
@@ -946,11 +963,16 @@ export class InfluxClient {
 
     // Check if already exists
     const tasks = await this.listTasks();
-    const existing = tasks.find((t) => t.name === name);
-    if (existing) {
-      if (update && existing.flux !== flux) return this.updateTask(existing.id, name, flux);
-      this.logger.debug({ task: name }, "Downsampling task already exists");
-      return true;
+    const existing = tasks.filter((t) => t.name === name);
+    if (existing.length > 0) {
+      // Every task of that name: a second one with the old text would undo the first.
+      const outdated = update ? existing.filter((t) => t.flux !== flux) : [];
+      let ok = true;
+      for (const task of outdated) ok = (await this.updateTask(task.id, name, flux)) && ok;
+      if (outdated.length === 0) {
+        this.logger.debug({ task: name }, "Downsampling task already exists");
+      }
+      return ok;
     }
 
     const resp = await fetch(`${this.config.url}/api/v2/tasks`, {

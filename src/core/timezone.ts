@@ -87,16 +87,6 @@ export function houseTimezone(): string {
   return process.env.TZ ?? "Europe/Paris";
 }
 
-/** Whether a zone has a name, and not a mistyped or a POSIX `TZ`. */
-export function isKnownTimezone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export interface TimezoneProbe {
   /** Full Date.toString() output — includes TZ abbreviation (CEST, EDT, ...) */
   probe: string;

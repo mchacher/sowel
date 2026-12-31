@@ -111,12 +111,13 @@ describe("sowel-energy-sum-daily (#1750)", () => {
     expect(flux().indexOf('import "timezone"')).toBeLessThan(flux().indexOf("option task"));
   });
 
-  function primed(existing: string | null, patchOk = true) {
+  function primed(existing: string | null, patchOk = true, query = async () => [] as object[]) {
     const client = new InfluxClient(createLogger("silent").logger);
     Object.assign(client as unknown as object, {
       config: { url: "http://x", org: "org", bucket: "sowel", token: "t" },
       getOrgId: async () => "org-1",
       ensureBucket: async () => {},
+      query,
       listTasks: async () => [
         { id: "1", name: "sowel-energy-sum-hourly", status: "active", flux: "anything" },
         ...(existing === null
@@ -150,10 +151,25 @@ describe("sowel-energy-sum-daily (#1750)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("leaves a working task alone when the zone has no known name", async () => {
-    const { client, fetchMock } = primed("old text");
-    expect(await client.ensureEnergyBuckets("Not/AZone")).toBe(false);
+  it("leaves a working task alone when InfluxDB does not know the zone", async () => {
+    const { client, fetchMock } = primed("old text", true, async () => {
+      throw new Error('unknown time zone "europe/paris"');
+    });
+    expect(await client.ensureEnergyBuckets("europe/paris")).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("replaces the old text in every task of that name", async () => {
+    const { client, fetchMock } = primed("old text");
+    const inner = client as unknown as { listTasks: () => Promise<object[]> };
+    const tasks = await inner.listTasks();
+    inner.listTasks = async () => [...tasks, { ...tasks[1], id: "3" }];
+    expect(await client.ensureEnergyBuckets("Europe/Paris")).toBe(true);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://x/api/v2/tasks/2",
+      "http://x/api/v2/tasks/3",
+    ]);
     vi.unstubAllGlobals();
   });
 
