@@ -1809,6 +1809,8 @@ export interface UserPreferences {
   /** Spec 151 — days a trusted device stays valid once issued. 1-90, default
    *  30 when absent. Clamped server-side in `PUT /me/preferences`. */
   mfaTrustedDeviceDays?: number;
+  /** Spec 276: the winking house shown when the app opens. Absent means on. */
+  startupAnimation?: boolean;
 }
 
 /**

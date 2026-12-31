@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import source from "../../public/splash.js?raw";
 import html from "../../index.html?raw";
+import { STARTUP_ANIMATION_KEY } from "./startup-animation";
 
 // public/splash.js is a classic script served as-is (the CSP forbids an
 // inline one), so it is not importable. Run its source against the real
@@ -201,5 +202,32 @@ describe("splash gate, installed app (#1340)", () => {
 
   it("leaves a browser tab under the 8-hour rule", () => {
     expect(run(recentVisit(), { navigation: "navigate" }).shown).toBe(false);
+  });
+});
+
+/** Spec 276: the account's choice, copied on the device, wins over both rules. */
+describe("splash gate, animation turned off (spec 276)", () => {
+  const OFF = { sowel_startup_animation: "off" };
+
+  beforeEach(() => {
+    document.documentElement.className = "";
+    delete document.documentElement.dataset.splashTs;
+    document.head.innerHTML = html.match(/<head>([\s\S]*)<\/head>/)![1];
+    document.body.innerHTML = html.match(/<body>([\s\S]*)<\/body>/)![1];
+  });
+
+  it("shows no splash on a launch of the installed app", () => {
+    expect(run(makeStorage(OFF), { standalone: true })).toMatchObject({
+      shown: false,
+      splashTs: undefined,
+    });
+  });
+
+  it("shows no splash in a tab on a first visit", () => {
+    expect(run(makeStorage(OFF)).shown).toBe(false);
+  });
+
+  it("reads the key the app writes", () => {
+    expect(source).toContain(`"${STARTUP_ANIMATION_KEY}"`);
   });
 });

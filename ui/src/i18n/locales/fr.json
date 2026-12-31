@@ -958,6 +958,8 @@
   "settings.themeLight": "Clair",
   "settings.themeDark": "Sombre",
   "settings.themeSystem": "Système",
+  "settings.startupAnimation": "Animation à l'ouverture",
+  "settings.startupAnimationHint": "Le logo qui cligne de l'œil à l'ouverture de l'application.",
   "settings.changePassword": "Changer le mot de passe",
   "settings.currentPassword": "Mot de passe actuel",
   "settings.newPassword": "Nouveau mot de passe",

@@ -19,6 +19,9 @@
 // the background does not reload the page, so it never reaches this script.
 // Under the 8-hour rule alone, someone who opens the app several times a day
 // never saw the splash again.
+//
+// A user can turn it off (spec 276). The choice belongs to the account, but
+// nobody is signed in yet here: lib/startup-animation.ts keeps a copy of it.
 (function () {
   var KEY = "sowel_last_visit";
   var ABSENCE_MS = 8 * 60 * 60 * 1000;
@@ -83,7 +86,14 @@
   }
   var recent = last !== null && now - last >= 0 && now - last < ABSENCE_MS;
 
-  if (standalone ? notLaunch : recent) {
+  var off = false;
+  try {
+    off = localStorage.getItem("sowel_startup_animation") === "off";
+  } catch (e) {
+    off = false;
+  }
+
+  if (off || (standalone ? notLaunch : recent)) {
     root.classList.add("no-splash");
   } else {
     // main.tsx counts the splash's minimum from here, the first paint.

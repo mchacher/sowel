@@ -421,6 +421,7 @@ Specs are grouped by theme and annotated with status:
 | 273 | Sowel commands the home battery                          | 🚧     | One option, off by default: the battery follows the house's need within a maximum power, a minimum level and, if chosen, peak hours only. One order in watts for any maker (`battery_setpoint`), worth 60 s. Amends 258. Beta in v1.111.0.                         |
 | 274 | Read access for a wall display                           | ✅     | A read-only `display` API token scope, `GET /energy/installation` (subscribed power and solar peak, no price) and several types in `GET /equipments?type=`, for sowel-energy-display. Extends 241. Shipped in v1.111.0.                                            |
 | 275 | The home battery's cells                                 | 🚧     | The battery's discharge also stops on its lowest cell (`battery_cell_voltage`), a full charge every 14 days sets its level right, and its reports are kept a year (`sowel-battery`). Amends 273. Beta in v1.112.0.                                                 |
+| 276 | Opening the app faster                                   | 🚧     | A switch in My account turns the opening animation off, and the dashboard shows sooner: compressed answers, session restored in one call, each thing read once, no outside font server. Unreleased.                                                                |
 
 ---
 
