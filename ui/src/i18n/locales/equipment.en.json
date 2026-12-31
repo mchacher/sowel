@@ -187,7 +187,6 @@
   "homeBattery.extras.pack_voltage": "Pack voltage",
   "homeBattery.extras.pack_current": "Pack current",
   "homeBattery.extras.pack_power": "Pack power",
-  "homeBattery.extras.cell_temperature": "Cell temperature",
   "homeBattery.extras.level_limit": "At its limit",
   "homeBattery.extras.awake": "Awake",
   "homeBattery.extras.fault_level": "Fault level",

@@ -1623,8 +1623,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
     tile: ["Charging 800 W | Level | 62%", "Discharging 450 W | Level | 40%"],
     phone: ["Charging 800 W | 62% | , open details", "Discharging 450 W | 40% | , open details"],
     sheet: [
-      "Charging | 800 W | Level | 62% | Calibrating | – | Min level | – | Pack power | 790 W | Temperature | 24.0 °C | What it saves: see Costs | Open the page | ›",
-      "Discharging | 450 W | Level | 40% | Calibrating | – | Min level | – | Pack power | -460 W | Temperature | 24.0 °C | What it saves: see Costs | Open the page | ›",
+      "Charging | 800 W | Level | 62% | Calibrating | – | Highest cell | 3.33 V | Lowest cell | 3.31 V | Minimum level, maker's app | – | Pack power | 790 W | Pack voltage | 49.8 V | Temperature | 24.0 °C | What it saves: see Costs | Open the page | ›",
+      "Discharging | 450 W | Level | 40% | Calibrating | – | Highest cell | 3.24 V | Lowest cell | 3.2 V | Minimum level, maker's app | – | Pack power | -460 W | Pack voltage | 48.3 V | Temperature | 24.0 °C | What it saves: see Costs | Open the page | ›",
     ],
     row: ["Charging | 800 W | 62%", "Discharging | 450 W | 40%"],
     card: "Home battery",
