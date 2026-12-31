@@ -128,7 +128,9 @@ describe.each(SURFACES)("offline tile, %s", (_surface, mobile) => {
     ["switch", true], // it measures its power (spec 255)
     ["light_onoff", false],
     ["gate", false],
-    ["energy_meter", false],
+    ["energy_meter", true], // spec 272
+    ["home_battery", true],
+    ["ups", false],
   ] as const)("%s: opens its panel when it has one (%s)", (type, opens) => {
     const tile = show(make(type)).querySelector(".card") as HTMLElement;
     expect(/, open details/.test(tile.textContent ?? "")).toBe(mobile && opens);
@@ -236,15 +238,11 @@ describe("the panel says what its tile says (#1585)", () => {
   const NO_PANEL: EquipmentType[] = [
     "light_onoff",
     "water_heater",
-    "energy_meter",
-    "main_energy_meter",
-    "energy_production_meter",
     "solar_panel",
     "water_valve",
     "pool_pump",
     "display",
     "ups",
-    "home_battery",
   ];
 
   it.each(TYPES)("%s: the badge when offline or degraded, nothing when online", (type) => {

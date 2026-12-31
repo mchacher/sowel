@@ -42,18 +42,19 @@ Uses `ExtraReadings`. A `bare` option drops the card around it, as `CameraPanel`
 
 ## Files changed
 
-| Domain    | File                                                | Change                                         |
-| --------- | --------------------------------------------------- | ---------------------------------------------- |
-| Contracts | `src/shared/equipment-contracts.ts`                 | `extras` on the three meters                   |
-| Contracts | `src/shared/binding-plan.ts`                        | On a meter, an extra never takes a role's name |
-| Metering  | `ui/src/lib/metering.ts`                            | `meterExtras`                                  |
-| Equipment | `ui/src/components/equipments/ExtraReadings.tsx`    | New: the shared list                           |
-| Equipment | `ui/src/components/equipments/HomeBatteryPanel.tsx` | Shared list, `bare`                            |
-| Equipment | `ui/src/pages/EquipmentDetailPage.tsx`              | Extra readings in the Energy card of a meter   |
-| Dashboard | `ui/src/components/dashboard/widget-utils.ts`       | Four types open a sheet                        |
-| Dashboard | `ui/src/components/dashboard/EquipmentWidget.tsx`   | Click on the two tiles                         |
-| Dashboard | `ui/src/components/dashboard/WidgetDetailSheet.tsx` | The two sheets                                 |
-| Texts     | `ui/src/i18n/locales/equipment.{en,fr}.json`        | Names of the common extra readings             |
+| Domain    | File                                                  | Change                                                                   |
+| --------- | ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| Contracts | `src/shared/equipment-contracts.ts`                   | `extras` on the three meters                                             |
+| Contracts | `src/shared/binding-plan.ts`                          | On a meter, an extra never takes a role's name                           |
+| Metering  | `ui/src/lib/metering.ts`                              | `meterExtras`                                                            |
+| Equipment | `ui/src/components/equipments/ExtraReadings.tsx`      | New: the shared list                                                     |
+| Equipment | `ui/src/components/equipments/HomeBatteryPanel.tsx`   | Shared list, `bare`                                                      |
+| Equipment | `ui/src/pages/EquipmentDetailPage.tsx`                | Extra readings in the Energy card of a meter                             |
+| Dashboard | `ui/src/components/dashboard/widget-utils.ts`         | Four types open a sheet                                                  |
+| Dashboard | `ui/src/components/dashboard/EquipmentWidget.tsx`     | Click on the two tiles                                                   |
+| Dashboard | `ui/src/components/dashboard/WidgetDetailSheet.tsx`   | The two sheets                                                           |
+| Dashboard | `ui/src/components/dashboard/EnergyDetailContent.tsx` | New: what these sheets and a plug's read, in one file fetched on opening |
+| Texts     | `ui/src/i18n/locales/equipment.{en,fr}.json`          | Names of the common extra readings                                       |
 
 ## Alternatives rejected
 

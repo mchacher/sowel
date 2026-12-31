@@ -384,17 +384,18 @@ describe("mobile tap table (spec 196)", () => {
       kind: "sheet" as const,
       glyph: "chevron" as const,
     })),
+    // Spec 272: a battery and the meters open their readings, disabled too.
     ...(
-      [
-        "energy_meter",
-        "main_energy_meter",
-        "energy_production_meter",
-        "solar_panel",
-        "display",
-        "ups",
-        "button",
-      ] as const
-    ).map((type) => ({
+      ["home_battery", "energy_meter", "main_energy_meter", "energy_production_meter"] as const
+    ).flatMap((type) =>
+      [true, false].map((enabled) => ({
+        name: `${type}, enabled: ${enabled}`,
+        equipment: eq({ type, orderBindings: [], enabled }),
+        kind: "sheet" as const,
+        glyph: "chevron" as const,
+      })),
+    ),
+    ...(["solar_panel", "display", "ups", "button"] as const).map((type) => ({
       name: type,
       equipment: eq({ type, orderBindings: [] }),
       kind: undefined,

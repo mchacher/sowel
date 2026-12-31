@@ -434,6 +434,8 @@ Un compteur sur un circuit ou une machine. Il compte comme une consommation de l
 | --------------------------------------- | --------------------------- | --------------------------------------- | -------- | --------- |
 | `power`, `energy`, `voltage`, `current` | Ce que le circuit consomme. | `power`, `energy`, `voltage`, `current` |          | Si publié |
 
+Les autres données du fabricant, publiées en `generic`, sont gardées sous le nom que leur donne l'appareil. Celle qui porte le nom d'une donnée du tableau, ou d'un chiffre que Sowel calcule, reçoit un numéro : `energy_day_2`.
+
 ### Compteur d'énergie (principal) { #main_energy_meter }
 
 Le compteur entre la maison et le réseau. Une maison en a un seul.
@@ -444,6 +446,8 @@ Le compteur entre la maison et le réseau. Une maison en a un seul.
 | --------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------- | -------- | --------- |
 | `power`, `energy`, `voltage`, `current` | Ce que la maison prend au réseau. La puissance est négative quand elle en renvoie. | `power`, `energy`, `voltage`, `current` |          | Si publié |
 
+Les autres données du fabricant, publiées en `generic`, sont gardées sous le nom que leur donne l'appareil. Celle qui porte le nom d'une donnée du tableau, ou d'un chiffre que Sowel calcule, reçoit un numéro : `energy_day_2`.
+
 ### Compteur d'énergie (production) { #energy_production_meter }
 
 Le compteur de ce que produisent les panneaux solaires. Une maison en a un seul, et il ne compte jamais comme une consommation.
@@ -453,6 +457,8 @@ Le compteur de ce que produisent les panneaux solaires. Une maison en a un seul,
 | Rôle                                    | Ce que c'est                                        | Donnée                                  | Commande | Présence  |
 | --------------------------------------- | --------------------------------------------------- | --------------------------------------- | -------- | --------- |
 | `power`, `energy`, `voltage`, `current` | Ce que les panneaux produisent, en valeur positive. | `power`, `energy`, `voltage`, `current` |          | Si publié |
+
+Les autres données du fabricant, publiées en `generic`, sont gardées sous le nom que leur donne l'appareil. Celle qui porte le nom d'une donnée du tableau, ou d'un chiffre que Sowel calcule, reçoit un numéro : `energy_day_2`.
 
 ### Panneau photovoltaïque { #solar_panel }
 

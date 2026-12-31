@@ -2,7 +2,7 @@
 // src/equipments/metering.ts. A `switch` with a power/energy binding is a
 // metering smart plug (e.g. SONOFF S60ZBTPF): it shows live power and counts
 // as a consumption submeter, while a bare relay stays a plain on/off switch.
-import type { EquipmentWithDetails } from "../types";
+import type { DataBindingWithValue, EquipmentWithDetails } from "../types";
 
 /** Device-data categories bound on a switch in addition to on/off (spec 129). */
 export const METERING_CATEGORIES: ReadonlySet<string> = new Set([
@@ -58,6 +58,18 @@ export function isMeteringSwitch(eq: EquipmentWithDetails): boolean {
 /** Spec 255: a plug that measures what it feeds. Its tile opens a panel instead of switching it. */
 export function isMeteringPlug(eq: EquipmentWithDetails): boolean {
   return eq.type === "switch" && isMeteringSwitch(eq);
+}
+
+/**
+ * Spec 272: what a meter reports beyond power, energy, voltage and current. Not
+ * the power factor: the live measures show it.
+ */
+export function meterExtras(bindings: readonly DataBindingWithValue[]): DataBindingWithValue[] {
+  return bindings
+    .filter(
+      (b) => !METERING_CATEGORIES.has(b.category) && b.alias !== "power_factor" && b.alias !== "pf",
+    )
+    .sort((a, b) => a.alias.localeCompare(b.alias));
 }
 
 export function isSubmeterEquipment(eq: EquipmentWithDetails): boolean {

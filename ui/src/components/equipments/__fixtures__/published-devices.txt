@@ -6,9 +6,8 @@ appliance, washing_machine: state (appliance_state)
 suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, display, ev_charger, home_battery
 appliance, washing_machine: power (power, H); energy (energy, H); power_2 <- ch1_power (power, H); energy_2 <- ch1_energy (energy, H); energy_total (generic); ac_voltage (voltage, H); frequency (generic); ch1_voltage (voltage, H); ch1_current (current, H); ch1_energy_total (generic); serial (generic)
 display: energy_total (generic); frequency (generic); signal (rssi); ch1_energy_total (generic); serial (generic)
-energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H); ac_voltage (voltage, H); ch1_voltage (voltage, H); ch1_current (current, H); ch1_power (power, H); ch1_energy (energy, H)
+energy_meter, energy_production_meter, heater, main_energy_meter: power (power, H); energy (energy, H); energy_total (generic); ac_voltage (voltage, H); frequency (generic); ch1_voltage (voltage, H); ch1_current (current, H); ch1_power (power, H); ch1_energy (energy, H); ch1_energy_total (generic); serial (generic)
 ev_charger: power (power, H); energy (energy, H); voltage <- ac_voltage (voltage, H); charger_temperature <- inverter_temp (temperature_device, H); voltage_2 <- ch1_voltage (voltage, H); current <- ch1_current (current, H); power_2 <- ch1_power (power, H); energy_2 <- ch1_energy (energy, H); energy_total (generic); frequency (generic); ch1_energy_total (generic); serial (generic)
-heater: power (power, H); energy (energy, H); energy_total (generic); ac_voltage (voltage, H); frequency (generic); ch1_voltage (voltage, H); ch1_current (current, H); ch1_power (power, H); ch1_energy (energy, H); ch1_energy_total (generic); serial (generic)
 home_battery: battery_power <- power (power, H)
 solar_panel: inverter_temp (temperature_device, H); ch1_voltage (voltage, H); ch1_current (current, H); ch1_power (power, H); ch1_energy (energy, H); ch1_energy_total (generic)
 
@@ -19,27 +18,26 @@ heater: hostname (generic); ip_address (generic); sleep_s (generic)
 
 # enphase-envoy, production
 suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
-appliance, ev_charger, heater, washing_machine: power (power, H); energy (energy, H); energy_total (generic); power_l1 (generic)
-energy_meter, energy_production_meter, main_energy_meter, solar_panel: power (power, H); energy (energy, H)
+appliance, energy_meter, energy_production_meter, ev_charger, heater, main_energy_meter, washing_machine: power (power, H); energy (energy, H); energy_total (generic); power_l1 (generic)
 home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); energy (energy, H)
 
 # enphase-envoy, grid
 suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
-appliance, heater, washing_machine: power (power, H); energy (energy, H); energy_import_total (generic); energy_export_total (generic); voltage (voltage, H); frequency (generic); power_l1 (generic)
-energy_meter, energy_production_meter, main_energy_meter, solar_panel: power (power, H); energy (energy, H); voltage (voltage, H)
+appliance, energy_meter, energy_production_meter, heater, main_energy_meter, washing_machine: power (power, H); energy (energy, H); energy_import_total (generic); energy_export_total (generic); voltage (voltage, H); frequency (generic); power_l1 (generic)
 ev_charger: power (power, H); energy (energy, H); voltage (voltage, H); energy_import_total (generic); energy_export_total (generic); frequency (generic); power_l1 (generic)
 home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); energy (energy, H); voltage (voltage, H)
 
 # enphase-envoy, consumption
 suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
-appliance, ev_charger, heater, washing_machine: power (power, H); energy (energy, H); energy_total (generic)
-energy_meter, energy_production_meter, main_energy_meter, solar_panel: power (power, H); energy (energy, H)
+appliance, energy_meter, energy_production_meter, ev_charger, heater, main_energy_meter, washing_machine: power (power, H); energy (energy, H); energy_total (generic)
 home_battery: battery_power <- power (power, H)
+solar_panel: power (power, H); energy (energy, H)
 
 # enphase-envoy, inverter
 suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
-appliance, heater, washing_machine: power (power, H); energy (energy, H); energy_total (generic); energy_today (generic); max_power (generic); dc_voltage (voltage, H); dc_current (current, H); ac_voltage (voltage, H); serial (generic); last_report (generic)
-energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H); dc_voltage (voltage, H); dc_current (current, H); ac_voltage (voltage, H)
+appliance, energy_meter, energy_production_meter, heater, main_energy_meter, washing_machine: power (power, H); energy (energy, H); energy_total (generic); energy_today (generic); max_power (generic); dc_voltage (voltage, H); dc_current (current, H); ac_voltage (voltage, H); serial (generic); last_report (generic)
 ev_charger: power (power, H); energy (energy, H); voltage <- dc_voltage (voltage, H); current <- dc_current (current, H); voltage_2 <- ac_voltage (voltage, H); charger_temperature <- temperature (temperature_device, H); energy_total (generic); energy_today (generic); max_power (generic); serial (generic); last_report (generic)
 home_battery: battery_power <- power (power, H)
 solar_panel: power (power, H); energy (energy, H); dc_voltage (voltage, H); dc_current (current, H); temperature (temperature_device, H)
@@ -143,8 +141,7 @@ vmc: low <- power (on_off_state, H); > low <- power (toggle_power)
 # miele, washing machine
 suggested: washing_machine, appliance, energy_meter, heater, main_energy_meter, energy_production_meter
 appliance, washing_machine: state (appliance_state); phase <- job_phase (cycle_phase); progress (cycle_progress); remaining_time (cycle_remaining_time); energy (energy, H); door (appliance_door); cycle_energy (session_energy); cycle_water (cycle_water); program (generic); spin_speed (generic); detergent_level_1 (generic); detergent_level_2 (generic)
-energy_meter, energy_production_meter, main_energy_meter: energy (energy, H)
-heater: energy (energy, H); program (generic); spin_speed (generic); detergent_level_1 (generic); detergent_level_2 (generic)
+energy_meter, energy_production_meter, heater, main_energy_meter: energy (energy, H); program (generic); spin_speed (generic); detergent_level_1 (generic); detergent_level_2 (generic)
 
 # netatmo_camera, NOC
 suggested: camera
@@ -357,7 +354,7 @@ heater: ghosts (generic)
 # smart_life, metering plug
 suggested: switch, light_onoff, heater, water_heater, energy_meter, light_dimmable, light_color, gate, main_energy_meter, energy_production_meter, appliance, washing_machine, pool_pump, vmc, ev_charger, home_battery
 appliance, washing_machine: power (power, H); energy (energy, H); child_lock (generic); current (current, H); voltage (voltage, H)
-energy_meter, energy_production_meter, main_energy_meter: power (power, H); current (current, H); voltage (voltage, H); energy (energy, H)
+energy_meter, energy_production_meter, main_energy_meter: child_lock (generic); power (power, H); current (current, H); voltage (voltage, H); energy (energy, H)
 ev_charger: state <- switch_1 (on_off_state, H); power (power, H); current (current, H); voltage (voltage, H); energy (energy, H); child_lock (generic); > state <- switch_1 (toggle_power)
 gate: > command <- switch_1 (toggle_power)
 heater: state <- switch_1 (on_off_state, H); child_lock (generic); > state <- switch_1 (toggle_power)
@@ -411,7 +408,7 @@ vmc: low <- power (on_off_state, H); > low <- power (toggle_power)
 # smartthings, Samsung Washer
 suggested: washing_machine, appliance, energy_meter, heater, main_energy_meter, energy_production_meter
 appliance, washing_machine: on <- power (on_off_state, H); state (appliance_state); phase <- job_phase (cycle_phase); progress (cycle_progress); remaining_time (cycle_remaining_time); energy (energy, H); remaining_time_str (generic)
-energy_meter, energy_production_meter, main_energy_meter: energy (energy, H)
+energy_meter, energy_production_meter, main_energy_meter: remaining_time_str (generic); energy (energy, H)
 heater: state <- power (on_off_state, H); remaining_time_str (generic); energy (energy, H)
 
 # smartthings, Plug
@@ -445,7 +442,7 @@ vmc: low <- power3 (on_off_state, H); > low <- power3 (toggle_power)
 # tuya, ev charger
 suggested: ev_charger, energy_meter, light_onoff, light_dimmable, light_color, switch, gate, heater, water_heater, main_energy_meter, energy_production_meter, appliance, washing_machine, pool_pump, vmc, home_battery
 appliance, washing_machine: power (power, H); energy (energy, H); cycle_energy <- sessionEnergy (session_energy); status (generic); current (current, H); voltage (voltage, H); maxCurrent (generic); plugInAction (generic); sessionDuration (generic); lastSessionEnergy (generic); alarm (generic)
-energy_meter, energy_production_meter, main_energy_meter: power (power, H); energy (energy, H); current (current, H); voltage (voltage, H)
+energy_meter, energy_production_meter, main_energy_meter: status (generic); power (power, H); energy (energy, H); current (current, H); voltage (voltage, H); maxCurrent (generic); plugInAction (generic); sessionDuration (generic); lastSessionEnergy (generic); alarm (generic)
 ev_charger: vehicle (ev_vehicle_state); state <- charge (on_off_state, H); power (power, H); energy (energy, H); current (current, H); voltage (voltage, H); charger_temperature <- temperature (temperature_device, H); charge_current <- currentSetpoint (ev_charge_current); session_energy <- sessionEnergy (session_energy); status (generic); maxCurrent (generic); plugInAction (generic); sessionDuration (generic); lastSessionEnergy (generic); alarm (generic); > state <- charge (toggle_power); > charge_current <- current (set_ev_charge_current)
 gate: > command <- charge (toggle_power)
 heater: status (generic); state <- charge (on_off_state, H); maxCurrent (generic); plugInAction (generic); sessionDuration (generic); lastSessionEnergy (generic); alarm (generic); > state <- charge (toggle_power)
@@ -462,9 +459,8 @@ weather_forecast: j1_condition (weather_condition); j1_temp_min (temperature_out
 # zigbee2mqtt, PJ-1203A channel
 suggested: energy_meter, heater, main_energy_meter, energy_production_meter, solar_panel, appliance, washing_machine, ev_charger, home_battery
 appliance, washing_machine: power (power, H); energy <- energy_forward (energy, H); energy_2 <- energy_reverse (energy, H); energy_3 <- energy (energy, H); voltage (voltage, H); current (current, H); power_factor (generic); energy_flow (generic)
-energy_meter, energy_production_meter, main_energy_meter: power (power, H); voltage (voltage, H); current (current, H); energy_forward (energy); energy_reverse (energy); energy (energy, H)
+energy_meter, energy_production_meter, heater, main_energy_meter: power (power, H); voltage (voltage, H); current (current, H); power_factor (generic); energy_flow (generic); energy_forward (energy); energy_reverse (energy); energy (energy, H)
 ev_charger: power (power, H); voltage (voltage, H); current (current, H); energy <- energy_forward (energy, H); energy_2 <- energy_reverse (energy, H); energy_3 <- energy (energy, H); power_factor (generic); energy_flow (generic)
-heater: power (power, H); voltage (voltage, H); current (current, H); power_factor (generic); energy_flow (generic); energy_forward (energy); energy_reverse (energy); energy (energy, H)
 home_battery: battery_power <- power (power, H)
 solar_panel: power (power, H); voltage (voltage, H); current (current, H); energy (energy, H)
 

@@ -1270,7 +1270,11 @@ export const SURFACES: Record<string, SurfaceTable> = {
   "gate with two contacts": { like: "gate with a reed switch" },
   "meter of the workshop": {
     tile: ["– | Today | 640 | W", "– | Today | 0 | W"],
-    phone: ["640 W", "0 W"],
+    phone: ["640 W | , open details", "0 W | , open details"],
+    sheet: [
+      "Electrical metering | Power | 640 | W | Open the page | ›",
+      "Electrical metering | Power | 0 | W | Open the page | ›",
+    ],
     row: ["640 | W", "0 | W"],
     card: "Energy Meter (sub-meter)",
     page: [
@@ -1280,7 +1284,11 @@ export const SURFACES: Record<string, SurfaceTable> = {
   },
   "submeter on a clamp": {
     tile: ["– | Today | 850 | W", "– | Today | 0 | W"],
-    phone: ["850 W", "0 W"],
+    phone: ["850 W | , open details", "0 W | , open details"],
+    sheet: [
+      "Electrical metering | Power | 850 | W | Open the page | ›",
+      "Electrical metering | Power | 0 | W | Open the page | ›",
+    ],
     row: ["850 | W", "0 | W"],
     card: "Energy Meter (sub-meter)",
     page: [
@@ -1290,7 +1298,11 @@ export const SURFACES: Record<string, SurfaceTable> = {
   },
   "submeter without an energy counter": {
     tile: ["– | Today | 2.1 | kW", "– | Today | 0 | W"],
-    phone: ["2.1 kW", "0 W"],
+    phone: ["2.1 kW | , open details", "0 W | , open details"],
+    sheet: [
+      "Electrical metering | Power | 2.1 | kW | Open the page | ›",
+      "Electrical metering | Power | 0 | W | Open the page | ›",
+    ],
     row: ["2.1 | kW", "0 | W"],
     card: "Energy Meter (sub-meter)",
     page: [
@@ -1304,13 +1316,21 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Energy Meter (main) | Energy | Electrical metering | Power | -300 | W",
     ],
     row: ["1.5 | kW", "-300 | W"],
-    phone: ["1.5 kW", "-300 W"],
+    phone: ["1.5 kW | , open details", "-300 W | , open details"],
+    sheet: [
+      "Electrical metering | Power | 1.5 | kW | Open the page | ›",
+      "Electrical metering | Power | -300 | W | Open the page | ›",
+    ],
     tile: ["– | Today | 1.5 | kW", "– | Today | -300 | W"],
     card: "Energy Meter (main)",
   },
   "production meter": {
     tile: ["– | Today | 640 | W", "– | Today | 0 | W"],
-    phone: ["640 W", "0 W"],
+    phone: ["640 W | , open details", "0 W | , open details"],
+    sheet: [
+      "Electrical metering | Power | 640 | W | Open the page | ›",
+      "Electrical metering | Power | 0 | W | Open the page | ›",
+    ],
     row: ["640 | W", "0 | W"],
     card: "Energy Meter (production)",
     page: [
@@ -1601,7 +1621,11 @@ export const SURFACES: Record<string, SurfaceTable> = {
   },
   "battery of the house": {
     tile: ["Charging 800 W | Level | 62%", "Discharging 450 W | Level | 40%"],
-    phone: ["Charging 800 W | 62%", "Discharging 450 W | 40%"],
+    phone: ["Charging 800 W | 62% | , open details", "Discharging 450 W | 40% | , open details"],
+    sheet: [
+      "Charging | 800 W | Level | 62% | Calibrating | – | Highest cell | 3.33 V | Lowest cell | 3.31 V | Minimum level, maker's app | – | Pack power | 790 W | Pack voltage | 49.8 V | Temperature | 24.0 °C | What it saves: see Costs | Open the page | ›",
+      "Discharging | 450 W | Level | 40% | Calibrating | – | Highest cell | 3.24 V | Lowest cell | 3.2 V | Minimum level, maker's app | – | Pack power | -460 W | Pack voltage | 48.3 V | Temperature | 24.0 °C | What it saves: see Costs | Open the page | ›",
+    ],
     row: ["Charging | 800 W | 62%", "Discharging | 450 W | 40%"],
     card: "Home battery",
     page: [
@@ -1611,7 +1635,11 @@ export const SURFACES: Record<string, SurfaceTable> = {
   },
   "home battery behind a meter": {
     tile: ["Charging 640 W", "At rest"],
-    phone: ["Charging 640 W", "At rest"],
+    phone: ["Charging 640 W | , open details", "At rest | , open details"],
+    sheet: [
+      "Charging | 640 W | What it saves: see Costs | Open the page | ›",
+      "At rest | 0 W | What it saves: see Costs | Open the page | ›",
+    ],
     row: ["Charging | 640 W", "At rest"],
     card: "Home battery",
     page: [

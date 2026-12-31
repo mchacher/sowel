@@ -34,6 +34,8 @@ A **washing machine** or another appliance opens its panel the same way: its sta
 
 A **plug that measures its power** opens its panel on a click or a tap, so that a stray one never cuts an aquarium pump or a freezer. On a computer, the button under the icon still switches it at once. On a phone, the button is in the panel. The panel shows the plug's state, its live measures (power, voltage, current) and its energy totals, whichever it has. A plug that measures nothing keeps switching on a tap.
 
+A **home battery** and an **energy meter** (main, production or sub-meter) open a panel on a click or a tap, with everything they report. The battery's shows what it does, its power, its level and what its maker adds, such as the temperature of its cells or its state of health. The meter's shows its live measures, its energy totals and its other readings, such as the frequency. These panels only read: nothing in them switches or changes anything. A meter created before Sowel took these other readings needs them [added once](equipments.md#adding-missing-bindings).
+
 A **media player** (a TV, a soundbar, an AV receiver) opens its remote control on a click or a tap. Its button, under the icon on a computer and beside it on a phone, switches it at once and opens nothing. The tile shows the current source and the channel when there is one, « TV – 5 Channel 5 » on a phone. The panel is the same everywhere and shows only what the device has: on/off, source, volume and mute, channel, arrows or digits, playback. While the player is off, only on/off and the source act. A player with on/off alone keeps switching on a click. See [Media](equipments.md#media).
 
 A **camera** shows its picture, refreshed every minute. While its monitoring is off, its last view is blurred under a crossed-out shield. On a computer, the switch under the picture turns the monitoring on or off, and a click on the picture opens the camera. On a phone, a tap opens a panel with the picture, the live view and the switch. All the cameras together are in the [Cameras tab](equipments.md#the-cameras-page).
@@ -45,10 +47,10 @@ When a recipe drives the equipment and has a mode, its card shows that mode as a
 On a phone, a small sign in the top-right corner of each tile tells you what a tap does before you tap:
 
 - **power symbol**: the tap acts at once: it switches the equipment on or off, or sends a gate its single command;
-- **›**: the tap opens a panel with the tile's controls (dimmer, shutter, thermostat, charger...) or its details (sensors, weather, washing machine, camera, plug that measures its power), or the remote control of a TV, whose tile also carries its own on/off button;
+- **›**: the tap opens a panel with the tile's controls (dimmer, shutter, thermostat, charger...) or its details (sensors, weather, washing machine, camera, home battery, energy meter, plug that measures its power), or the remote control of a TV, whose tile also carries its own on/off button;
 - **shield**: the tap asks you to slide to confirm before anything moves: a single-command gate with **Confirmation before action** turned on, and the timed tile of such a gate. A guarded gate with several commands shows **›**: its panel opens, and its buttons ask there.
 
-A tile with no sign does nothing on a tap, and does not press in under your finger: meters, solar panels. A disabled equipment is never switched from its tile. A car whose last report is old shows its age at the end of the state line.
+A tile with no sign does nothing on a tap, and does not press in under your finger: solar panels, UPS. A disabled equipment is never switched from its tile. A car whose last report is old shows its age at the end of the state line.
 
 To reach the equipment's own page (its 24-hour chart, its settings), click the **tile title** on a computer, or tap **Open the page ›** at the foot of the panel a tile opens on a phone. **Back** on that page returns to the dashboard.
 

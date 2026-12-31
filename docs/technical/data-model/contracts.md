@@ -434,6 +434,8 @@ A meter on one circuit or one machine. It counts as a consumption of the house.
 | --------------------------------------- | ----------------------- | --------------------------------------- | ----- | ------------ |
 | `power`, `energy`, `voltage`, `current` | What the circuit draws. | `power`, `energy`, `voltage`, `current` |       | If published |
 
+The maker's other readings, published as `generic`, are kept under the name the device gives them. One named like a reading of the table, or like a figure Sowel works out, gets a number: `energy_day_2`.
+
 ### Energy Meter (main) { #main_energy_meter }
 
 The meter between the house and the grid. A house has one.
@@ -444,6 +446,8 @@ The meter between the house and the grid. A house has one.
 | --------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------- | ----- | ------------ |
 | `power`, `energy`, `voltage`, `current` | What the house takes from the grid. The power is negative when it sends some back. | `power`, `energy`, `voltage`, `current` |       | If published |
 
+The maker's other readings, published as `generic`, are kept under the name the device gives them. One named like a reading of the table, or like a figure Sowel works out, gets a number: `energy_day_2`.
+
 ### Energy Meter (production) { #energy_production_meter }
 
 The meter of what the solar panels produce. A house has one, and it never counts as a consumption.
@@ -453,6 +457,8 @@ The meter of what the solar panels produce. A house has one, and it never counts
 | Role                                    | What it is                                    | Reading                                 | Order | Presence     |
 | --------------------------------------- | --------------------------------------------- | --------------------------------------- | ----- | ------------ |
 | `power`, `energy`, `voltage`, `current` | What the panels produce, as a positive value. | `power`, `energy`, `voltage`, `current` |       | If published |
+
+The maker's other readings, published as `generic`, are kept under the name the device gives them. One named like a reading of the table, or like a figure Sowel works out, gets a number: `energy_day_2`.
 
 ### Solar Panel { #solar_panel }
 

@@ -93,15 +93,15 @@ In edit mode a click or a tap on the tile opens nothing.
 
 ## Acceptance Criteria
 
-- [ ] AC1. Computer and phone: the tile of a battery and of each of the three meters opens its sheet; the phone's sign is ›.
-- [ ] AC2. The sheet sends no order.
-- [ ] AC3. The sheet and the page show the same readings.
-- [ ] AC4. A new meter binds the `generic` readings of its device; an existing one is offered them and keeps its bindings.
-- [ ] AC5. With extra readings bound, the house's consumption, the costs and the breakdown by usage are the same as without.
-- [ ] AC6. Offline: the sheet opens, its extra readings show a dash.
-- [ ] AC7. The tiles of a solar panel and a UPS still open nothing.
-- [ ] AC8. Checked on a real hybrid inverter with its battery and its grid meter.
-- [ ] AC9. On a meter, an extra reading never takes one of the reserved names (FR5), new or existing meter; one that only reports power keeps counting its energy.
+- [x] AC1. Computer and phone: the tile of a battery and of each of the three meters opens its sheet; the phone's sign is ›.
+- [x] AC2. The sheet sends no order.
+- [x] AC3. The sheet and the page show the same readings.
+- [x] AC4. A new meter binds the `generic` readings of its device; an existing one is offered them and keeps its bindings.
+- [x] AC5. With extra readings bound, the house's consumption, the costs and the breakdown by usage are the same as without.
+- [x] AC6. Offline: the sheet opens, its extra readings show a dash.
+- [x] AC7. The tiles of a solar panel and a UPS still open nothing.
+- [x] AC8. Checked on a real hybrid inverter with its battery and its grid meter.
+- [x] AC9. On a meter, an extra reading never takes one of the reserved names (FR5), new or existing meter; one that only reports power keeps counting its energy.
 
 ## Edge Cases
 

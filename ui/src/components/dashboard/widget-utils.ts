@@ -26,6 +26,11 @@ export function needsDetailSheet(equipmentType: string): boolean {
     "electric_vehicle",
     // Its sheet holds the picture, the live view and the monitoring switch.
     "camera",
+    // Spec 272: what they report beyond the tile.
+    "home_battery",
+    "main_energy_meter",
+    "energy_production_meter",
+    "energy_meter",
   ].includes(equipmentType);
 }
 

@@ -17,10 +17,11 @@ import { gzipSync } from "node:zlib";
  *  Since vite 8.4 (rolldown 1.3) the vendor code the entry imports statically
  *  (react, react-dom, i18n, stores) is folded into the entry chunk instead of
  *  separate preloaded chunks: the first load stays the same (~1.23 MB), the
- *  entry alone grows from ~0.9 MB to ~1.23 MB. The first-load budget is the
+ *  entry alone grows from ~0.9 MB to ~1.23 MB (1.30 MB on
+ *  2026-12-31, spec 272). The first-load budget is the
  *  guard that matters; the entry one keeps a little headroom above it. */
 export const BUDGET = {
-  entry: 1_300_000,
+  entry: 1_310_000,
   initial: 1_400_000,
 };
 

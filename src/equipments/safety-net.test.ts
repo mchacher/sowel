@@ -214,3 +214,40 @@ describe("what the core sends and reads", () => {
     expect(seen).toEqual({ ...expected, orders: [...orders].sort(), zoneOrders, intents });
   });
 });
+
+describe("the maker's readings on a meter (spec 272)", () => {
+  const METER = ["energy <- z2mClamp.energy (energy)", "power <- z2mClamp.power (power)"];
+  const EXTRAS = [
+    "energy_flow <- z2mClamp.energy_flow (generic)",
+    "power_factor <- z2mClamp.power_factor (generic)",
+  ];
+
+  it.each(["main_energy_meter", "energy_production_meter", "energy_meter"] as const)(
+    "move no figure of a %s",
+    async (type) => {
+      const figures = async (data: string[]) => {
+        /** As above, a house for each look. */
+        const look = async <T>(act: (h: House, id: string) => T | Promise<T>) => {
+          const house = new House(["z2mClamp"]);
+          try {
+            const id = house.install({
+              name: "meter",
+              type,
+              bindings: { data, orders: [] },
+            });
+            house.play("on");
+            return await act(house, id);
+          } finally {
+            house.close();
+          }
+        };
+        return {
+          zone: await look((h) => h.zoneTotals()),
+          energy: await look((h, id) => h.energy(id)),
+          grid: type === "main_energy_meter" && (await look((h) => h.arbiterOnGrid())),
+        };
+      };
+      expect(await figures([...METER, ...EXTRAS])).toEqual(await figures(METER));
+    },
+  );
+});

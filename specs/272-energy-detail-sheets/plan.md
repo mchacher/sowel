@@ -4,16 +4,16 @@
 
 ### Slice A: Meters keep the maker's readings
 
-- [ ] A.1: `extras` in the contract of the three meters; an extra never takes a role's name
-- [ ] A.2: `ExtraReadings`, used by the battery's page; `meterExtras`; the list in the Energy card of a meter
-- [ ] A.3: names in English and French
-- [ ] A.4: `contracts.md` and `equipments.md`, EN and FR
+- [x] A.1: `extras` in the contract of the three meters; an extra never takes a role's name
+- [x] A.2: `ExtraReadings`, used by the battery's page; `meterExtras`; the list in the Energy card of a meter
+- [x] A.3: names in English and French
+- [x] A.4: `contracts.md` and `equipments.md`, EN and FR
 
 ### Slice B: The sheets
 
-- [ ] B.1: `needsDetailSheet`, click on the two tiles
-- [ ] B.2: the two branches of `EquipmentDetailSheet`
-- [ ] B.3: `dashboard.md`, EN and FR, and the design system
+- [x] B.1: `needsDetailSheet`, click on the two tiles
+- [x] B.2: the two branches of `EquipmentDetailSheet`
+- [x] B.3: `dashboard.md`, EN and FR, and the design system
 
 ## Test Plan
 

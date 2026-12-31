@@ -309,7 +309,14 @@ function EquipmentWidgetBody({
       />
     );
   if (isEnergyMeter)
-    return <EnergyMeterEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
+    return (
+      <EnergyMeterEquipmentWidget
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        onOpenDetail={onOpenDetail}
+      />
+    );
   if (equipment.type === "solar_panel")
     return <SolarPanelEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
   if (equipment.type === "water_heater")
@@ -330,6 +337,7 @@ function EquipmentWidgetBody({
         sublabel={sublabel}
         equipment={equipment}
         iconKey={widget.icon}
+        onOpenDetail={onOpenDetail}
       />
     );
   if (equipment.type === "ups")
@@ -1463,10 +1471,12 @@ function EnergyMeterEquipmentWidget({
   label,
   sublabel,
   equipment,
+  onOpenDetail,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
+  onOpenDetail?: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -1494,7 +1504,12 @@ function EnergyMeterEquipmentWidget({
   const unitWh = (wh: unknown): string => (typeof wh === "number" ? whParts(wh).unit : "");
 
   return (
-    <WidgetCard label={label} sublabel={sublabel}>
+    <WidgetCard
+      label={label}
+      sublabel={sublabel}
+      onClick={onOpenDetail}
+      className={onOpenDetail ? "cursor-pointer transition-colors hover:bg-primary-light/30" : ""}
+    >
       {/* Zone 2: Icon + primary value (today) */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto">
         <div />
@@ -1780,17 +1795,24 @@ function HomeBatteryWidget({
   sublabel,
   equipment,
   iconKey,
+  onOpenDetail,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
   iconKey?: string;
+  onOpenDetail?: () => void;
 }) {
   const { t } = useTranslation();
   const battery = readHomeBattery(equipment, useStalenessClock());
   const words = homeBatteryWords(battery, t);
   return (
-    <WidgetCard label={label} sublabel={sublabel}>
+    <WidgetCard
+      label={label}
+      sublabel={sublabel}
+      onClick={onOpenDetail}
+      className={onOpenDetail ? "cursor-pointer transition-colors hover:bg-primary-light/30" : ""}
+    >
       <div className={batteryTileBody(iconKey)}>
         <BatteryTileIcon iconKey={iconKey} state={homeBatteryIconState(battery)}>
           <HomeBatteryIcon

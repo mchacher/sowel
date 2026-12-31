@@ -23,6 +23,7 @@ import {
   contractNames,
   contractOrders,
   isOwnUse,
+  reservedNames,
 } from "./equipment-contracts.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
 import { resolveHistorize } from "./history-defaults.js";
@@ -270,6 +271,7 @@ export function computeBindingPlan(
   const usedOrderAliases = new Set<string>(options.usedOrderAliases ?? []);
   const useCandidates = CANDIDATE_BASED_TYPES.has(equipmentType as EquipmentType);
   const plan: PlannedBinding[] = [];
+  const reserved = reservedNames(equipmentType);
 
   const skip = options.skipSourceIds;
   // Spec 258: a battery reads one power, whatever its devices give.
@@ -297,7 +299,11 @@ export function computeBindingPlan(
     ) {
       return;
     }
-    const alias = uniqueAlias(base, usedDataAliases);
+    const taken =
+      data.category === "generic" && reserved.length > 0
+        ? new Set([...usedDataAliases, ...reserved])
+        : usedDataAliases;
+    const alias = uniqueAlias(base, taken);
     usedDataAliases.add(alias);
     plan.push({
       kind: "data",
