@@ -63,6 +63,12 @@ export const RENEW_MS = 20_000;
 export const SILENT_MS = 60_000;
 /** A battery that never reaches its setpoint (full, empty, restless) is taken as it is after this. */
 const FOLLOW_MAX_MS = 12_000;
+/**
+ * A grid reading is dated when it arrives: some meters send it seconds late. Read
+ * too soon after the battery moved, it would have the same watts asked twice, and
+ * the power swing for ever. An excess is still corrected at once.
+ */
+const SETTLE_MS = 15_000;
 /** How long a setpoint takes to show, a lost one written again included. */
 const READBACK_MS = 15_000;
 /** Between what was asked and what is read back: a maker's rounding, an empty battery's trickle. */
@@ -554,7 +560,8 @@ export class BatteryControl {
   private observe(grid: Reading, batteryW: number): void {
     if (grid.at <= this.lastGridAt) return;
     const { asked } = this;
-    if (!asked || (asked.followedAt !== null && grid.at >= asked.followedAt)) {
+    const settleMs = asked?.watts ? SETTLE_MS : 0;
+    if (!asked || (asked.followedAt !== null && grid.at >= asked.followedAt + settleMs)) {
       this.lastGridAt = grid.at;
       this.planner.observe(grid.at, heldPower(asked, batteryW) - grid.watts);
       return;

@@ -345,7 +345,7 @@ Une batterie qui ne sait pas ce que la maison consomme donne une puissance fixe 
 1. **Coupez la gestion d'énergie de la batterie dans l'application de sa marque.** Deux commandes se gêneraient. Cela peut changer les limites de la batterie elle-même : sur une Zendure, la puissance de décharge est passée de 900 à 2 400 W.
 2. Dans **Administration > Installation solaire**, sur la carte **Batterie domestique**, vérifiez la puissance max de décharge, puis activez l'interrupteur. La carte n'apparaît qu'avec une batterie que Sowel peut gérer, et dit ce qui manque si elle ne peut pas démarrer.
 
-La batterie donne alors ce que la maison prend au réseau, jusqu'à son maximum, et se recharge avec le soleil que la maison laisse. La puissance baisse tout de suite et monte en une vingtaine de secondes, pour donner le moins possible au réseau.
+La batterie donne alors ce que la maison prend au réseau, jusqu'à son maximum, et se recharge avec le soleil que la maison laisse. La puissance baisse tout de suite et monte en une vingtaine de secondes, pour donner le moins possible au réseau. Une fois en charge, elle suit le soleil à chaque mesure du compteur, à la hausse comme à la baisse.
 
 | Réglage                       | Ce qu'il fait                                                                                                                                                                            |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
