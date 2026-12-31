@@ -74,7 +74,8 @@ describe("Security headers", () => {
     const csp = res.headers["content-security-policy"] as string;
     expect(csp).toMatch(/font-src 'self' data:(;|$)/);
     const server = readFileSync(resolve(import.meta.dirname, "server.ts"), "utf8");
-    expect(server).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(server).not.toContain("googleapis");
+    expect(server).not.toContain("gstatic");
   });
 
   // Spec 133 — camera snapshots are fetched as a Blob (the media-proxy

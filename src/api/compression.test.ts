@@ -10,6 +10,14 @@ import { registerCompression } from "./compression.js";
 
 const LIST = Array.from({ length: 200 }, (_, i) => ({ id: i, name: `Lampe ${i} à l'étage` }));
 const BYTES = Buffer.alloc(4096, 7);
+const LEFT_ALONE = [
+  "image/jpeg",
+  "video/mp2t",
+  "application/vnd.apple.mpegurl",
+  "application/octet-stream",
+  "application/zip",
+  "text/event-stream",
+];
 const SCRIPT = "let a;\n".repeat(400);
 const PAGE = `<!doctype html><title>Sowel</title>${"<p>x</p>".repeat(300)}`;
 
@@ -25,8 +33,8 @@ describe("compressed answers (spec 276)", () => {
     registerCompression(app);
     app.get("/list", async () => LIST);
     app.get("/small", async () => ({ ok: true }));
-    app.get("/typed/*", async (req, reply) =>
-      reply.type((req.params as { "*": string })["*"]).send(BYTES),
+    LEFT_ALONE.forEach((type, i) =>
+      app.get(`/typed/${i}`, async (_req, reply) => reply.type(type).send(BYTES)),
     );
     app.get("/live", async (_req, reply) =>
       reply.type("text/plain").send(Readable.from([SCRIPT, SCRIPT])),
@@ -109,15 +117,8 @@ describe("compressed answers (spec 276)", () => {
     expect((await get("/small")).headers["content-encoding"]).toBeUndefined();
   });
 
-  it.each([
-    "image/jpeg",
-    "video/mp2t",
-    "application/vnd.apple.mpegurl",
-    "application/octet-stream",
-    "application/zip",
-    "text/event-stream",
-  ])("leaves %s as it is", async (type) => {
-    const res = await get(`/typed/${type}`);
+  it.each(LEFT_ALONE)("leaves %s as it is", async (type) => {
+    const res = await get(`/typed/${LEFT_ALONE.indexOf(type)}`);
     expect(res.headers["content-type"]).toContain(type);
     expect(res.headers["content-encoding"]).toBeUndefined();
     expect(res.rawPayload.equals(BYTES)).toBe(true);
