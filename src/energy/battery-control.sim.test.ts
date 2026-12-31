@@ -322,6 +322,27 @@ describe("the power asked", () => {
     expect(bought / stored).toBeLessThan(0.15);
   });
 
+  it.each([
+    [1, 3],
+    [1, 5],
+    [2, 5],
+    [5, 5],
+    [10, 5],
+  ])(
+    "a steady sun, read every %s s and %s s late: the charge does not swing",
+    async (cadenceS, lateS) => {
+      const house = sim({
+        baseW: constant(300),
+        solarW: (h) => (h < 5 * MIN ? 900 : 1500),
+        meters: { grid: { cadenceS, lateS } },
+      });
+      await run(house, 30 * MIN);
+      house.stop();
+      const settled = house.setpoints.filter((s) => s.h > 7 * MIN).map((s) => s.watts);
+      expect([Math.min(...settled), Math.max(...settled)]).toEqual([1215, 1215]);
+    },
+  );
+
   it("a hob that beats never starts a charge", async () => {
     // 8 s on, 12 s off: the battery would be asked to start each time, for nothing.
     const house = sim({

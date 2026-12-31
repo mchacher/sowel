@@ -130,6 +130,8 @@ export interface SimLoadOptions {
 export interface SimMeterOptions {
   cadenceS?: number;
   offsetS?: number;
+  /** Seconds between what it measured and its arrival (the main meters only). */
+  lateS?: number;
   /** What it reads for 1 W. */
   gain?: number;
   /** Reports only when the value moved. */
@@ -312,6 +314,7 @@ export class HomeEnergySim {
   private readonly loads = new Map<string, LoadState>();
   private readonly stepS: number;
   private readonly startS: number;
+  private readonly seen = new Map<string, { at: number; watts: number }[]>();
   private readonly acc = new Map<string, { wh: number; lastW: number | null }>();
   private battery: (Required<Omit<SimBatteryOptions, OptionalBattery>> & SimBatteryOptions) | null =
     null;
@@ -860,7 +863,18 @@ export class HomeEnergySim {
     return (this.nowS - (m.offsetS ?? 0)) % cadence === 0;
   }
 
-  private reportMeter(id: string, watts: number, dt: number, m: SimMeterOptions): void {
+  /** What it measured `lateS` ago. */
+  private measured(id: string, watts: number, lateS: number): number {
+    if (lateS === 0) return watts;
+    const seen = this.seen.get(id) ?? [];
+    this.seen.set(id, seen);
+    seen.push({ at: this.nowS, watts });
+    while (seen.length > 1 && seen[1].at <= this.nowS - lateS) seen.shift();
+    return seen[0].watts;
+  }
+
+  private reportMeter(id: string, trueW: number, dt: number, m: SimMeterOptions): void {
+    const watts = this.measured(id, trueW, m.lateS ?? 0);
     const acc = this.acc.get(id) ?? { wh: 0, lastW: null };
     acc.wh += (watts * (m.gain ?? 1) * dt) / 3600;
     this.acc.set(id, acc);
