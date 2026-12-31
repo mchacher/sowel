@@ -168,6 +168,9 @@ export const WIDGET_FAMILY_TYPES: Record<WidgetFamily, EquipmentType[]> = {
  * battery; and an appliance's internal temperature is published on change only.
  * Neither is ever the equipment's job: a low battery is caught by its value
  * (spec 143), a dead device by `device.status`.
+ *
+ * `setpoint` is not here either (#1724): it is a stored choice, not a
+ * measurement, so it can rightly stay the same for days.
  */
 export const STREAMING_CATEGORIES: ReadonlySet<DataCategory> = new Set<DataCategory>([
   "power",
@@ -194,7 +197,6 @@ export const STREAMING_CATEGORIES: ReadonlySet<DataCategory> = new Set<DataCateg
   "ups_status",
   "battery_runtime",
   "ups_load",
-  "setpoint",
 ]);
 
 /**
@@ -271,7 +273,6 @@ export const STREAMING_TIMEOUT_MS: Partial<Record<DataCategory, number>> = {
   co2: 65 * 60 * 1000,
   voc: 65 * 60 * 1000,
   noise: 65 * 60 * 1000,
-  setpoint: 60 * 60 * 1000, // 1 h
   // Spec 156 — UPS telemetry is not worth polling often (5 min is a sensible
   // plugin default), so the window has to survive a few missed polls.
   ups_status: 20 * 60 * 1000,
