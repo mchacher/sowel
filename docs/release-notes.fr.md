@@ -11,6 +11,28 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.114.x : Des journées d'énergie qui commencent à minuit
+
+### v1.114.0 — 2026-12-31 { #v1-114-0 }
+
+Dans les vues Mois et Année des pages Énergie, une journée commençait à 1 h du matin en hiver et à 2 h en été. Une batterie rechargée sur le réseau juste après minuit était comptée la veille. Les journées commencent maintenant à minuit, et les jours passés se corrigent tout seuls. L'application s'ouvre aussi plus vite.
+
+**Avant de mettre à jour**
+
+- **Certains jours passés vont changer dans les vues Mois et Année**, et parfois le total d'un mois, quand d'anciens points avaient été comptés deux fois. La vue Jour ne change pas. La correction se fait une seule fois, en arrière-plan après la mise à jour, en quelques secondes à une minute.
+- Elle remplace des valeurs journalières enregistrées : **faites une sauvegarde avant**, dans **Administration > Sauvegarde**.
+- Les jours de plus de deux ans restent tels quels, car leur détail par heure n'existe plus. Un jour dont le détail a des trous aussi ; Sowel cite ces jours dans ses journaux.
+
+**Nouveautés**
+
+- Feat (interface) : **vous pouvez couper l'animation d'ouverture** (spec 276, #1749), dans **Mon compte > Profil > Préférences**. Elle est activée par défaut, et chacun choisit.
+
+**Corrections**
+
+- Fix (énergie) : **une journée commence à minuit dans les vues Mois et Année, et dans le Bilan** (#1750, #1752). Les premières heures de la nuit ne sont plus comptées la veille, et la journée d'hier apparaît environ dix minutes après minuit.
+- Fix (énergie) : **les jours comptés deux fois dans les totaux mensuels sont corrigés** (#1752).
+- Perf (interface) : **l'accueil s'affiche plus vite à l'ouverture de l'application** (spec 276, #1751). Hors de chez vous, sur une connexion simulée à 10 Mbit/s, il est là en environ 0,5 s au lieu de 1,7 s, animation coupée. Sowel compresse maintenant ce qu'il envoie : environ neuf fois moins de données à chaque ouverture.
+
 ## 1.113.x : La batterie domestique profite mieux du soleil
 
 ### v1.113.0 — 2026-12-31 { #v1-113-0 }
