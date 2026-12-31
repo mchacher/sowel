@@ -7,7 +7,12 @@ import { LogRingBuffer } from "./core/log-buffer.js";
 import { installProcessCrashHandlers } from "./core/process-crash-handlers.js";
 import { AuditLogger } from "./core/audit-logger.js";
 import { openDatabase, runMigrations } from "./core/database.js";
-import { detectTimezone, probeTimezone, readHomeCoordinatesRaw } from "./core/timezone.js";
+import {
+  detectTimezone,
+  houseTimezone,
+  probeTimezone,
+  readHomeCoordinatesRaw,
+} from "./core/timezone.js";
 import { ActiveAlarmTracker } from "./core/active-alarms.js";
 import { EventBus } from "./core/event-bus.js";
 import { DeviceManager } from "./devices/device-manager.js";
@@ -49,6 +54,7 @@ const SERVICE_OPERATION_DEADLINE_MS = 3000;
 const RECIPE_START_READINESS_TIMEOUT_MS = 30_000;
 import { BatteryControl } from "./energy/battery-control.js";
 import { BatteryRecorder } from "./energy/battery-recorder.js";
+import { keepDailyEnergyOnLocalDays } from "./energy/energy-daily-rebuild.js";
 import { CapacityArbiter } from "./energy/capacity-arbiter.js";
 import { ArbiterJournalStore } from "./energy/arbiter-journal-store.js";
 import { ArbiterSurplusStore } from "./energy/arbiter-surplus-store.js";
@@ -435,7 +441,18 @@ async function main() {
         // Rain copies from the hourly bucket, so it waits for that bucket to exist.
         influxClient.ensureBuckets().then(() => influxClient.ensureRainBuckets()),
         influxClient.ensureDownsamplingTasks(),
-        influxClient.ensureEnergyBuckets(),
+        // Once the task cuts local days: the past days it cut in UTC (#1750).
+        influxClient.ensureEnergyBuckets().then((ready) => {
+          const influx = influxClient.getConfig();
+          if (!ready || !influx) return;
+          keepDailyEnergyOnLocalDays({
+            store: influxClient,
+            bucket: influx.bucket,
+            org: influx.org,
+            tz: houseTimezone(),
+            logger: logger.child({ module: "energy-daily-rebuild" }),
+          });
+        }),
       ]);
     })
     .catch((err) => {

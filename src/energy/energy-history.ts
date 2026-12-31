@@ -1,3 +1,4 @@
+import { houseTimezone } from "../core/timezone.js";
 import type { InfluxDB } from "@influxdata/influxdb-client";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import { isSubmeterEquipment, NON_SUBMETER_TYPES } from "../equipments/metering.js";
@@ -470,7 +471,7 @@ export function bilanReferenceRange(
  * with the docker-compose default `"Europe/Paris"` as the fallback.
  */
 export function getServerTz(): string {
-  return process.env.TZ ?? "Europe/Paris";
+  return houseTimezone();
 }
 
 /**

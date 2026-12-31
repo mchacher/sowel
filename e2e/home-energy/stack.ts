@@ -73,6 +73,10 @@ export interface Stack {
   write(bucket: string, lines: string[]): Promise<void>;
   /** Run a Flux script to its end. */
   flux(script: string): Promise<string>;
+  /** A call to InfluxDB's own API, authenticated. */
+  influx(path: string, init?: RequestInit): Promise<Response>;
+  /** Stop the server and start it again, on the same data: what an update does. */
+  restart(): Promise<void>;
   url: string;
   log: () => string;
   stop(): Promise<void>;
@@ -282,6 +286,11 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
       api,
       call,
       log: () => output,
+      influx,
+      restart: async () => {
+        await stopServer();
+        await startServer();
+      },
       write: async (bucket, lines) => {
         for (let i = 0; i < lines.length; i += 20_000) {
           const r = await influx(`/api/v2/write?org=${ORG}&bucket=${bucket}&precision=s`, {

@@ -182,7 +182,7 @@ Spec 202. Every euro Sowel shows is computed when it is read, from dated prices 
 
 **Peak and off-peak are decided when the energy is written** (`TariffClassifier`), because months and years are read from daily points, which have no time of day. The schedule can have a summer version (spec 204). `schedulesOn(config, date)` gives the summer one on a local day between `summer.from` and `summer.to`, both included, and `schedules` otherwise. A window takes the schedule of the day it starts. The classifier, the recipes' `getTariff()` and the default contract all go through it. A change of schedule does not rewrite the past.
 
-Two approximations are accepted. Daily points are UTC days, so in the month and year views the first hour or two of the night of a price change keep the previous price. A charge session that crosses a change is priced whole with the version of its start.
+Daily points are local days, as price changes are ([storage](storage.md#influxdb)). One approximation is accepted: a charge session that crosses a change is priced whole with the version of its start.
 
 At startup, when the table is empty and the older setting `energy.tariff` holds a price, the first version is created from it (`origin: "migration"`). The `prices` of that setting are not read after that. The current contract (supplier, type, subscribed power) is the setting `energy.contract`. It prices nothing: the price file matches its rows on it. `origin` is free text that pricing never reads.
 

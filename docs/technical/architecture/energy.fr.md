@@ -182,7 +182,7 @@ Spec 202. Chaque euro que montre Sowel est calculé à la lecture, à partir de 
 
 **Les heures pleines et creuses se décident à l'écriture de l'énergie** (`TariffClassifier`), parce que les mois et les années se lisent sur des points journaliers, qui n'ont pas d'heure. L'horaire peut avoir une version d'été (spec 204). `schedulesOn(config, date)` donne celle de l'été un jour local compris entre `summer.from` et `summer.to`, bornes comprises, et `schedules` sinon. Une fenêtre prend l'horaire du jour où elle commence. Le classificateur, le `getTariff()` des recettes et le contrat par défaut passent tous par là. Un changement d'horaire ne réécrit pas le passé.
 
-Deux approximations sont acceptées. Les points journaliers sont des jours UTC : dans les vues mois et année, la première heure ou les deux premières de la nuit d'un changement gardent donc le prix précédent. Une recharge à cheval sur un changement prend en entier la version de son début.
+Les points journaliers sont des jours locaux, comme les changements de prix ([stockage](storage.md#influxdb)). Une approximation est acceptée : une recharge à cheval sur un changement prend en entier la version de son début.
 
 Au démarrage, quand la table est vide et que l'ancien réglage `energy.tariff` contient un prix, la première version en est créée (`origin: "migration"`). Les `prices` de ce réglage ne sont plus lus ensuite. Le contrat actuel (fournisseur, type, puissance souscrite) est le réglage `energy.contract`. Il ne met de prix sur rien : le fichier de prix s'en sert pour choisir ses lignes. `origin` est un texte libre que le calcul des prix ne lit jamais.
 

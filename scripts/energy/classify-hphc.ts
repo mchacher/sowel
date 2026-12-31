@@ -13,6 +13,7 @@
  *   npx tsx scripts/energy/classify-hphc.ts
  */
 
+import { houseTimezone } from "../../src/core/timezone.js";
 import Database from "better-sqlite3";
 import { InfluxDB, Point } from "@influxdata/influxdb-client";
 
@@ -276,13 +277,15 @@ async function processDailyFromHourly(
   let totalWritten = 0;
 
   for (const alias of ["energy_hp", "energy_hc"] as const) {
-    const flux = `from(bucket: "${hourlyBucket}")
+    // Local days, like the task (#1750).
+    const flux = `import "timezone"
+from(bucket: "${hourlyBucket}")
     |> range(start: ${range})
     |> filter(fn: (r) => r._measurement == "equipment_data")
     |> filter(fn: (r) => r.alias == "${alias}")
     |> filter(fn: (r) => r.category == "energy")
     |> filter(fn: (r) => r._field == "value_number")
-    |> aggregateWindow(every: 1d, fn: sum, createEmpty: false, timeSrc: "_start")`;
+    |> aggregateWindow(every: 1d, fn: sum, createEmpty: false, timeSrc: "_start", location: timezone.location(name: "${houseTimezone()}"))`;
 
     const rows: EnergyRow[] = [];
     const queryRows = queryApi.iterateRows(flux);
@@ -344,7 +347,11 @@ async function main() {
   await processWithProrata(hourlyBucket, "-730d", 60);
 
   // 3. Energy-daily bucket: sum hourly HP/HC (not prorata!)
-  await processDailyFromHourly(hourlyBucket, dailyBucket, "-730d");
+  // From a local midnight: a window cut by the range would hold a part of a day.
+  const oldest = new Date();
+  oldest.setHours(0, 0, 0, 0);
+  oldest.setDate(oldest.getDate() - 729);
+  await processDailyFromHourly(hourlyBucket, dailyBucket, oldest.toISOString());
 
   console.log(`\n=== Done! ===`);
 }

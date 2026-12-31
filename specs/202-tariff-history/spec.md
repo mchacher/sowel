@@ -109,7 +109,7 @@ After that, the `prices` kept inside `energy.tariff` are no longer read.
 Accepted, documented approximations:
 
 - Daily points are UTC days. In month and year views, the first one or two hours of the night of a price change
-  are priced with the previous version.
+  are priced with the previous version. _Gone since #1750: daily points are local days._
 - An EV session that crosses a price change is priced entirely with the version of its start. Its HP/HC split
   stays exact. At most two nights a year.
 
