@@ -34,7 +34,7 @@ Spec 258. `HomeBatteryIntegrator` turns the battery's power, positive while it c
 
 Spec 273, off by default. The owner turns it on in **Administration > Solar installation**; its settings are under `energy.batteryControl.`, and `GET /api/v1/energy/battery-control` gives them with the state. A shadow instance never starts it.
 
-`SetpointPlanner` (`battery-setpoint.ts`) decides, `BatteryControl` (`battery-control.ts`) reads and sends. The power asked is what the sun leaves beyond the house's use, plus 15 W of import. It goes down at once, and up only to the smallest power the last 20 s called for.
+`SetpointPlanner` (`battery-setpoint.ts`) decides, `BatteryControl` (`battery-control.ts`) reads and sends. The power asked is what the sun leaves beyond the house's use, plus 15 W of import. It goes down at once, and up only to the smallest power the last 20 s called for. Once the battery charges with the sun, it follows the last reading both ways: a surplus missed is lost, while a little too much charge is given back later, less the losses. A start, a discharge and a full charge keep the 20 s.
 
 - **The first time it runs**, a battery declared before its plugin took orders gets the order and its reading, and the ceilings the battery gives that day become the owner's maximums: raised later in the maker's app, they change nothing here.
 - **Each watt is counted once.** The battery follows an order after 2 to 9 s, and the meters report at different times. A balance therefore counts only when the grid was read after the battery holds what it was asked. Meanwhile only an excess is corrected, when even the full order would be too much.

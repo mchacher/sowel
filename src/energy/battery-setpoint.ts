@@ -8,7 +8,7 @@
 
 /** A small import (W), so that nothing is given away to the grid. */
 export const MARGIN_W = 15;
-/** A larger power waits until the house has called for it this long. */
+/** A start, or a larger discharge, waits until the house has called for it this long. */
 export const RISE_WINDOW_MS = 20_000;
 /** A smaller change is not worth a command. */
 export const DEAD_BAND_W = 25;
@@ -92,7 +92,7 @@ export class SetpointPlanner {
 
     const gridW = input.gridW ?? null;
     const held = Math.min(limits.maxW, Math.max(limits.minW, currentW));
-    let wanted = this.needs.length === 0 ? held : this.calledFor(input.now, gridW ?? MARGIN_W);
+    let wanted = this.needs.length === 0 ? held : this.calledFor(input.now, currentW, gridW);
     let reason: SetpointReason = "following";
     // Never from the battery meanwhile: what it gave would have to be bought again.
     if (gridW !== null) {
@@ -116,11 +116,23 @@ export class SetpointPlanner {
     return { setpointW: wanted + 0, reason };
   }
 
-  /** Down at once, up to the smallest power of the window: 0 when both signs were called for. */
-  private calledFor(now: number, importW: number): number {
-    const last = this.needs.at(-1)!;
-    const recent = this.needs.filter((n) => n === last || now - n.at <= RISE_WINDOW_MS);
-    const targets = recent.map((n) => n.watts + importW);
-    return Math.max(0, Math.min(...targets)) + Math.min(0, Math.max(...targets));
+  /**
+   * Down at once, up to the smallest power of the window: 0 when both signs were
+   * called for. Once it charges with the sun, it follows it both ways: what it
+   * misses is lost, what it takes in excess comes back but for the losses. Not
+   * from rest, or a hob that beats would start it each time, nor when it buys.
+   */
+  private calledFor(now: number, currentW: number, gridW: number | null): number {
+    const importW = gridW ?? MARGIN_W;
+    const last = this.needs.at(-1)!.watts + importW;
+    if (gridW === null && currentW > 0 && last > 0) return last;
+    let least = last;
+    let most = last;
+    for (const need of this.needs) {
+      if (now - need.at > RISE_WINDOW_MS) continue;
+      least = Math.min(least, need.watts + importW);
+      most = Math.max(most, need.watts + importW);
+    }
+    return Math.max(0, least) + Math.min(0, most);
   }
 }

@@ -117,6 +117,32 @@ describe("the power asked (FR2)", () => {
     expect(at(44, 400, 0)).toBe(415);
   });
 
+  it("follows the sun both ways once it charges, not from rest", () => {
+    const planner = new SetpointPlanner();
+    const at = (s: number, balance: number, currentW: number, gridW: number | null = null) => {
+      planner.observe(s * 1000, balance);
+      return planner.next({ ...INPUT, now: s * 1000, currentW, gridW }).setpointW;
+    };
+    expect(at(0, 300, 0)).toBe(315);
+    expect(at(5, 1500, 0)).toBe(315); // From rest: the smallest of the last 20 s.
+    expect(at(10, 1500, 315)).toBe(1515);
+    expect(at(15, 700, 1515)).toBe(715);
+    expect(at(20, 1900, 715)).toBe(1915);
+    expect(at(25, -400, 1915)).toBe(0);
+    expect(at(30, 1900, 0)).toBe(0);
+    // It stops giving, and starts to charge only later.
+    expect(at(35, 1900, -300)).toBe(0);
+  });
+
+  it("does not follow what it buys: the house stays within its supply", () => {
+    const planner = new SetpointPlanner();
+    planner.observe(0, -6500);
+    planner.observe(5_000, -500);
+    const input = { ...INPUT, now: 5_000, currentW: 700, gridW: 7200 };
+    expect(planner.next(input)).toEqual({ setpointW: 700, reason: "full-charge" });
+    expect(planner.next({ ...input, now: 20_001 }).setpointW).toBe(2400);
+  });
+
   it("keeps the last need when no other came for a while", () => {
     const planner = new SetpointPlanner();
     planner.observe(0, -300);

@@ -302,6 +302,38 @@ describe("the power asked", () => {
     house.stop();
   });
 
+  it.each([1, 5, 10])("AC14: clouds, and a load that beats, read every %s s", async (cadenceS) => {
+    // From a real afternoon: the sun swings each minute, 1,400 W come and go.
+    const sunAt = (h: number) => [2400, 900, 3300, 1500, 2700][Math.floor(h * 60) % 5];
+    const useAt = (h: number) => (Math.round(h * 3600) % 250 < 25 ? 1800 : 400);
+    const house = sim({ baseW: useAt, solarW: sunAt, meters: { grid: { cadenceS } } });
+    let left = 0;
+    let stored = 0;
+    let bought = 0;
+    await run(house, 1, (h) => {
+      const sunW = Math.min(2400, Math.max(0, sunAt(h - S) - useAt(h - S)));
+      left += sunW;
+      stored += Math.min(sunW, house.batteryW);
+      bought += Math.max(0, house.batteryW - sunW);
+    });
+    house.stop();
+    expect(house.batteryW).toBeGreaterThanOrEqual(0);
+    expect(stored / left).toBeGreaterThan(0.85);
+    expect(bought / stored).toBeLessThan(0.15);
+  });
+
+  it("a hob that beats never starts a charge", async () => {
+    // 8 s on, 12 s off: the battery would be asked to start each time, for nothing.
+    const house = sim({
+      baseW: (h) => (Math.round(h * 3600) % 20 < 8 ? 2100 : 400),
+      solarW: constant(900),
+      settings: { ...ON, "energy.batteryControl.minLevel": "90" },
+    });
+    await run(house, 0.5);
+    house.stop();
+    expect(house.setpoints.filter((s) => s.h > MIN && s.watts > 0)).toEqual([]);
+  });
+
   it("AC4: neither maximum is ever passed, even when it changes", async () => {
     const house = sim({
       baseW: between(0, 20 * MIN, 5000, 0),

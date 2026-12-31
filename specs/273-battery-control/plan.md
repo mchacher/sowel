@@ -30,6 +30,7 @@ An oven that beats every 90 s for a third of the time is the worst case tried: 8
 | `battery-control`        | Unchanged setpoint for 5 minutes                                                                | Repeated every 20 s                          |
 | `battery-control`        | Option turned off, battery removed or replaced, limits changed while running                    | Rest once, then nothing                      |
 | `battery-control.sim`    | A day with meters every 1, 5 and 10 s, a late battery, loads above and below, clock change days | AC2, AC3, AC5, AC8                           |
+| `battery-control.sim`    | Clouds each minute and a load that beats; a hob that beats at rest                              | AC14; no start of a charge                   |
 | `battery-control.sim`    | Option off, with and without a battery                                                          | The journal recorded before                  |
 | `equipment-manager`      | The order from the API, a recipe, a mode, the assistant, a zone order                           | Refused, with the reason                     |
 | `integration-registry`   | Shutdown with a slow integration registered first                                               | The battery is at rest within the 4 s        |
