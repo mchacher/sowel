@@ -443,11 +443,17 @@ export class House {
       manager.set(key, value);
     }
     const arbiter = new CapacityArbiter(this.bus, manager, this.equipments, logger);
-    arbiter.start();
+    // Its averages count the milliseconds between two readings: on a slow
+    // machine 3,700 W read for 10 ms would make 1 W.
+    const realNow = Date.now;
+    const now = realNow();
+    Date.now = () => now;
     try {
+      arbiter.start();
       return read(arbiter);
     } finally {
       arbiter.stop();
+      Date.now = realNow;
     }
   }
 

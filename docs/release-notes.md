@@ -11,6 +11,31 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.113.x: The home battery makes better use of the sun
+
+### v1.113.0 — 2026-12-31 { #v1-113-0 }
+
+On its first cloudy afternoon in a real house, a battery run by Sowel stored about 74% of the sun the house left: it went down with each cloud at once, and waited 20 seconds to come back up. It now follows the sun both ways. The option is still a beta and off by default.
+
+**Before you update**
+
+- Nothing changes in your equipments, your recipes or your settings.
+- **If Sowel runs your battery**, it will spend more time at a high charge power. If its socket or its circuit is weak, lower the maximum charge power in **Administration > Solar installation > Home battery**.
+
+**New**
+
+- Feat (ui): **a sheet on the tile of a home battery and of the meters** (spec 272, #1738). On the dashboard, a click or a tap on the tile shows all its readings without leaving the page. It sends no order.
+- Feat (equipments): **a meter shows the other readings its device gives**, beyond power, energy, voltage and current (spec 272, #1738). A new meter gets them by itself. For an existing one, the equipment's page offers them: nothing is added without you.
+
+**Fixes**
+
+- Fix (energy): **the home battery follows the sun both ways once it charges** (spec 273, #1747). In a simulated house, with clouds each minute and a large load that comes and goes, it stores 85 to 91% of the surplus instead of 78 to 79%, depending on how often the meter reports. It may buy a little more from the grid when a cloud passes, and gives it back later, less the losses. To be confirmed on a real sunny day.
+- Fix (energy): **the battery's power no longer swings with a grid meter that reports late** (spec 273, #1747). From about 8 seconds late, charge and discharge could go up and down without end. The battery still gives way at once when a load stops under a discharge, or starts under a charge.
+- Fix (equipments): **a thermostat whose setpoint has not changed for an hour is no longer shown as degraded** (#1724, #1739). An old room temperature is still reported.
+- Thanks to @luca95b (#1738, #1739).
+
+How it works: [Letting Sowel run the home battery](user/energy.md#battery-control).
+
 ## 1.112.x: A home battery that stops in time
 
 ### v1.112.0 — 2026-12-30 { #v1-112-0 }
