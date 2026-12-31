@@ -11,6 +11,28 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.114.x: Energy days that start at midnight
+
+### v1.114.0 — 2026-12-31 { #v1-114-0 }
+
+In the Month and Year views of the energy pages, a day started at 1 am in winter and at 2 am in summer. A battery charged from the grid just after midnight counted on the day before. Days now start at midnight, and the past ones are corrected by themselves. The app also opens faster.
+
+**Before you update**
+
+- **Some past days will change in the Month and Year views**, and sometimes a monthly total too, when older points had been counted twice. The Day view does not change. The correction runs once in the background after the update and takes a few seconds to a minute.
+- It replaces stored daily values, so **make a backup first**: **Administration > Backup**.
+- Days older than two years stay as they are, since their detail by hour no longer exists. So does a day whose detail has holes; Sowel lists those in its log.
+
+**New**
+
+- Feat (ui): **you can turn off the opening animation** (spec 276, #1749), in **My account > Profile > Preferences**. It is on by default, and each user chooses.
+
+**Fixes**
+
+- Fix (energy): **a day starts at midnight in the Month and Year views, and in the Bilan** (#1750, #1752). The first hours of the night are no longer counted on the day before, and yesterday appears about ten minutes after midnight.
+- Fix (energy): **days counted twice in the monthly totals are put right** (#1752).
+- Perf (ui): **the dashboard shows sooner when the app opens** (spec 276, #1751). Away from home, on a simulated 10 Mbit/s link, it is there in about 0.5 s instead of 1.7 s with the animation off. Sowel now compresses what it sends, about nine times less data at each opening.
+
 ## 1.113.x: The home battery makes better use of the sun
 
 ### v1.113.0 — 2026-12-31 { #v1-113-0 }
