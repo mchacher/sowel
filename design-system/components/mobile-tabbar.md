@@ -116,9 +116,9 @@ The bar (`MobileNav` in `ui/src/components/layout/AppLayout.tsx`) is `absolute` 
 
 ## "Plus" tab behavior
 
-The Plus tab is an **overflow menu trigger**, not a route. Tapping it opens a drawer or sheet with secondary navigation (Analyse, Réglages, Administration, etc.).
+The Plus tab is an **overflow menu trigger**, not a route. Tapping it opens a sheet with secondary navigation (Analyse, Réglages, Administration, etc.).
 
-In production this is implemented in `AppLayout.tsx`'s `MobileNavLink` component with a sheet overlay.
+In production this is `MobileDrawer` in `AppLayout.tsx`, rendered in the shared `BottomSheet`: it closes by dragging it down, tapping outside, the X button or Escape (#1761).
 
 ---
 
