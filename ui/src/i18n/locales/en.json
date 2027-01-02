@@ -1319,6 +1319,8 @@
   "analyse.family.cumulative": "Cumulative",
   "analyse.family.states": "States",
   "analyse.family.mixed": "Measurements + states",
+  "analyse.family.mixedBars": "Measurements + cumulative",
+  "analyse.periodTotal": "Total for the period",
   "analyse.bool.motion.off": "Absent",
   "analyse.bool.motion.on": "Present",
   "analyse.bool.contact.closed": "Closed",

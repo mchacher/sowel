@@ -1,11 +1,29 @@
 import { useTranslation } from "react-i18next";
 import { formatTooltipRow, type TooltipRow, type TooltipSeries } from "./tooltip-format";
 import { currentLocale } from "../../lib/format";
+import {
+  bucketIndexAt,
+  bucketLabel,
+  pointLabel,
+  sameSpan,
+  type CalendarBucket,
+  type Resolution,
+} from "./calendar-buckets";
+import type { Period } from "./history-utils";
 
 interface PayloadEntry {
   name?: string | number;
   value?: number | string | number[];
   payload?: Record<string, number>;
+}
+
+/** What a chart with bars adds: their values, by series id and bucket (spec 277). */
+export interface TooltipBars {
+  period: Period;
+  buckets: readonly CalendarBucket[];
+  values: Readonly<Record<string, readonly (number | null)[]>>;
+  /** What one point of the curves covers, when there are curves. */
+  curveResolution: Resolution;
 }
 
 interface ChartTooltipProps {
@@ -15,6 +33,7 @@ interface ChartTooltipProps {
   payload?: PayloadEntry[];
   /** All plotted series, resolved with their colour. */
   series: TooltipSeries[];
+  bars?: TooltipBars;
 }
 
 function formatHeaderTime(ts: number): string {
@@ -33,14 +52,16 @@ function formatHeaderTime(ts: number): string {
  * "Zone / Equipment / Metric" lines never blow past the viewport on mobile
  * (the previous default Recharts tooltip had no width bound). One row per
  * series: colour dot, label, formatted value.
+ *
+ * With bars, the bar under the pointer is always listed, whatever curve point
+ * is hovered. When a bar covers more than that point (a day of rain under an
+ * hour of temperature), its value says so: « 12 mm (Wed, Jan 6) ».
  */
-export function ChartTooltip({ active, payload, series }: ChartTooltipProps) {
+export function ChartTooltip({ active, payload, series, bars }: ChartTooltipProps) {
   const { t } = useTranslation();
   if (!active || !payload || payload.length === 0) return null;
 
   const ts = payload[0]?.payload?.time;
-  const header = typeof ts === "number" ? formatHeaderTime(ts) : "";
-
   const byId = new Map(series.map((s) => [s.id, s]));
   const rows: TooltipRow[] = [];
   const seen = new Set<string>();
@@ -49,10 +70,22 @@ export function ChartTooltip({ active, payload, series }: ChartTooltipProps) {
     // Envelope band / min / max entries carry an "id:band" name that matches no
     // series id, so they are skipped; the band shows inline on the mean row.
     const s = byId.get(id);
-    if (!s || seen.has(id)) continue;
+    if (!s || seen.has(id) || (bars && id in bars.values)) continue;
     seen.add(id);
     const row = formatTooltipRow(s, Array.isArray(p.value) ? undefined : p.value, p.payload, t);
     if (row) rows.push(row);
+  }
+
+  let header = typeof ts === "number" ? formatHeaderTime(ts) : "";
+  const index = bars && typeof ts === "number" ? bucketIndexAt(bars.buckets, ts) : -1;
+  if (bars && typeof ts === "number" && index >= 0) {
+    const label = bucketLabel(bars.buckets[index], bars.period);
+    const finer = rows.length > 0 && !sameSpan(bars.curveResolution, bars.period);
+    header = finer ? pointLabel(ts, bars.curveResolution) : label;
+    for (const s of series) {
+      const row = formatTooltipRow(s, bars.values[s.id]?.[index] ?? undefined, undefined, t);
+      if (row) rows.push(finer ? { ...row, value: `${row.value} (${label})` } : row);
+    }
   }
   if (rows.length === 0) return null;
 

@@ -6,10 +6,10 @@ export type TimeRange = "6h" | "24h" | "7d" | "30d";
 // Chart families (spec 118)
 // ============================================================
 //
-// Every chartable DataCategory belongs to one family. Spec 144 relaxed the
-// single-family rule: `measurements` and `states` share a chart through a
-// secondary 0/1 axis (see `familiesCompatible`), `cumulative` stays alone
-// because it renders as bars.
+// Every chartable DataCategory belongs to one family. `measurements` share a
+// chart with `states`, on a secondary 0/1 axis (spec 144), or with `cumulative`
+// series, drawn as bars on an axis of their own (spec 277). States and bars do
+// not mix (see `familiesCompatible`).
 
 export type ChartFamily = "measurements" | "cumulative" | "states";
 
@@ -101,19 +101,17 @@ export function familyOf(category: string, enumValues?: readonly string[]): Char
 }
 
 /**
- * Whether two families can share one chart (spec 144).
+ * Whether two families can share one chart (specs 144 and 277).
  *
- * `measurements` and `states` do: the states go on their own 0/1 axis on the
- * right, so a temperature curve and the relay driving it read together. A
- * `cumulative` series never mixes — it owns the plot as bars. A `null` family
+ * `measurements` mix with both others, each on its own axis: a temperature curve
+ * reads with the relay that drives it, or over the bars of the rain. States and
+ * bars do not: steps between 0 and 1 over bars read as neither. A `null` family
  * (category with no classification) is charted as a measurement and accepted
- * anywhere, which is the pre-144 behaviour.
+ * anywhere.
  */
 export function familiesCompatible(a: ChartFamily | null, b: ChartFamily | null): boolean {
-  if (a === b) return true; // same family (including both unclassified) always mixes
-  // cumulative owns the plot as bars and never mixes — including with a null
-  // (unclassified) family, which otherwise charts as a measurement line.
-  return a !== "cumulative" && b !== "cumulative";
+  const pair = [a, b];
+  return !(pair.includes("cumulative") && pair.includes("states"));
 }
 
 /** Display unit per data category. Empty when the category carries none. */
@@ -135,7 +133,8 @@ export const CATEGORY_UNITS: Record<string, string> = {
   session_energy: "kWh",
   cycle_water: "L",
   power: "W",
-  energy: "kWh",
+  // Every energy series Sowel stores is in Wh; formatting turns it into kWh.
+  energy: "Wh",
   voltage: "V",
   battery_power: "W",
   battery_level: "%",
@@ -149,7 +148,12 @@ export const CATEGORY_UNITS: Record<string, string> = {
   shutter_position: "%",
 };
 
-export type ChartAxisId = "left" | "right" | "state";
+export type ChartAxisId = "left" | "right" | "state" | `bars:${string}`;
+
+/** The axis of the bars in `unit`. */
+export function barAxisId(unit: string): ChartAxisId {
+  return `bars:${unit}`;
+}
 
 /**
  * The distinct quantities plotted on the measurement axis, in the order the
@@ -158,16 +162,23 @@ export type ChartAxisId = "left" | "right" | "state";
  * Grouping is by unit, not by category: two temperatures — or a humidity and a
  * battery, both `%` — keep sharing one scale, because putting same-unit series
  * on separate axes would make them look comparable when they are not. State
- * categories are excluded; they own the fixed `[0, 1]` axis.
+ * categories are excluded; they own the fixed `[0, 1]` axis. So are the
+ * cumulative ones, on the axes of their bars (see `barUnits`).
  */
 export function measurementUnits(categories: string[]): string[] {
   const units: string[] = [];
   for (const category of categories) {
-    if (isBooleanCategory(category)) continue;
+    if (isBooleanCategory(category) || isCumulativeBarChart(category)) continue;
     const unit = CATEGORY_UNITS[category] ?? "";
     if (!units.includes(unit)) units.push(unit);
   }
   return units;
+}
+
+/** The distinct units of the series drawn as bars, one axis each (spec 277). */
+export function barUnits(categories: string[]): string[] {
+  const units = categories.filter(isCumulativeBarChart).map((c) => CATEGORY_UNITS[c] ?? "");
+  return [...new Set(units)];
 }
 
 /**
@@ -185,6 +196,7 @@ export function axisForCategory(
   enumValues?: readonly string[],
 ): ChartAxisId {
   if (isBooleanCategory(category, enumValues)) return "state";
+  if (isCumulativeBarChart(category)) return barAxisId(CATEGORY_UNITS[category] ?? "");
   if (units.length !== 2) return "left";
   return (CATEGORY_UNITS[category] ?? "") === units[1] ? "right" : "left";
 }

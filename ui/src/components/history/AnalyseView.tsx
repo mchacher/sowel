@@ -18,7 +18,6 @@ import {
 import {
   ResponsiveContainer,
   LineChart,
-  BarChart,
   ComposedChart,
   Line,
   Bar,
@@ -44,17 +43,21 @@ import type {
 import { PeriodSelector } from "./PeriodSelector";
 import {
   axisForCategory,
+  barAxisId,
+  barUnits,
   booleanTickLabels,
   CATEGORY_UNITS,
   familiesCompatible,
   familyOf,
   hasEnvelope,
   isBooleanCategory,
+  isCumulativeBarChart,
   measurementUnits,
   periodTodayStr,
   periodToWindow,
   SERIES_COLORS,
   seriesPaint,
+  type ChartAxisId,
   type ChartFamily,
   type Period,
 } from "./history-utils";
@@ -64,8 +67,23 @@ import { fitYAxis } from "./y-axis";
 import { firstChartTarget } from "./analyse-nav";
 import { ChartTooltip } from "./ChartTooltip";
 import { mergeSeriesData } from "./chart-utils";
+import {
+  addBarsToRows,
+  barAggregation,
+  bucketIndexAt,
+  bucketMiddle,
+  bucketsTotal,
+  bucketTick,
+  calendarBuckets,
+  centreMeans,
+  curveRequest,
+  sumIntoBuckets,
+  type Resolution,
+} from "./calendar-buckets";
+import { CalendarBar } from "./CalendarBar";
+import { PeriodTotals } from "./PeriodTotals";
 import { formatAxisTick, seriesFullLabel, seriesMetricLabel } from "./tooltip-format";
-import { currentLocale, formatNumber } from "../../lib/format";
+import { currentLocale } from "../../lib/format";
 import { TOP_LEVEL_H1 } from "../layout/page-title";
 import { apiErrorText } from "../../lib/api-error";
 import { btnDangerFill, btnPrimary, btnSecondary } from "../ui/buttons";
@@ -114,7 +132,7 @@ type ColorPickerAnchor =
 
 interface SeriesData {
   points: HistoryPoint[];
-  resolution: "raw" | "1h" | "1d";
+  resolution: Resolution;
   loading: boolean;
   error: string | null;
 }
@@ -351,21 +369,40 @@ export function AnalyseView() {
   }, [selectedEquipmentId]);
 
   const fetchSeriesData = useCallback(
-    async (seriesList: SeriesConfig[], window: { from: Date; to: Date }) => {
-      const fromIso = window.from.toISOString();
-      const toIso = window.to.toISOString();
+    async (
+      seriesList: SeriesConfig[],
+      window: { from: Date; to: Date },
+      period: Period,
+      isStale: () => boolean,
+    ) => {
       // A deleted equipment has no history to ask for: the request would only 404.
-      for (const s of seriesList.filter((ser) => !ser.deleted)) {
-        setSeriesData((prev) => ({
-          ...prev,
-          [s.id]: { points: [], resolution: "raw", loading: true, error: null },
-        }));
+      const fetched = seriesList.filter((ser) => !ser.deleted);
+      // All at once, and never written by an answer to an earlier period: the
+      // points of another period would add up to a wrong total (spec 277).
+      setSeriesData((prev) => ({
+        ...prev,
+        ...Object.fromEntries(
+          fetched.map((s) => [
+            s.id,
+            { points: [], resolution: "raw" as const, loading: true, error: null },
+          ]),
+        ),
+      }));
+      const withBars = seriesList.some((s) => isCumulativeBarChart(s.category));
+      for (const s of fetched) {
+        const isBar = isCumulativeBarChart(s.category);
+        const asked = isBar
+          ? { ...window, aggregation: barAggregation(period) }
+          : withBars
+            ? curveRequest(window, period, s.category)
+            : { ...window, aggregation: "auto" };
         try {
           const result = await getHistoryData(s.equipmentId, s.alias, {
-            from: fromIso,
-            to: toIso,
-            aggregation: "auto",
+            from: asked.from.toISOString(),
+            to: asked.to.toISOString(),
+            aggregation: asked.aggregation,
           });
+          if (isStale()) return;
           setSeriesData((prev) => ({
             ...prev,
             [s.id]: {
@@ -376,6 +413,7 @@ export function AnalyseView() {
             },
           }));
         } catch (err) {
+          if (isStale()) return;
           setSeriesData((prev) => ({
             ...prev,
             [s.id]: {
@@ -394,10 +432,13 @@ export function AnalyseView() {
   const chartWindow = useMemo(() => periodToWindow(date, period), [date, period]);
 
   useEffect(() => {
-    if (series.length > 0) {
-      fetchSeriesData(series, chartWindow);
-    }
-  }, [series, chartWindow, fetchSeriesData]);
+    if (series.length === 0) return;
+    let stale = false;
+    fetchSeriesData(series, chartWindow, period, () => stale);
+    return () => {
+      stale = true;
+    };
+  }, [series, chartWindow, period, fetchSeriesData]);
 
   // --- Actions ---
   const addSeries = (binding: HistoryBindingState) => {
@@ -586,14 +627,45 @@ export function AnalyseView() {
   // — annotated so the fitted-axis pass can read the series keys back out.
   // Merge + dedup live in `mergeSeriesData` (see #537 for why epoch keying,
   // not ISO strings, is what keeps the tick culling alive).
-  const chartData = useMemo<Record<string, number>[]>(
-    () =>
-      mergeSeriesData(series.map((s) => ({ id: s.id, points: seriesData[s.id]?.points ?? [] }))),
-    [series, seriesData],
-  );
+  //
+  // Spec 277 — with rain or energy, the axis is the calendar of the period: each
+  // cumulative series is added up into its buckets and drawn as bars, and the
+  // curves are laid over them. `bars` is null on a chart without any.
+  const bars = useMemo(() => {
+    const cumulative = series.filter((s) => isCumulativeBarChart(s.category));
+    if (cumulative.length === 0) return null;
+    const buckets = calendarBuckets(date, period);
+    const values: Record<string, (number | null)[]> = {};
+    for (const s of cumulative) {
+      const data = seriesData[s.id];
+      values[s.id] = sumIntoBuckets(data?.points ?? [], data?.resolution ?? "raw", buckets);
+    }
+    return {
+      buckets,
+      values,
+      from: buckets[0].start,
+      to: buckets[buckets.length - 1].end,
+      ticks: buckets.map(bucketMiddle),
+    };
+  }, [series, seriesData, date, period]);
 
-  // Families present in the chart. Spec 144 — `measurements` and `states` may
-  // coexist (states get their own 0/1 axis); `cumulative` stays alone. An
+  const chartData = useMemo<Record<string, number>[]>(() => {
+    const pointsOf = (id: string) => seriesData[id]?.points ?? [];
+    if (!bars) return mergeSeriesData(series.map((s) => ({ id: s.id, points: pointsOf(s.id) })));
+    const curves = series
+      .filter((s) => !(s.id in bars.values))
+      .map((s) => ({
+        id: s.id,
+        points: centreMeans(pointsOf(s.id), seriesData[s.id]?.resolution ?? "raw", bars.buckets),
+      }));
+    return addBarsToRows(mergeSeriesData(curves), bars.buckets, bars.values);
+  }, [series, seriesData, bars]);
+
+  // A chart with bars has a row per bucket, filled or not: what counts is a value.
+  const hasData = chartData.some((row) => Object.keys(row).length > 1);
+
+  // Families present in the chart. `measurements` may share it with `states`
+  // (spec 144) or with `cumulative` series (spec 277), each on its own axis. An
   // unclassified category (family `null`) is charted as a measurement.
   const chartFamilies = useMemo(() => {
     const families = new Set<ChartFamily>();
@@ -613,16 +685,19 @@ export function AnalyseView() {
   const hasMeasurementSeries = useMemo(
     () =>
       series.some((s) => {
+        // A deleted equipment draws nothing: no axis for it.
+        if (s.deleted) return false;
         const f = familyOf(s.category, s.enumValues);
         return f === null || f === "measurements";
       }),
     [series],
   );
 
-  // Active aggregation resolution across all series. Envelope only renders at
+  // Active aggregation resolution across the curves. Envelope only renders at
   // 1h or 1d (raw points have min = max = mean by definition).
   const activeResolution = useMemo(() => {
     for (const s of series) {
+      if (isCumulativeBarChart(s.category)) continue;
       const r = seriesData[s.id]?.resolution;
       if (r === "1h" || r === "1d") return r;
     }
@@ -630,7 +705,6 @@ export function AnalyseView() {
   }, [series, seriesData]);
 
   const showEnvelopeToggle =
-    !chartFamilies.has("cumulative") &&
     hasMeasurementSeries &&
     activeResolution !== "raw" &&
     series.some((s) => hasEnvelope(s.category));
@@ -639,15 +713,24 @@ export function AnalyseView() {
   // cover it, so this moves out of the render branch.
   const showBand = envelopeOn && activeResolution !== "raw";
 
-  // Spec 145 — the fit only makes sense on the measurement axis: bars need
-  // their zero baseline, and a states-only chart owns the fixed [0, 1] scale.
-  const showYAxisFitToggle = !chartFamilies.has("cumulative") && hasMeasurementSeries;
+  // Spec 145 — the fit only touches the measurement axes: bars keep their zero
+  // baseline on their own axis, and a states-only chart owns the fixed [0, 1] scale.
+  const showYAxisFitToggle = hasMeasurementSeries;
 
   // F3 — the distinct quantities plotted on the measurement axis. Two of them
   // get an axis each (left and right); the rule itself lives in history-utils
   // so it can be tested.
-  const chartUnits = useMemo(() => measurementUnits(series.map((s) => s.category)), [series]);
+  // A deleted equipment has no category left: it would count as a unit of its own.
+  const chartUnits = useMemo(
+    () => measurementUnits(series.filter((s) => !s.deleted).map((s) => s.category)),
+    [series],
+  );
   const splitAxes = chartUnits.length === 2;
+  // Spec 277 — the bars' axes, one per unit, on the right of the curves'. Without
+  // curves, the first one takes the left.
+  const barAxes = useMemo(() => barUnits(series.map((s) => s.category)), [series]);
+  // Several scales: each tick then says its unit.
+  const severalScales = splitAxes || (barAxes.length > 0 && hasMeasurementSeries);
 
   const axisIdOf = useCallback(
     (category: string, enumValues?: readonly string[]) =>
@@ -659,14 +742,13 @@ export function AnalyseView() {
   // which side to read a series off. Only when the axis carries a single
   // series: several curves on one axis have no single colour to borrow, and a
   // shared axis (one, or three-plus quantities) stays neutral.
-  const axisColors = useMemo(() => {
-    const colorOf = (target: "left" | "right") => {
-      if (!splitAxes) return null;
+  const axisColor = useMemo(() => {
+    return (target: ChartAxisId) => {
+      if (!severalScales && barAxes.length < 2) return null;
       const onAxis = styledSeries.filter((s) => axisIdOf(s.category, s.enumValues) === target);
       return onAxis.length === 1 ? onAxis[0].color : null;
     };
-    return { left: colorOf("left"), right: colorOf("right") };
-  }, [splitAxes, styledSeries, axisIdOf]);
+  }, [severalScales, barAxes, styledSeries, axisIdOf]);
 
   // Domain + ticks per measurement axis when the fit is on. Built from what
   // each axis actually carries: its own series, plus their envelope bounds
@@ -699,8 +781,8 @@ export function AnalyseView() {
   // The largest magnitude each axis shows, to give all its ticks one unit (W or kW):
   // the fitted bounds when fitted, else the data.
   const axisMax = useMemo(() => {
-    const peak = (target: "left" | "right"): number => {
-      const fitted = fittedAxes[target];
+    const peak = (target: ChartAxisId): number => {
+      const fitted = target === "left" || target === "right" ? fittedAxes[target] : null;
       if (fitted) return Math.max(Math.abs(fitted.domain[0]), Math.abs(fitted.domain[1]));
       let m = 0;
       for (const s of series) {
@@ -714,14 +796,20 @@ export function AnalyseView() {
       }
       return m;
     };
-    return { left: peak("left"), right: peak("right") };
-  }, [fittedAxes, series, chartData, axisIdOf]);
+    return {
+      left: peak("left"),
+      right: peak("right"),
+      bars: barAxes.map((unit) => peak(barAxisId(unit))),
+    };
+  }, [fittedAxes, series, chartData, axisIdOf, barAxes]);
 
   const familyLabel = useMemo(() => {
     if (series.length === 0) return "";
     if (hasStateSeries && hasMeasurementSeries) return t("analyse.family.mixed");
     if (hasStateSeries) return t("analyse.family.states");
-    if (chartFamilies.has("cumulative")) return t("analyse.family.cumulative");
+    if (chartFamilies.has("cumulative")) {
+      return t(hasMeasurementSeries ? "analyse.family.mixedBars" : "analyse.family.cumulative");
+    }
     return t("analyse.family.measurements");
   }, [series, hasStateSeries, hasMeasurementSeries, chartFamilies, t]);
 
@@ -888,8 +976,8 @@ export function AnalyseView() {
 
         {series.length > 0 && (
           <div className="flex items-center gap-1">
-            {/* F1 — global envelope toggle. Only meaningful for the
-                measurements family at aggregated resolutions. */}
+            {/* F1 — global envelope toggle. Only meaningful for
+                measurements at aggregated resolutions. */}
             {showEnvelopeToggle && (
               <button
                 type="button"
@@ -1053,9 +1141,10 @@ export function AnalyseView() {
                     const alreadyAdded = series.some(
                       (s) => s.equipmentId === selectedEquipmentId && s.alias === b.alias,
                     );
-                    // F7 — family lock, relaxed by spec 144: a binding is
-                    // rejected only when it cannot share a chart with one of
-                    // the families already plotted (i.e. cumulative vs rest).
+                    // F7 — family lock, relaxed by specs 144 and 277: a
+                    // binding is rejected only when it cannot share a chart
+                    // with one of the families already plotted (states with
+                    // cumulative series).
                     const bindingFamily = familyOf(b.category, b.enumValues);
                     const familyMismatch = [...chartFamilies].some(
                       (f) => !familiesCompatible(f, bindingFamily),
@@ -1126,7 +1215,23 @@ export function AnalyseView() {
             </div>
           )}
 
-          {chartData.length === 0 && !anyLoading ? (
+          {bars && (
+            <PeriodTotals
+              named={series.length > 1}
+              totals={styledSeries
+                .filter((s) => s.id in bars.values && !s.deleted)
+                .map((s) => ({
+                  id: s.id,
+                  label: seriesFullLabel(s, t),
+                  color: s.color,
+                  unit: CATEGORY_UNITS[s.category] ?? "",
+                  value: bucketsTotal(bars.values[s.id]),
+                  loading: seriesData[s.id]?.loading ?? true,
+                }))}
+            />
+          )}
+
+          {!hasData && !anyLoading ? (
             <div className="flex items-center justify-center py-16 text-caption text-text-tertiary">
               {t("history.noData")}
             </div>
@@ -1135,21 +1240,47 @@ export function AnalyseView() {
               {(() => {
                 // Common X axis, Y axis, Tooltip, Legend props shared by every
                 // family. Built inline (not extracted as constants) because
-                // each family renders a different chart container (BarChart /
-                // LineChart / ComposedChart) and Recharts requires the axes
-                // to be direct children of the container.
-                const commonGrid = <CartesianGrid strokeDasharray="3 3" stroke={borderColor} />;
+                // each family renders a different chart container (LineChart /
+                // ComposedChart) and Recharts requires the axes to be direct
+                // children of the container.
+                const commonGrid = (
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={borderColor}
+                    // The horizontal lines are those of the axis on the left.
+                    {...(bars && {
+                      yAxisId: hasMeasurementSeries ? "left" : barAxisId(barAxes[0]),
+                    })}
+                  />
+                );
+                // With bars the axis is the whole period, labelled under each
+                // bar; otherwise it follows the data.
+                const xScale = bars
+                  ? {
+                      domain: [bars.from, bars.to],
+                      allowDataOverflow: true,
+                      ticks: bars.ticks,
+                      interval: "equidistantPreserveStart" as const,
+                      minTickGap: 8,
+                      tickFormatter: (ts: number) => {
+                        const bucket = bars.buckets[bucketIndexAt(bars.buckets, ts)];
+                        return bucket ? bucketTick(bucket, period) : "";
+                      },
+                    }
+                  : {
+                      domain: ["dataMin", "dataMax"],
+                      minTickGap: xMinTickGap,
+                      tickFormatter: (ts: number) => formatTime(new Date(ts).toISOString(), period),
+                    };
                 const commonXAxis = (
                   <XAxis
                     dataKey="time"
                     type="number"
-                    domain={["dataMin", "dataMax"]}
                     scale="time"
                     tick={{ fontSize: CHART_TICK_FONT, fill: textTertiary }}
                     tickLine={false}
                     axisLine={{ stroke: borderColor }}
-                    minTickGap={xMinTickGap}
-                    tickFormatter={(ts: number) => formatTime(new Date(ts).toISOString(), period)}
+                    {...xScale}
                   />
                 );
                 const commonLegend = (
@@ -1169,39 +1300,25 @@ export function AnalyseView() {
                 // ChartTooltip / tooltip-format.
                 const tooltip = (
                   <Tooltip
-                    content={<ChartTooltip series={styledSeries} />}
+                    content={
+                      <ChartTooltip
+                        series={styledSeries}
+                        bars={
+                          bars
+                            ? {
+                                period,
+                                buckets: bars.buckets,
+                                values: bars.values,
+                                curveResolution: activeResolution,
+                              }
+                            : undefined
+                        }
+                      />
+                    }
                     allowEscapeViewBox={{ x: false, y: false }}
                     wrapperStyle={{ zIndex: 20 }}
                   />
                 );
-
-                if (chartFamilies.has("cumulative")) {
-                  // F2 — bar chart for rain / energy.
-                  return (
-                    <BarChart data={chartData} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
-                      {commonGrid}
-                      {commonXAxis}
-                      <YAxis
-                        tick={{ fontSize: CHART_TICK_FONT, fill: textTertiary }}
-                        tickLine={false}
-                        axisLine={false}
-                        width={52}
-                        tickFormatter={(v: number) => formatNumber(v, { maxDecimals: 1 })}
-                      />
-                      {tooltip}
-                      {commonLegend}
-                      {styledSeries.map((s) => (
-                        <Bar
-                          key={s.id}
-                          dataKey={s.id}
-                          name={s.id}
-                          fill={s.color}
-                          isAnimationActive={false}
-                        />
-                      ))}
-                    </BarChart>
-                  );
-                }
 
                 // Tick labels of the 0/1 axis come from the first state series'
                 // category — every state series shares that axis.
@@ -1210,7 +1327,7 @@ export function AnalyseView() {
                 );
                 const [stateOffKey, stateOnKey] = booleanTickLabels(stateSeries[0]?.category ?? "");
 
-                if (hasStateSeries && !hasMeasurementSeries) {
+                if (hasStateSeries && !hasMeasurementSeries && !bars) {
                   // F5 — step chart on a [0, 1] axis with semantic tick labels.
                   return (
                     <LineChart data={chartData} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
@@ -1245,10 +1362,13 @@ export function AnalyseView() {
                   );
                 }
 
+                const barSeries = styledSeries.filter((s) => bars && s.id in bars.values);
+
                 // measurements (default) — line chart, optionally with envelope
                 // band. Spec 144 — when state series are mixed in, they get a
                 // dedicated 0/1 axis on the right so the measurement scale is
-                // left untouched.
+                // left untouched. Spec 277 — so do rain and energy, as bars
+                // under the curves, or alone.
                 return (
                   <ComposedChart
                     data={chartData}
@@ -1263,21 +1383,31 @@ export function AnalyseView() {
                         default. F3 — when the chart plots exactly two
                         quantities, the ticks carry their unit: with a scale on
                         each side, bare numbers give no clue which is which. */}
-                    <YAxis
-                      yAxisId="left"
-                      {...(fittedAxes.left
-                        ? { domain: fittedAxes.left.domain, ticks: fittedAxes.left.ticks }
-                        : {})}
-                      tick={{ fontSize: CHART_TICK_FONT, fill: axisColors.left ?? textTertiary }}
-                      tickLine={false}
-                      axisLine={false}
-                      width={splitAxes ? 62 : 52}
-                      // The unit is appended only when the chart carries two scales — on a
-                      // single-axis chart the legend and tooltip already say it.
-                      tickFormatter={(v: number) =>
-                        formatAxisTick(v, splitAxes ? chartUnits[0] : "", axisMax.left)
-                      }
-                    />
+                    {(hasMeasurementSeries || !bars) && (
+                      <YAxis
+                        yAxisId="left"
+                        {...(fittedAxes.left
+                          ? { domain: fittedAxes.left.domain, ticks: fittedAxes.left.ticks }
+                          : {})}
+                        tick={{
+                          fontSize: CHART_TICK_FONT,
+                          fill: axisColor("left") ?? textTertiary,
+                        }}
+                        tickLine={false}
+                        axisLine={false}
+                        width={severalScales ? 62 : 52}
+                        // The unit is appended only when the chart carries several scales — on
+                        // a single-axis chart the legend and tooltip already say it. Three
+                        // quantities or more share this axis: no unit is right for all.
+                        tickFormatter={(v: number) =>
+                          formatAxisTick(
+                            v,
+                            severalScales && chartUnits.length <= 2 ? chartUnits[0] : "",
+                            axisMax.left,
+                          )
+                        }
+                      />
+                    )}
                     {splitAxes && (
                       <YAxis
                         yAxisId="right"
@@ -1285,7 +1415,10 @@ export function AnalyseView() {
                         {...(fittedAxes.right
                           ? { domain: fittedAxes.right.domain, ticks: fittedAxes.right.ticks }
                           : {})}
-                        tick={{ fontSize: CHART_TICK_FONT, fill: axisColors.right ?? textTertiary }}
+                        tick={{
+                          fontSize: CHART_TICK_FONT,
+                          fill: axisColor("right") ?? textTertiary,
+                        }}
                         tickLine={false}
                         axisLine={false}
                         width={62}
@@ -1307,8 +1440,43 @@ export function AnalyseView() {
                         tickFormatter={(v: number) => (v >= 0.5 ? t(stateOnKey) : t(stateOffKey))}
                       />
                     )}
+                    {barAxes.map((unit, i) => (
+                      <YAxis
+                        key={unit}
+                        yAxisId={barAxisId(unit)}
+                        orientation={i === 0 && !hasMeasurementSeries ? "left" : "right"}
+                        tick={{
+                          fontSize: CHART_TICK_FONT,
+                          fill: axisColor(barAxisId(unit)) ?? textTertiary,
+                        }}
+                        tickLine={false}
+                        axisLine={false}
+                        width={62}
+                        tickFormatter={(v: number) => formatAxisTick(v, unit, axisMax.bars[i])}
+                      />
+                    ))}
                     {tooltip}
                     {commonLegend}
+                    {bars &&
+                      barSeries.map((s, rank) => (
+                        <Bar
+                          key={s.id}
+                          yAxisId={axisIdOf(s.category, s.enumValues)}
+                          dataKey={s.id}
+                          name={s.id}
+                          fill={s.color}
+                          // Light enough for a curve to read over them.
+                          fillOpacity={hasMeasurementSeries ? 0.4 : 1}
+                          isAnimationActive={false}
+                          shape={
+                            <CalendarBar
+                              buckets={bars.buckets}
+                              rank={rank}
+                              count={barSeries.length}
+                            />
+                          }
+                        />
+                      ))}
                     {showBand &&
                       styledSeries
                         .filter((s) => hasEnvelope(s.category))
@@ -1343,6 +1511,7 @@ export function AnalyseView() {
                           );
                         })}
                     {styledSeries.map((s) => {
+                      if (isCumulativeBarChart(s.category)) return null;
                       const isState = isBooleanCategory(s.category, s.enumValues);
                       return (
                         <Line

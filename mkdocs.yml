@@ -147,6 +147,7 @@ plugins:
             Connections: Connexions
             Plugins: Plugins
             Energy Monitoring: Suivi énergétique
+            Analyse: Analyse
             Shared Access: Accès partagés
             Solite: Solite
             Remote Access: Accès distant
@@ -168,6 +169,7 @@ nav:
       - Services: user/services.md
       - Plugins: user/plugins.md
       - Energy Monitoring: user/energy.md
+      - Analyse: user/analyse.md
       - Shared Access: user/shared-access.md
       - Solite: user/annexes.md
       - Remote Access: user/remote-access.md

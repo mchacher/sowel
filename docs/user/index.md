@@ -64,6 +64,10 @@ The article [Organise the knowledge of your home](https://sowel.org/en/articles/
 
     Consumption, costs, solar production, panel health and surplus arbitration.
 
+-   **[Analyse](analyse.md)**
+
+    Charts of your measurements, rain and energy, by day, week, month or year.
+
 -   **[Shared Access](shared-access.md)**
 
     Give someone access to part of your home.

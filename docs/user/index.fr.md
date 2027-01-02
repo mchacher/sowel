@@ -64,6 +64,10 @@ L'article [Organiser la connaissance de votre maison](https://sowel.org/fr/artic
 
     Consommation, coûts, production solaire, santé des panneaux et arbitrage du surplus.
 
+-   **[Analyse](analyse.md)**
+
+    Les courbes de vos mesures, de la pluie et de l'énergie, par jour, semaine, mois ou année.
+
 -   **[Accès partagés](shared-access.md)**
 
     Donner à quelqu'un l'accès à une partie de votre maison.
