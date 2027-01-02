@@ -63,6 +63,8 @@ flowchart LR
 
 Un point d'énergie journalier est un jour local, daté de son minuit. Le fuseau est écrit dans le texte de `sowel-energy-sum-daily` : Sowel met donc cette tâche à jour au démarrage quand le fuseau change. Les autres tâches sont seulement créées.
 
+Les buckets d'énergie ne contiennent que des heures et des jours terminés. L'historique d'une série d'énergie les lit, puis additionne ce qu'ils n'ont pas encore, à partir de minuit la veille, depuis le bucket brut, avec les mêmes dates (spec 277). Quand ils n'ont rien pour la période, elle est lue en entier dans le bucket brut.
+
 Des points journaliers peuvent encore être posés sur d'autres jours : écrits avant la v1.114.0, qui les coupait en UTC, restaurés d'une vieille sauvegarde, ou additionnés avant que la maison change de fuseau. Au démarrage, Sowel cherche les points journaliers qui ne sont pas à un minuit local, et les jours présents dans le bucket horaire mais absents du journalier. Il recalcule ces mois depuis `sowel-energy-hourly` (`src/energy/energy-daily-rebuild.ts`, #1750). Un jour dont les points horaires ont des trous est laissé tel quel, et cité dans les journaux ; il peut alors empiéter d'une heure ou deux sur le jour suivant. Si InfluxDB échoue en chemin, Sowel réessaie cinq minutes plus tard, puis de moins en moins souvent, jusqu'à une fois par heure. Les jours plus anciens que la rétention horaire ne sont pas touchés.
 
 ### Batterie domestique { #battery }
@@ -74,6 +76,8 @@ Des points journaliers peuvent encore être posés sur d'autres jours : écrits 
 Le bucket journalier ne garde que des moyennes. La pluie est donc additionnée à partir des points horaires, que `sowel-hourly` garde 90 jours. `sowel-rain-hourly` garde les mêmes points un an (spec 186). Il est rempli à chaque démarrage avec tout ce que `sowel-hourly` contient ; copier deux fois un point ne change rien.
 
 Une requête lit les deux buckets, garde un point par heure, puis additionne par heure ou par jour local. Les jours sont découpés à ce moment-là, donc rien de ce qui est stocké ne dépend du fuseau horaire : un nouveau `TZ` ou un nouvel emplacement du logement déplace les jours à la lecture suivante. Si `sowel-rain-hourly` ne peut pas être lu, la requête se sert de `sowel-hourly` seul.
+
+Une heure est datée de sa fin dans les deux buckets, et la requête la rend datée de son début. Elle lit donc une heure plus tard que la période demandée : les heures qui commencent dans la période, sans la dernière d'avant et sans en perdre une à la fin (#1769).
 
 Une heure de pluie peut arriver une fois terminée, d'une lecture tardive ou d'un plugin qui rattrape son retard (`sourceTimestamp` avant l'heure en cours). L'enregistreur l'écrit alors directement dans `sowel-hourly` et `sowel-rain-hourly`, chacun dans la limite de sa durée, datée de la fin de l'heure comme le fait la tâche (#1036). Au-delà de la durée du bucket brut, il saute celui-ci.
 

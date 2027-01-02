@@ -8,6 +8,8 @@ type Resolution = "raw" | "1h" | "1d";
 /** Categories where values are cumulative totals (sum per period, not mean). */
 const CUMULATIVE_CATEGORIES = new Set(["rain", "energy"]);
 
+const HOUR_MS = 3_600_000;
+
 /** Rain, the one cumulative category that does not have energy's dedicated buckets. */
 function isRainLike(category?: string): boolean {
   return CUMULATIVE_CATEGORIES.has(category ?? "") && category !== "energy";
@@ -30,6 +32,18 @@ let rainHourlyFailureWarned = false;
  */
 export function getServerTz(): string {
   return houseTimezone();
+}
+
+/**
+ * How `aggregateWindow` cuts the sums of a period: days at the house's midnight,
+ * hours on the clock hours the downsampled points already have. No zone for the
+ * hours: the day the clock goes back, InfluxDB would put the two passes of the
+ * repeated hour in one window.
+ */
+function sumWindow(resolution: Resolution, tz: string): string {
+  const cut = resolution === "1h" ? "" : `, location: timezone.location(name: "${tz}")`;
+  const every = resolution === "1h" ? "1h" : "1d";
+  return `aggregateWindow(every: ${every}, fn: sum, createEmpty: false, timeSrc: "_start"${cut})`;
 }
 
 /**
@@ -120,6 +134,12 @@ export function buildFluxQuery(params: {
    * the hourly bucket's 90 days and still sees the hours not copied yet.
    */
   rainHourlyBucket?: string;
+  /**
+   * Spec 277: stamp the energy summed from the raw bucket like the energy
+   * buckets do, at the start of its hour or local day. Off by default: recipes
+   * (spec 211) read UTC periods stamped at their end, and shift them back.
+   */
+  startStamped?: boolean;
 }): string {
   const { bucket, equipmentId, alias, from, to, resolution, isDiscrete, category, isDownsampled } =
     params;
@@ -143,6 +163,11 @@ export function buildFluxQuery(params: {
     // to the hour it fell in, then cut the days at local midnight, not UTC, as
     // the energy views do (spec 119). Without both, a 00:00-01:00 shower in
     // summer landed on the previous day.
+    //
+    // The range is moved by the same hour (#1769): the hours that START in
+    // [from, to) are stamped in [from + 1h, to + 1h). Read over [from, to), a day
+    // began with the last hour of the day before and missed its own.
+    const rainRange = `range(start: ${new Date(from.getTime() + HOUR_MS).toISOString()}, stop: ${new Date(to.getTime() + HOUR_MS).toISOString()})`;
     if (isRainLike(category) && params.rainHourlyBucket) {
       // Spec 186 — the rain-hourly bucket holds copies of the hourly points,
       // kept a year; the hourly bucket also has the hours not copied yet. Read
@@ -154,11 +179,10 @@ export function buildFluxQuery(params: {
       //   tag): a late or backfilled hour written under today's zone, or the
       //   rest of an hour after a move, would otherwise be added to the point
       //   the old series already holds for that hour.
-      const every = resolution === "1h" ? "1h" : "1d";
       return `import "timezone"
 
 rain = (bucket, src) => from(bucket: bucket)
-  |> range(start: ${fromStr}, stop: ${toStr})
+  |> ${rainRange}
   |> filter(fn: (r) => r._measurement == "equipment_data")
   |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
   |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
@@ -172,30 +196,32 @@ union(tables: [rain(bucket: "${params.rainHourlyBucket}", src: "1"), rain(bucket
   |> unique(column: "_time")
   |> keep(columns: ["_time", "_value"])
   |> timeShift(duration: -1h, columns: ["_time"])
-  |> aggregateWindow(every: ${every}, fn: sum, createEmpty: false, timeSrc: "_start", location: timezone.location(name: "${tz}"))
+  |> ${sumWindow(resolution, tz)}
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
     }
     if (isRainLike(category)) {
-      const every = resolution === "1h" ? "1h" : "1d";
       return `import "timezone"
 from(bucket: "${bucket}")
-  |> range(start: ${fromStr}, stop: ${toStr})
+  |> ${rainRange}
   |> filter(fn: (r) => r._measurement == "equipment_data")
   |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
   |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "mean")
   |> timeShift(duration: -1h)
-  |> aggregateWindow(every: ${every}, fn: sum, createEmpty: false, timeSrc: "_start", location: timezone.location(name: "${tz}"))
+  |> ${sumWindow(resolution, tz)}
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
     }
+    // The energy buckets hold sums written back under the raw field's name; the
+    // others hold mean / min / max.
+    const field = category === "energy" ? "value_number" : "mean";
     return `from(bucket: "${bucket}")
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
   |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
   |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
-  |> filter(fn: (r) => r._field == "mean")
+  |> filter(fn: (r) => r._field == "${field}")
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
   }
@@ -225,6 +251,13 @@ from(bucket: "${bucket}")
     query = `import "timezone"
 ${query}
   |> aggregateWindow(every: ${every}, fn: sum, createEmpty: false, timeSrc: "_start", location: timezone.location(name: "${tz}"))
+  |> sort(columns: ["_time"])
+  |> limit(n: 500)`;
+  } else if (params.startStamped) {
+    query = `import "timezone"
+${query}
+  |> ${sumWindow(resolution, tz)}
+  |> group()
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
   } else {
@@ -390,6 +423,66 @@ export function onePointPerTime(points: readonly HistoryPoint[]): HistoryPoint[]
   return result;
 }
 
+/** Midnight, in the house's zone (the process's, spec 061), of the day before `now`. */
+function startOfYesterday(now: Date): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+}
+
+/**
+ * Energy per hour or per local day (spec 277), stamped at the start of its period.
+ *
+ * The energy buckets hold finished periods only: the last complete hour, the
+ * last complete day. What they do not have yet is summed from the raw bucket,
+ * from yesterday's midnight; the whole range is when they have nothing at all.
+ * A period both hold is counted once, and the energy bucket wins.
+ */
+async function readEnergyPeriods(
+  read: (flux: string) => Promise<HistoryPoint[]>,
+  rawBucket: string,
+  params: {
+    bucket: string;
+    equipmentId: string;
+    alias: string;
+    from: Date;
+    to: Date;
+    resolution: Resolution;
+  },
+): Promise<HistoryPoint[]> {
+  // A series cut in two by a zone change (a tag) has two points at one time: added up.
+  const byTime = (points: HistoryPoint[]) => {
+    const sums = new Map<number, number>();
+    for (const { time, value } of points) {
+      const t = Date.parse(time);
+      sums.set(t, (sums.get(t) ?? 0) + value);
+    }
+    return sums;
+  };
+
+  const sums = byTime(
+    await read(buildFluxQuery({ ...params, category: "energy", isDownsampled: true })),
+  );
+  const rawFrom =
+    sums.size === 0
+      ? params.from
+      : new Date(Math.max(params.from.getTime(), startOfYesterday(new Date()).getTime()));
+  if (rawFrom < params.to) {
+    const recent = await read(
+      buildFluxQuery({
+        ...params,
+        bucket: rawBucket,
+        from: rawFrom,
+        category: "energy",
+        isDownsampled: false,
+        startStamped: true,
+      }),
+    );
+    for (const [t, value] of byTime(recent)) if (!sums.has(t)) sums.set(t, value);
+  }
+  return [...sums]
+    .sort(([a], [b]) => a - b)
+    .map(([t, value]) => ({ time: new Date(t).toISOString(), value }));
+}
+
 /**
  * Query historical data for an equipment binding.
  */
@@ -509,9 +602,7 @@ export async function queryHistory(
         points.push(...bounded);
       }
     } else if (CUMULATIVE_CATEGORIES.has(params.category ?? "")) {
-      // Cumulative categories (energy, rain): read the pre-aggregated mean field directly
-      // from the downsampled bucket. The bucket already stores one point per resolution
-      // period (1h or 1d) with the mean/min/max fields populated.
+      // Cumulative categories (energy, rain): read the sums of the downsampled bucket.
       const baseParams = {
         bucket: targetBucket,
         equipmentId: params.equipmentId,
@@ -522,16 +613,18 @@ export async function queryHistory(
         category: params.category,
         isDownsampled: targetBucket !== config.bucket,
       };
-      const collect = async (flux: string) => {
+      const collect = async (flux: string, into = points) => {
         for await (const { values, tableMeta } of queryApi.iterateRows(flux)) {
           const o = tableMeta.toObject(values);
           const time = o._time as string | undefined;
           const value = o._value as number | undefined;
           if (time && typeof value === "number") {
-            points.push({ time, value });
+            into.push({ time, value });
           }
         }
+        return into;
       };
+      const isEnergyPeriods = params.category === "energy" && baseParams.isDownsampled;
 
       // Spec 186 — rain also reads the rain-hourly bucket, kept a year. Should
       // that bucket be missing (its setup failed and warned at startup), read
@@ -553,12 +646,17 @@ export async function queryHistory(
           points.length = 0;
           await collect(buildFluxQuery(baseParams));
         }
+      } else if (isEnergyPeriods) {
+        points.push(
+          ...(await readEnergyPeriods((flux) => collect(flux, []), config.bucket, baseParams)),
+        );
       } else {
         await collect(buildFluxQuery(baseParams));
       }
 
       // Fallback: cumulative bucket has no data → try raw bucket with on-the-fly aggregation
-      if (points.length === 0 && targetBucket !== config.bucket) {
+      // (energy has just read it)
+      if (points.length === 0 && targetBucket !== config.bucket && !isEnergyPeriods) {
         logger.debug(
           { bucket: targetBucket, equipmentId: params.equipmentId, alias: params.alias },
           "No data in cumulative bucket, falling back to raw",

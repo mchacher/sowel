@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   axisForCategory,
+  barUnits,
   booleanTickLabels,
   familiesCompatible,
   familyOf,
@@ -76,21 +77,19 @@ describe("familiesCompatible", () => {
     expect(familiesCompatible("states", "measurements")).toBe(true);
   });
 
-  it("keeps cumulative alone", () => {
-    expect(familiesCompatible("cumulative", "measurements")).toBe(false);
-    expect(familiesCompatible("states", "cumulative")).toBe(false);
+  it("lets cumulative series share a chart with measurements, not with states (spec 277)", () => {
+    expect(familiesCompatible("cumulative", "measurements")).toBe(true);
+    expect(familiesCompatible("measurements", "cumulative")).toBe(true);
     expect(familiesCompatible("cumulative", "cumulative")).toBe(true);
+    expect(familiesCompatible("states", "cumulative")).toBe(false);
+    expect(familiesCompatible("cumulative", "states")).toBe(false);
   });
 
-  it("mixes an unclassified (null) category with measurements/states but NOT cumulative", () => {
-    // A null-family series charts as a measurement line, so it joins those — but
-    // cumulative owns the plot as bars and must stay alone (a cover index on an
-    // energy bar chart would be nonsense).
-    expect(familiesCompatible(null, "measurements")).toBe(true);
-    expect(familiesCompatible(null, "states")).toBe(true);
-    expect(familiesCompatible(null, null)).toBe(true);
-    expect(familiesCompatible(null, "cumulative")).toBe(false);
-    expect(familiesCompatible("cumulative", null)).toBe(false);
+  it("mixes an unclassified (null) category with anything: it is drawn as a measurement", () => {
+    for (const family of ["measurements", "states", "cumulative", null] as const) {
+      expect(familiesCompatible(null, family)).toBe(true);
+      expect(familiesCompatible(family, null)).toBe(true);
+    }
   });
 });
 
@@ -264,6 +263,16 @@ describe("axisForCategory", () => {
     expect(axisForCategory("temperature", three)).toBe("left");
     expect(axisForCategory("humidity", three)).toBe("left");
     expect(axisForCategory("pressure", three)).toBe("left");
+  });
+
+  it("puts the bars on an axis per unit, and leaves the curves' axes alone (spec 277)", () => {
+    const categories = ["rain", "temperature", "energy", "rain"];
+    expect(barUnits(categories)).toEqual(["mm", "Wh"]);
+    const units = measurementUnits(categories);
+    expect(units).toEqual(["°C"]);
+    expect(axisForCategory("rain", units)).toBe("bars:mm");
+    expect(axisForCategory("energy", units)).toBe("bars:Wh");
+    expect(axisForCategory("temperature", units)).toBe("left");
   });
 
   it("routes state categories to their own axis whatever the units", () => {

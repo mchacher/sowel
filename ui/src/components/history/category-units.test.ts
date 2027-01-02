@@ -11,10 +11,7 @@ describe("the charts and the category table", () => {
   const rules = Object.entries(DATA_CATEGORIES);
 
   it("draw each category in the unit it is read in", () => {
-    // The history serves energy in kWh; a plugin declares it in Wh.
-    const { energy, ...units } = CATEGORY_UNITS;
-    expect(energy).toBe("kWh");
-    for (const [category, unit] of Object.entries(units)) {
+    for (const [category, unit] of Object.entries(CATEGORY_UNITS)) {
       expect(DATA_CATEGORIES[category as keyof typeof DATA_CATEGORIES].unit, category).toBe(unit);
     }
   });

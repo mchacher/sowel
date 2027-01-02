@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "../../test-utils";
 import { ChartTooltip } from "./ChartTooltip";
+import { calendarBuckets } from "./calendar-buckets";
 import type { TooltipSeries } from "./tooltip-format";
 
 // Matches the Recharts-injected payload shape ChartTooltip consumes.
@@ -72,5 +73,44 @@ describe("ChartTooltip (#498, point 4)", () => {
     const { container } = render(<ChartTooltip active payload={p} series={[temp]} />);
     // No finite value → no rows → whole card returns null.
     expect(container.firstChild).toBeNull();
+  });
+
+  describe("with bars (spec 277)", () => {
+    const rain: TooltipSeries = { ...temp, id: "eq1:rain", alias: "rain", category: "rain" };
+    const buckets = calendarBuckets("2026-07-21", "week");
+    const tuesday = new Date(2026, 6, 21, 13, 30).getTime();
+    const bars = (curveResolution: "1h" | "1d") => ({
+      period: "week" as const,
+      buckets,
+      values: { "eq1:rain": [null, 12, null, null, null, null, null] },
+      curveResolution,
+    });
+    const hover: Entry[] = [{ name: "eq1:temp", value: 20, payload: { time: tuesday } }];
+    const clean = (s: string | null) => (s ?? "").replace(/[\u00A0\u202F]/g, " ");
+
+    it("adds the day's rain to an hour of temperature, and says it is the day's", () => {
+      const { container } = render(
+        <ChartTooltip active payload={hover} series={[rain, temp]} bars={bars("1h")} />,
+      );
+      const content = clean(container.textContent);
+      expect(content).toContain("13:00 – 14:00");
+      expect(content).toContain("20.0 °C");
+      expect(content).toContain("12 mm (Tue, Jul 21)");
+    });
+
+    it("says the day once when curve and bar both cover it", () => {
+      const { container } = render(
+        <ChartTooltip active payload={hover} series={[rain, temp]} bars={bars("1d")} />,
+      );
+      expect(clean(container.textContent)).toContain("12 mm");
+      expect(clean(container.textContent).match(/Jul 21/g)).toHaveLength(1);
+    });
+
+    it("shows a bar alone under its day", () => {
+      const row: Entry[] = [{ name: "eq1:rain", value: 12, payload: { time: tuesday } }];
+      render(<ChartTooltip active payload={row} series={[rain]} bars={bars("1h")} />);
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+      expect(screen.getByText("Tue, Jul 21")).toBeTruthy();
+    });
   });
 });

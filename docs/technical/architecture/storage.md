@@ -63,6 +63,8 @@ flowchart LR
 
 A daily energy point is one local day, stamped at its midnight. The zone is written in the text of `sowel-energy-sum-daily`, so Sowel updates that task at startup when the zone changes. The other tasks are only created.
 
+The energy buckets hold finished hours and days only. The history of an energy series reads them, then sums what they do not have yet, from yesterday's midnight, from the raw bucket, with the same stamps (spec 277). When they hold nothing for the period, all of it is read from the raw bucket.
+
 Daily points can still sit on other days: written before v1.114.0, which cut them in UTC, restored from an old backup, or summed before the home moved to another zone. At startup Sowel looks for daily points that are not at a local midnight, and for days the hourly bucket has and the daily one lacks. It computes those months again from `sowel-energy-hourly` (`src/energy/energy-daily-rebuild.ts`, #1750). A day whose hourly points have holes is left as it is, and listed in the log; it can then overlap the next day by an hour or two. When InfluxDB fails on the way, Sowel tries again five minutes later, then less and less often, up to every hour. Days older than the hourly retention are not touched.
 
 ### Home battery { #battery }
@@ -74,6 +76,8 @@ Daily points can still sit on other days: written before v1.114.0, which cut the
 The daily bucket only stores means, so rain is summed from the hourly points, which `sowel-hourly` keeps for 90 days. `sowel-rain-hourly` keeps the same points for a year (spec 186). It is filled from everything `sowel-hourly` holds at every start; copying a point twice changes nothing.
 
 A query reads both buckets, keeps one point per hour, then sums per hour or per local day. Days are cut at that moment, so nothing stored depends on the time zone: a new `TZ` or a new home location moves the days at the next read. If `sowel-rain-hourly` cannot be read, the query uses `sowel-hourly` alone.
+
+An hour is stamped at its end in both buckets, and the query gives it back stamped at its start. It therefore reads one hour later than the period asked: the hours that start in the period, neither the last one before it nor one less at the end (#1769).
 
 An hour of rain can arrive once it is over, from a late poll or a plugin that catches up (`sourceTimestamp` before the current hour). The history writer then writes it straight to `sowel-hourly` and `sowel-rain-hourly`, each within its retention, stamped at the end of the hour like the task does (#1036). Past the retention of the raw bucket, it skips that one.
 
