@@ -193,9 +193,10 @@ async function onPhone(equipment: EquipmentWithDetails, of: "equipment" | Widget
   const tap = sent;
   const sheet = document.querySelector<HTMLElement>(".animate-slide-up");
   if (!sheet) return { card: line(shown, [`tap: ${tap.join(" and ") || "nothing"}`]) };
-  // The first button of a sheet closes it.
+  // The first button of a sheet closes it, after the handle that enlarges it (#1766).
+  const ownButtons = sheet.querySelector('[data-testid="sheet-handle"] button') ? 2 : 1;
   const inSheet = textsOf(sheet, equipment.name);
-  return { card: shown, sheet: line(inSheet, await commandsOf(sheet, 1)) };
+  return { card: shown, sheet: line(inSheet, await commandsOf(sheet, ownButtons)) };
 }
 
 async function onItsOwn(equipment: EquipmentWithDetails, Card: typeof EquipmentCard) {

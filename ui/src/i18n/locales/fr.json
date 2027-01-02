@@ -1448,6 +1448,7 @@
   "dashboard.recipeTile.confirmed": "Envoyé",
   "dashboard.chooseIcon": "Choisir une icône",
   "dashboard.openPanel": "Ouvrir le panneau de {{name}}",
+  "dashboard.enlargePanel": "Agrandir le panneau",
   "dashboard.otherIcons": "Autres icônes",
   "dashboard.visibleData": "Données affichées",
   "dashboard.family.lights": "Lumières",
