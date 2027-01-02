@@ -2,7 +2,7 @@ interface ShutterIconProps {
   size?: number;
   strokeWidth?: number;
   className?: string;
-  /** Shutter position: 0 = fully closed, 100 = fully open. null/undefined = closed. */
+  /** Shutter position: 0 = fully closed, 100 = fully open. null/undefined = unknown, drawn open (#1768). */
   position?: number | null;
 }
 
@@ -14,7 +14,7 @@ const SLAT_Y = [9.2, 12.4, 15.6, 18.8];
 
 /** Map a position (0–100) to the number of visible slats (0–4). */
 function getSlatsCount(position: number | null | undefined): number {
-  if (position === null || position === undefined) return SLAT_Y.length;
+  if (position === null || position === undefined) return 0;
   if (position > 80) return 0; // open
   if (position > 55) return 1; // ~1/3 closed
   if (position > 35) return 2; // ~1/2 closed

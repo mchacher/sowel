@@ -86,7 +86,8 @@ One shared rule, used by the tile, the detail page, the zone row and the zone ag
 3. Otherwise → **unknown**.
 
 For counting, « open » means _not proven closed_: open, moving and fault all count as open; unknown
-is not counted as open (it is counted in the total).
+is not counted as open (it is counted in the total). **Amended by #1768**: an unknown door counts as
+open and is drawn open, without a state word.
 
 ### FR4 — Controls and wording
 

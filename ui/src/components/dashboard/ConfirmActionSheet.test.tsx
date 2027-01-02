@@ -116,9 +116,9 @@ describe("ConfirmActionSheet", () => {
       />,
     );
 
-    expect(screen.getByText("Open Portail?")).toBeTruthy();
+    expect(screen.getByText("Operate Portail?")).toBeTruthy();
     expect(screen.getByText(/Entrée/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Slide to open" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Slide to operate" })).toBeTruthy();
   });
 
   // Issue #858 tuned these on a real phone: the slide sits in the thumb's arc
@@ -146,7 +146,7 @@ describe("ConfirmActionSheet", () => {
     expect(cancel.className).toContain("border");
   });
 
-  it("falls back to the unknown state when the gate has no state binding", () => {
+  it("names no state when the gate has none", () => {
     render(
       <GateConfirmSheet
         equipment={makeGate(null)}
@@ -156,15 +156,15 @@ describe("ConfirmActionSheet", () => {
       />,
     );
 
-    // No binding reads as `unknown`: Sowel cannot see the gate, so it does not
-    // claim it is moving (spec 196), and the tap only « operates » it.
-    expect(screen.getByText("Entrée, Unknown state")).toBeTruthy();
+    // No binding reads as `unknown`: Sowel cannot see the gate, so it names no
+    // state (#1768), and the tap only « operates » it.
+    expect(screen.getByText("Entrée")).toBeTruthy();
     expect(screen.getByText("Operate Portail?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Slide to operate" })).toBeTruthy();
   });
 
-  // Spec 196 — the sheet said « Ouvrir » even on an open gate.
-  it("asks to close a gate that reads open", () => {
+  // #1768 — one impulse may open or close a gate that reads open.
+  it("asks to operate a gate that reads open", () => {
     render(
       <GateConfirmSheet
         equipment={makeGate("open")}
@@ -174,8 +174,8 @@ describe("ConfirmActionSheet", () => {
       />,
     );
 
-    expect(screen.getByText("Close Portail?")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Slide to close" })).toBeTruthy();
+    expect(screen.getByText("Operate Portail?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Slide to operate" })).toBeTruthy();
   });
 
   // Spec 196 — a multi-action gate names the button pressed, not the state.

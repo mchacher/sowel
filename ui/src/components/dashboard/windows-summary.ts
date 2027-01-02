@@ -5,9 +5,9 @@ export interface WindowsSummary {
   open: number;
   total: number;
   /**
-   * What to say when no window is known to be open: "all closed" only when each
-   * one is proven closed, since an unknown window may be letting the rain in.
-   * Null when the open / total count speaks instead.
+   * "All closed", only when each one is proven closed: an unknown window may be
+   * letting the rain in, so it counts as open (#1768). Null when the open / total
+   * count speaks instead.
    */
   labelKey: string | null;
 }
@@ -16,11 +16,6 @@ export interface WindowsSummary {
 export function windowsSummary(equipments: readonly EquipmentWithDetails[]): WindowsSummary {
   const states = equipments.map((eq) => doorState(eq.dataBindings));
   const open = states.filter(isDoorOpenForCount).length;
-  const labelKey =
-    open > 0
-      ? null
-      : states.includes("unknown")
-        ? "controls.windowsUnknown"
-        : "controls.windowsAllClosed";
+  const labelKey = open > 0 ? null : "controls.windowsAllClosed";
   return { open, total: equipments.length, labelKey };
 }

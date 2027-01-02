@@ -6,7 +6,6 @@ import {
   Sun,
   DoorOpen,
   DoorClosed,
-  HelpCircle,
   Wind,
   Cloud,
   CloudRain,
@@ -139,10 +138,8 @@ function iconForCategory(category: DataCategory, value?: unknown): React.ReactNo
       return <PersonStanding size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
     case "contact_door":
     case "contact_window":
-      // No reading: the gate's own icon for an unknown state (#1631).
-      if (!isBooleanKnown(category, value))
-        return <HelpCircle size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
-      return isBooleanActive(category, value) ? (
+      // No reading: it may be open, so it is not drawn closed (#1768).
+      return isBooleanActive(category, value) || !isBooleanKnown(category, value) ? (
         <DoorOpen size={ICON_SIZE} strokeWidth={ICON_STROKE} />
       ) : (
         <DoorClosed size={ICON_SIZE} strokeWidth={ICON_STROKE} />

@@ -46,6 +46,7 @@ import { zoneHeaterModes } from "../../lib/heater-contract";
 import { HeaterModeMenu } from "../home/HeaterModeMenu";
 import { heaterModeKey } from "../equipments/heaterMode";
 import { windowsSummary } from "./windows-summary";
+import { awningsSummary, shuttersPosition } from "./covers-summary";
 import { waterFlowReading } from "../../../../src/shared/water-flow";
 
 const WIDGET_FAMILY_TYPES: Record<WidgetFamily, string[]> = {
@@ -334,17 +335,7 @@ function ZoneShutterWidget({
 }) {
   const { t } = useTranslation();
 
-  const avgPosition = useMemo(() => {
-    const positions: number[] = [];
-    for (const eq of filteredEquipments) {
-      const binding = eq.dataBindings.find((b) => b.category === "shutter_position");
-      if (binding && typeof binding.value === "number") {
-        positions.push(binding.value);
-      }
-    }
-    if (positions.length === 0) return null;
-    return Math.round(positions.reduce((a, b) => a + b, 0) / positions.length);
-  }, [filteredEquipments]);
+  const avgPosition = useMemo(() => shuttersPosition(filteredEquipments), [filteredEquipments]);
 
   const level = avgPosition !== null ? shutterLevel(avgPosition) : null;
   // Hide the bulk Stop button if any shutter in this zone/subtree can't
@@ -441,16 +432,11 @@ function ZoneAwningWidget({
 }) {
   const { t } = useTranslation();
 
-  const { deployedCount, total } = useMemo(() => {
-    let deployed = 0;
-    for (const eq of filteredEquipments) {
-      const binding = eq.dataBindings.find((b) => b.category === "shutter_position");
-      if (binding && typeof binding.value === "number" && binding.value > 0) {
-        deployed += 1;
-      }
-    }
-    return { deployedCount: deployed, total: filteredEquipments.length };
-  }, [filteredEquipments]);
+  const {
+    deployed: deployedCount,
+    total,
+    labelKey,
+  } = useMemo(() => awningsSummary(filteredEquipments), [filteredEquipments]);
   const hasStop = useMemo(() => allSupportStop(filteredEquipments), [filteredEquipments]);
 
   return (
@@ -462,13 +448,9 @@ function ZoneAwningWidget({
         <div className="pl-2">
           {total === 0 ? (
             <span className="text-lead text-text-tertiary">{"–"}</span>
-          ) : deployedCount === total ? (
+          ) : labelKey ? (
             <span className="text-small font-medium text-text-secondary px-2 py-0.5 rounded-sm bg-border-light">
-              {t("controls.deployed")}
-            </span>
-          ) : deployedCount === 0 ? (
-            <span className="text-small font-medium text-text-secondary px-2 py-0.5 rounded-sm bg-border-light">
-              {t("controls.retracted")}
+              {t(labelKey)}
             </span>
           ) : (
             <div className="flex items-baseline gap-0.5">

@@ -43,9 +43,20 @@ export function doorState(bindings: readonly DoorStateBinding[]): DoorState {
 }
 
 /**
- * Whether a door counts as open in a zone: anything not proven closed. A door
- * moving or in fault is not shut; an unknown one is not claimed open either.
+ * Whether a door counts as open in a zone, and is drawn open: anything not proven
+ * closed. A door moving or in fault is not shut, and an unknown one may be open
+ * (#1768): it is never shown closed.
  */
 export function isDoorOpenForCount(state: DoorState): boolean {
-  return state === "open" || state === "moving" || state === "fault";
+  return state !== "closed";
+}
+
+const CONTACT_CLOSED = new Set(["TRUE", "ON", "1", "CLOSED"]);
+
+/**
+ * Whether a contact sensor says it is closed (`true` is closed). A contact that
+ * never reported, or says a word Sowel does not know, is not proven closed (#1768).
+ */
+export function isContactClosed(value: unknown): boolean {
+  return CONTACT_CLOSED.has(String(value).trim().toUpperCase());
 }

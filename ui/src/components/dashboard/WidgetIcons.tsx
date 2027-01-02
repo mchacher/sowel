@@ -178,9 +178,10 @@ export function ShutterWidgetIcon({ level }: { level: number | null }) {
   const slatGradId = `shutter-slat-${id}`;
   const glassId = `shutter-glass-${id}`;
 
+  // An unknown level is drawn open: the shutter may be (#1768).
   const slatCount =
     level === null
-      ? 7
+      ? 1
       : level === 0
         ? 7
         : level === 25

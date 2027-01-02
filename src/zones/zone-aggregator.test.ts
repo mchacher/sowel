@@ -840,7 +840,7 @@ describe("ZoneAggregator", () => {
         expect(data?.averageShutterPosition).toBeNull();
       });
 
-      it("counts a door with no state in the total only", () => {
+      it("counts a door with no state as open (#1768)", () => {
         const zone = zoneManager.create({ name: "Cellier" });
         seedDoor(zone.id, [
           { key: "state", type: "enum", category: "generic", value: JSON.stringify("UNKNOWN") },
@@ -848,7 +848,7 @@ describe("ZoneAggregator", () => {
         aggregator.computeAll();
         const data = aggregator.getByZoneId(zone.id);
         expect(data?.doorsTotal).toBe(1);
-        expect(data?.doorsOpen).toBe(0);
+        expect(data?.doorsOpen).toBe(1);
       });
 
       it("counts a child zone's door in the parent", () => {
@@ -931,14 +931,42 @@ describe("ZoneAggregator", () => {
         expect(aggregator.getByZoneId(parent.id)?.windowsTotal).toBe(1);
       });
 
-      it("counts a window with no state in the total only", () => {
+      it("counts a window with no state as open (#1768)", () => {
         const zone = zoneManager.create({ name: "Grenier" });
         seedWindow(zone.id, [{ key: "rssi", type: "number", category: "rssi", value: "-60" }]);
         aggregator.computeAll();
         const data = aggregator.getByZoneId(zone.id);
         expect(data?.windowsTotal).toBe(1);
-        expect(data?.windowsOpen).toBe(0);
+        expect(data?.windowsOpen).toBe(1);
       });
+    });
+
+    it("counts an opening that says nothing as open (#1768)", () => {
+      const zone = zoneManager.create({ name: "Grange" });
+      const add = (type: "sensor" | "shutter", key: string, category: string, value: string) => {
+        const device = seedDevice(db, {
+          name: `${key} ${value}`,
+          dataKeys: [
+            { key, type: type === "shutter" ? "number" : "boolean", category, value } as never,
+          ],
+        });
+        const eq = equipmentManager.create({ name: `${key} ${value}`, type, zoneId: zone.id });
+        equipmentManager.addDataBinding(eq.id, device.dataIds[0], key);
+      };
+      add("sensor", "door", "contact_door", "null");
+      add("sensor", "door", "contact_door", "true");
+      add("sensor", "window", "contact_window", "null");
+      add("shutter", "position", "shutter_position", "null");
+      add("shutter", "position", "shutter_position", "0");
+
+      aggregator.computeAll();
+
+      const data = aggregator.getByZoneId(zone.id);
+      expect(data?.openDoors).toBe(1);
+      expect(data?.openWindows).toBe(1);
+      expect(data?.shuttersTotal).toBe(2);
+      expect(data?.shuttersOpen).toBe(1);
+      expect(data?.averageShutterPosition).toBe(0);
     });
 
     it("counts lights on and total from on_off_state category", () => {

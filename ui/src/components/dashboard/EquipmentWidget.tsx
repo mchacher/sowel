@@ -131,7 +131,7 @@ import { PresentationWidget } from "./presentation/PresentationWidget";
 import { tileOpensPanel } from "./widget-utils";
 import { doorWordPill, isDoorLike } from "../equipments/door-pill";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
-import { gateActionOf, gateStateOf, gateValueLabel } from "./gate-confirm";
+import { gateLooksOpen, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
 import { shownStatus } from "../../lib/shown-status";
 
@@ -861,7 +861,7 @@ function ShutterEquipmentWidget({
         {renderWidgetStateIcon(
           iconKey,
           isAwning ? (
-            <AwningWidgetIcon deployed={position !== null && position > 0} />
+            <AwningWidgetIcon deployed={position !== 0} />
           ) : isWindow ? (
             <WindowIcon open={doorOpen} />
           ) : isDoor ? (
@@ -1088,7 +1088,6 @@ function GateEquipmentWidget({
   const { guardGate, element: confirmElement } = useGuardedAction();
 
   const gateState = gateStateOf(equipment);
-  const isOpen = gateState === "open";
 
   // Category-first resolver (spec 110). Matches WidgetGrid's mobile-direct
   // path so all three gate code paths agree on the same binding.
@@ -1133,26 +1132,21 @@ function GateEquipmentWidget({
           {executing ? (
             <Loader2 size={32} className="animate-spin text-text-tertiary" />
           ) : (
-            <IconComp open={isOpen} />
+            <IconComp open={gateLooksOpen(gateState)} />
           )}
         </div>
 
-        {/* State text */}
-        <div className="flex justify-center mt-auto pt-1">
-          <span
-            className={`text-caption font-medium px-2.5 py-0.5 rounded-full ${
-              // Open and closed are neutral (spec 196): the word says it.
-              isOpen || gateState === "closed"
-                ? "bg-border-light text-text-secondary"
-                : "bg-text-tertiary/10 text-text-tertiary"
-            }`}
-          >
-            {t(`controls.gate.${gateState}`)}
-          </span>
-        </div>
+        {/* State: neutral, open or closed (spec 196), and no word when unknown (#1768) */}
+        {gateState !== "unknown" && (
+          <div className="flex justify-center mt-auto pt-1">
+            <span className="text-caption font-medium px-2.5 py-0.5 rounded-full bg-border-light text-text-secondary">
+              {t(`controls.gate.${gateState}`)}
+            </span>
+          </div>
+        )}
 
-        {/* Spec 196 — the card acts on a click, but a visible button says what it does and
-            gives the keyboard a way in. */}
+        {/* Spec 196 — the card acts on a click, but a visible button says so and gives the
+            keyboard a way in. One impulse names no direction: « Actionner » (#1768). */}
         {hasSingleAction && !editMode && (
           <div className="flex justify-center mt-1 pt-1">
             <button
@@ -1160,7 +1154,7 @@ function GateEquipmentWidget({
               disabled={executing !== null}
               className="h-8 px-3 flex items-center justify-center rounded-sm text-caption font-medium transition-all duration-150 cursor-pointer border border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-primary hover:bg-primary/5 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {t(`controls.gate.action.${gateActionOf(null, gateState)}`)}
+              {t("controls.gate.command")}
             </button>
           </div>
         )}

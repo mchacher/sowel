@@ -104,6 +104,15 @@ describe("ZoneAggregationPills — offline equipments", () => {
     expect(pill.querySelector(".text-text-tertiary")).not.toBeNull();
   });
 
+  it("does not read closed when a shutter counted open has no position (#1768)", () => {
+    render(
+      <ZoneAggregationPills
+        data={{ ...data, shuttersTotal: 2, shuttersOpen: 1, averageShutterPosition: 0 }}
+      />,
+    );
+    expect(screen.getByText("1/2")).toBeTruthy();
+  });
+
   it("keeps a greyed shutters pill in a zone whose shutters are all offline", () => {
     render(
       <ZoneAggregationPills

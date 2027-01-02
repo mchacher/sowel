@@ -108,7 +108,7 @@ describe("gatePressNeedsConfirm", () => {
 describe("gateConfirmTexts", () => {
   const t = i18n.t.bind(i18n);
 
-  it("says what the tap will do from each state, in French", async () => {
+  it("says « Actionner » whatever the state, which it names when known (#1768)", async () => {
     const withState = (value: unknown) =>
       equip({
         dataBindings: [{ alias: "state", category: "opening_state", value }],
@@ -116,20 +116,20 @@ describe("gateConfirmTexts", () => {
     await i18n.changeLanguage("fr");
     try {
       expect(gatePrompt(withState("open"), null, t)).toMatchObject({
-        title: "Fermer Portail\u202f?",
+        title: "Actionner Portail\u202f?",
         subtitle: "Ouvert",
-        slideLabel: "Glisser pour fermer",
-        confirmLabel: "Fermer",
+        slideLabel: "Glisser pour actionner",
+        confirmLabel: "Actionner",
       });
       expect(gatePrompt(withState("closed"), null, t, "Entrée")).toMatchObject({
-        title: "Ouvrir Portail\u202f?",
+        title: "Actionner Portail\u202f?",
         subtitle: "Entrée, Fermé",
-        slideLabel: "Glisser pour ouvrir",
-        confirmLabel: "Ouvrir",
+        slideLabel: "Glisser pour actionner",
+        confirmLabel: "Actionner",
       });
       expect(gatePrompt(withState(null), null, t)).toMatchObject({
         title: "Actionner Portail\u202f?",
-        subtitle: "État inconnu",
+        subtitle: undefined,
         confirmLabel: "Actionner",
       });
     } finally {
@@ -138,10 +138,10 @@ describe("gateConfirmTexts", () => {
   });
 
   it("names the button pressed on a multi-action gate, whatever the state", () => {
-    expect(gateActionOf("OPEN", "open")).toBe("open");
-    expect(gateActionOf("close", "closed")).toBe("close");
-    expect(gateActionOf("STOP", "unknown")).toBe("stop");
-    expect(gateActionOf("PEDESTRIAN", "closed")).toBe("operate");
+    expect(gateActionOf("OPEN")).toBe("open");
+    expect(gateActionOf("close")).toBe("close");
+    expect(gateActionOf("STOP")).toBe("stop");
+    expect(gateActionOf("PEDESTRIAN")).toBe("operate");
     expect(gateConfirmTexts("stop", "Portail", t)).toEqual({
       title: "Stop Portail?",
       slideLabel: "Slide to stop",

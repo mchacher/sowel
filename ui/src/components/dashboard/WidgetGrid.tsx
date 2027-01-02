@@ -47,6 +47,7 @@ import { EQUIPMENT_ZONE_SEPARATOR } from "../../lib/zone-path";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { formatPercent, formatTemperature } from "../../lib/format";
 import { windowsSummary } from "./windows-summary";
+import { awningsSummary, shuttersPosition } from "./covers-summary";
 
 interface WidgetGridProps {
   widgets: DashboardWidget[];
@@ -648,15 +649,7 @@ export function MobileZoneCard({
       };
     }
     if (family === "shutters") {
-      const positions: number[] = [];
-      for (const eq of filtered) {
-        const b = eq.dataBindings.find((d) => d.category === "shutter_position");
-        if (b && typeof b.value === "number") positions.push(b.value);
-      }
-      const avg =
-        positions.length > 0
-          ? Math.round(positions.reduce((a, b) => a + b, 0) / positions.length)
-          : null;
+      const avg = shuttersPosition(filtered);
       const level = avg !== null ? shutterLevel(avg) : null;
       const text =
         avg === 100
@@ -669,12 +662,8 @@ export function MobileZoneCard({
       return { icon: <ShutterWidgetIcon level={level} />, stateText: text };
     }
     if (family === "awnings") {
-      let deployed = 0;
-      for (const eq of filtered) {
-        const b = eq.dataBindings.find((d) => d.category === "shutter_position");
-        if (b && typeof b.value === "number" && b.value > 0) deployed += 1;
-      }
-      const text = filtered.length > 0 ? `${deployed}/${filtered.length}` : null;
+      const { deployed, total } = awningsSummary(filtered);
+      const text = total > 0 ? `${deployed}/${total}` : null;
       return {
         icon: <AwningWidgetIcon deployed={deployed > 0} />,
         stateText: text,

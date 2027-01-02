@@ -174,7 +174,7 @@ Chauffe-eau / cumulus piloté par un relais on/off. Le canal on/off est lié aut
 Portail, portail coulissant, ou porte de garage.
 
 - **Contrôles :** Bouton Ouvrir/Fermer avec indicateur d'état
-- **Données attendues :** état du portail (ouvert, fermé ; « État inconnu » sans capteur)
+- **Données attendues :** état du portail (ouvert, fermé ; dessiné ouvert, sans mot, quand il est inconnu)
 
 !!! tip "Icône sur l'Accueil"
 
@@ -193,7 +193,7 @@ Porte motorisée qui reçoit des ordres explicites Ouvrir / Fermer / Stop et rem
 
 Elle se lie comme un volet sans en être un : elle a son propre groupe « Portes » dans la vue zone, son propre comptage de zone (« portes 1/2 »), et aucune commande « fermer tous les volets » ne l'atteint. Une porte de garage pilotée par une seule impulsion sur un contact sec reste un **portail**.
 
-La pastille lit d'abord le mot de la porte (Ouverte, Fermée, En mouvement, Défaut), et sa position quand elle n'envoie pas de mot. Dans le comptage de zone, une porte est ouverte tant qu'elle n'est pas prouvée fermée : en mouvement ou en défaut, elle compte comme ouverte ; un état inconnu ne compte pas.
+La pastille lit d'abord le mot de la porte (Ouverte, Fermée, En mouvement, Défaut), et sa position quand elle n'envoie pas de mot. Dans le comptage de zone, une porte est ouverte tant qu'elle n'est pas prouvée fermée : en mouvement, en défaut ou dans un état inconnu, elle compte comme ouverte.
 
 !!! tip "Passer un volet en porte ou en fenêtre"
 
@@ -210,7 +210,7 @@ Capteur générique qui affiche une ou plusieurs valeurs mesurées. Sowel adapte
 - **Contrôles :** Affichage en lecture seule avec icônes et unités appropriées
 - **Données typiques :** température, humidité, pression, CO2, COV, luminosité, bruit, batterie
 
-- **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée. Un capteur qui n'a encore rien envoyé affiche un tiret (–), jamais « OK » ni « Fermé » : si un détecteur de fumée ou de fuite garde ce tiret, Sowel ne l'a jamais entendu depuis son ajout
+- **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée. Un capteur qui n'a encore rien envoyé affiche un tiret (–), jamais « OK » ni « Fermé » : si un détecteur de fumée ou de fuite garde ce tiret, Sowel ne l'a jamais entendu depuis son ajout. Un contact dans ce cas a l'icône ouverte
 
 **Ce que mesure le capteur.** Un équipement qui lit la température ou l'humidité d'une pièce a une ligne **Ce que mesure le capteur** dans sa carte Configuration (admins uniquement). Elle indique **Air de la pièce** par défaut, et la mesure compte dans la moyenne de la zone. Choisissez **Extérieur**, **Eau**, **Sol**, **L'appareil lui-même** ou **Autre chose** (un congélateur, une boîte fermée) pour l'en sortir.
 

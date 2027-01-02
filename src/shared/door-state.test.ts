@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { doorState, isDoorOpenForCount, type DoorStateBinding } from "./door-state.js";
+import {
+  doorState,
+  isContactClosed,
+  isDoorOpenForCount,
+  type DoorStateBinding,
+} from "./door-state.js";
 
 const word = (value: unknown): DoorStateBinding => ({ alias: "state", category: "generic", value });
 const position = (value: unknown): DoorStateBinding => ({
@@ -43,11 +48,24 @@ describe("doorState (spec 190 FR3)", () => {
 });
 
 describe("isDoorOpenForCount", () => {
-  it("counts anything not proven closed, but not the unknown", () => {
+  it("counts anything not proven closed, the unknown included (#1768)", () => {
     expect(isDoorOpenForCount("open")).toBe(true);
     expect(isDoorOpenForCount("moving")).toBe(true);
     expect(isDoorOpenForCount("fault")).toBe(true);
     expect(isDoorOpenForCount("closed")).toBe(false);
-    expect(isDoorOpenForCount("unknown")).toBe(false);
+    expect(isDoorOpenForCount("unknown")).toBe(true);
   });
+});
+
+describe("isContactClosed", () => {
+  it.each([true, "ON", "true", "1", 1, "CLOSED"])("reads %s as closed", (value) => {
+    expect(isContactClosed(value)).toBe(true);
+  });
+
+  it.each([false, "OFF", 0, "OPEN", null, undefined, "unavailable"])(
+    "does not prove %s closed",
+    (value) => {
+      expect(isContactClosed(value)).toBe(false);
+    },
+  );
 });

@@ -87,7 +87,7 @@ import {
 import { CameraPicture } from "../cameras/CameraPicture";
 import type { MobileTapKind } from "./mobile-click-action";
 import { TapGlyph } from "./TapGlyph";
-import { gateStateOf } from "./gate-confirm";
+import { gateLooksOpen, gateStateOf } from "./gate-confirm";
 import { OrderOutcomeLine } from "../equipments/OrderOutcomeLine";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import { OFFLINE_CARD, OFFLINE_TEXT } from "../equipments/useShownOffline";
@@ -399,10 +399,7 @@ function useMobileState(
             ? formatPercent(position)
             : null;
     return {
-      icon: renderWidgetStateIcon(
-        widget.icon,
-        <AwningWidgetIcon deployed={position !== null && position > 0} />,
-      ),
+      icon: renderWidgetStateIcon(widget.icon, <AwningWidgetIcon deployed={position !== 0} />),
       stateLines: text ? [text] : [],
     };
   }
@@ -454,7 +451,6 @@ function useMobileState(
   if (isGate) {
     // By category, like GateControl: a gate bound under another alias read « unknown ».
     const gateState = gateStateOf(equipment);
-    const isOpen = gateState === "open";
     const iconKey = widget.icon;
     const GateIcon =
       iconKey === "sliding_gate"
@@ -463,8 +459,8 @@ function useMobileState(
           ? GarageDoorIcon
           : GateWidgetIcon;
     return {
-      icon: <GateIcon open={isOpen} />,
-      stateLines: [t(`controls.gate.${gateState}`)],
+      icon: <GateIcon open={gateLooksOpen(gateState)} />,
+      stateLines: gateState === "unknown" ? [] : [t(`controls.gate.${gateState}`)],
     };
   }
 

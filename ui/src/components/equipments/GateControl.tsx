@@ -1,9 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DoorOpen, DoorClosed, HelpCircle, Loader2 } from "lucide-react";
+import { DoorOpen, DoorClosed, Loader2 } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { findOrderByCategory } from "./bindingUtils";
-import { gateActionOf, gateStateOf, gateValueLabel } from "../dashboard/gate-confirm";
+import {
+  gateActionOf,
+  gateLooksOpen,
+  gateStateOf,
+  gateValueLabel,
+} from "../dashboard/gate-confirm";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 
 interface GateControlProps {
@@ -17,21 +22,13 @@ interface GateControlProps {
   withReadings?: boolean;
 }
 
-/** The gate's state pill, as the compact rows show it. */
+/** The gate's state pill, as the compact rows show it. None when it is unknown (#1768). */
 export function GateStateBadge({ equipment }: { equipment: EquipmentWithDetails }) {
   const { t } = useTranslation();
   const gateState = gateStateOf(equipment);
+  if (gateState === "unknown") return null;
   return (
-    <span
-      className={`
-        text-micro font-medium px-2 py-0.5 rounded-full flex-shrink-0
-        ${
-          gateState === "open" || gateState === "closed"
-            ? "bg-border-light text-text-secondary"
-            : "bg-text-tertiary/10 text-text-tertiary"
-        }
-      `}
-    >
+    <span className="text-micro font-medium px-2 py-0.5 rounded-full flex-shrink-0 bg-border-light text-text-secondary">
       {t(`controls.gate.${gateState}`)}
     </span>
   );
@@ -75,13 +72,11 @@ export function GateControl({
   // page and tile have one button per action. A relay (ON / OFF) names no
   // direction: it stays an impulse.
   const multiAction =
-    enumValues.length > 1 &&
-    enumValues.some((v) => ["open", "close"].includes(gateActionOf(v, gateState)));
-  const compactAction = gateActionOf(null, gateState);
+    enumValues.length > 1 && enumValues.some((v) => ["open", "close"].includes(gateActionOf(v)));
+  const compactAction =
+    gateState === "open" ? "close" : gateState === "closed" ? "open" : undefined;
   const compactValue = multiAction
-    ? enumValues.find(
-        (v) => compactAction !== "operate" && gateActionOf(v, gateState) === compactAction,
-      )
+    ? enumValues.find((v) => gateActionOf(v) === compactAction)
     : undefined;
   const handleCommand = (value?: string) => {
     if (executing || !commandBinding) return;
@@ -127,24 +122,21 @@ export function GateControl({
       {/* State display */}
       <div className="flex items-center gap-3">
         <div
-          className={`
-            w-10 h-10 rounded-md flex items-center justify-center
-            ${
-              gateState === "open" || gateState === "closed"
-                ? "bg-border-light text-text-secondary"
-                : "bg-text-tertiary/10 text-text-tertiary"
-            }
-          `}
+          className="w-10 h-10 rounded-md flex items-center justify-center bg-border-light text-text-secondary"
+          role="img"
+          aria-label={
+            gateState === "unknown" ? t("controls.stateUnknown") : t(`controls.gate.${gateState}`)
+          }
         >
-          {gateState === "open" ? (
+          {gateLooksOpen(gateState) ? (
             <DoorOpen size={22} strokeWidth={1.5} />
-          ) : gateState === "closed" ? (
-            <DoorClosed size={22} strokeWidth={1.5} />
           ) : (
-            <HelpCircle size={22} strokeWidth={1.5} />
+            <DoorClosed size={22} strokeWidth={1.5} />
           )}
         </div>
-        <div className="text-lead font-medium text-text">{t(`controls.gate.${gateState}`)}</div>
+        {gateState !== "unknown" && (
+          <div className="text-lead font-medium text-text">{t(`controls.gate.${gateState}`)}</div>
+        )}
       </div>
 
       {/* Command buttons */}
