@@ -224,12 +224,14 @@ On mobile, cards for "tap = open detail" widgets show a compact summary without 
 └─────────────────────────────┘
 ```
 
-- **Height**: ~50% of viewport (`max-h-[50vh]`), content-adaptive
+- **Height**: up to 60% of viewport (`max-h-[60vh]`), content-adaptive; a `tall` sheet opens at up to 90% (`max-h-[90dvh]`)
 - **Backdrop**: semi-transparent dark overlay, tap to close
-- **Close**: tap backdrop, swipe down, or X button
+- **Close**: tap backdrop, drag down (finger, or mouse on the handle), X button or Escape
 - **Animation**: slide up from bottom (CSS transform + transition)
 - **Controls**: all touch targets minimum 48px, sliders full-width
 - **Real-time**: bottom sheet reflects live data updates (WebSocket)
+
+_Amended by #1764 and #1766: the sheet also opens on a computer, where the mouse drags its handle. Dragging the handle up expands the sheet up to 90% of the viewport; dragging down brings it back to its usual height, and further down closes it. Pulled up when already at its full height, it stretches a little and springs back. The expanded state is not remembered._
 
 ### Edge cases
 
