@@ -434,7 +434,8 @@ function startOfYesterday(now: Date): Date {
  * The energy buckets hold finished periods only: the last complete hour, the
  * last complete day. What they do not have yet is summed from the raw bucket,
  * from yesterday's midnight; the whole range is when they have nothing at all.
- * A period both hold is counted once, and the energy bucket wins.
+ * A period both hold is counted once, from the raw bucket: a report that came
+ * late is there before the hourly task adds it up again.
  */
 async function readEnergyPeriods(
   read: (flux: string) => Promise<HistoryPoint[]>,
@@ -476,7 +477,11 @@ async function readEnergyPeriods(
         startStamped: true,
       }),
     );
-    for (const [t, value] of byTime(recent)) if (!sums.has(t)) sums.set(t, value);
+    // InfluxDB stamps a first window cut by the range at the start of the range:
+    // part of a period, left out as it is from the energy buckets.
+    const startsPeriod = (t: number) =>
+      params.resolution === "1h" ? t % HOUR_MS === 0 : new Date(t).setHours(0, 0, 0, 0) === t;
+    for (const [t, value] of byTime(recent)) if (startsPeriod(t)) sums.set(t, value);
   }
   return [...sums]
     .sort(([a], [b]) => a - b)

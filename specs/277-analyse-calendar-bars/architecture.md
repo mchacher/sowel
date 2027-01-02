@@ -9,7 +9,7 @@ period + date ─► calendarBuckets()          (local calendar)
                        │
 GET /history/:eq/:alias│ aggregation=1h (day, week) | 1d (month, year)
    rain, energy ───────► sumIntoBuckets() ─► bars + total
-   measurements (auto) ► centreMeans() ────► curve rows
+   measurements ───────► centreMeans() ─────► curve rows
                                                 │
                             addBarsToRows() ◄───┘ ─► ComposedChart
 ```

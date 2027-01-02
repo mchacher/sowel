@@ -1,7 +1,7 @@
 import type { HistoryPoint } from "../../types";
 import { currentLocale, formatClockTime, formatRange } from "../../lib/format";
 import type { ChartRow } from "./chart-utils";
-import { periodToWindow, type Period } from "./history-utils";
+import { familyOf, periodToWindow, type Period } from "./history-utils";
 
 // ============================================================
 // Calendar bars (spec 277)
@@ -102,24 +102,30 @@ export function barAggregation(period: Period): "1h" | "1d" {
 // covers.
 
 /**
- * The window to ask for, so that the means of the period's last hour or day are
- * in it. The length of the window picks the resolution (`auto`): a week keeps
- * its length, and a day, whose curves may be raw, is asked as is.
+ * What to ask the history for a curve drawn beside bars: the usual resolution, and
+ * a window that holds the means of the period's last hour or day, stamped at its end.
+ *
+ * Hours are asked by name: `auto` gives days for the 169 hours of the week the
+ * clock goes back. Power over a day is raw, and what is not a measurement may be
+ * a state read raw: both are asked as they are, on the period itself.
  */
-export function curveWindow(
+export function curveRequest(
   window: { from: Date; to: Date },
   period: Period,
-): { from: Date; to: Date } {
+  category: string,
+): { from: Date; to: Date; aggregation: "1h" | "auto" } {
   const shift = (d: Date, ms: number) => new Date(d.getTime() + ms);
-  switch (period) {
-    case "day":
-      return window;
-    case "week":
-      return { from: shift(window.from, HOUR_MS), to: shift(window.to, HOUR_MS) };
-    case "month":
-    case "year":
-      return { from: window.from, to: shift(window.to, DAY_MS) };
+  if (familyOf(category) !== "measurements" || (period === "day" && category === "power")) {
+    return { ...window, aggregation: "auto" };
   }
+  if (period === "day" || period === "week") {
+    return {
+      from: shift(window.from, HOUR_MS),
+      to: shift(window.to, HOUR_MS),
+      aggregation: "1h",
+    };
+  }
+  return { from: window.from, to: shift(window.to, DAY_MS), aggregation: "auto" };
 }
 
 /** The means moved to the middle of what they cover, those outside the period left out. */

@@ -76,7 +76,7 @@ import {
   bucketTick,
   calendarBuckets,
   centreMeans,
-  curveWindow,
+  curveRequest,
   sumIntoBuckets,
   type Resolution,
 } from "./calendar-buckets";
@@ -391,12 +391,16 @@ export function AnalyseView() {
       const withBars = seriesList.some((s) => isCumulativeBarChart(s.category));
       for (const s of fetched) {
         const isBar = isCumulativeBarChart(s.category);
-        const asked = withBars && !isBar ? curveWindow(window, period) : window;
+        const asked = isBar
+          ? { ...window, aggregation: barAggregation(period) }
+          : withBars
+            ? curveRequest(window, period, s.category)
+            : { ...window, aggregation: "auto" };
         try {
           const result = await getHistoryData(s.equipmentId, s.alias, {
             from: asked.from.toISOString(),
             to: asked.to.toISOString(),
-            aggregation: isBar ? barAggregation(period) : "auto",
+            aggregation: asked.aggregation,
           });
           if (isStale()) return;
           setSeriesData((prev) => ({
@@ -716,7 +720,11 @@ export function AnalyseView() {
   // F3 — the distinct quantities plotted on the measurement axis. Two of them
   // get an axis each (left and right); the rule itself lives in history-utils
   // so it can be tested.
-  const chartUnits = useMemo(() => measurementUnits(series.map((s) => s.category)), [series]);
+  // A deleted equipment has no category left: it would count as a unit of its own.
+  const chartUnits = useMemo(
+    () => measurementUnits(series.filter((s) => !s.deleted).map((s) => s.category)),
+    [series],
+  );
   const splitAxes = chartUnits.length === 2;
   // Spec 277 — the bars' axes, one per unit, on the right of the curves'. Without
   // curves, the first one takes the left.

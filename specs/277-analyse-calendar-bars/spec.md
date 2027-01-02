@@ -46,7 +46,7 @@ Above the chart, the sum of the bars of each cumulative series, in the project's
 
 - Downsampled rain: an hour is stamped at its end, and the query shifts it back after `range()`. The range is now moved by the same hour, so it reads the hours that **start** in the period. Both branches (with and without `sowel-rain-hourly`).
 - Raw rain was right: its points carry the start of their hour.
-- Rain hours are no longer cut in the local zone: the day the clock goes back, the two passes of the repeated hour fell in one window.
+- The hours of the downsampled rain are no longer cut in the local zone: the day the clock goes back, the two passes of the repeated hour fell in one window.
 
 ### FR4: Energy periods
 
@@ -55,14 +55,14 @@ Found while checking how energy is stamped. Without this, a year of energy showe
 - The energy buckets store their sums as `value_number`; the query read `mean`, found nothing and fell back to the raw bucket (7 days).
 - That fallback stamped periods at their end and cut days in UTC.
 
-The query now reads the energy buckets, and sums the periods they do not have yet (the hour and the day in progress) from the raw bucket, stamped the same way. Recipes (spec 211) keep their own read, unchanged.
+The query now reads the energy buckets, and sums the periods they do not have yet (the hour and the day in progress) from the raw bucket, stamped the same way. Where both hold a period, the raw one counts: a late report is there first. Recipes (spec 211) keep their own read, unchanged.
 
 Energy values are in Wh, and were labelled kWh. `CATEGORY_UNITS.energy` is now `Wh`; the formatting shows kWh from 1 kWh up.
 
 ### FR5: Bars and curves
 
 - Bars take an axis of their own, per unit, on the right; the axes of the curves are those of spec 145. Without curves, the first bar axis is on the left.
-- Curves keep their resolution. Their means are stamped at the end of the hour or day they cover: beside bars, they are drawn in the middle of it, so the mean of the 5th is on the bar of the 5th.
+- Curves keep their resolution (hours for a week, even the one of 169 hours). Their means are stamped at the end of the hour or day they cover: beside bars, they are drawn in the middle of it, so the mean of the 5th is on the bar of the 5th.
 - Bars are lighter under a curve, for the curve to read over them.
 - The tooltip always lists the bar under the pointer. When the bar covers more than the curve point, its value says what: "12 mm (Tue, Jul 21)".
 - The y-axis fit and the min/max envelope apply to the curves only. Bars keep zero as their base.

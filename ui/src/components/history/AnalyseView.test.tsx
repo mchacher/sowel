@@ -40,11 +40,17 @@ vi.mock("../../api", async (orig) => ({
 const NOW = new Date(2026, 10, 10, 15, 0);
 const at = (d: Date, value: number): HistoryPoint => ({ time: d.toISOString(), value });
 
+/** « rain », or « gone:rain » for a series whose equipment was deleted. */
+function seriesOf(name: string) {
+  const [alias, equipmentId = "eq"] = name.split(":").reverse();
+  return { equipmentId, alias };
+}
+
 function open(period: SavedChartConfig["period"], aliases: string[]) {
   vi.mocked(api.getChart).mockResolvedValue({
     id: "c",
     name: "Chart",
-    config: { period, series: aliases.map((alias) => ({ equipmentId: "eq", alias })) },
+    config: { period, series: aliases.map(seriesOf) },
   } as unknown as Awaited<ReturnType<typeof api.getChart>>);
   return render(
     <MemoryRouter initialEntries={["/analyse/c"]}>
@@ -76,8 +82,9 @@ describe("AnalyseView with cumulative series", () => {
     await i18n.changeLanguage("en");
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
     vi.mocked(api.getHistoryData).mockReset();
-    vi.mocked(api.getHistoryBindings).mockResolvedValue(
-      Object.entries(CATEGORIES).map(([alias, category]) => ({
+    vi.mocked(api.getHistoryBindings).mockImplementation(async (id) => {
+      if (id !== "eq") throw new Error("404");
+      return Object.entries(CATEGORIES).map(([alias, category]) => ({
         bindingId: alias,
         alias,
         category,
@@ -85,8 +92,8 @@ describe("AnalyseView with cumulative series", () => {
         type: "number",
         historize: null,
         effectiveOn: true,
-      })) as Awaited<ReturnType<typeof api.getHistoryBindings>>,
-    );
+      })) as Awaited<ReturnType<typeof api.getHistoryBindings>>;
+    });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -150,8 +157,23 @@ describe("AnalyseView with cumulative series", () => {
     // The curves keep their own resolution, and the fit is theirs.
     expect(
       vi.mocked(api.getHistoryData).mock.calls.find((c) => c[1] === "temperature")![2],
-    ).toMatchObject({ aggregation: "auto" });
+    ).toMatchObject({ aggregation: "1h" });
     expect(screen.getByTitle("Fitted Y axis")).toBeTruthy();
+  });
+
+  it("gives a deleted equipment neither axis nor total", async () => {
+    answer({
+      rain: [at(new Date(2026, 10, 9, 8), 6)],
+      temperature: [at(new Date(2026, 10, 9, 9), 10), at(new Date(2026, 10, 9, 10), 12)],
+    });
+    const { container } = open("week", ["gone:temperature", "rain", "temperature"]);
+    await waitFor(() => expect(container.querySelector(".recharts-line-curve")).toBeTruthy());
+    const ticks = [...container.querySelectorAll(".recharts-yAxis-tick-labels")].map((a) =>
+      text(a.textContent!),
+    );
+    expect(ticks).toHaveLength(2);
+    expect(ticks.some((t) => t.includes("°C"))).toBe(true);
+    expect(container.querySelectorAll("dl dd")).toHaveLength(1);
   });
 
   it("reads the energy in kWh: the history gives Wh", async () => {

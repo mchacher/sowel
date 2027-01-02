@@ -1015,7 +1015,7 @@ describe("energy per hour and per day (spec 277)", () => {
         { _time: local(19), _value: 2000 },
       ],
       [
-        { _time: local(19), _value: 1999 },
+        { _time: local(19), _value: 2100 }, // a late report came in
         { _time: local(20), _value: 300 },
       ],
       capture,
@@ -1023,7 +1023,7 @@ describe("energy per hour and per day (spec 277)", () => {
     const { points } = await query(influx, local(1), new Date(2026, 5, 1).toISOString());
     expect(points).toEqual([
       { time: local(18), value: 1000 },
-      { time: local(19), value: 2000 },
+      { time: local(19), value: 2100 },
       { time: local(20), value: 300 },
     ]);
     expect(capture).toHaveLength(2);
@@ -1049,6 +1049,24 @@ describe("energy per hour and per day (spec 277)", () => {
     );
     expect(points).toEqual([{ time: local(14, 9), value: 60 }]);
     expect(capture[1]).toContain(`range(start: ${local(14)}, stop: ${local(15)})`);
+  });
+
+  it("leaves out the part of an hour the range cuts", async () => {
+    const from = new Date(2026, 4, 20, 10, 23).toISOString();
+    const { points } = await query(
+      influxWith(
+        [],
+        [
+          { _time: from, _value: 10 },
+          { _time: local(20, 11), _value: 60 },
+        ],
+        [],
+      ),
+      from,
+      local(20, 14),
+      { aggregation: "1h" },
+    );
+    expect(points).toEqual([{ time: local(20, 11), value: 60 }]);
   });
 
   it("adds up the two series of a day when the equipment changed zone", async () => {

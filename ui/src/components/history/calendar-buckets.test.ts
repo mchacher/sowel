@@ -7,7 +7,7 @@ import {
   bucketsTotal,
   calendarBuckets,
   centreMeans,
-  curveWindow,
+  curveRequest,
   sameSpan,
   sumIntoBuckets,
 } from "./calendar-buckets";
@@ -143,18 +143,33 @@ describe("what is asked of the history", () => {
     ]);
   });
 
-  it("asks for a curve's last mean too, without lengthening a week", () => {
-    const week = periodToWindow("2026-11-10", "week");
-    const asked = curveWindow(week, "week");
-    expect(asked.to.getTime() - week.to.getTime()).toBe(HOUR);
-    expect(asked.to.getTime() - asked.from.getTime()).toBe(168 * HOUR);
+  it("asks for the means of a curve's last hour or day, stamped at its end", () => {
+    const hours = { aggregation: "1h" as const };
+    // The week the clock goes back has 169 hours: `auto` would give days.
+    for (const [date, period] of [
+      ["2026-11-10", "day"],
+      ["2026-10-25", "week"],
+    ] as const) {
+      const { from, to } = periodToWindow(date, period);
+      expect(curveRequest({ from, to }, period, "temperature")).toEqual({
+        from: new Date(from.getTime() + HOUR),
+        to: new Date(to.getTime() + HOUR),
+        ...hours,
+      });
+    }
     const month = periodToWindow("2026-11-10", "month");
-    expect(curveWindow(month, "month")).toEqual({
+    expect(curveRequest(month, "month", "temperature")).toEqual({
       from: month.from,
       to: new Date(month.to.getTime() + 24 * HOUR),
+      aggregation: "auto",
     });
+  });
+
+  it("asks for a curve that may be raw over the period itself", () => {
     const day = periodToWindow("2026-11-10", "day");
-    expect(curveWindow(day, "day")).toEqual(day);
+    expect(curveRequest(day, "day", "power")).toEqual({ ...day, aggregation: "auto" });
+    const week = periodToWindow("2026-11-10", "week");
+    expect(curveRequest(week, "week", "opening_state")).toEqual({ ...week, aggregation: "auto" });
   });
 });
 
