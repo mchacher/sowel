@@ -17,6 +17,7 @@ import {
   PlugWidgetIcon,
   PoolCoverIcon,
   Printer3DIcon,
+  ShutterWidgetIcon,
 } from "./WidgetIcons";
 import {
   AvReceiverIcon,
@@ -27,6 +28,7 @@ import {
 import { LazyDrawing } from "./LazyDrawing";
 import {
   CUSTOM_ICON_REGISTRY,
+  coverIconState,
   customIconProps,
   renderWidgetIconWithState,
   renderWidgetStateIcon,
@@ -158,6 +160,21 @@ describe("renderWidgetStateIcon", () => {
   it("keeps the numeric state of a cover, which has no boolean to inherit", () => {
     const cover = renderWidgetStateIcon("pool_cover", <PoolCoverIcon position={40} />);
     expect(cover.props).toMatchObject({ position: 40 });
+  });
+});
+
+describe("a cover whose position is unknown (#1768)", () => {
+  it("is drawn open, by its own drawing and by a picked one", () => {
+    const drawn = (el: React.ReactElement) =>
+      render(el).container.innerHTML.replace(/_r_\w+_|:r\w+:/g, "");
+    expect(drawn(<PoolCoverIcon position={null} />)).toBe(drawn(<PoolCoverIcon position={100} />));
+    expect(drawn(<ShutterWidgetIcon level={null} />)).toBe(
+      drawn(<ShutterWidgetIcon level={100} />),
+    );
+    const picked = (position: number | null) =>
+      renderWidgetIconWithState("garage_door", <svg />, coverIconState(position)).props;
+    expect(picked(null)).toMatchObject({ open: true });
+    expect(picked(0)).toMatchObject({ open: false });
   });
 });
 

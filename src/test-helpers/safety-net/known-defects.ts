@@ -91,14 +91,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     today:
       "A shutter bound without a category: the zone neither counts it nor drives it. Its own screens show and drive it (spec 266).",
     expected: "Its position is found by its alias, as its orders are, and the zone drives it.",
-    surfaces: {
-      "shutter bound before the order categories": {
-        zone: "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
-        zonePhone: "Room | , open details",
-        zoneSheet:
-          "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
-      },
-    },
     core: {
       "shutter bound before the order categories": {
         zoneOrders: [],

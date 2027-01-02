@@ -24,10 +24,20 @@ describe("shuttersPosition", () => {
 
   it("does not read closed when one shutter does not say where it is (#1768)", () => {
     expect(shuttersPosition([cover(0), cover(null)])).toBeNull();
+    expect(shuttersPosition([cover(0), cover(undefined)])).toBeNull();
+    // 4 % is drawn closed too.
+    expect(shuttersPosition([0, 0, 0, 0, 20, null].map(cover))).toBeNull();
   });
 });
 
 describe("awningsSummary", () => {
+  it("reads a position bound by name, as the awning's own tile does", () => {
+    const named = {
+      dataBindings: [{ alias: "position", category: "generic", value: 0 }],
+    } as unknown as EquipmentWithDetails;
+    expect(awningsSummary([named]).deployed).toBe(0);
+  });
+
   it("has a word only when every awning says the same", () => {
     expect(awningsSummary([cover(0), cover(0)])).toEqual({
       deployed: 0,

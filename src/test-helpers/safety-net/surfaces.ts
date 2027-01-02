@@ -2019,6 +2019,15 @@ export const SURFACES: Record<string, SurfaceTable> = {
       '80 | % >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
       'Closed >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
     ],
+    zone: [
+      "Room | 80 | % >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+      "Room | Closed >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+    ],
+    zonePhone: ["Room | 80% | , open details", "Room | Closed | , open details"],
+    zoneSheet: [
+      "Room | 80% >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+      "Room | Closed >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+    ],
   },
   "light on both channels of a relay": {
     zoneSheet: [

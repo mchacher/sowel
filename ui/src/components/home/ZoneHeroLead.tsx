@@ -37,7 +37,8 @@ export function ZoneHeroLead({
         segments.push(t("zone.lead.lightOff", { defaultValue: "lumière éteinte" }));
       }
     }
-    if (aggData.shuttersTotal > 0) {
+    // No position known: the shutters count as open, but nobody can say they are (#1768).
+    if (aggData.shuttersTotal > 0 && aggData.averageShutterPosition !== null) {
       if (aggData.shuttersOpen === aggData.shuttersTotal) {
         if (aggData.shuttersTotal > 1) {
           segments.push(

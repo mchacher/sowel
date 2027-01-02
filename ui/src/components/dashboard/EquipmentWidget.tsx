@@ -121,6 +121,7 @@ import { useTileOffline } from "./offline-tile";
 import { getMobileClickAction } from "./mobile-click-action";
 import {
   CUSTOM_ICON_REGISTRY,
+  coverIconState,
   renderWidgetIconWithState,
   renderWidgetStateIcon,
   shutterLevel,
@@ -130,6 +131,7 @@ import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentat
 import { PresentationWidget } from "./presentation/PresentationWidget";
 import { tileOpensPanel } from "./widget-utils";
 import { doorWordPill, isDoorLike } from "../equipments/door-pill";
+import { contactIconState } from "../equipments/sensorUtils";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateLooksOpen, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
@@ -858,7 +860,7 @@ function ShutterEquipmentWidget({
       {/* Zone 2: Picto + État horizontal */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto">
         <div />
-        {renderWidgetStateIcon(
+        {renderWidgetIconWithState(
           iconKey,
           isAwning ? (
             <AwningWidgetIcon deployed={position !== 0} />
@@ -869,6 +871,7 @@ function ShutterEquipmentWidget({
           ) : (
             <ShutterWidgetIcon level={level} />
           ),
+          isDoor ? { open: doorOpen } : coverIconState(position),
         )}
         <div className="pl-2">
           {doorPill ? (
@@ -1296,7 +1299,11 @@ function SensorEquipmentWidget({
 }) {
   const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
 
-  const sensorIcon = renderWidgetStateIcon(iconKey, <MultiSensorIcon />);
+  const sensorIcon = renderWidgetIconWithState(
+    iconKey,
+    <MultiSensorIcon />,
+    contactIconState(iconKey, equipment.dataBindings),
+  );
 
   // Filter and order bindings according to visibleBindings config
   const filteredBindings =
@@ -2155,7 +2162,11 @@ function PoolCoverEquipmentWidget({
          * viewBox and the dashboard slot reads it slightly low. Mobile
          * containers center it correctly without this offset. */}
         <div className="-mt-3">
-          {renderWidgetStateIcon(iconKey, <PoolCoverIcon position={position} />)}
+          {renderWidgetIconWithState(
+            iconKey,
+            <PoolCoverIcon position={position} />,
+            coverIconState(position),
+          )}
         </div>
         <div className="pl-2">
           {position === null ? (

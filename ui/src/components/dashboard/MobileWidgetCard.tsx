@@ -11,6 +11,7 @@ import {
   formatSensorValue,
   formatBooleanSensor,
   isBooleanSensorCategory,
+  contactIconState,
 } from "../equipments/sensorUtils";
 import {
   LightBulbIcon,
@@ -30,7 +31,12 @@ import {
   WashingMachineWidgetIcon,
 } from "./WidgetIcons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
-import { renderWidgetIconWithState, renderWidgetStateIcon, shutterLevel } from "./widget-icons";
+import {
+  coverIconState,
+  renderWidgetIconWithState,
+  renderWidgetStateIcon,
+  shutterLevel,
+} from "./widget-icons";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { EvCarGauge } from "../icons/EvCarGauge";
 import { solarWidgetState } from "./solarWidget";
@@ -382,7 +388,11 @@ function useMobileState(
             ? formatPercent(position)
             : null;
     return {
-      icon: renderWidgetStateIcon(widget.icon, <ShutterWidgetIcon level={level} />),
+      icon: renderWidgetIconWithState(
+        widget.icon,
+        <ShutterWidgetIcon level={level} />,
+        coverIconState(position),
+      ),
       stateLines: text ? [text] : [],
     };
   }
@@ -554,7 +564,11 @@ function useMobileState(
   }
 
   if (isSensor) {
-    const sensorIcon = renderWidgetStateIcon(widget.icon, <MultiSensorIcon />);
+    const sensorIcon = renderWidgetIconWithState(
+      widget.icon,
+      <MultiSensorIcon />,
+      contactIconState(widget.icon, equipment.dataBindings),
+    );
     const allSensorBindings = getSensorBindings(equipment.dataBindings);
     const visibleBindings = widget.config?.visibleBindings;
     const sensorBindings =
@@ -852,7 +866,11 @@ function useMobileState(
             ? formatPercent(position)
             : null;
     return {
-      icon: renderWidgetStateIcon(widget.icon, <PoolCoverIcon position={position} />),
+      icon: renderWidgetIconWithState(
+        widget.icon,
+        <PoolCoverIcon position={position} />,
+        coverIconState(position),
+      ),
       stateLines: text ? [text] : [],
     };
   }

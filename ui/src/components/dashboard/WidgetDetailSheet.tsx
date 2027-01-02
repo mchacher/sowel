@@ -61,6 +61,7 @@ import {
   getBatteryColor,
   getBatteryIcon,
   SENSOR_DATA_CATEGORIES,
+  contactIconState,
 } from "../equipments/sensorUtils";
 import { syntheticBindingFromComputed } from "../equipments/weather-utils";
 import {
@@ -76,7 +77,12 @@ import {
   WindowIcon,
   PoolCoverIcon,
 } from "./WidgetIcons";
-import { CUSTOM_ICON_REGISTRY, customIconProps, shutterLevel } from "./widget-icons";
+import {
+  CUSTOM_ICON_REGISTRY,
+  customIconProps,
+  shutterLevel,
+  coverIconState,
+} from "./widget-icons";
 import { dimZone, zoneLights } from "./zone-lights";
 import { zoneHasThermostatSwitch } from "./zone-orders";
 import { summarizeZoneSensors } from "./zone-sensors";
@@ -99,7 +105,7 @@ import { RainDetailContent } from "./RainGauge";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { doorWordPill, isDoorLike } from "../equipments/door-pill";
 import { windowsSummary } from "./windows-summary";
-import { awningsSummary, shuttersPosition } from "./covers-summary";
+import { awningsSummary, positionOf, shuttersPosition } from "./covers-summary";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateLooksOpen, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
@@ -275,6 +281,8 @@ export function EquipmentDetailSheet({
                     : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
+          ...(equipment.type === "pool_cover" && coverIconState(positionOf(equipment))),
+          ...contactIconState(widget.icon, equipment.dataBindings),
           ...(equipment.type === "home_battery" &&
             homeBatteryIconState(readHomeBattery(equipment))),
         }),
