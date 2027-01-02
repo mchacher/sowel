@@ -28,7 +28,6 @@ import {
   CircleUser,
   User,
   Zap,
-  X,
   BarChart3,
   ChevronRight,
   AlertTriangle,
@@ -52,6 +51,7 @@ import { PageFallback } from "./PageFallback";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { HeaderPill } from "./HeaderPill";
 import { AlarmsSheet } from "./AlarmsSheet";
+import { BottomSheet } from "../dashboard/BottomSheet";
 import { useVisibleIssues } from "./useAggregatedIssues";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { usePluginUpdates, useUpdateWatch } from "./usePluginUpdates";
@@ -689,157 +689,137 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      {/* Drawer panel — slides up from bottom */}
-      <div className="absolute bottom-0 left-0 right-0 bg-surface rounded-t-lg max-h-[85vh] overflow-y-auto animate-slide-up">
-        {/* Handle bar */}
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full bg-border" />
-        </div>
-        {/* Close button */}
-        <div className="flex items-center justify-between px-4 pb-2">
-          <span className="text-lead font-semibold text-text">{t("nav.more", "Plus")}</span>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-sm text-text-tertiary hover:bg-border-light"
-          >
-            <X size={18} strokeWidth={1.5} />
-          </button>
-        </div>
-
-        <div className="px-3 pb-4 space-y-1">
-          {/* Modes, when the bar has no room for it (spec 248) */}
-          {!tabs.includes("modes") && (
-            <DrawerLink
-              icon={<Layers size={18} strokeWidth={1.5} />}
-              label={t("nav.modes")}
-              onClick={() => go("/modes")}
-            />
-          )}
-
-          {/* My account (spec 220) */}
+    <BottomSheet open onClose={onClose} title={t("nav.more", "Plus")} tall>
+      <div className="-mx-2 space-y-1">
+        {/* Modes, when the bar has no room for it (spec 248) */}
+        {!tabs.includes("modes") && (
           <DrawerLink
-            icon={<CircleUser size={18} strokeWidth={1.5} />}
-            label={t("nav.settings")}
-            onClick={() => go("/settings")}
+            icon={<Layers size={18} strokeWidth={1.5} />}
+            label={t("nav.modes")}
+            onClick={() => go("/modes")}
           />
+        )}
 
-          {/* Analyse */}
+        {/* My account (spec 220) */}
+        <DrawerLink
+          icon={<CircleUser size={18} strokeWidth={1.5} />}
+          label={t("nav.settings")}
+          onClick={() => go("/settings")}
+        />
+
+        {/* Analyse */}
+        <DrawerLink
+          icon={<BarChart3 size={18} strokeWidth={1.5} />}
+          label={t("nav.analyse")}
+          onClick={() => go("/analyse")}
+        />
+
+        {/* Shared access (spec 181) — admin-only, and only while it is on */}
+        {isAdmin && sharedAccessEnabled && (
           <DrawerLink
-            icon={<BarChart3 size={18} strokeWidth={1.5} />}
-            label={t("nav.analyse")}
-            onClick={() => go("/analyse")}
+            icon={<KeyRound size={18} strokeWidth={1.5} />}
+            label={t("nav.sharedAccess")}
+            onClick={() => go("/shared-access")}
           />
+        )}
 
-          {/* Shared access (spec 181) — admin-only, and only while it is on */}
-          {isAdmin && sharedAccessEnabled && (
-            <DrawerLink
-              icon={<KeyRound size={18} strokeWidth={1.5} />}
-              label={t("nav.sharedAccess")}
-              onClick={() => go("/shared-access")}
-            />
-          )}
-
-          {/* Consultation pages — visible to non-admins here since the
+        {/* Consultation pages — visible to non-admins here since the
               Administration section below is hidden for them */}
-          {!isAdmin &&
-            visibleAdminNavItems(false).map((item) => {
-              const Icon = item.icon;
-              return (
-                <DrawerLink
-                  key={item.to}
-                  icon={<Icon size={18} strokeWidth={1.5} />}
-                  label={t(item.labelKey)}
-                  onClick={() => go(item.to)}
-                />
-              );
-            })}
+        {!isAdmin &&
+          visibleAdminNavItems(false).map((item) => {
+            const Icon = item.icon;
+            return (
+              <DrawerLink
+                key={item.to}
+                icon={<Icon size={18} strokeWidth={1.5} />}
+                label={t(item.labelKey)}
+                onClick={() => go(item.to)}
+              />
+            );
+          })}
 
-          {/* Admin section — same items as the desktop sidebar */}
-          {isAdmin && (
-            <>
-              <div className="pt-3 pb-1 px-2 flex items-center gap-1.5">
-                <span className="text-caption font-semibold text-text-secondary">
-                  {t("nav.administration")}
-                </span>
-                {(sowelUpdateAvailable || pluginUpdates.total > 0) && (
-                  <span className="w-2 h-2 bg-error rounded-full" />
+        {/* Admin section — same items as the desktop sidebar */}
+        {isAdmin && (
+          <>
+            <div className="pt-3 pb-1 px-2 flex items-center gap-1.5">
+              <span className="text-caption font-semibold text-text-secondary">
+                {t("nav.administration")}
+              </span>
+              {(sowelUpdateAvailable || pluginUpdates.total > 0) && (
+                <span className="w-2 h-2 bg-error rounded-full" />
+              )}
+            </div>
+            {groupAdminNavItems().map((group) => (
+              <div key={group.id}>
+                <div className="pt-2 pb-0.5 px-2">
+                  <span className="text-micro font-semibold text-text-tertiary">
+                    {t(group.labelKey)}
+                  </span>
+                </div>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const badge = packageUpdates(item.to, pluginUpdates);
+                  const showDot =
+                    (item.to === "/version" && sowelUpdateAvailable) ||
+                    (item.to === "/solite" && soliteUpdates > 0) ||
+                    (item.to === "/connections" && serviceUpdates > 0);
+                  return (
+                    <DrawerLink
+                      key={item.to}
+                      icon={<Icon size={18} strokeWidth={1.5} />}
+                      label={t(item.labelKey)}
+                      badge={
+                        badge > 0 ? (
+                          <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
+                            {badge}
+                          </span>
+                        ) : showDot ? (
+                          <span className="block w-2 h-2 bg-error rounded-full" />
+                        ) : undefined
+                      }
+                      onClick={() => go(item.to)}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </>
+        )}
+
+        {/* User / Logout */}
+        {user && (
+          <>
+            <div className="pt-3 mt-2 border-t border-border-light flex items-center justify-between px-2">
+              <div className="flex items-center gap-2 text-text-secondary">
+                <User size={16} strokeWidth={1.5} />
+                <span className="text-small font-medium">{user.displayName}</span>
+                {user.role === "admin" && (
+                  <span className="text-micro bg-primary/10 text-primary px-1.5 py-0.5 rounded-sm font-medium">
+                    {t("auth.admin")}
+                  </span>
                 )}
               </div>
-              {groupAdminNavItems().map((group) => (
-                <div key={group.id}>
-                  <div className="pt-2 pb-0.5 px-2">
-                    <span className="text-micro font-semibold text-text-tertiary">
-                      {t(group.labelKey)}
-                    </span>
-                  </div>
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const badge = packageUpdates(item.to, pluginUpdates);
-                    const showDot =
-                      (item.to === "/version" && sowelUpdateAvailable) ||
-                      (item.to === "/solite" && soliteUpdates > 0) ||
-                      (item.to === "/connections" && serviceUpdates > 0);
-                    return (
-                      <DrawerLink
-                        key={item.to}
-                        icon={<Icon size={18} strokeWidth={1.5} />}
-                        label={t(item.labelKey)}
-                        badge={
-                          badge > 0 ? (
-                            <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
-                              {badge}
-                            </span>
-                          ) : showDot ? (
-                            <span className="block w-2 h-2 bg-error rounded-full" />
-                          ) : undefined
-                        }
-                        onClick={() => go(item.to)}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
-            </>
-          )}
-
-          {/* User / Logout */}
-          {user && (
-            <>
-              <div className="pt-3 mt-2 border-t border-border-light flex items-center justify-between px-2">
-                <div className="flex items-center gap-2 text-text-secondary">
-                  <User size={16} strokeWidth={1.5} />
-                  <span className="text-small font-medium">{user.displayName}</span>
-                  {user.role === "admin" && (
-                    <span className="text-micro bg-primary/10 text-primary px-1.5 py-0.5 rounded-sm font-medium">
-                      {t("auth.admin")}
-                    </span>
-                  )}
-                </div>
-                <button
-                  onClick={() => {
-                    logout();
-                    onClose();
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-text-tertiary hover:bg-border-light text-caption"
-                >
-                  <LogOut size={14} strokeWidth={1.5} />
-                  {t("auth.logout")}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Safe area spacer */}
-        <div
-          className="bg-surface flex-shrink-0"
-          style={{ height: "env(safe-area-inset-bottom, 0px)" }}
-        />
+              <button
+                onClick={() => {
+                  logout();
+                  onClose();
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-text-tertiary hover:bg-border-light text-caption"
+              >
+                <LogOut size={14} strokeWidth={1.5} />
+                {t("auth.logout")}
+              </button>
+            </div>
+          </>
+        )}
       </div>
-    </div>
+
+      {/* Safe area spacer */}
+      <div
+        className="bg-surface flex-shrink-0"
+        style={{ height: "env(safe-area-inset-bottom, 0px)" }}
+      />
+    </BottomSheet>
   );
 }
 
