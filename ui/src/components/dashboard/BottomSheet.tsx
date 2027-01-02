@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 
 interface BottomSheetProps {
@@ -61,6 +62,7 @@ export function BottomSheet({
   aside,
   tall = false,
 }: BottomSheetProps) {
+  const { t } = useTranslation();
   const sheetRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
@@ -77,6 +79,8 @@ export function BottomSheet({
     extra: number;
     onHandle: boolean;
   } | null>(null);
+  /** The pointer went away from where it was pressed: the click that follows is not one. */
+  const moved = useRef(false);
   const [expanded, setExpanded] = useState(false);
 
   // Prevent body scroll when open
@@ -85,7 +89,9 @@ export function BottomSheet({
       document.body.style.overflow = "hidden";
       return () => {
         document.body.style.overflow = "";
-        setExpanded(false); // opened again, it starts at its usual height
+        // Opened again, it starts at its usual height, without the drag that Escape cut short.
+        setExpanded(false);
+        drag.current = null;
       };
     }
   }, [open]);
@@ -100,23 +106,45 @@ export function BottomSheet({
     return () => document.removeEventListener("keydown", handleKey);
   }, [open, onClose]);
 
-  const startDrag = (clientY: number, onHandle: boolean) => {
+  const measure = () => {
     const sheet = sheetRef.current;
     const content = contentRef.current;
-    if (!sheet || !content) return;
+    if (!sheet || !content) return null;
     sheet.getAnimations?.().forEach((a) => a.cancel()); // grabbed while still moving
     const height = sheet.offsetHeight;
     const full = height + content.scrollHeight - content.clientHeight;
-    drag.current = {
-      startY: clientY,
-      delta: 0,
-      speed: 0,
-      movedAt: null,
+    return {
       height,
       room: Math.max(0, Math.floor(Math.min(window.innerHeight * 0.9, full) - height)),
       extra: expanded ? Math.max(0, height - window.innerHeight * 0.6) : 0,
-      onHandle,
     };
+  };
+
+  const startDrag = (clientY: number, onHandle: boolean) => {
+    const size = measure();
+    if (!size) return;
+    moved.current = false;
+    drag.current = { startY: clientY, delta: 0, speed: 0, movedAt: null, onHandle, ...size };
+  };
+
+  /** Without a drag: a click on the handle, or the keyboard (#1766). */
+  const resize = (expand: boolean) => {
+    const size = measure();
+    if (!size || expand === expanded || (expand && size.room === 0)) return;
+    setExpanded(expand);
+    const to = size.height + (expand ? size.room : -size.extra);
+    glide(sheetRef.current!, [size.height, 0], [to, 0]);
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    // Enter and Space also click, with a detail of 0.
+    if (e.detail === 0 || !moved.current) resize(!expanded);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    resize(e.key === "ArrowUp");
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -152,6 +180,7 @@ export function BottomSheet({
     d.speed = d.movedAt === null ? 0 : (delta - d.delta) / Math.max(1, now - d.movedAt);
     d.movedAt = now;
     d.delta = delta;
+    if (Math.abs(delta) > 8) moved.current = true;
     const style = sheetRef.current.style;
     // Up grows the sheet, then gives a little. min-height wins over the max-height class.
     style.minHeight = d.delta < 0 ? `${d.height + Math.min(-d.delta, d.room) + give(d)}px` : "";
@@ -218,8 +247,19 @@ export function BottomSheet({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
         >
-          <div className="w-10 h-1 bg-border rounded-full" />
+          {tall ? (
+            <div className="w-10 h-1 bg-border rounded-full" />
+          ) : (
+            <button
+              type="button"
+              aria-label={t("dashboard.enlargePanel")}
+              aria-expanded={expanded}
+              className="w-10 h-1 bg-border rounded-full cursor-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            />
+          )}
         </div>
 
         {/* Header */}

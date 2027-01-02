@@ -231,7 +231,7 @@ On mobile, cards for "tap = open detail" widgets show a compact summary without 
 - **Controls**: all touch targets minimum 48px, sliders full-width
 - **Real-time**: bottom sheet reflects live data updates (WebSocket)
 
-_Amended by #1764 and #1766: the sheet also opens on a computer, where the mouse drags its handle. Dragging the handle up expands the sheet up to 90% of the viewport; dragging down brings it back to its usual height, and further down closes it. Pulled up when already at its full height, it stretches a little and springs back. The expanded state is not remembered._
+_Amended by #1764 and #1766: the sheet also opens on a computer, where the mouse drags its handle. Dragging the handle up expands the sheet up to 90% of the viewport; dragging down brings it back to its usual height, and further down closes it. Pulled up when already at its full height, it stretches a little and springs back. A click on the handle switches between the two heights; with the focus on it, Enter and Space do the same, the up arrow expands and the down arrow goes back. The expanded state is not remembered._
 
 ### Edge cases
 

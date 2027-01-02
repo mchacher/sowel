@@ -192,4 +192,50 @@ describe("expanding", () => {
     rerender(sheet());
     expect(isExpanded()).toBe(false);
   });
+
+  it("switches height on a click, but not on the click that ends a drag", () => {
+    render(sheet());
+    const click = () => fireEvent.click(handle(), { detail: 1 });
+    drag("mouse", handle(), 0);
+    click();
+    expect(isExpanded()).toBe(true);
+    drag("mouse", handle(), 2); // a hand that shakes a little still clicks
+    click();
+    expect(isExpanded()).toBe(false);
+    drag("mouse", handle(), -200);
+    click();
+    expect(isExpanded()).toBe(true);
+  });
+
+  it("switches height from the keyboard, even after a drag", () => {
+    render(sheet());
+    const button = screen.getByRole("button", { expanded: false });
+    drag("mouse", handle(), -50);
+    fireEvent.click(button, { detail: 0 }); // what Enter and Space send
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(isExpanded()).toBe(true);
+    fireEvent.keyDown(button, { key: "ArrowUp" });
+    expect(isExpanded()).toBe(true);
+    fireEvent.keyDown(button, { key: "ArrowDown" });
+    expect(isExpanded()).toBe(false);
+    fireEvent.keyDown(button, { key: "ArrowUp" });
+    expect(isExpanded()).toBe(true);
+  });
+
+  it("keeps its height on a click when its content already fits", () => {
+    contentHeight = 500;
+    render(sheet());
+    fireEvent.click(handle());
+    expect(isExpanded()).toBe(false);
+  });
+
+  it("forgets a drag that Escape cut short", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(sheet(onClose));
+    pull("mouse", handle(), 200);
+    rerender(sheet(onClose, false));
+    rerender(sheet(onClose));
+    fireEvent.pointerMove(handle(), { ...mouse, buttons: 0, clientY: 400 });
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
