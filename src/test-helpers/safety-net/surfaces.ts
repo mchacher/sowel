@@ -1250,21 +1250,21 @@ export const SURFACES: Record<string, SurfaceTable> = {
     page: "Weather Forecast | Tuesday | 16 | °C | 6 | °C | 10% | 20 km/h | Wednesday | 17 | °C | 7 | °C | 10% | 20 km/h | Thursday | 18 | °C | 8 | °C | 10% | 20 km/h | Friday | 19 | °C | 9 | °C | 10% | 20 km/h | Saturday | 20 | °C | 10 | °C | 10% | 20 km/h",
   },
   "gate with a reed switch": {
-    tile: ["Open | Close >> Close: command=null", "Closed | Open >> Open: command=null"],
+    tile: ["Open | Operate >> Operate: command=null", "Closed | Operate >> Operate: command=null"],
     phone: ["Open | , operate >> tap: command=null", "Closed | , operate >> tap: command=null"],
-    row: ["Open >> Command: command=null", "Closed >> Command: command=null"],
-    card: ["Gate | Open >> Command: command=null", "Gate | Closed >> Command: command=null"],
+    row: ["Open >> Operate: command=null", "Closed >> Operate: command=null"],
+    card: ["Gate | Open >> Operate: command=null", "Gate | Closed >> Operate: command=null"],
     page: [
-      "Gate | Controls | Open | Command >> Command: command=null",
-      "Gate | Controls | Closed | Command >> Command: command=null",
+      "Gate | Controls | Open | Operate >> Operate: command=null",
+      "Gate | Controls | Closed | Operate >> Operate: command=null",
     ],
   },
   "gate without a sensor": {
-    tile: "Unknown state | Operate >> Operate: command=null",
-    phone: "Unknown state | , operate >> tap: command=null",
-    row: "Unknown state >> Command: command=null",
-    card: "Gate | Unknown state >> Command: command=null",
-    page: "Gate | Controls | Unknown state | Command >> Command: command=null",
+    tile: "Operate >> Operate: command=null",
+    phone: ", operate >> tap: command=null",
+    row: " >> Operate: command=null",
+    card: "Gate >> Operate: command=null",
+    page: "Gate | Controls | Operate >> Operate: command=null",
   },
   "gate on an ON/OFF relay": { like: "gate with a reed switch" },
   "gate with two contacts": { like: "gate with a reed switch" },
@@ -2018,6 +2018,15 @@ export const SURFACES: Record<string, SurfaceTable> = {
     tile: [
       '80 | % >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
       'Closed >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
+    zone: [
+      "Room | 80 | % >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+      "Room | Closed >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+    ],
+    zonePhone: ["Room | 80% | , open details", "Room | Closed | , open details"],
+    zoneSheet: [
+      "Room | 80% >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
+      "Room | Closed >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
     ],
   },
   "light on both channels of a relay": {

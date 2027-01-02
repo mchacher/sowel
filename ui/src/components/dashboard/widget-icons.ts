@@ -99,6 +99,19 @@ export function shutterLevel(position: number): number {
   return 100;
 }
 
+/**
+ * The state a cover hands to a hand-picked drawing: its level and position, and
+ * whether it is open for a drawing that only knows that (a garage door picked for
+ * a shutter). A position nobody knows is open: it may be (#1768).
+ */
+export function coverIconState(position: number | null): IconStateProps {
+  return {
+    level: position !== null ? shutterLevel(position) : null,
+    position,
+    open: position !== 0,
+  };
+}
+
 // ============================================================
 // Custom SVG icon registry — rich icons with state
 // ============================================================

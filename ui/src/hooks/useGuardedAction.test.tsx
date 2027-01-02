@@ -95,11 +95,11 @@ describe("useGuardedAction", () => {
 
     await userEvent.click(screen.getByText("press"));
 
-    expect(screen.getByRole("alertdialog", { name: "Close Portail?" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Slide to close" })).toBeNull();
+    expect(screen.getByRole("alertdialog", { name: "Operate Portail?" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Slide to operate" })).toBeNull();
     expect(run).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getByRole("button", { name: "Operate" }));
     expect(run).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
@@ -111,11 +111,11 @@ describe("useGuardedAction", () => {
 
     await userEvent.click(screen.getByText("press"));
 
-    expect(screen.getByText("Open Portail?")).toBeTruthy();
+    expect(screen.getByText("Operate Portail?")).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(run).not.toHaveBeenCalled();
 
-    slide("Slide to open");
+    slide("Slide to operate");
     expect(run).toHaveBeenCalledTimes(1);
   });
 
@@ -137,7 +137,7 @@ describe("useGuardedAction", () => {
     render(<Harness equipment={gate({ state: "open" })} run={run} />);
 
     await userEvent.click(screen.getByText("press"));
-    const primary = screen.getByRole("button", { name: "Close" });
+    const primary = screen.getByRole("button", { name: "Operate" });
     expect(document.activeElement).toBe(primary);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
 
@@ -177,11 +177,11 @@ describe("every path through the guard", () => {
     render(<EquipmentWidget widget={WIDGET} equipment={gate()} onExecuteOrder={onExecuteOrder} />);
 
     await userEvent.click(screen.getByText("Portail"));
-    expect(screen.getByRole("alertdialog", { name: "Open Portail?" })).toBeTruthy();
+    expect(screen.getByRole("alertdialog", { name: "Operate Portail?" })).toBeTruthy();
     expect(onExecuteOrder).not.toHaveBeenCalled();
 
     await userEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Open" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Operate" }),
     );
     expect(onExecuteOrder).toHaveBeenCalledTimes(1);
     expect(onExecuteOrder).toHaveBeenCalledWith("g1", "relay", null);
@@ -252,10 +252,12 @@ describe("every path through the guard", () => {
       </div>,
     );
 
-    await userEvent.click(screen.getByTitle("Command"));
-    expect(screen.getByRole("alertdialog", { name: "Open Portail?" })).toBeTruthy();
+    await userEvent.click(screen.getByTitle("Operate"));
+    expect(screen.getByRole("alertdialog", { name: "Operate Portail?" })).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Operate" }),
+    );
     expect(onExecuteOrder).toHaveBeenCalledWith("relay", null);
     expect(onRow).not.toHaveBeenCalled();
   });
@@ -264,7 +266,7 @@ describe("every path through the guard", () => {
     const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
     render(<GateControl equipment={gate({ state: null })} onExecuteOrder={onExecuteOrder} />);
 
-    await userEvent.click(screen.getByRole("button", { name: /Command/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Operate/ }));
     expect(screen.getByRole("alertdialog", { name: "Operate Portail?" })).toBeTruthy();
     expect(onExecuteOrder).not.toHaveBeenCalled();
   });
@@ -276,12 +278,12 @@ describe("every path through the guard", () => {
     render(<TimedEquipmentWidget label="Portail" equipment={timed} />);
 
     await userEvent.click(screen.getByTitle(/Run for/i));
-    expect(screen.getByRole("alertdialog", { name: "Open Portail?" })).toBeTruthy();
+    expect(screen.getByRole("alertdialog", { name: "Operate Portail?" })).toBeTruthy();
     expect(api.armTimedCommand).not.toHaveBeenCalled();
 
     await act(async () => {
       fireEvent.click(
-        within(screen.getByRole("alertdialog")).getByRole("button", { name: "Open" }),
+        within(screen.getByRole("alertdialog")).getByRole("button", { name: "Operate" }),
       );
     });
     expect(api.armTimedCommand).toHaveBeenCalledWith("g1");

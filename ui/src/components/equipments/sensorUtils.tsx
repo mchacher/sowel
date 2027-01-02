@@ -1,3 +1,4 @@
+import { isContactClosed } from "../../../../src/shared/door-state";
 import type { TFunction } from "i18next";
 import {
   Thermometer,
@@ -6,7 +7,6 @@ import {
   Sun,
   DoorOpen,
   DoorClosed,
-  HelpCircle,
   Wind,
   Cloud,
   CloudRain,
@@ -139,10 +139,8 @@ function iconForCategory(category: DataCategory, value?: unknown): React.ReactNo
       return <PersonStanding size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
     case "contact_door":
     case "contact_window":
-      // No reading: the gate's own icon for an unknown state (#1631).
-      if (!isBooleanKnown(category, value))
-        return <HelpCircle size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
-      return isBooleanActive(category, value) ? (
+      // No reading: it may be open, so it is not drawn closed (#1768).
+      return isBooleanActive(category, value) || !isBooleanKnown(category, value) ? (
         <DoorOpen size={ICON_SIZE} strokeWidth={ICON_STROKE} />
       ) : (
         <DoorClosed size={ICON_SIZE} strokeWidth={ICON_STROKE} />
@@ -280,13 +278,19 @@ export function isMotionDetected(bindings: DataBindingWithValue[]): boolean {
   return bindings.some((b) => b.category === "motion" && (b.value === true || b.value === "ON"));
 }
 
-/** Check if a contact is open. */
-export function isContactOpen(bindings: DataBindingWithValue[]): boolean {
-  return bindings.some(
-    (b) =>
-      (b.category === "contact_door" || b.category === "contact_window") &&
-      (b.value === false || b.value === "OFF"),
+/**
+ * The state of the hand-picked opening drawing on a sensor: open unless each of its
+ * contacts says closed (#1768). Empty for another drawing, or without a contact.
+ */
+export function contactIconState(
+  iconKey: string | undefined,
+  bindings: readonly { category: string; value: unknown }[],
+): { open?: boolean } {
+  const contacts = bindings.filter(
+    (b) => b.category === "contact_door" || b.category === "contact_window",
   );
+  if (iconKey !== "contact_sensor" || contacts.length === 0) return {};
+  return { open: !contacts.every((b) => isContactClosed(b.value)) };
 }
 
 /** Format a sensor value for compact display (rows, tiles): « 16,5° », « 1 021 mbar ». */

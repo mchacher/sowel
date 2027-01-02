@@ -57,13 +57,13 @@ interface ZoneAggregatedData {
   motion: boolean; // OR over category=motion
   motionSensors: number; // COUNT of motion sensors in zone subtree
   motionSince: string | null; // ISO timestamp of last motion edge
-  openDoors: number; // COUNT(open), category=contact_door
-  openWindows: number; // COUNT(open), category=contact_window
+  openDoors: number; // COUNT(not proven closed), category=contact_door
+  openWindows: number; // COUNT(not proven closed), category=contact_window
   waterLeak: boolean; // OR, category=water_leak
   smoke: boolean; // OR, category=smoke
   lightsOn: number; // COUNT(on), light equipments only, category=on_off_state
   lightsTotal: number; // COUNT(all light equipments)
-  shuttersOpen: number; // COUNT(open), category=shutter_position, type=shutter ONLY
+  shuttersOpen: number; // COUNT(position not known to be 0), category=shutter_position, type=shutter ONLY
   shuttersTotal: number; // COUNT(all shutter equipments), type=shutter ONLY; one with two motors counts once, open when one motor is
   averageShutterPosition: number | null; // AVG of shutter_position (%) on shutters only, one value per motor
   // Awnings (type=awning) and pool covers (type=pool_cover) share the
@@ -71,9 +71,9 @@ interface ZoneAggregatedData {
   // zone level — their dashboard widgets compute their own counts locally.
   // Aggregating them here would surface phantom zone-level "all shutters"
   // commands on zones that contain only awnings or pool covers.
-  doorsOpen: number; // spec 190 — COUNT(type=door not proven closed: open, moving, fault)
+  doorsOpen: number; // spec 190 — COUNT(type=door not proven closed: open, moving, fault, unknown)
   doorsTotal: number; // spec 190 — COUNT(type=door), independent from openDoors (contacts)
-  windowsOpen: number; // spec 257 — COUNT(type=window not proven closed: open, moving, fault)
+  windowsOpen: number; // spec 257 — COUNT(type=window not proven closed: open, moving, fault, unknown)
   windowsTotal: number; // spec 257 — COUNT(type=window), independent from openWindows (contacts)
   waterValvesOpen: number;
   waterValvesTotal: number;

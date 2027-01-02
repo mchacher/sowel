@@ -17,6 +17,7 @@ import { SensorValues } from "../equipments/SensorValues";
 import { LightControl } from "../equipments/LightControl";
 import { SolarControl } from "../equipments/SolarControl";
 import { findDataByCategory, findMainOnOffOrder } from "../equipments/bindingUtils";
+import { gateStateOf } from "../dashboard/gate-confirm";
 import { ShutterControl, ShutterStatePill } from "../equipments/ShutterControl";
 import { ThermostatCard, ThermostatInsideTemp } from "../equipments/ThermostatCard";
 import { GateControl, GateStateBadge } from "../equipments/GateControl";
@@ -448,9 +449,11 @@ export function CompactEquipmentCard({
       {/* Gate: the state pill gives way, the command stays */}
       {isGate && equipment.enabled && (
         <>
-          <RowReadings fromSm={!rowState?.keepPill}>
-            <GateStateBadge equipment={equipment} />
-          </RowReadings>
+          {gateStateOf(equipment) !== "unknown" && (
+            <RowReadings fromSm>
+              <GateStateBadge equipment={equipment} />
+            </RowReadings>
+          )}
           <RowControls>
             <GateControl
               equipment={equipment}

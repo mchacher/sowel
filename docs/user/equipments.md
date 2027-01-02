@@ -128,9 +128,9 @@ A water heater (and a switch) can also carry a dedicated **solar** on/off channe
 
 ### Access
 
-| Type     | Controls                            | Expected data                                       |
-| -------- | ----------------------------------- | --------------------------------------------------- |
-| **Gate** | Open/Close button + state indicator | gate state (open, closed; unknown without a sensor) |
+| Type     | Controls                         | Expected data                                                       |
+| -------- | -------------------------------- | ------------------------------------------------------------------- |
+| **Gate** | Operate button + state indicator | gate state (open, closed; drawn open, without a word, when unknown) |
 
 !!! tip "Dashboard icon"
 
@@ -146,7 +146,7 @@ An administrator can turn on **Confirmation before action** on the gate's equipm
 
 A **door** is a motorised door that takes explicit Open / Close / Stop orders and reports where it is: a chicken-coop door with limit switches, a garage door driven by its own motor protocol. It binds like a shutter, but it is not one: it has its own « Doors » group in the zone view, its own zone count (« doors 1/2 »), and no « close all shutters » command ever reaches it. A garage door driven by a single impulse on a dry contact stays a **gate**.
 
-The pill reads the door's own word first (Open, Closed, Moving, Fault), and its position when it reports no word. In a zone count, a door is open unless it is proven closed: moving or in fault counts as open, an unknown state does not.
+The pill reads the door's own word first (Open, Closed, Moving, Fault), and its position when it reports no word. In a zone count, a door is open unless it is proven closed: moving, in fault or unknown, it counts as open.
 
 !!! tip "Turning a shutter into a door or a window"
 
@@ -161,7 +161,7 @@ The pill reads the door's own word first (Open, Closed, Moving, Fault), and its 
 | **Weather Forecast** | Day-by-day forecast cards (J+1 to J+5)                                                                 | weather condition, temperature min/max, rain probability, wind gusts                                                                                                                                                                                                |
 | **Button or remote** | Not directly controlled (used as trigger)                                                              | action events (single press, double press, long press)                                                                                                                                                                                                              |
 
-The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon. A sensor that has not reported yet shows a dash (–), never "OK" or "Closed": a smoke or leak sensor that keeps showing one has not been heard since it was added.
+The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon. A sensor that has not reported yet shows a dash (–), never "OK" or "Closed": a smoke or leak sensor that keeps showing one has not been heard since it was added. A contact in that case has the open icon.
 
 **What the sensor measures.** An equipment that reads the temperature or the humidity of a room has a **What the sensor measures** row in its Configuration card (admins only). It says **Air of the room** by default, and the reading counts in the zone's average. Pick **Outdoors**, **Water**, **Soil**, **The device itself** or **Something else** (a freezer, a closed box) to take it out.
 

@@ -21,7 +21,7 @@ import {
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useWebSocket } from "../../store/useWebSocket";
 import { formatDataValue, formatDuration } from "../../lib/format";
-import { gateStateOf } from "../dashboard/gate-confirm";
+import { gateLooksOpen, gateStateOf } from "../dashboard/gate-confirm";
 import { familyOf, tileClasses } from "../../lib/equipment-family";
 import { isRunning } from "./equipment-running";
 
@@ -106,9 +106,7 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
   const doorState: DoorState | null =
     isDoor || isWindow ? resolveDoorState(equipment.dataBindings) : null;
   const shutterIsOpen =
-    doorState !== null
-      ? isDoorOpenForCount(doorState)
-      : shutterPosition !== null && shutterPosition > 0;
+    doorState !== null ? isDoorOpenForCount(doorState) : isShutterFamily && shutterPosition !== 0;
 
   // Sensor / Button
   const sensorBindings = isSensor ? getSensorBindings(equipment.dataBindings) : [];
@@ -142,7 +140,7 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
           : TYPE_ICONS[equipment.type];
 
   // Gate state, by category, like GateControl (spec 196).
-  const gateIsOpen = isGate && gateStateOf(equipment) === "open";
+  const gateIsOpen = isGate && gateLooksOpen(gateStateOf(equipment));
 
   // Spec 208 — the tile takes its family's pale at rest and its fill while the
   // equipment runs; a neutral tile never changes.

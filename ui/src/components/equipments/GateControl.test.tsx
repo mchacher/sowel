@@ -31,7 +31,7 @@ describe("GateControl", () => {
     render(<GateControl equipment={gate("open")} onExecuteOrder={onExecuteOrder} />);
 
     expect(screen.getByText("Open")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /Command/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Operate/ }));
     expect(onExecuteOrder).toHaveBeenCalledWith("relay", null);
   });
 
@@ -84,9 +84,10 @@ describe("GateControl", () => {
     expect(onExecuteOrder).toHaveBeenCalledWith("relay", null);
   });
 
-  it("reads « Unknown state » without a sensor, not « Moving »", () => {
-    render(<GateControl equipment={gate(null)} onExecuteOrder={vi.fn()} compact />);
-    expect(screen.getByText("Unknown state")).toBeTruthy();
-    expect(screen.queryByText("Moving")).toBeNull();
+  it("draws an unknown state open and writes no state (#1768)", () => {
+    const { container } = render(<GateControl equipment={gate(null)} onExecuteOrder={vi.fn()} />);
+    expect(screen.getByRole("img", { name: "Unknown state" })).toBeTruthy();
+    expect(container.querySelector(".lucide-door-closed")).toBeNull();
+    expect(screen.queryByText(/Unknown state|Open|Closed|Moving/)).toBeNull();
   });
 });

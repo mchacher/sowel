@@ -78,7 +78,8 @@ shutter or a door (Open / Close / position).
 The door's rule (spec 190 FR3), shared: a `state` word first, then the position (`0` → closed,
 anything above → open), otherwise unknown. For counting, « open » means _not proven closed_: open,
 moving and fault count as open; unknown does not (it is counted in the total). A window open at
-5 % is open: a roof window left ajar lets the rain in.
+5 % is open: a roof window left ajar lets the rain in. **Amended by #1768**: an unknown window counts
+as open and is drawn open, and « État inconnu » is no longer written.
 
 ### FR4 — Controls and wording
 

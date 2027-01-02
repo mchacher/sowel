@@ -91,14 +91,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     today:
       "A shutter bound without a category: the zone neither counts it nor drives it. Its own screens show and drive it (spec 266).",
     expected: "Its position is found by its alias, as its orders are, and the zone drives it.",
-    surfaces: {
-      "shutter bound before the order categories": {
-        zone: "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
-        zonePhone: "Room | , open details",
-        zoneSheet:
-          "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
-      },
-    },
     core: {
       "shutter bound before the order categories": {
         zoneOrders: [],
@@ -283,7 +275,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
           'door="STOP" -> loraDoor.door="STOP"',
           'door="CLOSE" -> loraDoor.door="CLOSE"',
         ],
-        zoneTotals: "doorsTotal 1",
+        zoneTotals: "doorsOpen 1, doorsTotal 1",
       },
       "water valve on a relay, created by the API": { zoneTotals: "waterValvesTotal 1" },
     },
@@ -304,8 +296,8 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
           'Open | off | on | toggle | previous | Open the page | › >> off: command="off"; on: command="on"; toggle: command="toggle"; previous: command="previous"',
           'Closed | off | on | toggle | previous | Open the page | › >> off: command="off"; on: command="on"; toggle: command="toggle"; previous: command="previous"',
         ],
-        row: ["Open >> Command: command=null", "Closed >> Command: command=null"],
-        card: ["Gate | Open >> Command: command=null", "Gate | Closed >> Command: command=null"],
+        row: ["Open >> Operate: command=null", "Closed >> Operate: command=null"],
+        card: ["Gate | Open >> Operate: command=null", "Gate | Closed >> Operate: command=null"],
         page: [
           'Gate | This command does not move the gate | It changes a setting of the module instead. An administrator can repair it. | Controls | Open | off | on | toggle | previous >> off: command="off"; on: command="on"; toggle: command="toggle"; previous: command="previous"',
           'Gate | This command does not move the gate | It changes a setting of the module instead. An administrator can repair it. | Controls | Closed | off | on | toggle | previous >> off: command="off"; on: command="on"; toggle: command="toggle"; previous: command="previous"',

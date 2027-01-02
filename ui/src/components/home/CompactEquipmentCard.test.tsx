@@ -385,7 +385,12 @@ describe("CompactEquipmentCard — readings give way, controls never (#1163)", (
   it("keeps the first reading of a row whose control draws no button", () => {
     // A gate without a command, or any disabled equipment, has nothing to press:
     // its state pill must not give way to the name.
-    const { container } = renderCard(makeEquipment("gate", [], { name: "Portail" }));
+    const { container } = renderCard(
+      makeEquipment("gate", [], {
+        name: "Portail",
+        dataBindings: [dataBinding("state", "closed", { category: "opening_state" })],
+      }),
+    );
     expect(container.querySelector('[data-row-part="controls"] button')).toBeNull();
     const group = container.querySelector('[data-row-readings="main"]')!;
     expect(group.textContent).toMatch(/\S/);
@@ -398,11 +403,17 @@ describe("CompactEquipmentCard — readings give way, controls never (#1163)", (
   it("leaves the equipment list's compact controls drawing their own readings", () => {
     render(
       <MemoryRouter>
-        <GateControl equipment={makeEquipment("gate", [])} onExecuteOrder={vi.fn()} compact />
+        <GateControl
+          equipment={makeEquipment("gate", [], {
+            dataBindings: [dataBinding("state", "closed", { category: "opening_state" })],
+          })}
+          onExecuteOrder={vi.fn()}
+          compact
+        />
       </MemoryRouter>,
     );
     // The default `withReadings` keeps the state pill inside the control.
-    expect(screen.getByText(/Inconnu|Unknown|Fermé|Closed|Ouvert|Open/i)).toBeTruthy();
+    expect(screen.getByText(/Fermé|Closed/i)).toBeTruthy();
   });
 
   it("never puts a control in a group that gives way", () => {
@@ -528,13 +539,21 @@ describe("CompactEquipmentCard — state in the row icon (#1163)", () => {
     expect(open.container.querySelector(".lucide-door-open")).toBeTruthy();
   });
 
-  it("keeps an unknown gate's pill on phones, its picto saying nothing", () => {
+  it("draws an unknown gate open, with no state pill (#1768)", () => {
     const { container } = renderCard(gate(null));
     expect(screen.getByRole("img", { name: /inconnu|Unknown/i })).toBeTruthy();
+    expect(container.querySelector(".lucide-door-open")).toBeTruthy();
     expect(container.querySelector(".lucide-door-closed")).toBeNull();
-    const pillGroup = container.querySelector('[data-row-readings="main"]')!;
-    expect(pillGroup.className).not.toContain("sm:flex");
-    expect(pillGroup.textContent).toMatch(/inconnu|Unknown/i);
+    expect(container.querySelector('[data-row-readings="main"]')).toBeNull();
+  });
+
+  it("draws an unknown shutter open (#1768)", () => {
+    renderCard(
+      shutter(0, {
+        dataBindings: [dataBinding("position", null, { category: "shutter_position" })],
+      }),
+    );
+    expect(visibleSlats(screen.getByRole("img", { name: /inconnu|Unknown/i }))).toBe(0);
   });
 
   it("hides the state pill on phones for every shutter and gate row, whatever its name", () => {

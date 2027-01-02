@@ -12,7 +12,7 @@ import type {
   Zone,
 } from "../shared/types.js";
 import { ROOT_ZONE_ID } from "../shared/constants.js";
-import { doorState, isDoorOpenForCount } from "../shared/door-state.js";
+import { doorState, isContactClosed, isDoorOpenForCount } from "../shared/door-state.js";
 import { stateReading } from "../shared/own-on-off.js";
 import { isSubmeterEquipment } from "../equipments/metering.js";
 import {
@@ -283,10 +283,6 @@ function resolveMotionSince(
 
 function isBooleanActive(value: unknown): boolean {
   return value === true || value === "ON";
-}
-
-function isContactOpen(value: unknown): boolean {
-  return value === false || value === "OFF";
 }
 
 // ============================================================
@@ -865,13 +861,13 @@ export class ZoneAggregator {
           break;
 
         case "contact_door":
-          if (isContactOpen(value)) {
+          if (!isContactClosed(value)) {
             acc.openDoors += 1;
           }
           break;
 
         case "contact_window":
-          if (isContactOpen(value)) {
+          if (!isContactClosed(value)) {
             acc.openWindows += 1;
           }
           break;
@@ -910,8 +906,9 @@ export class ZoneAggregator {
             if (typeof value === "number") {
               acc.shutterPositionSum += value;
               acc.shutterPositionCount += 1;
-              if (value > 0) shutterOpen = true;
             }
+            // #1768 — a shutter with no readable position may be open.
+            if (value !== 0) shutterOpen = true;
           }
           break;
       }

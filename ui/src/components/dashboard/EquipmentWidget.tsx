@@ -121,6 +121,7 @@ import { useTileOffline } from "./offline-tile";
 import { getMobileClickAction } from "./mobile-click-action";
 import {
   CUSTOM_ICON_REGISTRY,
+  coverIconState,
   renderWidgetIconWithState,
   renderWidgetStateIcon,
   shutterLevel,
@@ -130,8 +131,9 @@ import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentat
 import { PresentationWidget } from "./presentation/PresentationWidget";
 import { tileOpensPanel } from "./widget-utils";
 import { doorWordPill, isDoorLike } from "../equipments/door-pill";
+import { contactIconState } from "../equipments/sensorUtils";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
-import { gateActionOf, gateStateOf, gateValueLabel } from "./gate-confirm";
+import { gateLooksOpen, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
 import { shownStatus } from "../../lib/shown-status";
 
@@ -858,10 +860,10 @@ function ShutterEquipmentWidget({
       {/* Zone 2: Picto + État horizontal */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto">
         <div />
-        {renderWidgetStateIcon(
+        {renderWidgetIconWithState(
           iconKey,
           isAwning ? (
-            <AwningWidgetIcon deployed={position !== null && position > 0} />
+            <AwningWidgetIcon deployed={position !== 0} />
           ) : isWindow ? (
             <WindowIcon open={doorOpen} />
           ) : isDoor ? (
@@ -869,6 +871,7 @@ function ShutterEquipmentWidget({
           ) : (
             <ShutterWidgetIcon level={level} />
           ),
+          isDoor ? { open: doorOpen } : coverIconState(position),
         )}
         <div className="pl-2">
           {doorPill ? (
@@ -1088,7 +1091,6 @@ function GateEquipmentWidget({
   const { guardGate, element: confirmElement } = useGuardedAction();
 
   const gateState = gateStateOf(equipment);
-  const isOpen = gateState === "open";
 
   // Category-first resolver (spec 110). Matches WidgetGrid's mobile-direct
   // path so all three gate code paths agree on the same binding.
@@ -1133,26 +1135,21 @@ function GateEquipmentWidget({
           {executing ? (
             <Loader2 size={32} className="animate-spin text-text-tertiary" />
           ) : (
-            <IconComp open={isOpen} />
+            <IconComp open={gateLooksOpen(gateState)} />
           )}
         </div>
 
-        {/* State text */}
-        <div className="flex justify-center mt-auto pt-1">
-          <span
-            className={`text-caption font-medium px-2.5 py-0.5 rounded-full ${
-              // Open and closed are neutral (spec 196): the word says it.
-              isOpen || gateState === "closed"
-                ? "bg-border-light text-text-secondary"
-                : "bg-text-tertiary/10 text-text-tertiary"
-            }`}
-          >
-            {t(`controls.gate.${gateState}`)}
-          </span>
-        </div>
+        {/* State: neutral, open or closed (spec 196), and no word when unknown (#1768) */}
+        {gateState !== "unknown" && (
+          <div className="flex justify-center mt-auto pt-1">
+            <span className="text-caption font-medium px-2.5 py-0.5 rounded-full bg-border-light text-text-secondary">
+              {t(`controls.gate.${gateState}`)}
+            </span>
+          </div>
+        )}
 
-        {/* Spec 196 — the card acts on a click, but a visible button says what it does and
-            gives the keyboard a way in. */}
+        {/* Spec 196 — the card acts on a click, but a visible button says so and gives the
+            keyboard a way in. One impulse names no direction: « Actionner » (#1768). */}
         {hasSingleAction && !editMode && (
           <div className="flex justify-center mt-1 pt-1">
             <button
@@ -1160,7 +1157,7 @@ function GateEquipmentWidget({
               disabled={executing !== null}
               className="h-8 px-3 flex items-center justify-center rounded-sm text-caption font-medium transition-all duration-150 cursor-pointer border border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-primary hover:bg-primary/5 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {t(`controls.gate.action.${gateActionOf(null, gateState)}`)}
+              {t("controls.gate.command")}
             </button>
           </div>
         )}
@@ -1302,7 +1299,11 @@ function SensorEquipmentWidget({
 }) {
   const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
 
-  const sensorIcon = renderWidgetStateIcon(iconKey, <MultiSensorIcon />);
+  const sensorIcon = renderWidgetIconWithState(
+    iconKey,
+    <MultiSensorIcon />,
+    contactIconState(iconKey, equipment.dataBindings),
+  );
 
   // Filter and order bindings according to visibleBindings config
   const filteredBindings =
@@ -2161,7 +2162,11 @@ function PoolCoverEquipmentWidget({
          * viewBox and the dashboard slot reads it slightly low. Mobile
          * containers center it correctly without this offset. */}
         <div className="-mt-3">
-          {renderWidgetStateIcon(iconKey, <PoolCoverIcon position={position} />)}
+          {renderWidgetIconWithState(
+            iconKey,
+            <PoolCoverIcon position={position} />,
+            coverIconState(position),
+          )}
         </div>
         <div className="pl-2">
           {position === null ? (

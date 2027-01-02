@@ -34,22 +34,24 @@ export function gateStateOf(equipment: EquipmentWithDetails): GateState {
   return value === "open" || value === "closed" ? value : "unknown";
 }
 
+/** Whether the gate is drawn open: unless it is proven closed, it may be (#1768). */
+export function gateLooksOpen(state: GateState): boolean {
+  return state !== "closed";
+}
+
 /** What a press is about to do, in the words the confirmation and the buttons use. */
 export type GateAction = "open" | "close" | "stop" | "operate";
 
 /**
  * Spec 196 — the action a press asks for.
  *
- * A multi-action gate names it in the enum value it sends (OPEN, CLOSE, STOP);
- * an impulse sends nothing, and then the state says what it will do: an open
- * gate is about to close, a closed one to open. Without a state, or with a value
- * Sowel has no word for, the press only "operates" the gate: an impulse on a gate
- * Sowel cannot see may do either.
+ * A multi-action gate names it in the enum value it sends (OPEN, CLOSE, STOP).
+ * An impulse sends nothing and names no direction: a gate stopped half way reads
+ * open and may go either way, so the press "operates" it, whatever the state
+ * (#1768). So does a value Sowel has no word for.
  */
-export function gateActionOf(value: string | null | undefined, gateState: GateState): GateAction {
-  if (value === null || value === undefined || value === "") {
-    return gateState === "open" ? "close" : gateState === "closed" ? "open" : "operate";
-  }
+export function gateActionOf(value: string | null | undefined): GateAction {
+  if (value === null || value === undefined || value === "") return "operate";
   if (/^open$/i.test(value)) return "open";
   if (/^close$/i.test(value)) return "close";
   if (/^stop$/i.test(value)) return "stop";
@@ -65,12 +67,12 @@ export function gatePressNeedsConfirm(
   equipment: EquipmentWithDetails,
   value: string | null | undefined,
 ): boolean {
-  return gateNeedsConfirm(equipment) && gateActionOf(value, gateStateOf(equipment)) !== "stop";
+  return gateNeedsConfirm(equipment) && gateActionOf(value) !== "stop";
 }
 
 /** The label of a multi-action button: the translated verb, or the raw value when Sowel has no word for it. */
 export function gateValueLabel(value: string, t: TFunction): string {
-  const action = gateActionOf(value, "unknown");
+  const action = gateActionOf(value);
   return action === "operate" ? value : t(`controls.gate.action.${action}`);
 }
 
@@ -98,7 +100,7 @@ export interface ConfirmPrompt {
 
 /**
  * The confirmation for one press on a gate: the action it asks for, the gate's
- * name, then its zone and the state it reads now. A value Sowel has no word for
+ * name, then its zone and the state it reads now, when it is known. A value Sowel has no word for
  * is titled « Actionner » and named as is in the subtitle, so the confirmation
  * still says which of the buttons was pressed.
  */
@@ -109,9 +111,10 @@ export function gatePrompt(
   zoneName?: string,
 ): ConfirmPrompt {
   const gateState = gateStateOf(equipment);
-  const action = gateActionOf(value, gateState);
+  const action = gateActionOf(value);
   const rawValue = value && action === "operate" ? value : undefined;
-  const subtitle = [zoneName, rawValue, t(`controls.gate.${gateState}`)].filter(Boolean).join(", ");
+  const stateWord = gateState === "unknown" ? undefined : t(`controls.gate.${gateState}`);
+  const subtitle = [zoneName, rawValue, stateWord].filter(Boolean).join(", ");
   return {
     ...gateConfirmTexts(action, equipment.name, t),
     subtitle: subtitle || undefined,

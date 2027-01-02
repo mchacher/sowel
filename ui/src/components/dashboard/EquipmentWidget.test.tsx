@@ -336,6 +336,35 @@ describe("EquipmentWidget", () => {
     expect(onExecuteOrder).toHaveBeenCalledWith("g-1", "command", "PEDESTRIAN");
   });
 
+  it("draws a gate whose state is unknown open, without a state word (#1768)", () => {
+    const gate = (value: string) =>
+      makeEquipment({
+        id: "g-3",
+        name: "Garage",
+        type: "gate",
+        dataBindings: [
+          { alias: "state", category: "opening_state", deviceId: "", value },
+        ] as EquipmentWithDetails["dataBindings"],
+      });
+    const draw = (value: string) => {
+      const { container, unmount } = render(
+        <EquipmentWidget
+          widget={makeWidget({ equipmentId: "g-3" })}
+          equipment={gate(value)}
+          onExecuteOrder={vi.fn()}
+        />,
+      );
+      const drawing = container.querySelector("svg")!.innerHTML.replace(/_r_\w+_|:r\w+:/g, "");
+      const text = container.textContent;
+      unmount();
+      return { drawing, text };
+    };
+    const unknown = draw("unknown");
+    expect(unknown.drawing).toBe(draw("open").drawing);
+    expect(unknown.drawing).not.toBe(draw("closed").drawing);
+    expect(unknown.text).not.toMatch(/Unknown|Open|Closed/);
+  });
+
   it("keeps the single-action gate as a tap-the-card action (no button row)", async () => {
     const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
     const gate = makeEquipment({
@@ -385,7 +414,7 @@ describe("EquipmentWidget", () => {
     // No per-enum button row for a single action, one button saying what it does
     // (spec 196: the keyboard had no way in)…
     expect(screen.queryByText("TRIGGER")).toBeNull();
-    expect(screen.getByRole("button", { name: "Open" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Operate" })).toBeTruthy();
     // …the whole card is the action.
     await userEvent.click(screen.getByText("Garage"));
     expect(onExecuteOrder).toHaveBeenCalledWith("g-2", "command", null);

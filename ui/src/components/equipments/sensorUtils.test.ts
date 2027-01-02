@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DoorClosed, DoorOpen, HelpCircle } from "lucide-react";
+import { DoorClosed, DoorOpen } from "lucide-react";
 import type { ReactElement } from "react";
 import i18n from "../../i18n";
 import {
@@ -9,6 +9,7 @@ import {
   getSensorBindings,
   getSensorCategoryIcon,
   getSensorCategoryLabel,
+  contactIconState,
   isBooleanActive,
 } from "./sensorUtils";
 import { EMPTY } from "../../lib/format";
@@ -110,11 +111,29 @@ describe("getSensorCategoryIcon (#1621)", () => {
     ["OPEN", DoorOpen],
     [true, DoorClosed],
     ["CLOSED", DoorClosed],
-    [null, HelpCircle],
-    ["unavailable", HelpCircle],
-  ])("draws a contact at %s as its word says", (value, icon) => {
+    [null, DoorOpen],
+    ["unavailable", DoorOpen],
+  ])("draws a contact at %s open unless it says closed (#1768)", (value, icon) => {
     for (const category of ["contact_door", "contact_window"] as const) {
       expect((getSensorCategoryIcon(category, value) as ReactElement).type).toBe(icon);
     }
+  });
+});
+
+describe("contactIconState (#1768)", () => {
+  const contact = (value: unknown) => ({ category: "contact_door", value });
+
+  it("opens the opening drawing unless every contact says closed", () => {
+    expect(contactIconState("contact_sensor", [contact(true)])).toEqual({ open: false });
+    expect(contactIconState("contact_sensor", [contact(false)])).toEqual({ open: true });
+    expect(contactIconState("contact_sensor", [contact(null)])).toEqual({ open: true });
+    expect(contactIconState("contact_sensor", [contact(true), contact(null)])).toEqual({
+      open: true,
+    });
+  });
+
+  it("leaves another drawing, or a sensor without a contact, alone", () => {
+    expect(contactIconState("motion_sensor", [contact(false)])).toEqual({});
+    expect(contactIconState("contact_sensor", [{ category: "motion", value: true }])).toEqual({});
   });
 });

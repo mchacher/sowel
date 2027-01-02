@@ -5,7 +5,7 @@ import type { EquipmentWithDetails } from "../../types";
 import { ShutterIcon } from "../icons/ShutterIcons";
 import { AwningIcon } from "../icons/AwningIcon";
 import { namedPositionBinding } from "../equipments/bindingUtils";
-import { gateStateOf } from "../dashboard/gate-confirm";
+import { gateLooksOpen, gateStateOf } from "../dashboard/gate-confirm";
 import { doorState } from "../../../../src/shared/door-state";
 import { formatPercent } from "../../lib/format";
 
@@ -18,13 +18,13 @@ export function hasRowStateIcon(equipment: EquipmentWithDetails): boolean {
 }
 
 export interface RowState {
-  /** The state-aware picto, or null to keep the type's own (moving, unknown). */
+  /** The state-aware picto, or null to keep the type's own (moving, fault). */
   icon: ReactNode | null;
   /** The state in words, for the icon's accessible label and tooltip. */
   label: string;
   /**
-   * A state that must stay readable on phones too (a door fault or moving, a
-   * gate whose state is unknown): the icon has nothing to say it with.
+   * A state that must stay readable on phones too (a door fault or moving): the
+   * icon has nothing to say it with.
    */
   keepPill: boolean;
 }
@@ -37,20 +37,17 @@ function positionOf(equipment: EquipmentWithDetails): number | null {
 /**
  * The state a shutter, awning, pool cover, door or gate row draws in its icon,
  * with the same words as its pill (#1163): on a phone the pill is gone from
- * every row of the type, so the icon is where the state is read. Null for other
- * types, and when the state is not known.
+ * every row of the type, so the icon is where the state is read. An unknown state
+ * is drawn open, and only its label says it is unknown (#1768). Null for other types.
  */
 export function rowStateOf(equipment: EquipmentWithDetails, t: TFunction): RowState | null {
   const type = equipment.type;
   if (type === "gate") {
     const state = gateStateOf(equipment);
-    // The type's picto is an open door: without the pill it would read "open".
-    if (state === "unknown")
-      return { icon: null, label: t("controls.gate.unknown"), keepPill: true };
-    const Icon = state === "open" ? DoorOpen : DoorClosed;
+    const Icon = gateLooksOpen(state) ? DoorOpen : DoorClosed;
     return {
       icon: <Icon size={18} strokeWidth={1.5} />,
-      label: t(`controls.gate.${state}`),
+      label: state === "unknown" ? t("controls.stateUnknown") : t(`controls.gate.${state}`),
       keepPill: false,
     };
   }
@@ -70,43 +67,47 @@ export function rowStateOf(equipment: EquipmentWithDetails, t: TFunction): RowSt
     if (word === "fault") return { icon: null, label: t("controls.doorFault"), keepPill: true };
     // No word: the position decides, as for a shutter.
     const position = positionOf(equipment);
-    if (position === null) return null;
-    const Icon = position > 0 ? DoorOpen : DoorClosed;
+    const Icon = position === 0 ? DoorClosed : DoorOpen;
     return {
       icon: <Icon size={18} strokeWidth={1.5} />,
       label:
-        position === 0
-          ? t("controls.doorClosed")
-          : position === 100
-            ? t("controls.doorOpen")
-            : t("controls.doorOpenAt", { value: formatPercent(position) }),
+        position === null
+          ? t("controls.stateUnknown")
+          : position === 0
+            ? t("controls.doorClosed")
+            : position === 100
+              ? t("controls.doorOpen")
+              : t("controls.doorOpenAt", { value: formatPercent(position) }),
       keepPill: false,
     };
   }
 
   if (type === "shutter" || type === "pool_cover" || type === "awning") {
     const position = positionOf(equipment);
-    if (position === null) return null;
     if (type === "awning") {
       return {
-        icon: <AwningIcon size={22} state={position > 0 ? "open" : "closed"} />,
+        icon: <AwningIcon size={22} state={position === 0 ? "closed" : "open"} />,
         label:
-          position === 0
-            ? t("controls.retracted")
-            : position === 100
-              ? t("controls.deployed")
-              : t("controls.deployedAt", { value: formatPercent(position) }),
+          position === null
+            ? t("controls.stateUnknown")
+            : position === 0
+              ? t("controls.retracted")
+              : position === 100
+                ? t("controls.deployed")
+                : t("controls.deployedAt", { value: formatPercent(position) }),
         keepPill: false,
       };
     }
     return {
       icon: <ShutterIcon size={18} strokeWidth={1.5} position={position} />,
       label:
-        position === 0
-          ? t("controls.closed")
-          : position === 100
-            ? t("controls.opened")
-            : t("controls.openedAt", { value: formatPercent(position) }),
+        position === null
+          ? t("controls.stateUnknown")
+          : position === 0
+            ? t("controls.closed")
+            : position === 100
+              ? t("controls.opened")
+              : t("controls.openedAt", { value: formatPercent(position) }),
       keepPill: false,
     };
   }

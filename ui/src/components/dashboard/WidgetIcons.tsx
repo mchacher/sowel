@@ -178,9 +178,10 @@ export function ShutterWidgetIcon({ level }: { level: number | null }) {
   const slatGradId = `shutter-slat-${id}`;
   const glassId = `shutter-glass-${id}`;
 
+  // An unknown level is drawn open: the shutter may be (#1768).
   const slatCount =
     level === null
-      ? 7
+      ? 1
       : level === 0
         ? 7
         : level === 25
@@ -2019,11 +2020,11 @@ export function PoolPumpIcon({ on }: { on: boolean }) {
 // ============================================================
 
 export function PoolCoverIcon({ position }: { position: number | null }) {
-  // position 0..100 (% open). null = unknown.
+  // position 0..100 (% open). null = unknown, drawn open: it may be (#1768).
   // Bucketing mirrors the shutter widget: 0/25/50/75/100.
   const bucket =
     position === null
-      ? 50
+      ? 100
       : position <= 12
         ? 0
         : position <= 37

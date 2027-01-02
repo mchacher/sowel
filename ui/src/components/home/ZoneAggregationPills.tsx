@@ -184,7 +184,10 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
 
   if (data.shuttersTotal > 0) {
     const someOpen = data.shuttersOpen > 0;
-    const pos = data.averageShutterPosition;
+    // All known ones closed while one counts as open: that one does not say where it
+    // is, so neither the word nor the slats read closed (#1768).
+    const average = data.averageShutterPosition;
+    const pos = average !== null && Math.round(average) === 0 && someOpen ? null : average;
     // Compared once rounded, as shown: an average of 99.6 reads « Ouvert », not « 100 % ».
     const shownPos = pos !== null ? Math.round(pos) : null;
     const positionSuffix =

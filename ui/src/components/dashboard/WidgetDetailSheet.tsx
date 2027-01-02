@@ -61,6 +61,7 @@ import {
   getBatteryColor,
   getBatteryIcon,
   SENSOR_DATA_CATEGORIES,
+  contactIconState,
 } from "../equipments/sensorUtils";
 import { syntheticBindingFromComputed } from "../equipments/weather-utils";
 import {
@@ -76,7 +77,12 @@ import {
   WindowIcon,
   PoolCoverIcon,
 } from "./WidgetIcons";
-import { CUSTOM_ICON_REGISTRY, customIconProps, shutterLevel } from "./widget-icons";
+import {
+  CUSTOM_ICON_REGISTRY,
+  customIconProps,
+  shutterLevel,
+  coverIconState,
+} from "./widget-icons";
 import { dimZone, zoneLights } from "./zone-lights";
 import { zoneHasThermostatSwitch } from "./zone-orders";
 import { summarizeZoneSensors } from "./zone-sensors";
@@ -99,8 +105,9 @@ import { RainDetailContent } from "./RainGauge";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { doorWordPill, isDoorLike } from "../equipments/door-pill";
 import { windowsSummary } from "./windows-summary";
+import { awningsSummary, positionOf, shuttersPosition } from "./covers-summary";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
-import { gateStateOf, gateValueLabel } from "./gate-confirm";
+import { gateLooksOpen, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
 import { formatNumber, formatPercent, formatTemperature } from "../../lib/format";
 
@@ -274,6 +281,8 @@ export function EquipmentDetailSheet({
                     : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
+          ...(equipment.type === "pool_cover" && coverIconState(positionOf(equipment))),
+          ...contactIconState(widget.icon, equipment.dataBindings),
           ...(equipment.type === "home_battery" &&
             homeBatteryIconState(readHomeBattery(equipment))),
         }),
@@ -1023,15 +1032,7 @@ function ZoneShuttersDetail({
 }) {
   const { t } = useTranslation();
 
-  const avgPosition = useMemo(() => {
-    const positions: number[] = [];
-    for (const eq of equipments) {
-      const binding = eq.dataBindings.find((b) => b.category === "shutter_position");
-      if (binding && typeof binding.value === "number") positions.push(binding.value);
-    }
-    if (positions.length === 0) return null;
-    return Math.round(positions.reduce((a, b) => a + b, 0) / positions.length);
-  }, [equipments]);
+  const avgPosition = useMemo(() => shuttersPosition(equipments), [equipments]);
 
   const level = avgPosition !== null ? shutterLevel(avgPosition) : null;
   const hasStop = useMemo(() => allSupportStop(equipments), [equipments]);
@@ -1113,24 +1114,16 @@ function ZoneAwningsDetail({
 }) {
   const { t } = useTranslation();
 
-  const { deployedCount, total } = useMemo(() => {
-    let deployed = 0;
-    for (const eq of equipments) {
-      const b = eq.dataBindings.find((d) => d.category === "shutter_position");
-      if (b && typeof b.value === "number" && b.value > 0) deployed += 1;
-    }
-    return { deployedCount: deployed, total: equipments.length };
-  }, [equipments]);
+  const {
+    deployed: deployedCount,
+    total,
+    labelKey,
+  } = useMemo(() => awningsSummary(equipments), [equipments]);
   const hasStop = useMemo(() => allSupportStop(equipments), [equipments]);
 
   if (total === 0) return null;
 
-  const stateText =
-    deployedCount === total
-      ? t("controls.deployed")
-      : deployedCount === 0
-        ? t("controls.retracted")
-        : `${deployedCount}/${total}`;
+  const stateText = labelKey ? t(labelKey) : `${deployedCount}/${total}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -1701,7 +1694,7 @@ function ShutterDetailContent({
         {equipment.type === "pool_cover" ? (
           <PoolCoverIcon position={position} />
         ) : isAwning ? (
-          <AwningWidgetIcon deployed={position !== null && position > 0} />
+          <AwningWidgetIcon deployed={position !== 0} />
         ) : isWindow ? (
           <WindowIcon open={doorOpen} />
         ) : isDoor ? (
@@ -2060,7 +2053,6 @@ function GateDetailContent({
   const { guardGate, element: confirmElement } = useGuardedAction();
 
   const gateState = gateStateOf(equipment);
-  const isOpen = gateState === "open";
 
   // Category-first resolver (spec 110). Aligns with WidgetGrid and
   // GateEquipmentWidget so all three gate code paths agree.
@@ -2091,22 +2083,17 @@ function GateDetailContent({
     <div className="flex flex-col gap-6">
       {/* Icon centered */}
       <div className="flex justify-center">
-        <IconComp open={isOpen} />
+        <IconComp open={gateLooksOpen(gateState)} />
       </div>
 
-      {/* State */}
-      <div className="flex justify-center">
-        <span
-          className={`text-body font-medium px-4 py-2 rounded-full ${
-            // Open and closed are neutral (spec 196): the word says it.
-            isOpen || gateState === "closed"
-              ? "bg-border-light text-text-secondary"
-              : "bg-text-tertiary/10 text-text-tertiary"
-          }`}
-        >
-          {t(`controls.gate.${gateState}`)}
-        </span>
-      </div>
+      {/* State: neutral, open or closed (spec 196), and no word when unknown (#1768) */}
+      {gateState !== "unknown" && (
+        <div className="flex justify-center">
+          <span className="text-body font-medium px-4 py-2 rounded-full bg-border-light text-text-secondary">
+            {t(`controls.gate.${gateState}`)}
+          </span>
+        </div>
+      )}
 
       {/* Command buttons */}
       {commandBinding && equipment.enabled && (

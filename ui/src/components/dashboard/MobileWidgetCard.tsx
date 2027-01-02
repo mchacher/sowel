@@ -11,6 +11,7 @@ import {
   formatSensorValue,
   formatBooleanSensor,
   isBooleanSensorCategory,
+  contactIconState,
 } from "../equipments/sensorUtils";
 import {
   LightBulbIcon,
@@ -30,7 +31,12 @@ import {
   WashingMachineWidgetIcon,
 } from "./WidgetIcons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
-import { renderWidgetIconWithState, renderWidgetStateIcon, shutterLevel } from "./widget-icons";
+import {
+  coverIconState,
+  renderWidgetIconWithState,
+  renderWidgetStateIcon,
+  shutterLevel,
+} from "./widget-icons";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { EvCarGauge } from "../icons/EvCarGauge";
 import { solarWidgetState } from "./solarWidget";
@@ -87,7 +93,7 @@ import {
 import { CameraPicture } from "../cameras/CameraPicture";
 import type { MobileTapKind } from "./mobile-click-action";
 import { TapGlyph } from "./TapGlyph";
-import { gateStateOf } from "./gate-confirm";
+import { gateLooksOpen, gateStateOf } from "./gate-confirm";
 import { OrderOutcomeLine } from "../equipments/OrderOutcomeLine";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import { OFFLINE_CARD, OFFLINE_TEXT } from "../equipments/useShownOffline";
@@ -382,7 +388,11 @@ function useMobileState(
             ? formatPercent(position)
             : null;
     return {
-      icon: renderWidgetStateIcon(widget.icon, <ShutterWidgetIcon level={level} />),
+      icon: renderWidgetIconWithState(
+        widget.icon,
+        <ShutterWidgetIcon level={level} />,
+        coverIconState(position),
+      ),
       stateLines: text ? [text] : [],
     };
   }
@@ -399,10 +409,7 @@ function useMobileState(
             ? formatPercent(position)
             : null;
     return {
-      icon: renderWidgetStateIcon(
-        widget.icon,
-        <AwningWidgetIcon deployed={position !== null && position > 0} />,
-      ),
+      icon: renderWidgetStateIcon(widget.icon, <AwningWidgetIcon deployed={position !== 0} />),
       stateLines: text ? [text] : [],
     };
   }
@@ -454,7 +461,6 @@ function useMobileState(
   if (isGate) {
     // By category, like GateControl: a gate bound under another alias read « unknown ».
     const gateState = gateStateOf(equipment);
-    const isOpen = gateState === "open";
     const iconKey = widget.icon;
     const GateIcon =
       iconKey === "sliding_gate"
@@ -463,8 +469,8 @@ function useMobileState(
           ? GarageDoorIcon
           : GateWidgetIcon;
     return {
-      icon: <GateIcon open={isOpen} />,
-      stateLines: [t(`controls.gate.${gateState}`)],
+      icon: <GateIcon open={gateLooksOpen(gateState)} />,
+      stateLines: gateState === "unknown" ? [] : [t(`controls.gate.${gateState}`)],
     };
   }
 
@@ -558,7 +564,11 @@ function useMobileState(
   }
 
   if (isSensor) {
-    const sensorIcon = renderWidgetStateIcon(widget.icon, <MultiSensorIcon />);
+    const sensorIcon = renderWidgetIconWithState(
+      widget.icon,
+      <MultiSensorIcon />,
+      contactIconState(widget.icon, equipment.dataBindings),
+    );
     const allSensorBindings = getSensorBindings(equipment.dataBindings);
     const visibleBindings = widget.config?.visibleBindings;
     const sensorBindings =
@@ -856,7 +866,11 @@ function useMobileState(
             ? formatPercent(position)
             : null;
     return {
-      icon: renderWidgetStateIcon(widget.icon, <PoolCoverIcon position={position} />),
+      icon: renderWidgetIconWithState(
+        widget.icon,
+        <PoolCoverIcon position={position} />,
+        coverIconState(position),
+      ),
       stateLines: text ? [text] : [],
     };
   }

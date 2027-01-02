@@ -21,13 +21,13 @@ describe("windowsSummary (spec 257)", () => {
     });
   });
 
-  it("says unknown when none is open but one says nothing", () => {
-    expect(windowsSummary([win(0), win(null)]).labelKey).toBe("controls.windowsUnknown");
+  it("counts a window that says nothing as open (#1768)", () => {
+    expect(windowsSummary([win(0), win(null)])).toEqual({ open: 1, total: 2, labelKey: null });
   });
 
   it("counts as soon as one is open, whatever the others say", () => {
     expect(windowsSummary([win(5), win(null), win(0)])).toEqual({
-      open: 1,
+      open: 2,
       total: 3,
       labelKey: null,
     });
