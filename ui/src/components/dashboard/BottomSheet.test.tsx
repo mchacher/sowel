@@ -37,9 +37,24 @@ it.each([
   );
   const target = from === "handle" ? screen.getByTestId("sheet-handle") : screen.getByText(from);
   target.setPointerCapture = () => {}; // the test DOM refuses a synthetic pointer
-  const mouse = { pointerType: "mouse", button: 0 };
+  const mouse = { pointerType: "mouse", button: 0, buttons: 1 };
   fireEvent.pointerDown(target, { ...mouse, clientY: 100 });
   for (const clientY of path) fireEvent.pointerMove(target, { ...mouse, clientY });
   fireEvent.pointerUp(target, mouse);
   expect(onClose).toHaveBeenCalledTimes(closed);
+});
+
+it("mouse: does not follow a mouse that only hovers after a lost release", () => {
+  render(
+    <BottomSheet open onClose={() => {}} title="Title">
+      <p>text</p>
+    </BottomSheet>,
+  );
+  const handle = screen.getByTestId("sheet-handle");
+  handle.setPointerCapture = () => {};
+  const mouse = { pointerType: "mouse", button: 0 };
+  fireEvent.pointerDown(handle, { ...mouse, buttons: 1, clientY: 100 });
+  fireEvent.pointerMove(handle, { ...mouse, buttons: 0, clientY: 150 });
+  fireEvent.pointerMove(handle, { ...mouse, buttons: 0, clientY: 180 });
+  expect(handle.parentElement!.style.transform).toBe("");
 });

@@ -66,7 +66,9 @@ export function BottomSheet({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (e.pointerType === "mouse") moveDrag(e.clientY);
+    if (e.pointerType !== "mouse") return;
+    if (e.buttons & 1) moveDrag(e.clientY);
+    else endDrag(); // the release never came (a context menu took it): hovering must not drag
   };
 
   const handlePointerEnd = (e: React.PointerEvent) => {
