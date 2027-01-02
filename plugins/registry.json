@@ -3141,11 +3141,11 @@
     "icon": "Sun",
     "author": "ArnaudPLAT",
     "repo": "ArnaudPLAT/sowel-plugin-enphase-envoy",
-    "version": "0.1.3",
+    "version": "0.1.4",
     "tags": ["enphase", "envoy", "solar", "energy", "micro-inverter"],
     "sowelVersion": ">=1.21.0",
     "owner": "ArnaudPLAT",
-    "sha256": "ef06c280d32ea79e0d799e83b6c47ad3a96336e4113988a3dcfce0d99bdb23bd",
+    "sha256": "b1c44c6d8a469ea1684f31b9b5fbbf23b7297b94aef7e302fcdc4e978ffc780e",
     "connection": {
       "name": {
         "en": "Enphase",
