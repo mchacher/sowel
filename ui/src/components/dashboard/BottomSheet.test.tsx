@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "../../test-utils";
 import { BottomSheet } from "./BottomSheet";
 
@@ -57,4 +57,139 @@ it("mouse: does not follow a mouse that only hovers after a lost release", () =>
   fireEvent.pointerMove(handle, { ...mouse, buttons: 0, clientY: 150 });
   fireEvent.pointerMove(handle, { ...mouse, buttons: 0, clientY: 180 });
   expect(handle.parentElement!.style.transform).toBe("");
+});
+
+// #1766 — dragged by its handle, the sheet goes from 60 % to 90 % of the screen and back.
+describe("expanding", () => {
+  let contentHeight: number;
+  let clock = 0;
+  let now: () => number;
+  beforeEach(() => {
+    // A 1000 px screen: 600 px at the usual height, 900 px expanded.
+    contentHeight = 2000;
+    now = () => (clock += 1000); // slow moves, no flick
+    vi.spyOn(performance, "now").mockImplementation(() => now());
+    vi.stubGlobal("innerHeight", 1000);
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("max-h-[90dvh]") ? 900 : 600;
+    });
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(() => contentHeight);
+    vi.spyOn(proto, "clientHeight", "get").mockReturnValue(500);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const sheet = (onClose = () => {}, open = true) => (
+    <BottomSheet open={open} onClose={onClose} title="Title">
+      <p>text</p>
+    </BottomSheet>
+  );
+  const handle = () => screen.getByTestId("sheet-handle");
+  const panel = () => handle().parentElement!;
+  const isExpanded = () => panel().classList.contains("max-h-[90dvh]");
+  const mouse = { pointerType: "mouse", button: 0, buttons: 1 };
+  function pull(by: "mouse" | "touch", target: HTMLElement, distance: number) {
+    target.setPointerCapture = () => {};
+    const clientY = 400 + distance;
+    if (by === "mouse") {
+      fireEvent.pointerDown(target, { ...mouse, clientY: 400 });
+      fireEvent.pointerMove(target, { ...mouse, clientY });
+    } else {
+      fireEvent.touchStart(target, { touches: [{ clientY: 400 }] });
+      fireEvent.touchMove(target, { touches: [{ clientY }] });
+    }
+  }
+  function drag(by: "mouse" | "touch", target: HTMLElement, distance: number) {
+    pull(by, target, distance);
+    if (by === "mouse") fireEvent.pointerUp(target, mouse);
+    else fireEvent.touchEnd(target);
+  }
+
+  it.each(["mouse", "touch"] as const)("grows after a long drag up only (%s)", (by) => {
+    render(sheet());
+    drag(by, handle(), -50);
+    expect(isExpanded()).toBe(false);
+    drag(by, handle(), -200);
+    expect(isExpanded()).toBe(true);
+  });
+
+  it("keeps its height when a finger scrolls its content", () => {
+    render(sheet());
+    drag("touch", screen.getByText("text"), -200);
+    expect(isExpanded()).toBe(false);
+  });
+
+  it.each([
+    ["stays expanded after a short drag down", 50, true, 0],
+    ["goes back to its usual height", 200, false, 0],
+    ["closes when dragged further down", 420, true, 1],
+  ])("%s", (_name, distance, expanded, closed) => {
+    const onClose = vi.fn();
+    render(sheet(onClose));
+    drag("mouse", handle(), -200);
+    drag("mouse", handle(), distance);
+    expect(isExpanded()).toBe(expanded);
+    expect(onClose).toHaveBeenCalledTimes(closed);
+  });
+
+  it("gives a little at its full height, then goes back", () => {
+    render(sheet());
+    pull("mouse", handle(), -390); // growing, it stops at 900 px without stretching
+    expect(panel().style.minHeight).toBe("900px");
+    fireEvent.pointerUp(handle(), mouse);
+    pull("mouse", handle(), -300);
+    const pulled = parseFloat(panel().style.minHeight);
+    expect(pulled).toBeGreaterThan(900);
+    expect(pulled).toBeLessThan(960);
+    fireEvent.pointerUp(handle(), mouse);
+    expect(panel().style.minHeight).toBe("");
+    expect(isExpanded()).toBe(true);
+  });
+
+  it("does not expand when its content already fits", () => {
+    contentHeight = 500;
+    render(sheet());
+    drag("mouse", handle(), -200);
+    expect(isExpanded()).toBe(false);
+  });
+
+  it("follows a short flick, up then down", () => {
+    now = () => (clock += 10);
+    render(sheet());
+    const flick = (distance: number) => {
+      pull("mouse", handle(), distance / 2);
+      fireEvent.pointerMove(handle(), { ...mouse, clientY: 400 + distance });
+      fireEvent.pointerUp(handle(), mouse);
+    };
+    flick(-50);
+    expect(isExpanded()).toBe(true);
+    flick(50);
+    expect(isExpanded()).toBe(false);
+  });
+
+  it("slides out before it closes", () => {
+    const animation = {} as Animation;
+    HTMLElement.prototype.animate = () => animation;
+    try {
+      const onClose = vi.fn();
+      render(sheet(onClose));
+      drag("mouse", handle(), 200);
+      expect(onClose).not.toHaveBeenCalled();
+      animation.onfinish!({} as AnimationPlaybackEvent);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
+  it("opens again at its usual height", () => {
+    const { rerender } = render(sheet());
+    drag("mouse", handle(), -200);
+    rerender(sheet(undefined, false));
+    rerender(sheet());
+    expect(isExpanded()).toBe(false);
+  });
 });
