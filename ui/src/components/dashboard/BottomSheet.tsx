@@ -58,16 +58,32 @@ export function BottomSheet({
     dragStartY.current = e.touches[0].clientY;
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (dragStartY.current === null || !sheetRef.current) return;
-    const delta = e.touches[0].clientY - dragStartY.current;
-    if (delta > 0) {
-      dragCurrentY.current = delta;
-      sheetRef.current.style.transform = `translateY(${delta}px)`;
-    }
+  // The mouse drags the handle only: text, sliders and buttons below keep their own drag (#1764).
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragStartY.current = e.clientY;
   };
 
-  const handleTouchEnd = () => {
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    if (e.buttons & 1) moveDrag(e.clientY);
+    else endDrag(); // the release never came (a context menu took it): hovering must not drag
+  };
+
+  const handlePointerEnd = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") endDrag();
+  };
+
+  const moveDrag = (clientY: number) => {
+    if (dragStartY.current === null || !sheetRef.current) return;
+    // Never above its place: dragged back up, the sheet stays open.
+    const delta = Math.max(0, clientY - dragStartY.current);
+    dragCurrentY.current = delta;
+    sheetRef.current.style.transform = delta > 0 ? `translateY(${delta}px)` : "";
+  };
+
+  const endDrag = () => {
     if (!sheetRef.current) return;
     if (dragCurrentY.current > 100) {
       onClose();
@@ -92,11 +108,18 @@ export function BottomSheet({
           tall ? "max-h-[90dvh]" : "max-h-[60vh]"
         }`}
         onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
+        onTouchMove={(e) => moveDrag(e.touches[0].clientY)}
+        onTouchEnd={endDrag}
       >
         {/* Drag handle */}
-        <div className="flex justify-center pt-3 pb-1">
+        <div
+          data-testid="sheet-handle"
+          className="flex justify-center pt-3 pb-1 select-none cursor-grab active:cursor-grabbing"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+        >
           <div className="w-10 h-1 bg-border rounded-full" />
         </div>
 
