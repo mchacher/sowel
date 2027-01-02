@@ -231,14 +231,15 @@ describe("InfluxDB outage (#1701)", () => {
     await until(() =>
       expect(server.accepted.get("raw")?.some((l) => l.includes("v=299"))).toBe(true),
     );
-    await sleep(150);
-    const kept = server.accepted.get("raw") ?? [];
-    expect(kept.length).toBeLessThanOrEqual(120);
-    expect(kept.some((l) => / v=0 /.test(l))).toBe(false);
-    const dropped = log
-      .filter((l) => l.msg.startsWith("Too many points waiting"))
-      .reduce((sum, l) => sum + (l.ctx as { points: number }).points, 0);
-    expect(kept.length + dropped).toBe(300);
+    // The newest batch can arrive before an older one still waiting for its retry.
+    const kept = () => server.accepted.get("raw") ?? [];
+    const dropped = () =>
+      log
+        .filter((l) => l.msg.startsWith("Too many points waiting"))
+        .reduce((sum, l) => sum + (l.ctx as { points: number }).points, 0);
+    await until(() => expect(kept().length + dropped()).toBe(300));
+    expect(kept().length).toBeLessThanOrEqual(120);
+    expect(kept().some((l) => / v=0 /.test(l))).toBe(false);
   });
 
   it("raises one alarm after the grace, and ends it on recovery", async () => {
